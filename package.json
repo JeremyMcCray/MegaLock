@@ -1,0 +1,18 @@
+{
+  "name": "megalock",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Horde-survival roguelike with Source/Deadlock-style movement. Browser game, three.js.",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=game.js",
+    "watch": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=game.js --watch",
+    "test": "node tests/movement.test.mjs && node tests/systems.test.mjs && node tests/dev.test.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

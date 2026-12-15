@@ -1,0 +1,314 @@
+// Headless checks for the movement controller. Run with: npm test
+// Each test drives PlayerController with scripted input on a small hand-built world
+// (flat floor, a two-wall chimney at x=0..3.2, a 2 m ledge at x=-20..-14, a slope past x=40).
+
+import { PlayerController } from '../src/player.js';
+import { makeTestWorld } from '../src/world.js';
+import { MOVE as M, GAME } from '../src/config.js';
+
+const DT = GAME.TICK;
+let failed = 0;
+const results = [];
+
+function check(name, cond, detail) {
+  results.push({ name, ok: !!cond, detail });
+  if (!cond) failed++;
+}
+
+function make(x = -8, z = 0, yaw = -Math.PI / 2) {
+  // yaw -PI/2 faces +X
+  const w = makeTestWorld();
+  const pc = new PlayerController(w);
+  pc.teleport(x, w.heightAt(x, z), z);
+  pc.onGround = true;
+  const inp = { mx: 0, mz: 0, yaw, jump: false, jumpPressed: false, crouch: false, crouchPressed: false, dashPressed: false, autoHop: false };
+  return { w, pc, inp };
+}
+
+/** Run for `sec` seconds. `each(t, tick)` may edit the input before every tick. */
+function run(pc, inp, sec, each) {
+  const ticks = Math.round(sec / DT);
+  for (let i = 0; i < ticks; i++) {
+    if (each) each(i * DT, i);
+    pc.step(DT, inp);
+    inp.jumpPressed = false;
+    inp.crouchPressed = false;
+    inp.dashPressed = false;
+    pc.events.length = 0;
+  }
+}
+
+// 1. run speed -------------------------------------------------------------
+{
+  const { pc, inp } = make(-150, 60);
+  inp.mz = 1;
+  pc.hurtT = 0; // keeps sprint off for the first seconds
+  run(pc, inp, 1.5);
+  check('run reaches base speed', Math.abs(pc.hspeed - M.RUN_SPEED) < 0.15, `speed ${pc.hspeed.toFixed(2)} m/s`);
+  inp.mz = 0;
+  run(pc, inp, 0.6);
+  check('friction stops the player', pc.hspeed < 0.2, `speed ${pc.hspeed.toFixed(2)} m/s`);
+}
+
+// 2. jump apex -------------------------------------------------------------
+{
+  const { pc, inp } = make(-150, 60);
+  inp.jumpPressed = true;
+  let apex = 0;
+  run(pc, inp, 1.0, () => (apex = Math.max(apex, pc.pos.y)));
+  const expect = (M.JUMP_SPEED * M.JUMP_SPEED) / (2 * M.GRAVITY);
+  check('jump apex matches v^2/2g', Math.abs(apex - expect) < 0.08, `apex ${apex.toFixed(2)} m, expected ${expect.toFixed(2)} m`);
+  check('lands again', pc.onGround, `y ${pc.pos.y.toFixed(2)}`);
+}
+
+// 3. ground dash distance ---------------------------------------------------
+{
+  const { pc, inp } = make(-150, 60);
+  const x0 = pc.pos.x;
+  inp.dashPressed = true;
+  run(pc, inp, M.DASH_TIME);
+  const d = pc.pos.x - x0;
+  check('ground dash covers ~10 m', Math.abs(d - M.DASH_DIST) < 0.4, `${d.toFixed(2)} m`);
+  check('ground dash costs 1 stamina', Math.abs(pc.stamina - (3 - 1 + M.DASH_TIME / M.STAMINA_REGEN)) < 0.05, `stamina ${pc.stamina.toFixed(2)}`);
+}
+
+// 4. air dash ----------------------------------------------------------------
+{
+  const { pc, inp } = make(-150, 60);
+  inp.jumpPressed = true;
+  run(pc, inp, 0.25);
+  const x0 = pc.pos.x;
+  inp.dashPressed = true;
+  run(pc, inp, M.AIR_DASH_TIME);
+  const d = pc.pos.x - x0;
+  check('air dash covers ~8 m', Math.abs(d - M.AIR_DASH_DIST) < 0.4, `${d.toFixed(2)} m`);
+  const st = pc.stamina;
+  inp.dashPressed = true;
+  run(pc, inp, 0.05);
+  check('only one air dash per airtime', pc.dashT < 0 && pc.stamina >= st, `dashT ${pc.dashT}`);
+}
+
+// 5. dash jump window ----------------------------------------------------------
+{
+  const a = make(-150, 60);
+  a.inp.dashPressed = true;
+  run(a.pc, a.inp, 0.4);
+  a.inp.jumpPressed = true;
+  run(a.pc, a.inp, 0.05);
+  check('dash jump inside the window sets ~813 hu/s', a.pc.hspeed >= M.DASH_JUMP_SPEED - 0.2 && !a.pc.onGround, `speed ${a.pc.hspeed.toFixed(2)} m/s`);
+  check('dash jump costs 2 bars total', a.pc.stamina < 1.2, `stamina ${a.pc.stamina.toFixed(2)}`);
+
+  const b = make(-150, 60);
+  b.inp.dashPressed = true;
+  run(b.pc, b.inp, 0.1);
+  b.inp.jumpPressed = true;
+  run(b.pc, b.inp, 0.05);
+  run(b.pc, b.inp, 0.3);
+  b.inp.jumpPressed = true;
+  run(b.pc, b.inp, 0.05);
+  check('early jump locks the dash jump out', b.pc.dashT >= 0 && b.pc.onGround, `dashT ${b.pc.dashT.toFixed(2)} onGround ${b.pc.onGround}`);
+}
+
+// 5b. a press just before the window is buffered -------------------------------------------
+{
+  const c = make(-150, 60);
+  c.inp.dashPressed = true;
+  run(c.pc, c.inp, 0.24);
+  c.inp.jumpPressed = true;
+  run(c.pc, c.inp, 0.12);
+  check('slightly early jump is buffered into a dash jump', c.pc.hspeed >= M.DASH_JUMP_SPEED - 0.2 && !c.pc.onGround, `speed ${c.pc.hspeed.toFixed(2)} m/s`);
+}
+
+// 6. bunny hop keeps speed, walking does not -----------------------------------
+{
+  const hop = make(-150, 60);
+  hop.inp.dashPressed = true;
+  run(hop.pc, hop.inp, 0.4);
+  hop.inp.jumpPressed = true;
+  run(hop.pc, hop.inp, 0.02);
+  hop.inp.autoHop = true;
+  hop.inp.jump = true;
+  run(hop.pc, hop.inp, 3.0);
+  const walk = make(-150, 60);
+  walk.inp.dashPressed = true;
+  run(walk.pc, walk.inp, 0.4);
+  walk.inp.jumpPressed = true;
+  run(walk.pc, walk.inp, 0.02);
+  run(walk.pc, walk.inp, 3.0);
+  check('bhop chain holds dash-jump speed', hop.pc.hspeed > 15, `after 3 s of hops: ${hop.pc.hspeed.toFixed(2)} m/s`);
+  check('landing without hopping bleeds speed', walk.pc.hspeed < 1, `after 3 s on the ground: ${walk.pc.hspeed.toFixed(2)} m/s`);
+}
+
+// 7. air strafing gains speed ----------------------------------------------------
+{
+  const strafe = (turn) => {
+    const { pc, inp } = make(-150, 60);
+    pc.vel.x = 9;
+    pc.vel.y = 15; // long enough airtime that the whole test stays airborne
+    pc.onGround = false;
+    pc.jumped = true;
+    inp.mx = 1; // hold D
+    inp.mz = 0;
+    const s0 = pc.hspeed;
+    run(pc, inp, 1.2, () => {
+      // turn the camera right (yaw decreases) in sync with D
+      if (turn) inp.yaw -= turn * DT;
+    });
+    return { gain: pc.hspeed - s0, pc };
+  };
+  const still = strafe(0);
+  const good = strafe(1.6);
+  check('air strafe (D + turn right) gains speed', good.gain > 1.0, `+${good.gain.toFixed(2)} m/s in 1.2 s`);
+  check('strafe key without turning gains almost nothing', still.gain < 0.3, `+${still.gain.toFixed(2)} m/s`);
+  const hd = Math.atan2(good.pc.vel.z, good.pc.vel.x);
+  check('air strafe also turns the velocity', Math.abs(hd) > 0.8, `heading changed ${(hd * 57.3).toFixed(0)} deg`);
+}
+
+// 8. wall jump -------------------------------------------------------------------
+{
+  const { pc, inp } = make(-4, 0);
+  inp.mz = 1;
+  run(pc, inp, 0.3);
+  inp.jumpPressed = true;
+  run(pc, inp, 0.02);
+  run(pc, inp, 0.45); // fly into the wall at x = -0.5
+  check('reaches the wall airborne', !pc.onGround && pc.pos.x > -1.0, `x ${pc.pos.x.toFixed(2)} onGround ${pc.onGround}`);
+  const st = pc.stamina;
+  inp.mz = -1; // input away from the wall
+  inp.jumpPressed = true;
+  run(pc, inp, 0.02);
+  check('wall jump kicks away from the wall', pc.vel.x < -8 && pc.vel.y > 4, `vx ${pc.vel.x.toFixed(1)} vy ${pc.vel.y.toFixed(1)}`);
+  check('first wall jump is free', pc.stamina >= st - 0.01, `stamina ${st.toFixed(2)} -> ${pc.stamina.toFixed(2)}`);
+  check('air jump is still available after a wall jump', pc.airJumpsUsed === 0, `airJumpsUsed ${pc.airJumpsUsed}`);
+}
+
+// 9. chimney climb between two walls -----------------------------------------------
+{
+  const { pc, inp } = make(1.85, 0);
+  inp.mz = 1;
+  inp.jumpPressed = true;
+  let top = 0;
+  let toRight = true;
+  run(pc, inp, 3.0, () => {
+    top = Math.max(top, pc.pos.y);
+    if (!pc.onGround && pc.wallT < 0.02) {
+      // touching a wall: turn to face the other one and kick off
+      toRight = !toRight;
+      inp.yaw = toRight ? -Math.PI / 2 : Math.PI / 2;
+      inp.jumpPressed = true;
+    }
+  });
+  check('zig-zag wall jumps climb a chimney', top > 5, `peak height ${top.toFixed(2)} m`);
+  check('later wall jumps cost stamina', pc.stamina < 3, `stamina ${pc.stamina.toFixed(2)}`);
+}
+
+// 10. mantle + mantle glide ---------------------------------------------------------
+{
+  const a = make(-11.5, 0, Math.PI / 2); // facing -X toward the 2 m ledge at x = -14
+  a.inp.mz = 1;
+  run(a.pc, a.inp, 0.15);
+  a.inp.jumpPressed = true;
+  let mantled = false;
+  run(a.pc, a.inp, 1.4, () => {
+    if (a.pc.mantle) mantled = true;
+    else if (mantled) a.inp.mz = 0; // climbed: stop walking so we stay on the ledge
+  });
+  check('mantle triggers on a 2 m ledge', mantled, '');
+  check('mantle ends standing on top', a.pc.onGround && Math.abs(a.pc.pos.y - 2) < 0.05 && a.pc.pos.x < -14, `pos ${a.pc.pos.x.toFixed(2)}, ${a.pc.pos.y.toFixed(2)}`);
+
+  const b = make(-11.5, 0, Math.PI / 2);
+  b.inp.mz = 1;
+  run(b.pc, b.inp, 0.15);
+  b.inp.jumpPressed = true;
+  let glide = 0;
+  run(b.pc, b.inp, 1.4, () => {
+    if (b.pc.mantle) b.inp.crouch = true;
+    if (b.pc.sliding) glide = Math.max(glide, b.pc.hspeed);
+  });
+  check('mantle glide slides off the top fast', glide >= M.MANTLE_GLIDE_SPEED - 0.5, `glide speed ${glide.toFixed(2)} m/s`);
+}
+
+// 11. slide: flat decay vs downhill gain ---------------------------------------------
+{
+  const flat = make(-150, 60);
+  flat.inp.dashPressed = true;
+  flat.inp.crouch = true;
+  run(flat.pc, flat.inp, M.DASH_TIME + 0.02);
+  const s0 = flat.pc.hspeed;
+  const sliding = flat.pc.sliding;
+  run(flat.pc, flat.inp, 0.9);
+  const sEarly = flat.pc.hspeed;
+  run(flat.pc, flat.inp, 1.0);
+  const sLate = flat.pc.hspeed;
+  check('dash slide carries dash speed', sliding && s0 > 14, `slide starts at ${s0.toFixed(2)} m/s`);
+  check('slide friction is low before the penalty', sEarly > s0 * 0.8, `${s0.toFixed(1)} -> ${sEarly.toFixed(1)} m/s after 0.9 s`);
+  check('late friction ends a flat slide', sLate < 3, `${sLate.toFixed(2)} m/s after 1.9 s`);
+
+  const hill = make(45, 60);
+  hill.inp.crouch = true;
+  hill.inp.crouchPressed = true;
+  run(hill.pc, hill.inp, 3.0);
+  check('sliding downhill from a standstill builds speed', hill.pc.hspeed > 12, `${hill.pc.hspeed.toFixed(2)} m/s after 3 s on an 18 degree slope`);
+  hill.inp.jumpPressed = true;
+  run(hill.pc, hill.inp, 0.05);
+  check('slide hop keeps the speed', hill.pc.hspeed > 12 && !hill.pc.onGround, `${hill.pc.hspeed.toFixed(2)} m/s`);
+}
+
+// 12. down dash + wall slide -----------------------------------------------------------
+{
+  const { pc, inp } = make(-150, 60);
+  pc.vel.y = 14;
+  pc.onGround = false;
+  pc.jumped = true;
+  run(pc, inp, 0.5);
+  const st = pc.stamina;
+  inp.crouchPressed = true;
+  run(pc, inp, 0.05);
+  inp.crouchPressed = true;
+  run(pc, inp, 0.02);
+  check('double-tap crouch down dashes', pc.vel.y < -25, `vy ${pc.vel.y.toFixed(1)}`);
+  check('down dash costs half a bar', Math.abs(st - pc.stamina - 0.5) < 0.05, `stamina ${st.toFixed(2)} -> ${pc.stamina.toFixed(2)}`);
+
+  const ws = make(-1.0, 0);
+  ws.pc.pos.y = 9;
+  ws.pc.onGround = false;
+  ws.pc.jumped = true;
+  ws.pc.airJumpsUsed = 1;
+  ws.inp.mz = 1;
+  let maxFall = 0;
+  let slid = false;
+  run(ws.pc, ws.inp, 1.0, () => {
+    maxFall = Math.max(maxFall, -ws.pc.vel.y);
+    if (ws.pc.wallSliding) slid = true;
+  });
+  check('wall slide caps fall speed', slid && maxFall <= M.WALL_SLIDE_FALL + 0.3, `max fall ${maxFall.toFixed(2)} m/s`);
+}
+
+// 13. air jump + stamina regen -----------------------------------------------------------
+{
+  const { pc, inp } = make(-150, 60);
+  inp.jumpPressed = true;
+  run(pc, inp, 0.3);
+  inp.jumpPressed = true;
+  run(pc, inp, 0.02);
+  check('air jump costs 1 stamina and lifts', pc.vel.y > 7 && pc.stamina < 2.2, `vy ${pc.vel.y.toFixed(1)} stamina ${pc.stamina.toFixed(2)}`);
+  inp.jumpPressed = true;
+  run(pc, inp, 0.02);
+  check('only one air jump per airtime', pc.airJumpsUsed === 1, `airJumpsUsed ${pc.airJumpsUsed}`);
+  run(pc, inp, M.STAMINA_REGEN + 0.1);
+  check('stamina refills at one bar per STAMINA_REGEN', pc.stamina > 2.95, `stamina ${pc.stamina.toFixed(2)}`);
+}
+
+// 14. jump pad ---------------------------------------------------------------------------
+{
+  const { w, pc, inp } = make(-150, 60);
+  w.pads.push({ x: -146, z: 60, y: 0, r: 1.7 });
+  inp.mz = 1;
+  let apex = 0;
+  run(pc, inp, 2.5, () => (apex = Math.max(apex, pc.pos.y)));
+  check('jump pad launches', apex > 5, `apex ${apex.toFixed(2)} m`);
+}
+
+for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);
+console.log(`\n${results.length - failed}/${results.length} passed`);
+process.exit(failed ? 1 : 0);

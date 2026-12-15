@@ -1,0 +1,674 @@
+// Auto-firing weapons. Each definition has base stats, an upgrade table and an update() that
+// spends its cooldown. Player-wide stats (damage, attack speed, +projectiles, size...) are folded
+// in through the helpers at the top, so a tome upgrade affects every weapon at once.
+
+import { TAU, clamp } from './util.js';
+
+const dmgOf = (w, g) => w.s.damage * g.damageMul();
+const cdOf = (w, g) => Math.max(0.06, w.s.cooldown / g.attackSpeedMul()); // floor keeps endless runs from firing every frame
+const countOf = (w, g) => Math.max(1, Math.round(w.s.count + g.stats.count));
+const sizeOf = (w, g) => w.s.size * g.stats.size;
+
+/** Unit vector from the player toward the nearest enemy, or the camera heading if nothing is close. */
+function aim(g, range, out) {
+  const p = g.pc.pos;
+  const e = g.enemies.nearestPriority(p.x, p.z, range);
+  if (e) {
+    const dx = e.x - p.x;
+    const dz = e.z - p.z;
+    const d = Math.hypot(dx, dz) || 1;
+    out.x = dx / d;
+    out.z = dz / d;
+    out.e = e;
+  } else {
+    out.x = -Math.sin(g.cam.yaw);
+    out.z = -Math.cos(g.cam.yaw);
+    out.e = null;
+  }
+  return out;
+}
+const _aim = { x: 0, z: 0, e: null };
+
+/** Several distinct nearby targets, nearest first (re-uses targets if there are fewer enemies than shots). */
+function targets(g, n, range) {
+  const p = g.pc.pos;
+  const list = [];
+  // bosses and elites count as closer than they are, so single-target weapons focus them
+  g.enemies.forRadius(p.x, p.z, range, (e, d) => list.push({ e, d: d * (e.boss ? 0.25 : e.elite ? 0.6 : 1) }));
+  list.sort((a, b) => a.d - b.d);
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(list.length ? list[i % list.length].e : null);
+  return out;
+}
+
+const BELT = 1.75; // Asteroid Belt: outer ring radius, as a multiple of the inner one
+
+const U = {
+  dmg: (add) => ({ stat: 'damage', add, label: 'Damage' }),
+  cd: (mul = 0.92) => ({ stat: 'cooldown', mul, label: 'Cooldown' }),
+  size: (add = 0.12) => ({ stat: 'size', add, label: 'Size', pct: true }),
+  count: (w = 0.4) => ({ stat: 'count', add: 1, label: 'Projectiles', int: true, w }),
+  knock: (add = 1) => ({ stat: 'knock', add, label: 'Knockback' }),
+};
+
+export const WEAPONS = [
+  // ------------------------------------------------------------------ Cleaver
+  {
+    id: 'cleaver',
+    name: 'Cleaver',
+    icon: '⚔',
+    desc: 'Wide melee sweep toward the nearest enemy. Extra projectiles add sweeps to other sides.',
+    base: { damage: 17, cooldown: 0.95, count: 1, size: 1, knock: 5 },
+    ups: [U.dmg(3.5), U.cd(), U.size(), U.count(0.35), U.knock(1.5)],
+    update(w, g, dt) {
+      if (w.queue > 0) {
+        w.qt -= dt;
+        if (w.qt <= 0) {
+          this.swing(w, g, w.qi++);
+          w.queue--;
+          w.qt = 0.11;
+        }
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      const R = 3.5 * sizeOf(w, g);
+      aim(g, R * 1.7, _aim);
+      if (!_aim.e && g.enemies.count > 0 && Math.random() < 0.6) {
+        w.t = 0.12; // nothing in reach: check again shortly instead of swinging at air
+        return;
+      }
+      w.t = cdOf(w, g);
+      w.ax = _aim.x;
+      w.az = _aim.z;
+      w.queue = countOf(w, g);
+      w.qi = 0;
+      w.qt = 0;
+    },
+    swing(w, g, i) {
+      const p = g.pc.pos;
+      const R = 3.5 * sizeOf(w, g);
+      const off = [0, Math.PI, Math.PI / 2, -Math.PI / 2][i % 4] + (i >= 4 ? 0.5 : 0);
+      const c = Math.cos(off);
+      const s = Math.sin(off);
+      const dx = w.ax * c - w.az * s;
+      const dz = w.ax * s + w.az * c;
+      const dmg = dmgOf(w, g);
+      g.enemies.forRadius(p.x, p.z, R, (e, d) => {
+        if (Math.abs(e.y - p.y) > 3) return;
+        const k = d > 0.01 ? 1 / d : 0;
+        const ex = (e.x - p.x) * k;
+        const ez = (e.z - p.z) * k;
+        if (!w.evo && d > 1.2 && ex * dx + ez * dz < 0.3) return;
+        g.hitEnemy(e, dmg, w, ex, ez, w.s.knock);
+      });
+      g.fx.slash(p.x, p.y + 0.9, p.z, Math.atan2(-dx, -dz), R, 0xf2f6ff);
+      if (w.evo) {
+        g.fx.slash(p.x, p.y + 0.9, p.z, Math.atan2(dx, dz), R, 0xffd9a8);
+        g.fx.ring(p.x, p.y + 0.4, p.z, R * 0.5, R, 0.18, 0xffd9a8);
+      }
+      g.audio.play('swing', 0.35);
+    },
+  },
+  // ------------------------------------------------------------------ Sixgun
+  {
+    id: 'sixgun',
+    name: 'Sixgun',
+    icon: '➶',
+    desc: 'Fast, hard-hitting shots at the nearest enemies. Bullets can ricochet.',
+    base: { damage: 24, cooldown: 1.15, count: 1, size: 1, knock: 2, bounces: 0 },
+    ups: [U.dmg(5), U.cd(), U.count(0.45), { stat: 'bounces', add: 1, label: 'Ricochets', int: true, w: 0.7 }],
+    update(w, g, dt) {
+      if (w.queue > 0) {
+        w.qt -= dt;
+        if (w.qt <= 0) {
+          const e = w.tg[w.qi++ % w.tg.length];
+          w.queue--;
+          w.qt = 0.07;
+          if (e && e.alive) this.shoot(w, g, e);
+        }
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      w.tg = targets(g, n, 38);
+      if (!w.tg[0]) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      w.queue = n;
+      w.qi = 0;
+      w.qt = 0;
+    },
+    shoot(w, g, e) {
+      const p = g.pc.pos;
+      const sx = p.x;
+      const sy = p.y + 1.2;
+      const sz = p.z;
+      const dx = e.x - sx;
+      const dy = e.y + e.h * 0.5 - sy;
+      const dz = e.z - sz;
+      const d = Math.hypot(dx, dy, dz) || 1;
+      const sp = 75 * g.stats.projSpeed;
+      g.proj.spawn({ kind: 'bullet', x: sx, y: sy, z: sz, vx: (dx / d) * sp, vy: (dy / d) * sp, vz: (dz / d) * sp, r: 0.45, damage: dmgOf(w, g), weapon: w, bounces: w.s.bounces, ramp: w.evo ? 1.25 : 0, knock: w.s.knock, life: 1.2, scale: w.evo ? 1.7 : 1.3, color: w.evo ? 0xffb0a0 : 0xffffff });
+      g.audio.play('shot', 0.3);
+    },
+  },
+  // ------------------------------------------------------------------ Ember Wand
+  {
+    id: 'ember',
+    name: 'Ember Wand',
+    icon: '✹',
+    desc: 'Lobs fireballs that burst on impact.',
+    base: { damage: 20, cooldown: 1.7, count: 1, size: 1, knock: 3 },
+    ups: [U.dmg(5), U.cd(), U.size(0.14), U.count(0.4)],
+    update(w, g, dt) {
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const tg = targets(g, n, 34);
+      if (!tg[0]) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const p = g.pc.pos;
+      const blast = 3.1 * sizeOf(w, g);
+      const dmg = dmgOf(w, g);
+      // Sunburst: the blast leaves a burning patch
+      const scorch = w.evo
+        ? (pr) => {
+            if (g.zones.count('flame') > 150) return;
+            g.zones.spawn({ type: 'flame', x: pr.x, y: g.world.surfaceAt(pr.x, pr.z, pr.y + 1.5), z: pr.z, r: blast * 0.75, life: 3 * g.stats.duration, damage: dmg * 0.22, weapon: w, tick: 0.4 });
+          }
+        : null;
+      for (let i = 0; i < n; i++) {
+        const e = tg[i];
+        const dx = e.x - p.x + (i >= tg.length ? Math.random() - 0.5 : 0);
+        const dy = e.y + e.h * 0.4 - (p.y + 1.3);
+        const dz = e.z - p.z;
+        const d = Math.hypot(dx, dy, dz) || 1;
+        const sp = 26 * g.stats.projSpeed;
+        const spread = i * 0.07;
+        g.proj.spawn({ kind: 'fire', x: p.x, y: p.y + 1.3, z: p.z, vx: (dx / d) * sp + spread, vy: (dy / d) * sp, vz: (dz / d) * sp - spread, r: 0.6, damage: dmg, weapon: w, explode: blast, knock: w.s.knock, life: 2.2, trail: 0xff8a2a, scale: w.evo ? 1.25 : 0.9, onExpire: scorch });
+      }
+      g.audio.play('fire', 0.35);
+    },
+  },
+  // ------------------------------------------------------------------ Storm Rod
+  {
+    id: 'stormrod',
+    name: 'Storm Rod',
+    icon: 'ϟ',
+    desc: 'Calls lightning on random nearby enemies. Bolts chain.',
+    base: { damage: 20, cooldown: 1.3, count: 1, size: 1, knock: 0, bounces: 2 },
+    ups: [U.dmg(4.5), U.cd(), U.count(0.45), { stat: 'bounces', add: 1, label: 'Chains', int: true, w: 0.8 }],
+    update(w, g, dt) {
+      w.t -= dt;
+      if (w.t > 0) return;
+      const p = g.pc.pos;
+      const pool = [];
+      g.enemies.forRadius(p.x, p.z, 19 * Math.sqrt(sizeOf(w, g)), (e) => pool.push(e));
+      if (!pool.length) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const n = countOf(w, g);
+      const dmg = dmgOf(w, g);
+      const boss = pool.find((e) => e.boss);
+      for (let i = 0; i < n; i++) {
+        let e = boss && Math.random() < 0.6 ? boss : pool[Math.floor(Math.random() * pool.length)];
+        g.fx.bolt(e.x + (Math.random() - 0.5) * 3, e.y + 16, e.z + (Math.random() - 0.5) * 3, e.x, e.y + e.h * 0.5, e.z, 1.1);
+        const seen = [e.id];
+        let d = dmg;
+        g.hitEnemy(e, d, w, 0, 0, 0);
+        g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 0xbfe2ff, 6, 5, 0.25);
+        if (w.evo) {
+          const first = e;
+          g.fx.ring(e.x, e.y + 0.2, e.z, 0.5, 3, 0.25, 0xbfe2ff, 'zthick');
+          g.enemies.forRadius(e.x, e.z, 3, (o) => {
+            if (o !== first) g.hitEnemy(o, dmg * 0.5, w, 0, 0, 0);
+          });
+        }
+        for (let b = 0; b < w.s.bounces; b++) {
+          const next = g.enemies.nearest(e.x, e.z, 7, (o) => seen.indexOf(o.id) < 0);
+          if (!next) break;
+          g.fx.bolt(e.x, e.y + e.h * 0.5, e.z, next.x, next.y + next.h * 0.5, next.z, 0.5);
+          if (!w.evo) d *= 0.75;
+          g.hitEnemy(next, d, w, 0, 0, 0);
+          seen.push(next.id);
+          e = next;
+        }
+      }
+      g.audio.play('zap', 0.4);
+    },
+  },
+  // ------------------------------------------------------------------ Halo
+  {
+    id: 'halo',
+    name: 'Halo',
+    icon: '◯',
+    desc: 'A ring of light that burns everything standing close to you.',
+    base: { damage: 6.5, cooldown: 0.5, count: 1, size: 1, knock: 0 },
+    ups: [U.dmg(1.8), U.cd(0.93), U.size(0.13)],
+    update(w, g, dt) {
+      w.t -= dt;
+      w.phase = (w.phase || 0) + dt;
+      if (w.t > 0) return;
+      w.t = cdOf(w, g);
+      const p = g.pc.pos;
+      const R = 3.6 * sizeOf(w, g);
+      const dmg = dmgOf(w, g) + (w.evo ? g.stats.maxHp * 0.02 * g.damageMul() : 0);
+      const before = w.kills;
+      g.enemies.forRadius(p.x, p.z, R, (e) => {
+        if (Math.abs(e.y - p.y) < 3.5) g.hitEnemy(e, dmg, w, 0, 0, 0);
+      });
+      if (w.evo && w.kills > before) g.heal((w.kills - before) * 0.5);
+    },
+    draw(w, g, batch) {
+      const p = g.pc.pos;
+      const R = 3.6 * sizeOf(w, g);
+      const y = Math.max(g.world.surfaceAt(p.x, p.z, p.y + 0.5), p.y - 3) + 0.15;
+      const pulse = 0.5 + 0.12 * Math.sin((w.phase || 0) * 6);
+      batch.add('zsoft', p.x, y, p.z, R, 1, R, 0, 0, 0, w.evo ? { r: 1.15 * pulse, g: 0.6 * pulse, b: 0.22 * pulse } : { r: 1.0 * pulse, g: 0.82 * pulse, b: 0.3 * pulse });
+      batch.add('zring', p.x, y + 0.03, p.z, R, 1, R, 0, (w.phase || 0) * 0.6, 0, { r: 1, g: 0.86, b: 0.4 });
+      if (w.evo) batch.add('zring', p.x, y + 0.05, p.z, R * 0.72, 1, R * 0.72, 0, -(w.phase || 0) * 0.9, 0, { r: 1, g: 0.55, b: 0.2 });
+    },
+  },
+  // ------------------------------------------------------------------ Orbit Stones
+  {
+    id: 'orbit',
+    name: 'Orbit Stones',
+    icon: '●',
+    desc: 'Rocks circle you and batter anything they touch.',
+    base: { damage: 13, cooldown: 0.45, count: 2, size: 1, knock: 6 },
+    ups: [U.dmg(3), U.count(0.6), U.size(0.12), U.knock(1.5)],
+    update(w, g, dt) {
+      w.phase = (w.phase || 0) + dt * 3.1 * g.stats.projSpeed;
+      const p = g.pc.pos;
+      const n = countOf(w, g);
+      const sz = sizeOf(w, g);
+      const R = 2.9 * Math.sqrt(sz);
+      const hitR = 0.75 * sz;
+      const dmg = dmgOf(w, g);
+      const rehit = cdOf(w, g);
+      const now = g.time;
+      // Asteroid Belt: the same stones again on a wider ring, turning the other way
+      for (let ring = 0; ring < (w.evo ? 2 : 1); ring++) {
+        const rr = ring ? R * BELT : R;
+        for (let i = 0; i < n; i++) {
+          const a = ring ? -w.phase * 0.8 + ((i + 0.5) / n) * TAU : w.phase + (i / n) * TAU;
+          const x = p.x + Math.cos(a) * rr;
+          const z = p.z + Math.sin(a) * rr;
+          const dir = ring ? -1 : 1;
+          g.enemies.forRadius(x, z, hitR, (e) => {
+            if (Math.abs(e.y - p.y) > 3 || (e.orbT || 0) > now) return;
+            e.orbT = now + rehit;
+            g.hitEnemy(e, dmg, w, -Math.sin(a) * dir, Math.cos(a) * dir, w.s.knock);
+          });
+        }
+      }
+    },
+    draw(w, g, batch) {
+      const p = g.pc.pos;
+      const n = countOf(w, g);
+      const sz = sizeOf(w, g);
+      const R = 2.9 * Math.sqrt(sz);
+      for (let i = 0; i < n; i++) {
+        const a = (w.phase || 0) + (i / n) * TAU;
+        batch.add('stone', p.x + Math.cos(a) * R, p.y + 1, p.z + Math.sin(a) * R, sz, sz, sz, a * 2, a, 0);
+        if (!w.evo) continue;
+        const b = -(w.phase || 0) * 0.8 + ((i + 0.5) / n) * TAU;
+        batch.add('stone', p.x + Math.cos(b) * R * BELT, p.y + 1.1, p.z + Math.sin(b) * R * BELT, sz, sz, sz, b * 2, b, 0, 0xffc9a0);
+      }
+    },
+  },
+  // ------------------------------------------------------------------ Hatchets
+  {
+    id: 'hatchet',
+    name: 'Hatchets',
+    icon: '⚒',
+    desc: 'Heavy spinning axes thrown in an arc. They cut through everything in the way.',
+    base: { damage: 28, cooldown: 1.9, count: 1, size: 1, knock: 4 },
+    ups: [U.dmg(6), U.cd(), U.size(0.15), U.count(0.45)],
+    update(w, g, dt) {
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const tg = targets(g, n, 26);
+      if (!tg[0]) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const p = g.pc.pos;
+      const sz = sizeOf(w, g);
+      const dmg = dmgOf(w, g);
+      // Skipping Axes: where an axe comes down, a second one leaps on along the same line
+      const skip = w.evo
+        ? (pr) => {
+            const y = Math.max(pr.y, g.world.heightAt(pr.x, pr.z)) + 0.5;
+            g.proj.spawn({ kind: 'axe', x: pr.x, y, z: pr.z, vx: pr.vx * 0.8, vy: 9.5, vz: pr.vz * 0.8, gravity: 19, r: 1.1 * sz, damage: dmg * 0.8, weapon: w, pierce: Infinity, knock: w.s.knock, life: 3, spin: 14, scale: 1.5 * sz, color: 0xffd9a8 });
+          }
+        : null;
+      for (let i = 0; i < n; i++) {
+        const e = tg[i];
+        const dx = e.x - p.x;
+        const dz = e.z - p.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const a = Math.atan2(dz, dx) + (i >= tg.length ? (Math.random() - 0.5) * 0.8 : (i - (n - 1) / 2) * 0.05);
+        const sp = clamp(d * 1.25, 12, 24) * g.stats.projSpeed;
+        g.proj.spawn({ kind: 'axe', x: p.x, y: p.y + 1.4, z: p.z, vx: Math.cos(a) * sp, vy: 8.5 + (e.y - p.y) * 0.6, vz: Math.sin(a) * sp, gravity: 19, r: 1.1 * sz, damage: dmg, weapon: w, pierce: Infinity, knock: w.s.knock, life: 3, spin: 14, scale: 1.5 * sz, onExpire: skip });
+      }
+      g.audio.play('swing', 0.4);
+    },
+  },
+  // ------------------------------------------------------------------ Afterburn
+  {
+    id: 'afterburn',
+    name: 'Afterburn',
+    icon: '♨',
+    desc: 'Your path catches fire. The faster you move, the more ground you burn.',
+    base: { damage: 7, cooldown: 0.4, count: 1, size: 1, knock: 0, duration: 2.6 },
+    ups: [U.dmg(2), U.cd(0.93), U.size(0.13), { stat: 'duration', add: 0.5, label: 'Burn time' }],
+    update(w, g, dt) {
+      const p = g.pc.pos;
+      if (w.lx === undefined) {
+        w.lx = p.x;
+        w.lz = p.z;
+      }
+      const moved = Math.hypot(p.x - w.lx, p.z - w.lz);
+      w.t -= dt;
+      const R = 1.55 * sizeOf(w, g);
+      if (moved < R * 0.9 && !(w.t <= 0 && moved > 0.3)) return;
+      const gy = g.world.surfaceAt(p.x, p.z, p.y + 0.5);
+      w.lx = p.x;
+      w.lz = p.z;
+      w.t = 0.5;
+      if (p.y - gy > 7) return; // too high: flames do not reach the ground
+      if (g.zones.count('flame') > 150) return; // long-duration builds at high speed would otherwise flood the map
+      const n = countOf(w, g);
+      const hs = g.pc.hspeed || 1;
+      const heat = w.evo ? 1 + g.speedOver() * 0.05 : 1; // Wildfire
+      const sx = -g.pc.vel.z / hs;
+      const sz = g.pc.vel.x / hs;
+      for (let i = 0; i < n; i++) {
+        const off = (i - (n - 1) / 2) * R * 1.5;
+        const x = p.x + sx * off;
+        const z = p.z + sz * off;
+        g.zones.spawn({ type: 'flame', x, y: i === 0 ? gy : g.world.heightAt(x, z), z, r: R, life: w.s.duration * g.stats.duration, damage: dmgOf(w, g) * heat, weapon: w, tick: cdOf(w, g), hot: heat > 1.25 });
+      }
+    },
+  },
+  // ------------------------------------------------------------------ Frost Nova
+  {
+    id: 'frost',
+    name: 'Frost Nova',
+    icon: '❄',
+    desc: 'A burst of cold that damages and slows everything around you.',
+    base: { damage: 15, cooldown: 2.6, count: 1, size: 1, knock: 2, duration: 2.5 },
+    ups: [U.dmg(4), U.cd(), U.size(0.13), { stat: 'duration', add: 0.5, label: 'Slow time' }],
+    update(w, g, dt) {
+      w.t -= dt;
+      if (w.t > 0) return;
+      const p = g.pc.pos;
+      const R = 6.5 * sizeOf(w, g);
+      if (!g.enemies.nearest(p.x, p.z, R)) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const dmg = dmgOf(w, g);
+      const slow = w.s.duration * g.stats.duration;
+      g.enemies.forRadius(p.x, p.z, R, (e, d) => {
+        if (Math.abs(e.y - p.y) > 4) return;
+        const k = d > 0.01 ? 1 / d : 0;
+        g.hitEnemy(e, dmg, w, (e.x - p.x) * k, (e.z - p.z) * k, w.s.knock);
+        e.slowT = Math.max(e.slowT, slow);
+        e.slowMul = w.evo ? 0.06 : 0.5; // Absolute Zero all but stops them
+      });
+      g.fx.ring(p.x, p.y + 0.3, p.z, 1, R, 0.4, 0x9fe8ff, 'zthick');
+      g.fx.burst(p.x, p.y + 0.8, p.z, 0xbdf0ff, 20, 9, 0.5, 2);
+      g.audio.play('frost', 0.4);
+    },
+  },
+  // ------------------------------------------------------------------ Longbow
+  {
+    id: 'longbow',
+    name: 'Longbow',
+    icon: '➳',
+    desc: 'Piercing arrows fired where the camera points. Snaps to enemies near your aim.',
+    base: { damage: 21, cooldown: 0.85, count: 1, size: 1, knock: 3, pierce: 3 },
+    ups: [U.dmg(4.5), U.cd(), U.count(0.5), { stat: 'pierce', add: 1, label: 'Pierce', int: true, w: 0.8 }],
+    update(w, g, dt) {
+      w.t -= dt;
+      if (w.t > 0) return;
+      const p = g.pc.pos;
+      const yaw = g.cam.yaw;
+      const fx = -Math.sin(yaw);
+      const fz = -Math.cos(yaw);
+      // soft aim assist: best enemy inside a cone around the camera heading
+      let best = null;
+      let bestScore = 0.86;
+      g.enemies.forRadius(p.x, p.z, 45, (e, d) => {
+        if (d < 0.5) return;
+        const dot = ((e.x - p.x) * fx + (e.z - p.z) * fz) / d;
+        const score = dot - d * 0.0015;
+        if (dot > 0.86 && score > bestScore) {
+          bestScore = score;
+          best = e;
+        }
+      });
+      if (!best && !g.enemies.nearest(p.x, p.z, 45)) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      let dx = fx;
+      let dy = Math.sin(g.cam.pitch) * 0.6 + 0.08;
+      let dz = fz;
+      if (best) {
+        dx = best.x - p.x;
+        dy = best.y + best.h * 0.5 - (p.y + 1.3);
+        dz = best.z - p.z;
+      }
+      const d = Math.hypot(dx, dy, dz) || 1;
+      dx /= d;
+      dy /= d;
+      dz /= d;
+      w.shots = (w.shots || 0) + 1;
+      const fan = w.evo && w.shots % 3 === 0; // Galebow
+      const n = countOf(w, g) + (fan ? 4 : 0);
+      const sp = 58 * g.stats.projSpeed;
+      for (let i = 0; i < n; i++) {
+        const a = (i - (n - 1) / 2) * 0.09;
+        const c = Math.cos(a);
+        const s = Math.sin(a);
+        const vx = dx * c - dz * s;
+        const vz = dx * s + dz * c;
+        g.proj.spawn({ kind: 'arrow', x: p.x + vx, y: p.y + 1.3, z: p.z + vz, vx: vx * sp, vy: dy * sp, vz: vz * sp, gravity: 3, r: 0.55, damage: dmgOf(w, g), weapon: w, pierce: w.evo ? Infinity : w.s.pierce, knock: w.s.knock, life: 1.6, scale: 1.2, color: w.evo ? 0xbfffe0 : 0xffffff });
+      }
+      g.audio.play('bow', 0.3);
+    },
+  },
+  // ------------------------------------------------------------------ Mines
+  {
+    id: 'mines',
+    name: 'Trip Mines',
+    icon: '✸',
+    desc: 'Drops mines behind you. Lead the horde over them.',
+    base: { damage: 36, cooldown: 1.5, count: 1, size: 1, knock: 6, duration: 14 },
+    ups: [U.dmg(8), U.cd(0.9), U.size(0.14), U.count(0.45)],
+    update(w, g, dt) {
+      w.t -= dt;
+      if (w.t > 0) return;
+      w.t = cdOf(w, g);
+      if (g.zones.count('mine') > 40) return;
+      const p = g.pc.pos;
+      const n = countOf(w, g);
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * TAU;
+        const rr = i === 0 ? 0 : 1.5 + Math.random() * 2.5;
+        const x = p.x + Math.cos(a) * rr;
+        const z = p.z + Math.sin(a) * rr;
+        const y = g.world.surfaceAt(x, z, p.y + 0.5);
+        g.zones.spawn({ type: 'mine', x, y, z, r: 3.5 * sizeOf(w, g), trigger: 1.7, life: w.s.duration * g.stats.duration, damage: dmgOf(w, g), weapon: w, cluster: w.evo ? 3 : 0 });
+      }
+    },
+  },
+  // ------------------------------------------------------------------ Singularity
+  {
+    id: 'vortex',
+    name: 'Singularity',
+    icon: '◍',
+    desc: 'Throws a vortex that drags enemies together and grinds them.',
+    base: { damage: 7, cooldown: 5.5, count: 1, size: 1, knock: 0, duration: 3.2 },
+    ups: [U.dmg(2), U.cd(0.9), U.size(0.15), { stat: 'duration', add: 0.6, label: 'Duration' }],
+    update(w, g, dt) {
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const tg = targets(g, n * 3, 30);
+      if (!tg[0]) {
+        w.t = 0.2;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const p = g.pc.pos;
+      for (let i = 0; i < n; i++) {
+        const e = tg[Math.min(tg.length - 1, i * 3 + 2)] || tg[0];
+        const R = 5 * sizeOf(w, g);
+        const dx = e.x - p.x;
+        const dz = e.z - p.z;
+        const T = 0.55;
+        const tx = e.x;
+        const tz = e.z;
+        const ty = g.world.heightAt(tx, tz);
+        const dmg = dmgOf(w, g);
+        const life = w.s.duration * g.stats.duration;
+        g.proj.spawn({
+          kind: 'seed',
+          x: p.x,
+          y: p.y + 1.4,
+          z: p.z,
+          vx: dx / T,
+          vz: dz / T,
+          vy: (ty - (p.y + 1.4)) / T + 0.5 * 18 * T,
+          gravity: 18,
+          r: 0.1,
+          damage: 0,
+          pierce: Infinity,
+          life: T,
+          onExpire: (pr) => {
+            g.zones.spawn({ type: 'vortex', x: pr.x, y: g.world.heightAt(pr.x, pr.z), z: pr.z, r: R, life, damage: dmg, weapon: w, tick: 0.3, pull: w.evo ? 13 : 9, collapse: w.evo ? dmg * 8 : 0 });
+            g.audio.play('frost', 0.3);
+          },
+        });
+      }
+    },
+  },
+  // ------------------------------------------------------------------ Chakram
+  {
+    id: 'chakram',
+    name: 'Chakram',
+    icon: '◐',
+    desc: 'A disc that flies out, turns around and cuts its way back to you.',
+    base: { damage: 15, cooldown: 1.6, count: 1, size: 1, knock: 2 },
+    ups: [U.dmg(3.5), U.cd(), U.size(0.14), U.count(0.5)],
+    update(w, g, dt) {
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const tg = targets(g, n, 24);
+      if (!tg[0]) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const p = g.pc.pos;
+      const sz = sizeOf(w, g);
+      for (let i = 0; i < n; i++) {
+        const e = tg[i];
+        const a = Math.atan2(e.z - p.z, e.x - p.x) + (i >= tg.length ? Math.random() - 0.5 : 0);
+        const sp = 23 * g.stats.projSpeed;
+        g.proj.spawn({ kind: 'disc', x: p.x, y: p.y + 1, z: p.z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 1.0 * sz, damage: dmgOf(w, g), weapon: w, pierce: Infinity, knock: w.s.knock, life: 4, returning: 15, spin: 16, scale: sz, leech: w.evo ? 0.3 : 0, color: w.evo ? 0xff8a9a : 0xffffff });
+      }
+      g.audio.play('swing', 0.3);
+    },
+  },
+];
+
+export const WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
+
+// Evolutions. A weapon at EVO_LEVEL whose run also holds the paired tome is offered its evolved
+// form at the next level-up. `mul` and `add` change its stats once; what else changes is in each
+// weapon's update(), behind `w.evo`. `flag` is set on run.flags for effects outside the weapon.
+export const EVO_LEVEL = 7;
+export const EVOLUTIONS = {
+  cleaver: { tome: 'force', name: 'Guillotine', desc: 'Every sweep is a full circle, wider and heavier.', mul: { damage: 1.35, size: 1.2 } },
+  sixgun: { tome: 'focus', name: 'Deadeye', desc: '+3 ricochets, and each ricochet hits 25% harder than the last.', mul: { damage: 1.2 }, add: { bounces: 3 } },
+  ember: { tome: 'reach', name: 'Sunburst', desc: 'Bigger blasts that leave the ground burning.', mul: { damage: 1.2, size: 1.25 } },
+  stormrod: { tome: 'volley', name: 'Tempest', desc: '+3 chains that lose no power. Every strike bursts on landing.', mul: { damage: 1.2 }, add: { bounces: 3 } },
+  halo: { tome: 'vitality', name: 'Corona', desc: 'A wider ring that also burns for 2% of your max HP and mends you with every kill.', mul: { size: 1.3 } },
+  orbit: { tome: 'swift', name: 'Asteroid Belt', desc: 'A second, wider ring of stones turns the other way.', mul: { damage: 1.25 } },
+  hatchet: { tome: 'might', name: 'Skipping Axes', desc: 'Axes bounce where they land and fly a second arc.', mul: { damage: 1.3 } },
+  afterburn: { tome: 'momentum', name: 'Wildfire', desc: 'Wider, longer flames that burn hotter the faster you were moving when you lit them.', mul: { size: 1.3 }, add: { duration: 1 } },
+  frost: { tome: 'linger', name: 'Absolute Zero', desc: 'Freezes enemies in place. Anything chilled takes 25% more damage from every source.', mul: { damage: 1.3, size: 1.15 }, flag: 'shatter' },
+  longbow: { tome: 'haste', name: 'Galebow', desc: 'Arrows pierce everything. Every third shot is a five-arrow fan.', mul: { damage: 1.2 } },
+  mines: { tome: 'fortune', name: 'Cluster Mines', desc: 'Every blast scatters three bomblets.', mul: { damage: 1.2 } },
+  vortex: { tome: 'pull', name: 'Event Horizon', desc: 'Stronger pull that drags gems and coins to you, then collapses in a heavy blast.', mul: { damage: 1.3, size: 1.2 } },
+  chakram: { tome: 'leech', name: 'Bloodwheel', desc: 'A much larger disc that mends you a little with every cut.', mul: { damage: 1.2, size: 1.4 } },
+};
+
+export function makeWeapon(def) {
+  return { def, level: 1, s: { ...def.base }, t: 0.3, queue: 0, qt: 0, qi: 0, dealt: 0, kills: 0, evo: null };
+}
+
+/** What to call a weapon on screen: its evolved name once it has one. */
+export const weaponName = (w) => (w.evo ? w.evo.name : w.def.name);
+
+/** Can this weapon evolve right now? `tomeIds` is a Set of the tome ids the run holds. */
+export function canEvolve(w, tomeIds) {
+  const evo = EVOLUTIONS[w.def.id];
+  return !!evo && !w.evo && w.level >= EVO_LEVEL && tomeIds.has(evo.tome);
+}
+
+/** Turn a weapon into its evolved form. `run.flags` receives the evolution's flag, if it has one. */
+export function evolveWeapon(w, run) {
+  const evo = EVOLUTIONS[w.def.id];
+  if (!evo || w.evo) return false;
+  for (const k in evo.mul || {}) w.s[k] *= evo.mul[k];
+  for (const k in evo.add || {}) w.s[k] = (w.s[k] || 0) + evo.add[k];
+  w.evo = evo;
+  w.level++;
+  if (evo.flag && run) (run.flags || (run.flags = {}))[evo.flag] = true;
+  return true;
+}
+
+/** Roll the stat changes for one weapon level-up at the given rarity. Returns [{up, text, apply}]. */
+export function rollWeaponUpgrade(rnd, w, rarity) {
+  const ups = w.def.ups.slice();
+  const n = rarity.mul > 1 ? 2 : rnd.chance(0.35) ? 2 : 1;
+  const chosen = [];
+  for (let i = 0; i < n && ups.length; i++) {
+    let total = 0;
+    for (const u of ups) total += u.w === undefined ? 1 : u.w;
+    let r = rnd() * total;
+    let idx = 0;
+    for (; idx < ups.length; idx++) {
+      r -= ups[idx].w === undefined ? 1 : ups[idx].w;
+      if (r <= 0) break;
+    }
+    chosen.push(ups.splice(Math.min(idx, ups.length - 1), 1)[0]);
+  }
+  return chosen.map((u) => {
+    if (u.mul !== undefined) {
+      const m = 1 - (1 - u.mul) * rarity.mul;
+      return { text: `${u.label} -${Math.round((1 - m) * 100)}%`, apply: (ws) => (ws[u.stat] *= m) };
+    }
+    const v = u.int ? u.add : u.add * rarity.mul;
+    const shown = u.pct ? `+${Math.round(v * 100)}%` : `+${Math.round(v * 10) / 10}`;
+    return { text: `${u.label} ${shown}`, apply: (ws) => (ws[u.stat] = (ws[u.stat] || 0) + v) };
+  });
+}

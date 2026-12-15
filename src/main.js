@@ -1,0 +1,1519 @@
+// MegaLock: game orchestration. Owns the renderer, the run state and the frame loop, and wires
+// the movement controller, enemies, weapons, pickups and UI together.
+
+import * as THREE from 'three';
+import { GAME } from './config.js';
+import { World, THEMES, makePracticeWorld } from './world.js';
+import { PlayerController } from './player.js';
+import { SceneBuilder, Lighting, ChaseCamera } from './scene.js';
+import { Post } from './post.js';
+import { SHARED, setLite } from './gfx.js';
+import { FX } from './fx.js';
+import { Projectiles, Zones } from './combat.js';
+import { Enemies, Director, BOSSES } from './enemies.js';
+import { Pickups, Interactables, rollBoons, POWER_NAMES, POWER_COLORS } from './objects.js';
+import { WEAPONS, WEAPON_BY_ID, makeWeapon, rollWeaponUpgrade, EVOLUTIONS, EVO_LEVEL, canEvolve, evolveWeapon, weaponName } from './weapons.js';
+import { CHARACTERS, TOMES, TOME_BY_ID, RARITIES, rollRarity, rollItem, computeStats, xpForLevel, baseStats } from './data.js';
+import { defaultMeta, normalizeMeta, metaStats, metaPerks, shardsFor, heroUnlocked, unlockByFeats, buyUpgrade, refundAll, buyHero } from './meta.js';
+import { makeAbility } from './abilities.js';
+import { PlayerModel } from './playermodel.js';
+import { Audio } from './audio.js';
+import { Input, normalizeBinds } from './input.js';
+import { UI } from './ui.js';
+import { icon } from './icons.js';
+import { DevTools, newCheats, noclipStep } from './dev.js';
+import { mulberry32, clamp, lerp, weightedPick, TAU } from './util.js';
+
+const SAVE_KEY = 'megalock.v1';
+// gfx is the graphics level (an index into QUALITY). While gfxAuto is set the game picks it: High
+// with a graphics card, Minimal without, and a step down if the title screen cannot be drawn at
+// a playable rate. Moving the slider clears the flag for good.
+const DEFAULT_SETTINGS = { sens: 1, fov: 80, volume: 0.6, autoHop: true, numbers: true, shadows: true, invertY: false, showFps: false, gfx: 3, gfxAuto: true };
+// Per graphics level: ground cover density, MSAA samples, bloom, shadow map size (0 none, 1 small,
+// 2 full), highest and lowest pixel ratio, most pixels drawn. Minimal is for browsers drawing
+// without a graphics card: no ground cover or shadows, simpler shaders, a small picture scaled up.
+const QUALITY = [
+  { name: 'Minimal', detail: 0, samples: 0, bloom: false, shadows: 0, ratio: 1, floor: 0.25, pixels: 0.3e6, lite: true },
+  { name: 'Low', detail: 0.3, samples: 0, bloom: false, shadows: 1, ratio: 1, floor: 0.5, pixels: 1.6e6, lite: false },
+  { name: 'Medium', detail: 0.6, samples: 2, bloom: true, shadows: 1, ratio: 1.25, floor: 0.5, pixels: 2.6e6, lite: false },
+  { name: 'High', detail: 1, samples: 4, bloom: true, shadows: 2, ratio: 2, floor: 0.5, pixels: 4.4e6, lite: false },
+];
+const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+const ITEM_PRICES = [25, 45, 80, 140, 260];
+// shrine boons and power-ups borrow the icon of the tome or item that does the same job
+const BOON_ICON = { damage: 'might', attackSpeed: 'haste', count: 'volley', size: 'reach', crit: 'focus', maxHp: 'vitality', regen: 'mending', shield: 'ward', armor: 'plating', moveSpeed: 'swift', luck: 'fortune', xp: 'insight', pickup: 'pull', staminaRegen: 'vigor', jump: 'spring' };
+const POWER_ICON = { magnet: 'pull', blast: 'mines', tonic: 'mending', frenzy: 'haste' };
+// title screen camera: a low lens looking up at the hero, who stands right of centre
+const TITLE = { fov: 40, dist: 4.7, eye: 0.58, aim: 1.2, shift: 0.17, turn: 0.42 };
+// Shown one at a time early in the first stage, until the player has finished a few runs.
+// `k(action)` gives the name of the key currently bound to an action.
+const TIPS = [
+  [5, (k) => [`${k('dash')}: dash`, 'Costs one stamina bar (under the crosshair).']],
+  [10, (k, g) => (g.ability.def ? [`${k('ability')}: ${g.ability.def.name}`, g.ability.def.desc] : null)],
+  [14, (k) => ['Dash jump', `Dash, then press ${k('jump')} when the bars glow blue.`]],
+  [24, (k) => ['Slide', `Hold ${k('crouch')} when you are fast or on a slope. Jump out of it to keep the speed.`]],
+  [36, (k) => ['Air strafe', `In the air, hold ${k('left')} or ${k('right')} and turn the camera the same way to gain speed.`]],
+  [48, (k) => ['Walls and ledges', `${k('jump')} next to a wall kicks off it. Push into a ledge to climb it.`]],
+  [62, () => ['Charge shrines', 'Stand in the blue rings for permanent boons. Chests cost gold.']],
+  [80, () => ['Evolutions', `A weapon at level ${EVO_LEVEL} evolves if you also hold its tome. The cards say which.`]],
+];
+
+/** The graphics driver's name, as far as the browser will tell. */
+function rendererName(gl) {
+  try {
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return String((ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
+  } catch (e) {
+    return '';
+  }
+}
+
+class Game {
+  constructor() {
+    this.loadSave();
+    const canvas = document.getElementById('c');
+    this.overlay = document.getElementById('overlay');
+    // anti-aliasing happens in the post pipeline's multisampled target, not on the canvas
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // A browser without graphics acceleration draws every pixel on the processor, which the full
+    // look is far too heavy for: start those on the Minimal level.
+    this.softGL = SOFTWARE_GL.test(rendererName(this.renderer.getContext()));
+    this.gfxNames = QUALITY.map((q) => q.name);
+    const drawnBy = this.softGL ? 'soft' : 'gpu';
+    if (this.settings.gfxAuto && this.settings.gfxAuto !== drawnBy) {
+      // first start, or acceleration was switched on or off since the level was last picked
+      this.settings.gfx = this.softGL ? 0 : QUALITY.length - 1;
+      this.settings.gfxAuto = drawnBy;
+    }
+    this.gfxLowered = false;
+    this.slowT = -2; // seconds of slow frames; starts below zero to let the first shaders compile
+    this.post = new Post(this.renderer);
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(80, 1, 0.1, 900);
+    this.gfxTime = 0;
+
+    this.rnd = mulberry32((Date.now() & 0xffffff) + 1);
+    this.audio = new Audio();
+    this.input = new Input(canvas, this.save.binds);
+    this.fx = new FX(this.scene, this.overlay);
+    this.builder = new SceneBuilder(this.scene);
+    this.lighting = new Lighting(this.scene);
+    this.cam = new ChaseCamera(this.camera);
+    this.world = new World(7, 0).generate();
+    this.pc = new PlayerController(this.world);
+    this.model = new PlayerModel(this.scene);
+    this.enemies = new Enemies(this, this.scene);
+    this.director = new Director(this);
+    this.proj = new Projectiles(this);
+    this.zones = new Zones(this);
+    this.pickups = new Pickups(this);
+    this.objects = new Interactables(this, this.scene);
+
+    this.state = 'title';
+    this.noLock = /[?&]nolock/.test(location.search);
+    this.acc = 0;
+    this.time = 0;
+    this.last = performance.now();
+    this.fps = 60;
+    this.fpsAcc = 0;
+    this.fpsN = 0;
+    this.wantPlay = false;
+    this.pausedAt = 0;
+    this.stats = baseStats();
+    // Switches the dev toolkit flips (dev.js). All off in normal play; the game only ever reads them.
+    this.cheats = newCheats();
+    this.timeScale = 1;
+    this.resetRun(CHARACTERS[0]);
+
+    this.ui = new UI(this);
+    this.dev = new DevTools(this, SAVE_KEY);
+    this.applySettings();
+    this.buildScene();
+    this.previewCharacter(this.ui.selected);
+    this.ui.show('title');
+
+    window.addEventListener('resize', () => this.resize());
+    this.resize();
+    this.input.onLockChange = (locked) => this.onLock(locked);
+    this.input.onKey = (code) => this.onKey(code);
+    canvas.addEventListener('click', () => {
+      if (this.state === 'play' && !this.input.locked) this.input.lock();
+    });
+    window.addEventListener('beforeunload', (e) => {
+      // Ctrl+W (crouch + forward) would otherwise close the tab mid-run without a word
+      if (this.state !== 'title' && this.state !== 'dead' && !this.dev.on) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      this.lockKeyboard();
+    });
+    this.frame = this.frame.bind(this);
+    requestAnimationFrame(this.frame);
+  }
+
+  // ---------------------------------------------------------------- save / settings
+
+  loadSave() {
+    this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: 'rook', binds: normalizeBinds(null), meta: defaultMeta() };
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        Object.assign(this.save.settings, d.settings || {});
+        delete this.save.settings.quality; // an earlier name for the graphics level
+        Object.assign(this.save.records, d.records || {});
+        if (d.character) this.save.character = d.character;
+        this.save.binds = normalizeBinds(d.binds);
+        this.save.meta = normalizeMeta(d.meta);
+      }
+    } catch (e) {
+      /* storage can be unavailable (private mode, file:// policies); play without saving */
+    }
+    // deeds done before heroes could be unlocked still count
+    unlockByFeats(this.save.meta, this.save.records);
+    const saved = CHARACTERS.find((c) => c.id === this.save.character);
+    if (!saved || !heroUnlocked(this.save.meta, saved)) this.save.character = CHARACTERS[0].id;
+    this.settings = this.save.settings;
+  }
+
+  persist() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  // ---------------------------------------------------------------- workshop (permanent upgrades)
+
+  buyUpgrade(id) {
+    const ok = buyUpgrade(this.save.meta, id);
+    this.audio.unlock();
+    this.audio.play(ok ? 'chest' : 'denied', 0.6);
+    if (ok) this.persist();
+    return ok;
+  }
+
+  refundUpgrades() {
+    const back = refundAll(this.save.meta);
+    this.persist();
+    return back;
+  }
+
+  buyHero(id) {
+    const ch = CHARACTERS.find((c) => c.id === id);
+    const ok = !!ch && buyHero(this.save.meta, ch);
+    this.audio.unlock();
+    this.audio.play(ok ? 'levelup' : 'denied', 0.6);
+    if (ok) this.persist();
+    return ok;
+  }
+
+  /** Called by the menus after any key binding change. */
+  bindsChanged() {
+    this.persist();
+    this.lockKeyboard();
+  }
+
+  /** In fullscreen, ask the browser to leave the bound keys to the game (so Ctrl+W does not close the tab). */
+  lockKeyboard() {
+    if (document.fullscreenElement && navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(this.input.keyboardCodes()).catch(() => {});
+  }
+
+  applySettings() {
+    const s = this.settings;
+    this.cam.baseFov = s.fov;
+    this.audio.setVolume(s.volume);
+    this.fx.showNumbers = s.numbers;
+    const q = this.gfxLevel;
+    this.lighting.setShadows(s.shadows ? q.shadows : 0);
+    this.post.setQuality(q.samples, q.bloom);
+    setLite(q.lite);
+    if (this.builder.detail !== q.detail) {
+      this.builder.detail = q.detail;
+      if (this.builder.group) this.buildScene(); // ground cover is built for a density
+    }
+    if (this.quality !== q) {
+      this.quality = q;
+      this.resize();
+    }
+    this.persist();
+  }
+
+  /** The row of QUALITY in use. */
+  get gfxLevel() {
+    return QUALITY[clamp(Math.round(this.settings.gfx), 0, QUALITY.length - 1)] || QUALITY[QUALITY.length - 1];
+  }
+
+  /**
+   * While the graphics level is still the game's own pick, lower it when frames come too slowly.
+   * Judged only where the simulation costs next to nothing (the title screen and the first
+   * seconds of a run), so that a slow frame is the picture's fault and not a horde's.
+   * `real` is the time since the previous frame in seconds.
+   */
+  watchFrameRate(real) {
+    const s = this.settings;
+    const quiet = this.state === 'title' || (this.state === 'play' && this.runTime < 20);
+    if (!s.gfxAuto || s.gfx <= 0 || !quiet || document.hidden || real > 1.5) {
+      this.slowT = Math.min(this.slowT, 0);
+      return;
+    }
+    if (real > 1 / 24) this.slowT += real;
+    else if (this.slowT > 0) this.slowT = Math.max(0, this.slowT - real * 3);
+    else this.slowT = Math.min(0, this.slowT + real);
+    if (this.slowT < 4) return;
+    s.gfx = clamp(Math.round(s.gfx), 1, QUALITY.length - 1) - 1;
+    this.slowT = -3; // the new level gets time to settle before it is judged
+    this.gfxLowered = true;
+    this.applySettings();
+    this.ui.syncSettings();
+    this.ui.toast(`Graphics: ${this.gfxLevel.name}`, '#ffd166', 'Lowered because the game was running slowly. Change it under Settings.');
+  }
+
+  /** Build the visible stage for the current world and switch the lights, sky and grade to its look. */
+  buildScene() {
+    this.builder.build(this.world);
+    this.lighting.setLook(this.builder.look);
+    this.post.setLook(this.builder.look);
+    this.fx.setLook(this.builder.look);
+    this.ui.setMap(this.builder.minimapImage());
+    this.titleSpot = null;
+  }
+
+  resize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const q = this.quality || QUALITY[QUALITY.length - 1];
+    // cap the pixel count so a 4K display does not quadruple the work
+    const ratio = Math.max(q.floor, Math.min(window.devicePixelRatio || 1, q.ratio, Math.sqrt(q.pixels / Math.max(1, w * h))));
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(w, h, false);
+    this.post.setSize(w * ratio, h * ratio);
+    this.viewHeight = h * ratio;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    // damage numbers are drawn at device resolution so they stay sharp
+    const odpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.overlay.width = Math.round(w * odpr);
+    this.overlay.height = Math.round(h * odpr);
+  }
+
+  // ---------------------------------------------------------------- run setup
+
+  resetRun(character) {
+    const perks = metaPerks(this.save.meta);
+    this.run = {
+      character,
+      weapons: [],
+      tomes: [],
+      items: [],
+      boons: {},
+      bosses: 0,
+      stages: 0, // portals taken
+      topSpeed: 0,
+      bestHops: 0,
+      rerolls: 3 + perks.rerolls,
+      banishes: 1 + perks.banishes,
+      banished: new Set(), // 'w:<weapon id>' and 't:<tome id>' that level-ups no longer offer
+      flags: {}, // set by weapon evolutions
+      meta: metaStats(this.save.meta),
+      revives: perks.revives,
+      reviveUsed: false,
+      shards: 0, // already paid out for this run
+    };
+    this.practice = false;
+    this.ability = makeAbility(character.ability);
+    this.guardT = 0;
+    this.overdriveT = 0;
+    for (const b of ['damage', 'attackSpeed', 'count', 'size', 'crit', 'maxHp', 'regen', 'shield', 'armor', 'moveSpeed', 'luck', 'xp', 'pickup', 'staminaRegen', 'jump']) this.run.boons[b] = 0;
+    this.level = 1;
+    this.run.level = 1;
+    this.xp = 0;
+    this.xpNeed = xpForLevel(1);
+    this.gold = perks.gold;
+    this.kills = 0;
+    this.stage = 0;
+    this.loop = 0;
+    this.stageTime = 0;
+    this.runTime = 0;
+    this.greed = 0;
+    this.pendingLevels = 0;
+    this.frenzyT = 0;
+    this.invulnT = 0;
+    this.hurtFlash = 0;
+    this.hurtCd = 0;
+    this.shieldDelay = 0;
+    this.hopStacks = 0;
+    this.dashId = 0;
+    this.wakeT = 0;
+    this.endTimer = 0;
+    this.tipIndex = 0;
+    this.hooks = {};
+    this.stats = computeStats(this.run);
+    this.hp = this.stats.maxHp;
+    this.shield = this.stats.shield;
+  }
+
+  previewCharacter(id) {
+    const ch = CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
+    this.model.setCharacter(ch);
+    this.pc.reset();
+    const spot = this.titleSpot || (this.titleSpot = this.findTitleSpot());
+    this.pc.teleport(spot.x, spot.y, spot.z);
+    this.pc.onGround = true;
+  }
+
+  /** A run left from the pause menu still pays out what it earned. */
+  bankRun() {
+    if ((this.state === 'pause' || this.state === 'choice' || this.state === 'wait' || this.state === 'dev') && !this.practice && this.runTime > 1) this.finishRecords(false);
+  }
+
+  startRun(charId) {
+    let ch = CHARACTERS.find((c) => c.id === charId) || CHARACTERS[0];
+    if (!heroUnlocked(this.save.meta, ch)) ch = CHARACTERS[0];
+    this.audio.unlock();
+    this.bankRun();
+    this.resetRun(ch);
+    this.model.setCharacter(ch);
+    this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
+    this.applyStats(true);
+    this.leaveTitleShot();
+    this.loadStage(0);
+    this.ui.buildBar();
+    this.ui.show(null);
+    this.play();
+    this.ui.toast('Find the boss gate', '#c77dff', 'It is the purple marker on the rim of the minimap.');
+  }
+
+  /** The movement practice course: no timer, no horde, no rewards. Training dummies stand in the yard. */
+  startPractice(charId) {
+    let ch = CHARACTERS.find((c) => c.id === charId) || CHARACTERS[0];
+    if (!heroUnlocked(this.save.meta, ch)) ch = CHARACTERS[0];
+    this.audio.unlock();
+    this.bankRun();
+    this.resetRun(ch);
+    this.practice = true;
+    this.station = null;
+    this.model.setCharacter(ch);
+    this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
+    this.applyStats(true);
+    this.leaveTitleShot();
+    this.loadStage(0, makePracticeWorld());
+    this.cam.yaw = -Math.PI / 2; // the course runs along +X
+    this.ui.buildBar();
+    this.ui.show(null);
+    this.play();
+    this.ui.banner('PRACTICE COURSE', 'No timer and no horde. Walk up to a station to see what it trains. Pause to leave.', '#39b8ff');
+  }
+
+  practiceUpdate(dt) {
+    const p = this.pc.pos;
+    const world = this.world;
+    // name the station the player has just walked into
+    let at = null;
+    for (const st of world.stations || []) if (Math.abs(p.x - st.x) < st.rx && Math.abs(p.z - st.z) < st.rz) at = st;
+    if (at && at !== this.station) this.ui.toast(at.title, '#39b8ff', at.text((a) => this.input.label(a)));
+    this.station = at;
+    // training dummies: they stand still, do no harm, and come back
+    for (const d of world.dummies || []) {
+      if (d.e && d.e.alive && d.e.id === d.id) continue;
+      d.t = (d.t === undefined ? 0 : d.t) - dt;
+      if (d.t > 0) continue;
+      d.t = 3;
+      const e = this.enemies.spawn(d.type, d.x, d.z, { tag: { left: Infinity }, hpMul: d.hpMul || 1 });
+      e.speed = 0;
+      e.dmg = 0;
+      e.atkCd = Infinity;
+      e.shootCd = Infinity;
+      d.e = e;
+      d.id = e.id;
+    }
+    // a fall off the course puts you back at the start
+    if (Math.hypot(p.x, p.z) > world.half - 22) this.pc.teleport(world.spawn.x, world.spawn.y + 0.1, world.spawn.z);
+  }
+
+  loadStage(index, world = null) {
+    this.stage = index;
+    const seed = 1 + Math.floor(this.rnd() * 1e6);
+    this.world = world || new World(seed, index % THEMES.length).generate();
+    this.buildScene();
+    this.pc.world = this.world;
+    const keepStamina = this.pc.mods.staminaMax;
+    this.pc.reset();
+    this.pc.stamina = keepStamina;
+    this.pc.teleport(this.world.spawn.x, this.world.spawn.y + 0.1, this.world.spawn.z);
+    this.enemies.clear();
+    this.proj.clear();
+    this.zones.clear();
+    this.pickups.clear();
+    this.objects.build(this.world);
+    this.objects.chestsOpened = 0;
+    this.director.reset();
+    this.stageTime = 0;
+    this.run.reviveUsed = false;
+    this.cam.yaw = 0;
+    this.cam.pitch = -0.2;
+    for (const w of this.run.weapons) w.lx = undefined;
+    if (!this.practice) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, '#ffffff');
+  }
+
+  nextStageName() {
+    return THEMES[(this.stage + 1) % THEMES.length].name;
+  }
+
+  nextStage() {
+    let next = this.stage + 1;
+    if (next >= THEMES.length) {
+      next = 0;
+      this.loop++;
+    }
+    this.run.stages++;
+    this.loadStage(next);
+    this.heal(this.stats.maxHp * 0.35);
+    this.audio.play('pad', 0.8);
+  }
+
+  // ---------------------------------------------------------------- state changes
+
+  play() {
+    this.input.clearEdges();
+    if (this.noLock) {
+      this.state = 'play';
+      return;
+    }
+    this.wantPlay = true;
+    this.state = 'play';
+    this.input.lock();
+    setTimeout(() => {
+      if (this.wantPlay && !this.input.locked && this.state === 'play') {
+        // the browser refused the lock (it does for about a second after Esc): wait for a click
+        this.state = 'wait';
+        this.ui.setResumeHint(true);
+      }
+    }, 250);
+  }
+
+  onLock(locked) {
+    if (locked) {
+      this.ui.setResumeHint(false);
+      if (this.state === 'wait') this.state = 'play';
+      this.last = performance.now();
+    } else if (this.state === 'play' && !this.noLock) {
+      this.pause();
+    }
+  }
+
+  pause() {
+    if (this.state !== 'play' && this.state !== 'wait') return;
+    this.state = 'pause';
+    this.wantPlay = false;
+    this.pausedAt = performance.now();
+    this.ui.setResumeHint(false);
+    this.input.unlock();
+    this.ui.openPause();
+  }
+
+  resume() {
+    if (this.state === 'wait') {
+      this.input.lock();
+      return;
+    }
+    if (this.state !== 'pause') return;
+    this.ui.show(null);
+    this.play();
+  }
+
+  toTitle() {
+    this.bankRun();
+    this.practice = false;
+    this.state = 'title';
+    this.wantPlay = false;
+    this.input.unlock();
+    this.enemies.clear();
+    this.proj.clear();
+    this.zones.clear();
+    this.pickups.clear();
+    this.ui.buildTitle();
+    this.ui.show('title');
+    this.previewCharacter(this.ui.selected);
+  }
+
+  onKey(code) {
+    const inp = this.input;
+    if (this.dev.open) return; // keys typed into the dev panel are not menu keys
+    if (this.state === 'choice') {
+      this.ui.key(inp.actionFor(code, 'menu'));
+    } else if (this.state === 'pause') {
+      if (inp.actionFor(code, 'game') === 'pause' && performance.now() - this.pausedAt > 350) this.resume();
+    } else if (this.state === 'title') {
+      if (inp.actionFor(code, 'menu') === 'start' && this.ui.current === 'title') this.startRun(this.ui.selected);
+    }
+  }
+
+  openChoice(cfg) {
+    this.state = 'choice';
+    this.wantPlay = false;
+    this.input.unlock();
+    this.ui.openChoice(cfg);
+  }
+
+  closeChoice() {
+    this.ui.choice = null;
+    if (this.pendingLevels > 0) {
+      this.openLevelUp();
+      return;
+    }
+    this.ui.show(null);
+    this.play();
+  }
+
+  // ---------------------------------------------------------------- stats
+
+  applyStats(fill = false) {
+    const before = this.stats.maxHp;
+    this.run.level = this.level;
+    const s = (this.stats = computeStats(this.run));
+    if (fill) {
+      this.hp = s.maxHp;
+      this.shield = s.shield;
+    } else if (s.maxHp > before) {
+      this.hp += s.maxHp - before;
+    }
+    this.hp = Math.min(this.hp, s.maxHp);
+    const m = this.pc.mods;
+    m.speed = s.moveSpeed;
+    m.jump = s.jump;
+    m.staminaMax = s.staminaMax;
+    m.staminaRegen = s.staminaRegen;
+    m.airJumps = s.airJumps;
+    m.airDashes = s.airDashes;
+    m.slideFriction = s.slideFriction;
+    m.airAccel = s.airAccel;
+    this.hooks = {};
+    for (const it of this.run.items) if (it.def.hook) this.hooks[it.def.hook] = it.count;
+  }
+
+  speedOver() {
+    return Math.max(0, this.pc.hspeed - 8);
+  }
+
+  damageMul() {
+    const s = this.stats;
+    const air = this.hooks.airDamage && !this.pc.onGround ? 1 + 0.2 * this.hooks.airDamage : 1;
+    return s.damage * (1 + s.momentum * this.speedOver()) * (1 + this.hopStacks * 0.04) * air;
+  }
+
+  attackSpeedMul() {
+    const s = this.stats;
+    return s.attackSpeed * (1 + s.overclock * this.speedOver()) * (this.frenzyT > 0 ? 1.7 : 1);
+  }
+
+  // ---------------------------------------------------------------- combat
+
+  hitEnemy(e, dmg, w, kx, kz, knock) {
+    if (!e.alive || dmg <= 0) return;
+    const s = this.stats;
+    if (e.slowT > 0 && this.run.flags.shatter) dmg *= 1.25; // Absolute Zero
+    if (e.wardT > 0) dmg *= 0.4; // a warded elite shrugs most of it off
+    let crits = Math.floor(s.crit);
+    if (Math.random() < s.crit - crits) crits++;
+    if (crits) dmg *= 1 + (s.critDmg - 1) * crits; // crit chance past 100% stacks ("overcrit")
+    if (this.cheats.oneHit) dmg = Math.max(dmg, e.hp);
+    if (w) w.dealt += Math.min(dmg, e.hp);
+    e.hp -= dmg;
+    e.flash = 0.09;
+    if (knock) {
+      const k = (knock * s.knockback) / e.mass;
+      e.kx += kx * k;
+      e.kz += kz * k;
+    }
+    this.fx.number(e.x, e.y + e.h + 0.3, e.z, dmg, crits);
+    if (s.lifesteal > 0 && Math.random() < s.lifesteal) this.heal(1);
+    if (e.hp <= 0) this.killEnemy(e, w);
+    else this.audio.play(crits ? 'crit' : 'hit', 0.5);
+  }
+
+  killEnemy(e, w) {
+    if (!e.alive) return;
+    e.alive = false;
+    this.kills++;
+    if (w) w.kills++;
+    const y = e.y + 0.3;
+    if (e.boss) {
+      this.bossDead(e);
+    } else if (!this.practice) {
+      this.enemies.died(e);
+      const bonus = 1 + Math.floor(this.director.minutes() / 6);
+      this.pickups.dropXp(e.x, y, e.z, e.xp * bonus);
+      if (e.elite) {
+        for (let i = 0; i < 8; i++) this.pickups.dropGold(e.x, y, e.z, 3 + this.stage * 2);
+        if (Math.random() < 0.35) this.pickups.dropPower(e.x, y, e.z, this.rnd.pick(['magnet', 'blast', 'tonic', 'frenzy']));
+      } else {
+        if (Math.random() < 0.13) this.pickups.dropGold(e.x, y, e.z, 1 + Math.floor(Math.random() * 3));
+        if (Math.random() < 0.004) this.pickups.dropPower(e.x, y, e.z, this.rnd.pick(['magnet', 'blast', 'tonic', 'frenzy']));
+        else if (Math.random() < 0.012) this.pickups.dropPower(e.x, y, e.z, 'heart');
+      }
+      if (e.tag) this.objects.taggedKill(e.tag);
+    }
+    this.fx.burst(e.x, e.y + e.h * 0.5, e.z, e.elite ? 0xffc23a : 0xd8e6c8, e.elite || e.boss ? 30 : 7, 5, 0.4);
+    this.audio.play('kill', 0.45);
+  }
+
+  bossDead(e) {
+    this.run.bosses++;
+    this.enemies.removeBoss();
+    this.camShake(0.9);
+    this.audio.play('slam', 1);
+    this.audio.play('levelup', 0.9);
+    for (let i = 0; i < 40; i++) this.pickups.dropXp(e.x + (Math.random() - 0.5) * 8, e.y + 1, e.z + (Math.random() - 0.5) * 8, 4 + this.level);
+    for (let i = 0; i < 20; i++) this.pickups.dropGold(e.x, e.y + 1, e.z, 6 + this.stage * 4);
+    this.objects.add('chest', e.x + 3, this.world.heightAt(e.x + 3, e.z), e.z, { free: true });
+    this.objects.add('chest', e.x - 3, this.world.heightAt(e.x - 3, e.z), e.z, { free: true });
+    // clear the field so the win has room to breathe
+    this.enemies.clearing = true; // no parting shots from elites caught in the sweep
+    for (const o of this.enemies.list) if (o.alive && !o.boss) this.killEnemy(o, null);
+    this.enemies.clearing = false;
+    this.objects.openPortal();
+    const last = this.stage === THEMES.length - 1;
+    this.ui.banner(`${e.def.name.toUpperCase()} FALLS`, last ? 'The crater is quiet. For now.' : 'The gate is now a portal. Loot up, then step through.', '#c8ff3e');
+    if (last) this.endTimer = 3.5;
+  }
+
+  summonBoss(gate) {
+    const a = Math.atan2(-gate.z, -gate.x);
+    const e = this.enemies.spawnBoss(gate.x + Math.cos(a) * 14, gate.z + Math.sin(a) * 14, this.stage);
+    this.ui.banner(e.def.name.toUpperCase(), 'Jump the shockwaves. Stay out of the red circles.', '#c77dff');
+    this.audio.play('roar', 1);
+    this.camShake(0.6);
+  }
+
+  hurtPlayer(dmg, src) {
+    if (this.state !== 'play' || this.cheats.god || this.invulnT > 0 || this.hurtCd > 0) return;
+    const s = this.stats;
+    const pl = this.pc.pos;
+    if (s.evasion > 0 && Math.random() < s.evasion / (1 + s.evasion)) {
+      this.fx.number(pl.x, pl.y + 2.2, pl.z, 'DODGE', 0, '#9fe8ff');
+      return;
+    }
+    dmg *= 1 - s.armor / (0.75 + s.armor);
+    if (this.guardT > 0) dmg *= 0.4; // Bulwark
+    this.hurtCd = 0.75;
+    this.shieldDelay = 5;
+    this.pc.hurtT = 0; // breaks sprint, like entering combat in Deadlock
+    if (this.shield > 0) {
+      const a = Math.min(this.shield, dmg);
+      this.shield -= a;
+      dmg -= a;
+    }
+    if (dmg > 0) {
+      this.hp -= dmg;
+      this.hurtFlash = 0.5;
+      this.fx.number(pl.x, pl.y + 2.2, pl.z, dmg, 0, '#ff6a5a');
+      this.audio.play('hurt', 0.8);
+      this.camShake(0.25);
+    } else {
+      this.audio.play('hit', 0.8);
+    }
+    // thorns grow with the hero so they stay worth a slot late in a run
+    if (src && s.thorns > 0 && src.alive) this.hitEnemy(src, s.thorns * (1 + this.level * 0.08) * this.damageMul(), null, 0, 0, 0);
+    if (this.hp <= 0) {
+      if (this.practice) {
+        this.hp = s.maxHp;
+      } else if (this.hooks.revive && !this.run.reviveUsed) {
+        this.run.reviveUsed = true;
+        this.hp = s.maxHp * 0.5;
+        this.invulnT = 2;
+        this.ui.toast('Guardian Charm saved you', '#ffb830');
+        this.usePower('blast', true);
+      } else if (this.run.revives > 0) {
+        // the Workshop's Borrowed Time: once per run
+        this.run.revives--;
+        this.hp = s.maxHp * 0.5;
+        this.invulnT = 2;
+        this.ui.toast('Borrowed Time saved you', '#ffb830');
+        this.usePower('blast', true);
+      } else this.die();
+    }
+  }
+
+  heal(v) {
+    this.hp = Math.min(this.stats.maxHp, this.hp + v);
+  }
+
+  die() {
+    this.hp = 0;
+    this.state = 'dead';
+    this.wantPlay = false;
+    this.input.unlock();
+    const reward = this.finishRecords(false);
+    this.ui.openEnd(
+      false,
+      `Overrun in ${this.world.theme.name} after ${Math.floor(this.runTime / 60)} min ${Math.floor(this.runTime % 60)} s.`,
+      [
+        { label: 'Try again', onClick: () => this.startRun(this.run.character.id) },
+        { label: 'Title', ghost: true, onClick: () => this.toTitle() },
+      ],
+      reward,
+    );
+  }
+
+  win() {
+    this.state = 'dead';
+    this.wantPlay = false;
+    this.input.unlock();
+    const reward = this.finishRecords(true);
+    this.ui.openEnd(
+      true,
+      'All three bosses are down. You can stop here, or step through the portal and loop back in with everything tougher.',
+      [
+        {
+          label: 'Keep going',
+          onClick: () => {
+            this.ui.show(null);
+            this.play();
+          },
+        },
+        { label: 'Title', ghost: true, onClick: () => this.toTitle() },
+      ],
+      reward,
+    );
+  }
+
+  /**
+   * Write the run into the saved records and pay out its shards. Can run more than once in a run
+   * (the win screen, then a later death after "Keep going"): the run is counted once and only the
+   * shards earned since the last call are paid. Returns { gain, total, unlocked: [heroes] }.
+   */
+  finishRecords(won) {
+    if (this.practice) return { gain: 0, total: 0, unlocked: [] };
+    // a run the dev toolkit touched leaves the save alone (unless the toolkit is told otherwise)
+    if (this.dev.voids(this.run)) return { gain: 0, total: 0, unlocked: [], dev: true };
+    const r = this.save.records;
+    const run = this.run;
+    if (!run.recorded) r.runs++;
+    r.bestLevel = Math.max(r.bestLevel, this.level);
+    r.bestKills = Math.max(r.bestKills, this.kills);
+    r.bosses += run.bosses - (run.bossesRecorded || 0);
+    run.bossesRecorded = run.bosses;
+    run.recorded = true;
+    if (won && !run.won) {
+      run.won = true;
+      r.wins = (r.wins || 0) + 1;
+    }
+    const meta = this.save.meta;
+    const total = shardsFor({ kills: this.kills, level: this.level, bosses: run.bosses, seconds: this.runTime, stages: run.stages, won: !!run.won }, 1 + metaPerks(meta).shardMul);
+    const gain = Math.max(0, total - run.shards);
+    run.shards = Math.max(run.shards, total);
+    meta.shards += gain;
+    meta.earned += gain;
+    const unlocked = unlockByFeats(meta, r);
+    this.persist();
+    return { gain, total: run.shards, unlocked };
+  }
+
+  camShake(v) {
+    this.cam.shake = Math.max(this.cam.shake, v);
+  }
+
+  // ---------------------------------------------------------------- economy / progression
+
+  gainXp(v) {
+    this.xp += v * this.stats.xp;
+    this.audio.xp();
+    while (this.xp >= this.xpNeed) {
+      this.xp -= this.xpNeed;
+      this.level++;
+      this.xpNeed = xpForLevel(this.level);
+      this.pendingLevels++;
+    }
+  }
+
+  addGold(v) {
+    this.gold += v * this.stats.gold * (1 + this.greed * 0.2);
+    this.audio.play('gold', 0.5);
+  }
+
+  usePower(kind, silent = false) {
+    const pl = this.pc.pos;
+    if (kind === 'heart') {
+      this.heal(this.stats.maxHp * 0.1);
+      this.audio.play('power', 0.5, 1.4);
+      return;
+    }
+    if (kind === 'magnet') this.pickups.magnetAll();
+    else if (kind === 'tonic') this.heal(this.stats.maxHp * 0.35);
+    else if (kind === 'frenzy') this.frenzyT = 9;
+    else if (kind === 'blast') {
+      const dmg = 70 + this.level * 9;
+      this.fx.ring(pl.x, pl.y + 0.3, pl.z, 2, 48, 0.7, 0xff7a3c, 'zthick');
+      this.camShake(0.6);
+      this.audio.play('slam', 1);
+      for (const e of this.enemies.list) {
+        if (!e.alive || Math.hypot(e.x - pl.x, e.z - pl.z) > 48) continue;
+        this.hitEnemy(e, e.boss ? e.maxHp * 0.04 : dmg, null, 0, 0, 0);
+      }
+    }
+    if (!silent) {
+      this.ui.toast(POWER_NAMES[kind], '#' + POWER_COLORS[kind].toString(16).padStart(6, '0'), '', icon(POWER_ICON[kind]));
+      this.audio.play('power', 0.8);
+    }
+  }
+
+  giveItem(def) {
+    const have = this.run.items.find((i) => i.def === def);
+    if (have) have.count++;
+    else this.run.items.push({ def, count: 1 });
+    this.applyStats();
+    this.ui.buildBar();
+    this.ui.toast(def.name, RARITIES[def.rarity].color, def.desc, icon(def.id, def.icon));
+  }
+
+  /** Build three level-up offers from the weapons and tomes the run can still take or improve. */
+  makeOffers() {
+    const run = this.run;
+    const rnd = this.rnd;
+    const luck = this.stats.luck;
+    const pool = [];
+    const ownW = new Set(run.weapons.map((w) => w.def.id));
+    const ownT = new Set(run.tomes.map((t) => t.def.id));
+    const ban = run.banished;
+    // tomes that would let a weapon the run holds evolve come up more often
+    const wanted = new Set(run.weapons.filter((w) => !w.evo).map((w) => EVOLUTIONS[w.def.id].tome));
+    const evoHint = (def) => `<span class="hint">Evolves into ${EVOLUTIONS[def.id].name} at level ${EVO_LEVEL} with the ${TOME_BY_ID[EVOLUTIONS[def.id].tome].name}</span>`;
+    if (run.weapons.length < GAME.WEAPON_SLOTS) for (const def of WEAPONS) if (!ownW.has(def.id) && !ban.has('w:' + def.id)) pool.push({ kind: 'newW', def, w: 1 });
+    for (const w of run.weapons) {
+      // an evolution that is ready is all but certain to be on the table
+      if (canEvolve(w, ownT)) pool.push({ kind: 'evo', weapon: w, w: 60 });
+      else pool.push({ kind: 'upW', weapon: w, w: 3.2 });
+    }
+    if (run.tomes.length < GAME.TOME_SLOTS) for (const def of TOMES) if (!ownT.has(def.id) && !ban.has('t:' + def.id)) pool.push({ kind: 'newT', def, w: (def.weight === undefined ? 1 : def.weight) * 0.75 * (wanted.has(def.id) ? 1.8 : 1) });
+    for (const t of run.tomes) pool.push({ kind: 'upT', tome: t, w: 2.6 });
+
+    const offers = [];
+    for (let i = 0; i < 3 && pool.length; i++) {
+      const o = weightedPick(rnd, pool, (x) => x.w);
+      pool.splice(pool.indexOf(o), 1);
+      if (o.kind === 'newW') {
+        const d = o.def;
+        offers.push({
+          icon: icon(d.id, d.icon),
+          title: d.name,
+          kind: 'New weapon',
+          rarity: RARITIES[2],
+          rarityLabel: 'New',
+          lines: [d.desc, evoHint(d)],
+          banKey: 'w:' + d.id,
+          apply: () => run.weapons.push(makeWeapon(d)),
+        });
+      } else if (o.kind === 'evo') {
+        const w = o.weapon;
+        const evo = EVOLUTIONS[w.def.id];
+        offers.push({
+          icon: icon(w.def.id, w.def.icon),
+          title: evo.name,
+          kind: `Evolution of ${w.def.name}`,
+          rarity: RARITIES[4],
+          rarityLabel: 'Evolution',
+          lines: [`<b>${evo.desc}</b>`],
+          apply: () => {
+            evolveWeapon(w, run);
+            this.ui.banner(evo.name.toUpperCase(), `${w.def.name} has evolved.`, RARITIES[4].color);
+            this.audio.play('shrine', 0.8, 1.4);
+          },
+        });
+      } else if (o.kind === 'upW') {
+        const w = o.weapon;
+        const rar = rollRarity(rnd, luck);
+        const ch = rollWeaponUpgrade(rnd, w, rar);
+        offers.push({
+          icon: icon(w.def.id, w.def.icon),
+          title: weaponName(w),
+          kind: `Weapon · level ${w.level} → ${w.level + 1}`,
+          rarity: rar,
+          lines: w.evo ? ch.map((c) => `<b>${c.text}</b>`) : [...ch.map((c) => `<b>${c.text}</b>`), evoHint(w.def)],
+          apply: () => {
+            for (const c of ch) c.apply(w.s);
+            w.level++;
+          },
+        });
+      } else {
+        const def = o.kind === 'newT' ? o.def : o.tome.def;
+        const rar = def.fixed ? RARITIES[2] : rollRarity(rnd, luck);
+        const v = def.fixed ? def.per : def.per * rar.mul;
+        const lvl = o.kind === 'newT' ? 0 : o.tome.level;
+        offers.push({
+          icon: icon(def.id, def.icon),
+          title: def.name,
+          kind: o.kind === 'newT' ? 'New tome' : `Tome · level ${lvl} → ${lvl + 1}`,
+          rarity: rar,
+          rarityLabel: o.kind === 'newT' ? 'New · ' + rar.name : rar.name,
+          lines: [`<b>${def.fmt(v)}</b> ${def.label}`, ...run.weapons.filter((w) => !w.evo && EVOLUTIONS[w.def.id].tome === def.id).map((w) => `<span class="hint">Lets ${w.def.name} evolve at level ${EVO_LEVEL}</span>`)],
+          banKey: o.kind === 'newT' ? 't:' + def.id : undefined,
+          apply: () => {
+            if (o.kind === 'newT') run.tomes.push({ def, level: 1, value: v });
+            else {
+              o.tome.level++;
+              o.tome.value += v;
+            }
+          },
+        });
+      }
+    }
+    return offers;
+  }
+
+  openLevelUp() {
+    this.applyStats();
+    const offers = this.makeOffers();
+    const done = () => {
+      this.pendingLevels--;
+      this.applyStats();
+      this.ui.buildBar();
+      this.closeChoice();
+    };
+    this.audio.play('levelup', 0.7);
+    this.openChoice({
+      title: 'LEVEL UP',
+      sub: `Level ${this.level - this.pendingLevels + 1}. Pick one.`,
+      cards: offers,
+      onPick: (i) => {
+        offers[i].apply();
+        done();
+      },
+      // banish: strike a new weapon or tome from this run's level-ups and draw three fresh cards
+      canBanish: (i) => this.run.banishes > 0 && !!offers[i].banKey,
+      onBanish: (i) => {
+        if (this.run.banishes <= 0 || !offers[i].banKey) return;
+        this.run.banishes--;
+        this.run.banished.add(offers[i].banKey);
+        this.ui.toast(`${offers[i].title} banished`, '#ff8a8a', 'It will not be offered again this run.');
+        this.openLevelUp();
+      },
+      foot: [
+        {
+          label: `Reroll (${this.run.rerolls})  [${this.input.label('reroll')}]`,
+          action: 'reroll',
+          onClick: () => {
+            if (this.run.rerolls <= 0) return;
+            this.run.rerolls--;
+            this.openLevelUp();
+          },
+        },
+        {
+          label: `Banish (${this.run.banishes})  [${this.input.label('banish')}]`,
+          action: 'banish',
+          onClick: () => this.ui.toggleBanish(),
+        },
+        {
+          label: `Skip for 15 gold  [${this.input.label('skip')}]`,
+          action: 'skip',
+          onClick: () => {
+            this.gold += 15;
+            done();
+          },
+        },
+      ],
+    });
+  }
+
+  offerBoons() {
+    const boons = rollBoons(this.rnd, this.stats.luck);
+    this.openChoice({
+      title: 'SHRINE CHARGED',
+      sub: 'Choose a permanent boon. These do not use a tome slot.',
+      cards: boons.map((b) => ({ icon: icon(BOON_ICON[b.boon.stat] || 'boon', '✦'), title: b.boon.label, kind: 'Shrine boon', rarity: b.rarity, lines: [`<b>${b.boon.fmt(b.v)}</b> ${b.boon.label}`] })),
+      onPick: (i) => {
+        this.run.boons[boons[i].boon.stat] += boons[i].v;
+        this.applyStats();
+        this.closeChoice();
+      },
+    });
+  }
+
+  offerItems(title, n, minRarity) {
+    const items = [];
+    for (let tries = 0; items.length < n && tries < 40; tries++) {
+      const it = rollItem(this.rnd, this.stats.luck, minRarity);
+      if (!items.includes(it)) items.push(it);
+    }
+    this.openChoice({
+      title: title.toUpperCase(),
+      sub: 'Take one.',
+      cards: items.map((it) => ({ icon: icon(it.id, it.icon), title: it.name, kind: 'Item', rarity: RARITIES[it.rarity], lines: [it.desc] })),
+      onPick: (i) => {
+        this.giveItem(items[i]);
+        this.closeChoice();
+      },
+    });
+  }
+
+  openShop(o) {
+    if (!o.stock) {
+      o.stock = [];
+      for (let tries = 0; o.stock.length < 3 && tries < 40; tries++) {
+        const it = rollItem(this.rnd, this.stats.luck + 0.15, 0);
+        if (!o.stock.includes(it)) o.stock.push(it);
+      }
+    }
+    const tier = 1 + this.stage * 0.3 + this.loop;
+    const price = (it) => Math.round(ITEM_PRICES[it.rarity] * tier);
+    const restock = Math.round(12 * (1 + (o.restocks || 0)) * tier);
+    this.openChoice({
+      title: 'PEDDLER',
+      sub: o.stock.length ? `You have ${Math.floor(this.gold)} gold.` : `Sold out. You have ${Math.floor(this.gold)} gold: a new cart costs ${restock}.`,
+      cards: o.stock.map((it) => ({ icon: icon(it.id, it.icon), title: it.name, kind: `Item · ${price(it)} gold`, rarity: RARITIES[it.rarity], lines: [it.desc], disabled: this.gold < price(it) })),
+      onPick: (i) => {
+        const it = o.stock[i];
+        this.gold -= price(it);
+        o.stock.splice(i, 1);
+        this.giveItem(it);
+        this.audio.play('chest', 0.7);
+        this.closeChoice();
+      },
+      foot: [
+        {
+          label: `New stock for ${restock} gold  [${this.input.label('reroll')}]`,
+          action: 'reroll',
+          onClick: () => {
+            if (this.gold < restock) {
+              this.audio.play('denied', 0.5);
+              return;
+            }
+            this.gold -= restock;
+            o.restocks = (o.restocks || 0) + 1;
+            o.stock = null;
+            this.audio.play('gold', 0.7);
+            this.openShop(o);
+          },
+        },
+        { label: `Leave  [${this.input.label('skip')}]`, action: 'skip', onClick: () => this.closeChoice() },
+      ],
+    });
+  }
+
+  // ---------------------------------------------------------------- per-frame
+
+  frame(now) {
+    requestAnimationFrame(this.frame);
+    const real = Math.max(0, (now - this.last) / 1000);
+    const dt = Math.min(0.05, real);
+    this.last = now;
+    this.watchFrameRate(real);
+    this.fpsAcc += dt;
+    this.fpsN++;
+    if (this.fpsAcc >= 0.5) {
+      this.fps = Math.round(this.fpsN / this.fpsAcc);
+      this.fpsAcc = 0;
+      this.fpsN = 0;
+    }
+    // the dev toolkit's time scale: slow motion is one shorter step, fast forward is several whole ones
+    const t0 = performance.now();
+    const ts = this.timeScale;
+    const n = Math.max(1, Math.round(ts));
+    for (let i = 0; i < n; i++) this.step((dt * ts) / n);
+    const t1 = performance.now();
+    this.draw();
+    this.dev.frame(real, t1 - t0, performance.now() - t1);
+  }
+
+  /** Draw the frame as last synced: scene, bloom, grade. */
+  draw() {
+    SHARED.uTime.value = this.gfxTime;
+    this.post.render(this.scene, this.camera, this.gfxTime);
+  }
+
+  /** One frame of simulation + scene sync, without the final draw call (tests call this directly). */
+  step(dt) {
+    const inp = this.input;
+    this.gfxTime += dt; // wind, clouds and glows keep moving in menus
+    if (this.state === 'play') {
+      const s = this.settings;
+      this.cam.look(inp.mdx, inp.mdy * (s.invertY ? -1 : 1), s.sens * 0.0022);
+      inp.mdx = inp.mdy = 0;
+      this.acc += dt;
+      let n = 0;
+      while (this.acc >= GAME.TICK && n < 8) {
+        this.tick(GAME.TICK);
+        this.acc -= GAME.TICK;
+        n++;
+      }
+      if (n === 8) this.acc = 0;
+      this.update(dt);
+    } else if (this.state === 'title') {
+      inp.clearEdges();
+    }
+    this.sync(this.state === 'play' || this.state === 'title' ? dt : 0);
+  }
+
+  tick(dt) {
+    const inp = this.input;
+    const pc = this.pc;
+    const ti = this._ti || (this._ti = {});
+    ti.mx = (inp.down('right') ? 1 : 0) - (inp.down('left') ? 1 : 0);
+    ti.mz = (inp.down('forward') ? 1 : 0) - (inp.down('back') ? 1 : 0);
+    ti.yaw = this.cam.yaw;
+    ti.jump = inp.down('jump');
+    ti.jumpPressed = inp.take('jump');
+    ti.crouch = inp.down('crouch');
+    ti.crouchPressed = inp.take('crouch');
+    ti.dashPressed = inp.take('dash');
+    ti.autoHop = this.settings.autoHop;
+    if (this.cheats.stamina) pc.stamina = pc.mods.staminaMax;
+    if (this.cheats.noclip) {
+      ti.fast = inp.down('dash');
+      noclipStep(pc, ti, this.cam.pitch, dt);
+      return;
+    }
+    pc.step(dt, ti);
+    if (pc.events.length) {
+      for (const e of pc.events) this.moveEvent(e);
+      pc.events.length = 0;
+    }
+  }
+
+  moveEvent(e) {
+    const pc = this.pc;
+    const p = pc.pos;
+    const fx = this.fx;
+    const au = this.audio;
+    switch (e.type) {
+      case 'jump':
+        au.play('jump', 0.5, 1 + Math.min(8, e.hops) * 0.04);
+        fx.dust(p.x, p.y + 0.08, p.z, 4, 1.4, 0.7, 0.42, 0.4);
+        if (this.hooks.hopStacks) this.hopStacks = Math.min(10, e.hops);
+        this.run.bestHops = Math.max(this.run.bestHops, e.hops);
+        break;
+      case 'airjump':
+        au.play('airjump', 0.6);
+        fx.ring(p.x, p.y, p.z, 0.3, 1.4, 0.25, 0xffffff);
+        break;
+      case 'walljump': {
+        au.play('walljump', 0.6);
+        fx.dust(p.x - e.nx * 0.4, p.y + 0.6, p.z - e.nz * 0.4, 8, 2.2, 1.2, 0.5, 0.5);
+        if (this.hooks.wallNova) {
+          const dmg = 26 * this.damageMul() * this.hooks.wallNova;
+          fx.ring(p.x, p.y + 0.5, p.z, 0.5, 5, 0.3, 0xc8ff3e, 'zthick');
+          this.enemies.forRadius(p.x, p.z, 5, (o, d) => {
+            const k = d > 0.01 ? 1 / d : 0;
+            this.hitEnemy(o, dmg, null, (o.x - p.x) * k, (o.z - p.z) * k, 7);
+          });
+        }
+        break;
+      }
+      case 'dash':
+      case 'airdash':
+        au.play('dash', 0.6);
+        this.dashId++;
+        if (this.hooks.dashPhase) this.invulnT = Math.max(this.invulnT, 0.4);
+        break;
+      case 'dashjump':
+        au.play('dashjump', 0.7);
+        fx.ring(p.x, p.y + 0.1, p.z, 0.5, 2.6, 0.3, 0x39b8ff);
+        fx.number(p.x, p.y + 2.3, p.z, 'DASH JUMP', 0, '#39b8ff');
+        break;
+      case 'downdash':
+        au.play('downdash', 0.6);
+        break;
+      case 'land': {
+        au.play('land', clamp(e.impact / 14, 0.25, 1));
+        fx.dust(p.x, p.y + 0.08, p.z, e.slam ? 18 : 5 + Math.min(8, Math.floor(e.impact / 3)), e.slam ? 5 : 1.5 + e.impact * 0.12, e.slam ? 1.6 : 0.8, e.slam ? 0.9 : 0.55, e.slam ? 0.8 : 0.55);
+        if (e.slam) fx.ring(p.x, p.y + 0.1, p.z, 0.4, 3.2, 0.3, 0xffffff);
+        if (e.slam) this.camShake(0.3);
+        if (this.hooks.landShock && (e.slam || e.impact > 13)) {
+          const R = 3 + e.impact * 0.14;
+          const dmg = (14 + e.impact * 2.4) * this.damageMul() * this.hooks.landShock;
+          fx.ring(p.x, p.y + 0.2, p.z, 0.5, R, 0.35, 0xff9a3c, 'zthick');
+          au.play('boom', 0.6);
+          this.enemies.forRadius(p.x, p.z, R, (o, d) => {
+            const k = d > 0.01 ? 1 / d : 0;
+            this.hitEnemy(o, dmg, null, (o.x - p.x) * k, (o.z - p.z) * k, 8);
+          });
+        }
+        break;
+      }
+      case 'slide':
+        au.play('slide', 1);
+        break;
+      case 'mantle':
+        au.play('mantle', 0.6);
+        break;
+      case 'superglide':
+        au.play('dashjump', 0.6, 1.3);
+        fx.number(p.x, p.y + 2.3, p.z, 'SUPERGLIDE', 0, '#c8ff3e');
+        break;
+      case 'mantleglide':
+        fx.number(p.x, p.y + 2.3, p.z, 'MANTLE GLIDE', 0, '#c8ff3e');
+        break;
+      case 'pad':
+        au.play('pad', 0.8);
+        fx.ring(p.x, p.y + 0.2, p.z, 0.5, 3, 0.35, 0x35e0c8);
+        break;
+      case 'denied':
+        au.play('denied', 0.5);
+        break;
+    }
+  }
+
+  update(dt) {
+    const pc = this.pc;
+    const p = pc.pos;
+    const s = this.stats;
+    const inp = this.input;
+    this.time += dt;
+    this.runTime += dt;
+    if (!this.practice) {
+      this.stageTime += dt;
+      if (this.tipIndex < TIPS.length && this.runTime >= TIPS[this.tipIndex][0]) {
+        const tip = TIPS[this.tipIndex++][1]((a) => inp.label(a), this);
+        if (tip && this.save.records.runs < 3) this.ui.toast(tip[0], '#39b8ff', tip[1]);
+      }
+    }
+
+    if (inp.take('interact')) this.objects.interact();
+    if (inp.take('pause')) {
+      this.pause();
+      return;
+    }
+
+    // upkeep
+    if (this.hp > 0) this.hp = Math.min(s.maxHp, this.hp + s.regen * dt);
+    this.shieldDelay -= dt;
+    if (this.shieldDelay <= 0 && this.shield < s.shield) this.shield = Math.min(s.shield, this.shield + s.shield * 0.25 * dt);
+    this.frenzyT -= dt;
+    this.invulnT -= dt;
+    this.hurtCd -= dt;
+    this.hurtFlash = Math.max(0, this.hurtFlash - dt);
+    if (pc.onGround && pc.groundTime > 0.35 && !pc.sliding) this.hopStacks = 0;
+    // [DL] sprint is an out-of-combat bonus: any enemy close by counts as combat
+    if (this.enemies.nearest(p.x, p.z, 11)) pc.hurtT = Math.min(pc.hurtT, 1.5);
+    const hs = pc.hspeed;
+    if (hs > this.run.topSpeed) this.run.topSpeed = hs;
+
+    // --- hero ability
+    const ab = this.ability;
+    ab.cd -= dt;
+    if (this.cheats.cooldown && ab.cd > 0) ab.cd = 0;
+    if (inp.take('ability') && ab.def) {
+      if (ab.cd <= 0 && ab.def.use(this, ab) !== false) {
+        ab.cd = ab.def.cd * s.abilityCd;
+        this.audio.play('power', 0.5, 0.8);
+      } else this.audio.play('denied', 0.4);
+    }
+    if (ab.t > 0) {
+      ab.t -= dt;
+      if (ab.def.tick) ab.def.tick(this, ab, dt);
+    }
+    this.guardT -= dt;
+    this.overdriveT -= dt;
+    const od = this.overdriveT > 0; // Overdrive
+    pc.mods.speed = s.moveSpeed * (od ? 1.3 : 1);
+    pc.mods.staminaRegen = s.staminaRegen * (od ? 4 : 1);
+
+    if (this.practice) this.practiceUpdate(dt);
+    else if (!this.cheats.noSpawn) this.director.update(dt);
+    this.enemies.update(dt);
+    for (const w of this.run.weapons) w.def.update(w, this, dt);
+    this.proj.update(dt);
+    this.zones.update(dt);
+    this.pickups.update(dt);
+    this.objects.update(dt);
+
+    // --- item hooks that run continuously
+    if (this.hooks.dashDamage && pc.dashT >= 0) {
+      const dmg = 22 * this.damageMul() * this.hooks.dashDamage;
+      const id = this.dashId;
+      this.enemies.forRadius(p.x, p.z, 2.3, (e) => {
+        if (e.dashHit === id || Math.abs(e.y - p.y) > 3) return;
+        e.dashHit = id;
+        this.hitEnemy(e, dmg, null, -pc.dashDz, pc.dashDx, 8);
+      });
+    }
+    if (this.hooks.slideWake && pc.sliding && hs > 6) {
+      this.wakeT -= dt;
+      if (this.wakeT <= 0) {
+        this.wakeT = 0.15;
+        const dmg = 6 * this.damageMul() * this.hooks.slideWake * (hs / 10);
+        this.enemies.forRadius(p.x, p.z, 2.1, (e) => {
+          if (Math.abs(e.y - p.y) < 2.5) this.hitEnemy(e, dmg, null, 0, 0, 0);
+        });
+      }
+    }
+
+    // --- movement feedback particles
+    const fx = this.fx;
+    if (pc.sliding && pc.onGround && Math.random() < dt * 42) fx.dust(p.x + (Math.random() - 0.5) * 0.5, p.y + 0.06, p.z + (Math.random() - 0.5) * 0.5, 1, 0.8, 0.9, 0.5, 0.5);
+    if (pc.dashT >= 0 && Math.random() < dt * 90) fx.puff(p.x, p.y + 0.4 + Math.random() * 1.2, p.z, this.invulnT > 0 ? 0xb97aff : 0x9fd8ff, 0, 0, 0, 0.28);
+    if (hs > 13 && Math.random() < dt * (hs - 8) * 3) fx.puff(p.x + (Math.random() - 0.5) * 0.6, p.y + 0.2 + Math.random() * 0.8, p.z + (Math.random() - 0.5) * 0.6, hs > 20 ? 0xc8ff3e : 0xffffff, 0, 0, 0, 0.3);
+    if (pc.wallSliding && Math.random() < dt * 30) fx.dust(p.x - pc.wallNx * 0.4, p.y + 1, p.z - pc.wallNz * 0.4, 1, 0.5, 0.2, 0.38, 0.4);
+    this.model.flash(this.hurtFlash > 0.35);
+
+    if (this.endTimer > 0) {
+      this.endTimer -= dt;
+      if (this.endTimer <= 0) {
+        this.win();
+        return;
+      }
+    }
+    if (this.pendingLevels > 0 && this.state === 'play') this.openLevelUp();
+  }
+
+  /**
+   * The title screen's camera: a long lens on the chosen hero in three-quarter view, lit from the
+   * sun's side, standing right of centre so the menu has the left of the frame.
+   */
+  titleShot(dt, px, py, pz) {
+    const cam = this.camera;
+    const world = this.world;
+    const T = TITLE;
+    const spot = this.titleSpot || (this.titleSpot = this.findTitleSpot());
+    const az = spot.az + Math.sin(this.gfxTime * 0.21) * 0.07;
+    const cx = px + Math.sin(az) * T.dist;
+    const cz = pz + Math.cos(az) * T.dist;
+    const cy = Math.max(py + T.eye + Math.sin(this.gfxTime * 0.17) * 0.04, world.heightAt(cx, cz) + 0.35);
+    // the hero turns a little toward the light, away from the lens
+    this.model.update(dt, this.pc, px, py, pz, spot.az - T.turn + Math.PI);
+    cam.position.set(cx, cy, cz);
+    this.cam.target.set(px, py + T.aim, pz);
+    cam.lookAt(this.cam.target);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const shift = w >= 900 ? T.shift : 0;
+    const key = `${w}x${h}:${shift}`;
+    if (this.titleView !== key || cam.fov !== T.fov) {
+      this.titleView = key;
+      cam.fov = T.fov;
+      cam.setViewOffset(w, h, -shift * w, 0, w, h); // also rebuilds the projection
+      SHARED.uNear.value.set(2.6, 4.3); // a lens this low would otherwise look through a wall of grass
+    }
+  }
+
+  /**
+   * Where the title hero stands and where the camera goes (`az`: its compass angle from the
+   * hero). Wanted: level open ground in the sun near the spawn, nothing between the lens and the
+   * hero, the sun over the camera's shoulder, and as much sky behind as the crater wall allows.
+   */
+  findTitleSpot() {
+    const world = this.world;
+    const b = this.builder;
+    const T = TITLE;
+    const sd = b.look.sun.dir;
+    const sunAz = Math.atan2(sd[0], sd[2]);
+    const sp = world.spawn;
+    let best = { x: sp.x, y: sp.y, z: sp.z, az: sunAz + 0.6 };
+    let bestScore = Infinity;
+    const busy = [...world.sites, ...world.pads, ...world.kickers];
+    for (let ring = 0; ring <= 4; ring++) {
+      const count = ring ? 4 + ring * 4 : 1;
+      for (let q = 0; q < count; q++) {
+        const pa = (q / count) * TAU + ring * 0.4;
+        const px = sp.x + Math.sin(pa) * ring * 3.2;
+        const pz = sp.z + Math.cos(pa) * ring * 3.2;
+        const py = world.heightAt(px, pz);
+        // level, clear of masonry and of anything a run will put there
+        let uneven = 0;
+        for (let i = 0; i < 4; i++) uneven = Math.max(uneven, Math.abs(world.heightAt(px + Math.sin(i * 1.5708) * 1.3, pz + Math.cos(i * 1.5708) * 1.3) - py));
+        if (ring && (uneven > 0.4 || world.pointInBox(px, py + 1, pz, 1.6) || busy.some((o) => Math.hypot(o.x - px, o.z - pz) < 5))) continue;
+        const shade = Math.max(0, b.gridAt(b.ceil, px, pz) - py - 0.3); // metres of the hero a hill's shadow covers
+        const here = shade * 0.5 + ring * 0.02;
+        for (let off = -1.3; off <= 1.75; off += 0.1) {
+          const a = sunAz + off;
+          const sa = Math.sin(a);
+          const ca = Math.cos(a);
+          let clear = true;
+          for (let i = 1; i <= 12 && clear; i++) {
+            const t = (T.dist + 1.5) * (i / 12);
+            if (world.heightAt(px + sa * t, pz + ca * t) > py + T.eye - 0.1 || world.pointInBox(px + sa * t, py + 1, pz + ca * t, 0.5)) clear = false;
+          }
+          if (!clear) continue;
+          // how high the land stands behind the hero, across the part of the frame the menu leaves open
+          const ex = px + sa * T.dist;
+          const ez = pz + ca * T.dist;
+          const lift = Math.max(0, world.heightAt(ex, ez) + 0.35 - (py + T.eye)); // ground that would push the lens up
+          const ey = py + T.eye + lift;
+          let rise = 0;
+          for (const phi of [-0.14, 0.1, 0.34]) {
+            const dx = -sa * Math.cos(phi) + ca * Math.sin(phi);
+            const dz = -ca * Math.cos(phi) - sa * Math.sin(phi);
+            let top = -1;
+            for (let t = T.dist + 1; t < 280; t += t < 40 ? 2 : 6) {
+              const x = ex + dx * t;
+              const z = ez + dz * t;
+              if (Math.abs(x) >= world.half || Math.abs(z) >= world.half) break;
+              top = Math.max(top, (b.gridAt(b.vis, x, z) - ey) / t);
+            }
+            rise += Math.atan(top) / 3;
+          }
+          const score = here + rise + lift * 0.5 + Math.abs(off - 0.6) * 0.09;
+          if (score < bestScore) {
+            bestScore = score;
+            best = { x: px, y: py, z: pz, az: a };
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  /** Back to the chase camera's centred, wide view. */
+  leaveTitleShot() {
+    if (!this.titleView) return;
+    this.titleView = null;
+    SHARED.uNear.value.set(0.8, 2.3);
+    this.camera.clearViewOffset();
+    this.camera.fov = this.cam.baseFov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Push simulation state into the scene (player model, camera, instanced batches, HUD). */
+  sync(dt) {
+    const pc = this.pc;
+    const a = this.state === 'play' ? clamp(this.acc / GAME.TICK, 0, 1) : 1;
+    const px = lerp(pc.prevPos.x, pc.pos.x, a);
+    const py = lerp(pc.prevPos.y, pc.pos.y, a);
+    const pz = lerp(pc.prevPos.z, pc.pos.z, a);
+    if (this.state === 'title') this.titleShot(dt, px, py, pz);
+    else {
+      this.model.update(dt, pc, px, py, pz, this.cam.yaw);
+      this.cam.update(dt, px, py, pz, pc.crouching, pc.hspeed, this.world);
+    }
+    this.camera.updateMatrixWorld();
+    this.builder.update(this.camera, this.viewHeight || 720);
+    SHARED.uPlayer.value.set(px, py, pz);
+    const fxp = this.post.fx;
+    const playing = this.state !== 'title';
+    fxp.speed = playing ? clamp((pc.hspeed - 13) / 16, 0, 1) : 0;
+    fxp.hurt = playing ? clamp(this.hurtFlash * 2, 0, 1) : 0;
+    fxp.lowHp = playing && this.hp > 0 ? clamp(1 - this.hp / (this.stats.maxHp * 0.3), 0, 1) : 0;
+
+    const batch = this.fx.batch;
+    batch.begin();
+    if (this.state !== 'title') {
+      this.proj.draw(batch);
+      this.zones.draw(batch);
+      this.pickups.draw(batch);
+      this.objects.draw(batch, this.time);
+      this.enemies.draw(batch);
+      for (const w of this.run.weapons) if (w.def.draw) w.def.draw(w, this, batch);
+      if (this.ability.def && this.ability.def.draw) this.ability.def.draw(this, this.ability, batch);
+    }
+    this.fx.update(dt, this.camera);
+    batch.end();
+    this.enemies.render(dt);
+    if (this.state !== 'title') this.ui.hud(dt);
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  try {
+    window.MEGALOCK = new Game();
+  } catch (err) {
+    console.error(err);
+    document.getElementById('ui').innerHTML = `<div style="padding:40px;font:16px system-ui;color:#fff">MegaLock could not start: ${String(err && err.message ? err.message : err)}.<br>It needs a browser with WebGL 2.</div>`;
+  }
+});
+
+export { Game, BOSSES };

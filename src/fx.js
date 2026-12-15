@@ -1,0 +1,659 @@
+// Visual effects: an immediate-mode instancing batch, particles, dust, lightning, slashes, rings,
+// damage numbers.
+
+import * as THREE from 'three';
+import { GEO, part, merge, jitter } from './geo.js';
+import { SHARED, lit, glow, GLOW_ATTR, hooks } from './gfx.js';
+import { clamp } from './util.js';
+
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _s = new THREE.Vector3();
+const _p = new THREE.Vector3();
+const _c = new THREE.Color();
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _side = new THREE.Vector3();
+
+// Ground decals (hazard circles, shockwaves, auras) lie on the terrain rather than cutting
+// through it: each vertex is dropped onto the ground when the decal was placed near it.
+const DECAL = {
+  vertexPars: 'varying vec3 vLoc;\n',
+  vertex: /* glsl */ `
+vLoc = position;
+{
+  vec3 wp = (instanceMatrix * vec4(transformed, 1.0)).xyz;
+  float gc = groundAt(instanceMatrix[3].xz);
+  float onGround = step(abs(instanceMatrix[3].y - gc), 1.3);
+  transformed += toLocal(vec3(0.0, (groundAt(wp.xz) + (instanceMatrix[3].y - gc) - wp.y) * onGround, 0.0));
+}
+`,
+  fragmentPars: 'varying vec3 vLoc;\n',
+};
+const DECAL_FLAT = { vertexPars: 'varying vec3 vLoc;\n', vertex: 'vLoc = position;\n', fragmentPars: 'varying vec3 vLoc;\n' };
+
+// what each decal kind draws inside its unit shape; `k` is its brightness (additive) or opacity
+const PATTERNS = {
+  // filled hazard: bright rim, ripples running inward
+  zdisc: /* glsl */ `
+    float r = length(vLoc.xz);
+    float rim = smoothstep(0.9, 0.975, r) * (1.0 - smoothstep(0.985, 1.0, r));
+    float rip = 0.5 + 0.5 * sin(r * 16.0 + uTime * 3.2);
+    float k = (0.3 + 0.38 * r * r) * (0.8 + 0.2 * rip) + rim * 1.3;
+    k *= 1.0 - smoothstep(0.985, 1.0, r);`,
+  zsoft: /* glsl */ `
+    float r = length(vLoc.xz);
+    float k = (1.0 - smoothstep(0.15, 1.0, r)) * (0.85 + 0.15 * sin(r * 9.0 - uTime * 2.0));`,
+  zring: /* glsl */ `
+    float t = clamp((length(vLoc.xz) - 0.86) / 0.14, 0.0, 1.0);
+    float sn = sin(t * 3.14159);
+    float k = pow(sn, 5.0) * 1.25 + pow(sn, 1.3) * 0.28;`,
+  // a charge lane, x across (-1..1) and z along (0..1): the outline of the whole lane
+  zlane: /* glsl */ `
+    float ax = abs(vLoc.x);
+    float side = smoothstep(0.82, 0.92, ax) * (1.0 - smoothstep(0.96, 1.0, ax));
+    float ends = smoothstep(0.03, 0.012, vLoc.z) + smoothstep(0.97, 0.988, vLoc.z);
+    float k = max(side, min(ends, 1.0) * (1.0 - smoothstep(0.96, 1.0, ax))) * 1.1 + 0.06;`,
+  // the part of the lane that has filled in: solid, brighter at its leading edge
+  zfill: /* glsl */ `
+    float ax = abs(vLoc.x);
+    float k = (0.7 + 0.5 * smoothstep(0.75, 1.0, vLoc.z)) * (1.0 - smoothstep(0.88, 0.98, ax));`,
+  // shockwave: hot leading edge, tail fading inward
+  zthick: /* glsl */ `
+    float t = clamp((length(vLoc.xz) - 0.6) / 0.4, 0.0, 1.0);
+    float k = (t * t * 0.9 + smoothstep(0.82, 0.95, t) * 1.2) * (1.0 - smoothstep(0.95, 1.0, t));`,
+  dome: /* glsl */ `
+    vec3 dn = normalize(vLoc);
+    float fr = 1.0 - abs(dot(dn, normalize(cameraPosition - vWPos)));
+    float k = 0.1 + pow(fr, 2.2) * 1.1 + smoothstep(0.08, 0.0, vLoc.y) * 0.6;`,
+  // crescent: bright outer edge, pointed tips
+  slash: /* glsl */ `
+    float t = clamp((length(vLoc.xz) - 0.55) / 0.45, 0.0, 1.0);
+    float th = abs(atan(vLoc.z, vLoc.x)) / 1.2;
+    float k = (t * t * t * 1.6 + smoothstep(0.75, 1.0, t) * 0.8) * (1.0 - th * th) * (1.0 - smoothstep(0.96, 1.0, t));`,
+  // light shaft marking something worth walking to
+  beam: /* glsl */ `
+    vec2 vd = normalize(cameraPosition.xz - vWPos.xz);
+    float face = abs(dot(normalize(vLoc.xz), vd));
+    float k = (1.0 - vLoc.y) * (1.0 - vLoc.y) * (0.6 + 0.4 * sin(vLoc.y * 9.0 - uTime * 2.5)) * face * face * 0.9;`,
+};
+
+function decal(kind, additive, opacity = 1, flat = false) {
+  const base = flat ? DECAL_FLAT : DECAL;
+  return glow({
+    key: 'decal-' + kind,
+    vertexColors: false,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    power: additive ? 1.45 : 1.2,
+    fog: additive ? 'additive' : true,
+    ...hooks(base, {
+      albedo: additive ? `float dk;\n{ ${PATTERNS[kind]}\n dk = k; }\n` : `float dk;\n{ ${PATTERNS[kind]}\n dk = k; }\ndiffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);\n`,
+      post: additive ? `outgoingLight *= dk * ${opacity.toFixed(2)};\n` : 'outgoingLight *= 0.8 + 0.5 * dk;\n',
+    }),
+  });
+}
+
+/**
+ * Immediate-mode instancing: every frame call begin(), add() for each thing to draw, then end().
+ * Projectiles, pickups, zones and orbiters all draw through this, so none of them own meshes.
+ */
+export class Batch {
+  constructor(scene) {
+    this.scene = scene;
+    this.kinds = {};
+    const solid = lit({ key: 'fxlit', ...GLOW_ATTR });
+    // unlit and brighter than white, so shots and embers bloom
+    const hot = glow({
+      key: 'fxglow',
+      power: 2.4,
+      post: /* glsl */ `{
+        vec3 fn_ = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
+        float fr_ = 1.0 - abs(dot(fn_, normalize(cameraPosition - vWPos)));
+        outgoingLight = outgoingLight * (0.5 + 0.8 * fr_) + vec3(1.0, 0.95, 0.85) * pow(1.0 - fr_, 3.0) * 1.2;
+      }
+`,
+    });
+
+    const ringed = (inner) => new THREE.RingGeometry(inner, 1, 44, inner > 0.01 ? 1 : 7).rotateX(-Math.PI / 2);
+    const dome = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    const beam = new THREE.CylinderGeometry(0.5, 0.5, 1, 10, 1, true).translate(0, 0.5, 0);
+
+    this.def('gem', merge([part(GEO.oct, 0xffffff, 0, 0, 0, 0.42, 0.62, 0.42, 0, 0, 0, { glow: 0.85, shade: [0.75, 1.25] })]), solid, 700);
+    this.def(
+      'coin',
+      merge([part(GEO.cyl12, 0xffcf3f, 0, 0, 0, 0.44, 0.07, 0.44, Math.PI / 2, 0, 0, { glow: 0.3 }), part(GEO.cyl12, 0xfff2a0, 0, 0, 0, 0.3, 0.09, 0.3, Math.PI / 2, 0, 0, { glow: 0.5 })]),
+      solid,
+      300,
+    );
+    this.def(
+      'power',
+      merge([
+        part(GEO.ico1, 0xffffff, 0, 0, 0, 0.66, 0.66, 0.66, 0, 0, 0, { glow: 0.9 }),
+        part(GEO.ring, 0xffffff, 0, 0, 0, 1.0, 1.0, 1.0, Math.PI / 2, 0, 0, { glow: 1.6 }),
+        part(GEO.cyl, 0x222831, 0, -0.52, 0, 0.5, 0.1, 0.5),
+      ]),
+      solid,
+      24,
+      true,
+    );
+    this.def('bullet', merge([part(GEO.oct, 0xfff2a8, 0, 0, 0, 0.16, 0.16, 1.1)]), hot, 160);
+    this.def('fire', merge([part(GEO.ico1, 0xff8a2a, 0, 0, 0, 0.7, 0.7, 0.7)]), hot, 80);
+    this.def(
+      'axe',
+      merge([
+        part(GEO.box, 0x7a5330, 0, 0, 0, 0.11, 1.0, 0.11, 0, 0, 0, { shade: [0.8, 1.1] }),
+        part(GEO.box, 0xdde3ea, 0.24, 0.32, 0, 0.5, 0.42, 0.07, 0, 0, 0, { glow: 0.15 }),
+        part(GEO.box, 0xdde3ea, -0.24, 0.32, 0, 0.5, 0.42, 0.07, 0, 0, 0, { glow: 0.15 }),
+        part(GEO.box, 0xa9b3bf, 0, 0.32, 0, 0.16, 0.5, 0.13),
+      ]),
+      solid,
+      80,
+      true,
+    );
+    this.def(
+      'arrow',
+      merge([
+        part(GEO.box, 0xc9a26b, 0, 0, 0, 0.06, 0.06, 1.3),
+        part(GEO.cone4, 0xf2f6fa, 0, 0, -0.74, 0.18, 0.36, 0.18, -Math.PI / 2, 0, 0, { glow: 0.5 }),
+        part(GEO.box, 0xe8ecf2, 0, 0, 0.56, 0.2, 0.02, 0.26),
+        part(GEO.box, 0xe8ecf2, 0, 0, 0.56, 0.02, 0.2, 0.26),
+      ]),
+      solid,
+      160,
+    );
+    this.def(
+      'disc',
+      merge([
+        part(GEO.cyl12, 0x9fe8ff, 0, 0, 0, 1.3, 0.06, 1.3, 0, 0, 0, { glow: 0.7 }),
+        part(GEO.cyl12, 0x2c6f8a, 0, 0, 0, 0.5, 0.13, 0.5),
+        ...[0, 1, 2, 3, 4, 5].map((i) => part(GEO.tet, 0xe8fbff, Math.cos(i * 1.047) * 0.66, 0, Math.sin(i * 1.047) * 0.66, 0.26, 0.05, 0.26, 0, -i * 1.047, 0, { glow: 0.9 })),
+      ]),
+      solid,
+      40,
+    );
+    this.def(
+      'mine',
+      merge([
+        part(GEO.cyl12, 0x2b2f3a, 0, 0.12, 0, 0.84, 0.24, 0.84, 0, 0, 0, { shade: [0.7, 1.15] }),
+        part(GEO.cyl12, 0x4a5162, 0, 0.25, 0, 0.5, 0.05, 0.5),
+        part(GEO.ico, 0xff3b3b, 0, 0.32, 0, 0.26, 0.26, 0.26, 0, 0, 0, { glow: 2.2 }),
+      ]),
+      solid,
+      80,
+    );
+    this.def('stone', merge([part(jitter(GEO.ico1.clone(), 0.06, 3), 0x9a9488, 0, 0, 0, 1, 0.9, 1, 0, 0, 0, { shade: [0.7, 1.15] })]), solid, 40, true);
+    this.def('seed', merge([part(GEO.ico1, 0x9b5cff, 0, 0, 0, 0.6, 0.6, 0.6)]), hot, 20);
+    this.def('orb', merge([part(GEO.ico1, 0xff3f8e, 0, 0, 0, 0.62, 0.62, 0.62)]), hot, 200);
+    this.def('boulder', merge([part(jitter(GEO.ico1.clone(), 0.07, 8), 0x6d665c, 0, 0, 0, 1, 1, 1, 0, 0, 0, { shade: [0.65, 1.15] })]), solid, 40, true);
+    // rings are additive (bright lines); filled discs blend normally, because additive fills wash
+    // out to white on sunlit ground
+    this.def('zdisc', ringed(0), decal('zdisc', false, 0.62), 300);
+    this.def('zring', ringed(0.86), decal('zring', true, 1), 120);
+    this.def('zthick', ringed(0.6), decal('zthick', true, 1), 80);
+    this.def('zsoft', ringed(0), decal('zsoft', false, 0.42), 60);
+    // a strip from z 0 to 1, cut into short segments so it follows the ground along its length
+    const lane = () => new THREE.PlaneGeometry(2, 1, 2, 28).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
+    this.def('zfill', lane(), decal('zfill', false, 0.7), 64);
+    this.def('zlane', lane(), decal('zlane', true, 1), 64);
+    this.def('dome', dome, decal('dome', true, 1, true), 12);
+    this.def('slash', new THREE.RingGeometry(0.55, 1, 24, 1, -1.2, 2.4).rotateX(-Math.PI / 2), decal('slash', true, 1.3, true), 24);
+    this.def('beam', beam, decal('beam', true, 1, true), 64);
+  }
+
+  def(kind, geo, mat, cap, shadow = false) {
+    const mesh = new THREE.InstancedMesh(geo, mat, cap);
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    mesh.castShadow = shadow;
+    mesh.receiveShadow = mat.isMeshLambertMaterial;
+    if (mat.transparent) mesh.renderOrder = 5;
+    mesh.setColorAt(0, _c.set(0xffffff));
+    this.scene.add(mesh);
+    this.kinds[kind] = { mesh, cap, n: 0 };
+  }
+
+  begin() {
+    for (const k in this.kinds) this.kinds[k].n = 0;
+  }
+
+  add(kind, x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0, color = 0xffffff) {
+    const k = this.kinds[kind];
+    if (k.n >= k.cap) return;
+    _e.set(rx, ry, rz, 'YXZ');
+    _m.compose(_p.set(x, y, z), _q.setFromEuler(_e), _s.set(sx, sy, sz));
+    k.mesh.setMatrixAt(k.n, _m);
+    if (typeof color === 'number') _c.set(color);
+    else _c.setRGB(color.r, color.g, color.b);
+    k.mesh.setColorAt(k.n, _c);
+    k.n++;
+  }
+
+  end() {
+    for (const key in this.kinds) {
+      const k = this.kinds[key];
+      k.mesh.count = k.n;
+      if (k.n) {
+        k.mesh.instanceMatrix.needsUpdate = true;
+        k.mesh.instanceColor.needsUpdate = true;
+      }
+    }
+  }
+}
+
+const MAXP = 2600;
+const MAXD = 420;
+const MAXB = 700; // lightning segments on screen at once
+
+const SPARK_VERT = /* glsl */ `
+attribute vec3 color;
+attribute float aSize;
+uniform float uPx;
+varying vec3 vCol;
+void main() {
+  vCol = color;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = clamp(aSize * uPx / max(-mv.z, 0.2), 0.0, 220.0);
+}
+`;
+const SPARK_FRAG = /* glsl */ `
+varying vec3 vCol;
+void main() {
+  float r = length(gl_PointCoord - 0.5) * 2.0;
+  float a = smoothstep(1.0, 0.0, r);
+  gl_FragColor = vec4(vCol * (a * a * 1.4 + smoothstep(0.35, 0.0, r) * 1.6), 1.0);
+}
+`;
+const DUST_VERT = /* glsl */ `
+attribute vec2 aData;   // size in metres, opacity
+uniform float uPx;
+varying float vA;
+void main() {
+  vA = aData.y;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = clamp(aData.x * uPx / max(-mv.z, 0.2), 0.0, 400.0);
+}
+`;
+const DUST_FRAG = /* glsl */ `
+uniform vec3 uDust;
+varying float vA;
+void main() {
+  float r = length(gl_PointCoord - 0.5) * 2.0;
+  float a = smoothstep(1.0, 0.25, r) * vA;
+  gl_FragColor = vec4(uDust * (0.8 + 0.3 * (0.5 - gl_PointCoord.y)), a);
+}
+`;
+const BOLT_VERT = /* glsl */ `
+attribute vec3 color;
+attribute vec2 aUv;
+varying vec3 vCol;
+varying vec2 vU;
+void main() {
+  vCol = color;
+  vU = aUv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+const BOLT_FRAG = /* glsl */ `
+varying vec3 vCol;
+varying vec2 vU;
+void main() {
+  float d = abs(vU.x * 2.0 - 1.0);
+  float core = smoothstep(0.3, 0.0, d);
+  float halo = (1.0 - d) * (1.0 - d);
+  gl_FragColor = vec4(vCol * (halo * 0.7 + core * 3.2) + vec3(core * 2.0), 1.0);
+}
+`;
+
+export class FX {
+  constructor(scene, overlayCanvas) {
+    this.scene = scene;
+    this.batch = new Batch(scene);
+
+    // --- sparks: one additive Points cloud, CPU simulated
+    this.pPos = new Float32Array(MAXP * 3);
+    this.pCol = new Float32Array(MAXP * 3);
+    this.pVel = new Float32Array(MAXP * 3);
+    this.pLife = new Float32Array(MAXP);
+    this.pMax = new Float32Array(MAXP);
+    this.pBase = new Float32Array(MAXP * 3);
+    this.pGrav = new Float32Array(MAXP);
+    this.pSize = new Float32Array(MAXP);
+    this.pSize0 = new Float32Array(MAXP);
+    this.pNext = 0;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pPos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.pCol, 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(this.pSize, 1));
+    this.points = new THREE.Points(
+      geo,
+      new THREE.ShaderMaterial({ uniforms: { uPx: SHARED.uPx }, vertexShader: SPARK_VERT, fragmentShader: SPARK_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 8;
+    scene.add(this.points);
+    for (let i = 0; i < MAXP; i++) this.pPos[i * 3 + 1] = -9999;
+
+    // --- dust: soft puffs that grow and thin out, blended (not added) so they read on bright ground
+    this.dPos = new Float32Array(MAXD * 3);
+    this.dVel = new Float32Array(MAXD * 3);
+    this.dData = new Float32Array(MAXD * 2);
+    this.dLife = new Float32Array(MAXD);
+    this.dMax = new Float32Array(MAXD);
+    this.dSize = new Float32Array(MAXD);
+    this.dNext = 0;
+    const dg = new THREE.BufferGeometry();
+    dg.setAttribute('position', new THREE.BufferAttribute(this.dPos, 3));
+    dg.setAttribute('aData', new THREE.BufferAttribute(this.dData, 2));
+    this.dustU = { uPx: SHARED.uPx, uDust: { value: new THREE.Color(0.6, 0.55, 0.45) } };
+    this.dustPts = new THREE.Points(dg, new THREE.ShaderMaterial({ uniforms: this.dustU, vertexShader: DUST_VERT, fragmentShader: DUST_FRAG, transparent: true, depthWrite: false }));
+    this.dustPts.frustumCulled = false;
+    this.dustPts.renderOrder = 7;
+    scene.add(this.dustPts);
+    for (let i = 0; i < MAXD; i++) this.dPos[i * 3 + 1] = -9999;
+
+    // --- lightning: camera-facing ribbons rebuilt each frame from live bolts
+    this.bolts = [];
+    this.boltPos = new Float32Array(MAXB * 12);
+    this.boltCol = new Float32Array(MAXB * 12);
+    const uv = new Float32Array(MAXB * 8);
+    const idx = new Uint16Array(MAXB * 6);
+    for (let i = 0; i < MAXB; i++) {
+      uv.set([0, 0, 1, 0, 0, 1, 1, 1], i * 8);
+      idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2], i * 6);
+    }
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.BufferAttribute(this.boltPos, 3));
+    lg.setAttribute('color', new THREE.BufferAttribute(this.boltCol, 3));
+    lg.setAttribute('aUv', new THREE.BufferAttribute(uv, 2));
+    lg.setIndex(new THREE.BufferAttribute(idx, 1));
+    this.boltMesh = new THREE.Mesh(lg, new THREE.ShaderMaterial({ vertexShader: BOLT_VERT, fragmentShader: BOLT_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    this.boltMesh.frustumCulled = false;
+    this.boltMesh.renderOrder = 9;
+    scene.add(this.boltMesh);
+
+    this.rings = [];
+    this.slashes = [];
+    this.numbers = [];
+    this.canvas = overlayCanvas;
+    this.ctx = overlayCanvas.getContext('2d');
+    this.showNumbers = true;
+    this._v = new THREE.Vector3();
+  }
+
+  /** Dust takes the colour of the stage's soil, dimmed to its light. */
+  setLook(look) {
+    const k = clamp((look.hemi.intensity * 0.6 + look.sun.intensity * 0.35) / 3.2, 0.3, 1);
+    this.dustU.uDust.value.set(look.terrain.dirt).lerp(_c.set(look.fog.color), 0.3).multiplyScalar(1.6 * k);
+  }
+
+  burst(x, y, z, color, n = 10, speed = 5, life = 0.5, grav = 9, up = 2, size = 0.3) {
+    _c.set(color);
+    for (let i = 0; i < n; i++) {
+      const k = this.pNext;
+      this.pNext = (this.pNext + 1) % MAXP;
+      const a = Math.random() * Math.PI * 2;
+      const b = Math.random() * 2 - 1;
+      const r = Math.sqrt(1 - b * b);
+      const s = speed * (0.35 + Math.random() * 0.65);
+      this.pPos[k * 3] = x;
+      this.pPos[k * 3 + 1] = y;
+      this.pPos[k * 3 + 2] = z;
+      this.pVel[k * 3] = Math.cos(a) * r * s;
+      this.pVel[k * 3 + 1] = b * s + up;
+      this.pVel[k * 3 + 2] = Math.sin(a) * r * s;
+      this.pBase[k * 3] = _c.r;
+      this.pBase[k * 3 + 1] = _c.g;
+      this.pBase[k * 3 + 2] = _c.b;
+      this.pLife[k] = this.pMax[k] = life * (0.6 + Math.random() * 0.6);
+      this.pGrav[k] = grav;
+      this.pSize0[k] = size * (0.6 + Math.random() * 0.8);
+    }
+  }
+
+  /** One drifting particle: trails, embers. */
+  puff(x, y, z, color, vx = 0, vy = 0.5, vz = 0, life = 0.4, grav = 0, size = 0.34) {
+    const k = this.pNext;
+    this.pNext = (this.pNext + 1) % MAXP;
+    _c.set(color);
+    this.pPos[k * 3] = x;
+    this.pPos[k * 3 + 1] = y;
+    this.pPos[k * 3 + 2] = z;
+    this.pVel[k * 3] = vx;
+    this.pVel[k * 3 + 1] = vy;
+    this.pVel[k * 3 + 2] = vz;
+    this.pBase[k * 3] = _c.r;
+    this.pBase[k * 3 + 1] = _c.g;
+    this.pBase[k * 3 + 2] = _c.b;
+    this.pLife[k] = this.pMax[k] = life;
+    this.pGrav[k] = grav;
+    this.pSize0[k] = size;
+  }
+
+  /** Kicked-up dust: footfalls, landings, slides, wall scrapes. */
+  dust(x, y, z, n = 5, spread = 1.2, up = 0.9, size = 0.55, life = 0.55) {
+    for (let i = 0; i < n; i++) {
+      const k = this.dNext;
+      this.dNext = (this.dNext + 1) % MAXD;
+      const a = Math.random() * Math.PI * 2;
+      const s = spread * (0.3 + Math.random() * 0.7);
+      this.dPos[k * 3] = x + Math.cos(a) * 0.15;
+      this.dPos[k * 3 + 1] = y + Math.random() * 0.15;
+      this.dPos[k * 3 + 2] = z + Math.sin(a) * 0.15;
+      this.dVel[k * 3] = Math.cos(a) * s;
+      this.dVel[k * 3 + 1] = up * (0.3 + Math.random() * 0.7);
+      this.dVel[k * 3 + 2] = Math.sin(a) * s;
+      this.dLife[k] = this.dMax[k] = life * (0.7 + Math.random() * 0.6);
+      this.dSize[k] = size * (0.7 + Math.random() * 0.6);
+    }
+  }
+
+  bolt(x0, y0, z0, x1, y1, z1, jag = 0.7, color = 0x9fd0ff, width = 0.34) {
+    const pts = [x0, y0, z0];
+    const n = Math.max(3, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 1.5));
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      const j = i === n ? 0 : jag;
+      pts.push(x0 + (x1 - x0) * t + (Math.random() - 0.5) * j * 2, y0 + (y1 - y0) * t + (Math.random() - 0.5) * j, z0 + (z1 - z0) * t + (Math.random() - 0.5) * j * 2);
+    }
+    _c.set(color);
+    this.bolts.push({ pts, life: 0.16, max: 0.16, r: _c.r, g: _c.g, b: _c.b, width });
+  }
+
+  ring(x, y, z, r0, r1, life, color, kind = 'zring') {
+    this.rings.push({ x, y, z, r0, r1, life, max: life, color, kind });
+  }
+
+  slash(x, y, z, yaw, r, color = 0xffffff) {
+    this.slashes.push({ x, y, z, yaw, r, life: 0.18, max: 0.18, color });
+  }
+
+  number(x, y, z, value, crit = 0, color = null) {
+    if (!this.showNumbers) return;
+    if (this.numbers.length > 90) this.numbers.shift();
+    this.numbers.push({
+      x: x + (Math.random() - 0.5) * 0.6,
+      y,
+      z: z + (Math.random() - 0.5) * 0.6,
+      text: typeof value === 'number' ? String(Math.max(1, Math.round(value))) : value,
+      crit,
+      life: 0.75,
+      max: 0.75,
+      color,
+      drift: (Math.random() - 0.5) * 26,
+    });
+  }
+
+  update(dt, camera) {
+    // sparks
+    const pos = this.pPos;
+    const col = this.pCol;
+    for (let k = 0; k < MAXP; k++) {
+      if (this.pLife[k] <= 0) continue;
+      const l = (this.pLife[k] -= dt);
+      const i = k * 3;
+      if (l <= 0) {
+        pos[i + 1] = -9999;
+        col[i] = col[i + 1] = col[i + 2] = 0;
+        this.pSize[k] = 0;
+        continue;
+      }
+      this.pVel[i + 1] -= this.pGrav[k] * dt;
+      pos[i] += this.pVel[i] * dt;
+      pos[i + 1] += this.pVel[i + 1] * dt;
+      pos[i + 2] += this.pVel[i + 2] * dt;
+      const f = l / this.pMax[k];
+      col[i] = this.pBase[i] * f;
+      col[i + 1] = this.pBase[i + 1] * f;
+      col[i + 2] = this.pBase[i + 2] * f;
+      this.pSize[k] = this.pSize0[k] * (0.45 + 0.55 * f);
+    }
+    const pa = this.points.geometry.attributes;
+    pa.position.needsUpdate = true;
+    pa.color.needsUpdate = true;
+    pa.aSize.needsUpdate = true;
+
+    // dust
+    const dp = this.dPos;
+    for (let k = 0; k < MAXD; k++) {
+      if (this.dLife[k] <= 0) continue;
+      const l = (this.dLife[k] -= dt);
+      const i = k * 3;
+      if (l <= 0) {
+        dp[i + 1] = -9999;
+        this.dData[k * 2 + 1] = 0;
+        continue;
+      }
+      const drag = Math.exp(-3.2 * dt);
+      this.dVel[i] *= drag;
+      this.dVel[i + 1] *= drag;
+      this.dVel[i + 2] *= drag;
+      dp[i] += this.dVel[i] * dt;
+      dp[i + 1] += this.dVel[i + 1] * dt;
+      dp[i + 2] += this.dVel[i + 2] * dt;
+      const f = l / this.dMax[k];
+      this.dData[k * 2] = this.dSize[k] * (1.9 - f);
+      this.dData[k * 2 + 1] = 0.4 * f * Math.min(1, (1 - f) * 8);
+    }
+    this.dustPts.geometry.attributes.position.needsUpdate = true;
+    this.dustPts.geometry.attributes.aData.needsUpdate = true;
+
+    // lightning ribbons, turned to face the camera
+    let seg = 0;
+    const bp = this.boltPos;
+    const bc = this.boltCol;
+    const cam = camera.position;
+    for (let i = this.bolts.length - 1; i >= 0; i--) {
+      const b = this.bolts[i];
+      b.life -= dt;
+      if (b.life <= 0) {
+        this.bolts.splice(i, 1);
+        continue;
+      }
+      const f = b.life / b.max;
+      const k = f * (0.7 + 0.3 * Math.sin(b.life * 190));
+      const hw = b.width * 0.5 * (0.5 + 0.5 * f);
+      const p = b.pts;
+      for (let j = 0; j + 5 < p.length && seg < MAXB; j += 3, seg++) {
+        _a.set(p[j], p[j + 1], p[j + 2]);
+        _b.set(p[j + 3], p[j + 4], p[j + 5]);
+        _side.subVectors(_b, _a).cross(_p.subVectors(cam, _a)).normalize().multiplyScalar(hw);
+        const o = seg * 12;
+        bp[o] = _a.x - _side.x;
+        bp[o + 1] = _a.y - _side.y;
+        bp[o + 2] = _a.z - _side.z;
+        bp[o + 3] = _a.x + _side.x;
+        bp[o + 4] = _a.y + _side.y;
+        bp[o + 5] = _a.z + _side.z;
+        bp[o + 6] = _b.x - _side.x;
+        bp[o + 7] = _b.y - _side.y;
+        bp[o + 8] = _b.z - _side.z;
+        bp[o + 9] = _b.x + _side.x;
+        bp[o + 10] = _b.y + _side.y;
+        bp[o + 11] = _b.z + _side.z;
+        for (let v = 0; v < 4; v++) {
+          bc[o + v * 3] = b.r * k;
+          bc[o + v * 3 + 1] = b.g * k;
+          bc[o + v * 3 + 2] = b.b * k;
+        }
+      }
+    }
+    const bg = this.boltMesh.geometry;
+    bg.setDrawRange(0, seg * 6);
+    bg.attributes.position.needsUpdate = true;
+    bg.attributes.color.needsUpdate = true;
+
+    // rings and slashes go through the batch (caller has already called batch.begin())
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const r = this.rings[i];
+      r.life -= dt;
+      if (r.life <= 0) {
+        this.rings.splice(i, 1);
+        continue;
+      }
+      const t = 1 - r.life / r.max;
+      const rad = r.r0 + (r.r1 - r.r0) * (1 - (1 - t) * (1 - t));
+      _c.set(r.color).multiplyScalar(1 - t);
+      this.batch.add(r.kind, r.x, r.y, r.z, rad, 1, rad, 0, 0, 0, _c);
+    }
+    for (let i = this.slashes.length - 1; i >= 0; i--) {
+      const s = this.slashes[i];
+      s.life -= dt;
+      if (s.life <= 0) {
+        this.slashes.splice(i, 1);
+        continue;
+      }
+      const t = 1 - s.life / s.max;
+      _c.set(s.color).multiplyScalar((1 - t) * (1 - t) * 1.2 + 0.1);
+      const rad = s.r * (0.7 + 0.3 * t);
+      this.batch.add('slash', s.x, s.y, s.z, rad, 1, rad, 0, s.yaw + Math.PI / 2 + (t - 0.5) * 1.3, 0, _c);
+    }
+
+    this.drawNumbers(dt, camera);
+  }
+
+  drawNumbers(dt, camera) {
+    const ctx = this.ctx;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    if (!this.numbers.length) return;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    const v = this._v;
+    const scale = h / 900;
+    for (let i = this.numbers.length - 1; i >= 0; i--) {
+      const n = this.numbers[i];
+      n.life -= dt;
+      if (n.life <= 0) {
+        this.numbers.splice(i, 1);
+        continue;
+      }
+      n.y += dt * 1.5;
+      v.set(n.x, n.y, n.z).project(camera);
+      if (v.z > 1 || v.z < -1) continue;
+      const age = 1 - n.life / n.max;
+      const sx = (v.x * 0.5 + 0.5) * w + n.drift * age * scale;
+      const sy = (-v.y * 0.5 + 0.5) * h;
+      // pop in large, settle, then shrink away
+      const pop = age < 0.12 ? 0.7 + (age / 0.12) * 0.65 : 1.35 - Math.min(1, (age - 0.12) / 0.12) * 0.35;
+      const words = typeof n.text === 'string' && n.text.length > 4;
+      const base = words ? 15 : n.crit ? 23 + Math.min(3, n.crit) * 5 : 17;
+      const size = base * scale * pop * clamp(n.life / 0.14, 0.5, 1);
+      ctx.font = `800 ${size}px "Bahnschrift", "DIN Alternate", system-ui, "Segoe UI", sans-serif`;
+      ctx.globalAlpha = clamp(n.life / 0.25, 0, 1);
+      ctx.lineWidth = Math.max(2, size * 0.24);
+      ctx.strokeStyle = 'rgba(10,12,18,0.92)';
+      ctx.strokeText(n.text, sx, sy);
+      ctx.fillStyle = n.color || (n.crit > 1 ? '#ff6a3c' : n.crit ? '#ffd84a' : '#ffffff');
+      ctx.fillText(n.text, sx, sy);
+    }
+    ctx.globalAlpha = 1;
+  }
+}

@@ -1,0 +1,436 @@
+// Shared shading. Every surface in the game is drawn with one of two patched three.js materials:
+// lit() (Lambert: sun, sky light, shadows) or glow() (unlit, HDR, feeds the bloom). Both get the
+// same atmosphere: height fog tinted toward the sun, and the big soft terrain shadow that
+// scene.js bakes into a "sun ceiling" map. The uniforms in SHARED are shared by reference, so one
+// write per frame reaches every material.
+
+import * as THREE from 'three';
+import { mulberry32 } from './util.js';
+
+/** sRGB hex -> linear working colour. */
+export const col = (h) => new THREE.Color(h);
+
+export const SHARED = {
+  uTime: { value: 0 },
+  uSunDir: { value: new THREE.Vector3(0.4, 0.8, -0.45).normalize() },
+  uFogColor: { value: new THREE.Color(0.6, 0.75, 0.85) },
+  uFogSun: { value: new THREE.Color(1, 0.9, 0.7) },
+  uFogParams: { value: new THREE.Vector4(0.004, 0.02, 0, 0.92) }, // density, height falloff, base height, max opacity
+  uFillDir: { value: new THREE.Vector3(-0.6, 0.3, 0.6).normalize() }, // soft bounce light from opposite the sun
+  uFillColor: { value: new THREE.Color(0.3, 0.3, 0.3) },
+  uSunCeil: { value: null }, // per map cell: R = height above which the sun clears the terrain, G = ground height
+  uCeilMap: { value: new THREE.Vector3(1 / 400, 0.5, 2.5) }, // world xz -> uv scale, offset; penumbra height
+  uNoise: { value: null },
+  uCloudSh: { value: new THREE.Vector3(0.4, 0.0035, 0.004) }, // drifting cloud shadows: strength, scale, speed
+  uWind: { value: new THREE.Vector3(0.8, 0.6, 1) }, // direction xz, strength
+  uPlayer: { value: new THREE.Vector3(0, -999, 0) }, // feet position; grass leans away from it
+  uPx: { value: 600 }, // screen pixels covered by one metre at one metre: sizes point sprites
+  uNear: { value: new THREE.Vector2(0.8, 2.3) }, // ground cover shrinks away between these distances from the lens
+};
+
+// ------------------------------------------------------------------ noise texture
+
+/**
+ * 256x256 tileable noise, used by nearly every shader instead of per-pixel hash maths (it
+ * mip-maps, so distant ground does not shimmer).
+ *   R: big soft blobs   G: finer fbm   B: grain   A: cell edges (0 on a Voronoi border, 1 mid-cell)
+ */
+function makeNoiseTexture(size = 256) {
+  const rnd = mulberry32(90210);
+  // gradient noise: value noise at these scales shows its grid as square blotches on the ground
+  const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+  const lattice = (period) => {
+    const gx = new Float32Array(period * period);
+    const gy = new Float32Array(period * period);
+    for (let i = 0; i < gx.length; i++) {
+      const a = rnd() * Math.PI * 2;
+      gx[i] = Math.cos(a);
+      gy[i] = Math.sin(a);
+    }
+    return (u, v) => {
+      const x = u * period;
+      const y = v * period;
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      const fx = x - ix;
+      const fy = y - iy;
+      const x0 = ((ix % period) + period) % period;
+      const y0 = ((iy % period) + period) % period;
+      const x1 = (x0 + 1) % period;
+      const y1 = (y0 + 1) % period;
+      const a = gx[y0 * period + x0] * fx + gy[y0 * period + x0] * fy;
+      const b = gx[y0 * period + x1] * (fx - 1) + gy[y0 * period + x1] * fy;
+      const c = gx[y1 * period + x0] * fx + gy[y1 * period + x0] * (fy - 1);
+      const d = gx[y1 * period + x1] * (fx - 1) + gy[y1 * period + x1] * (fy - 1);
+      const sx = fade(fx);
+      const sy = fade(fy);
+      return 0.5 + 0.7 * (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy);
+    };
+  };
+  const fbm = (periods) => {
+    const layers = periods.map(lattice);
+    return (u, v) => {
+      let s = 0;
+      let amp = 1;
+      let norm = 0;
+      for (const l of layers) {
+        s += l(u, v) * amp;
+        norm += amp;
+        amp *= 0.5;
+      }
+      return s / norm;
+    };
+  };
+  const fR = fbm([4, 8, 16, 32]);
+  const fG = fbm([16, 32, 64, 128]);
+  const fB = fbm([64, 128, 256]);
+  const N = 14; // Voronoi cells per side
+  const px = new Float32Array(N * N);
+  const py = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) {
+    px[i] = 0.15 + rnd() * 0.7;
+    py[i] = 0.15 + rnd() * 0.7;
+  }
+  const cells = (u, v) => {
+    const x = u * N;
+    const y = v * N;
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    let f1 = 9;
+    let f2 = 9;
+    for (let j = -1; j <= 1; j++) {
+      for (let i = -1; i <= 1; i++) {
+        const k = (((cy + j) % N) + N) % N * N + ((((cx + i) % N) + N) % N);
+        const d = Math.hypot(cx + i + px[k] - x, cy + j + py[k] - y);
+        if (d < f1) {
+          f2 = f1;
+          f1 = d;
+        } else if (d < f2) f2 = d;
+      }
+    }
+    return Math.min(1, (f2 - f1) * 1.6);
+  };
+  const data = new Uint8Array(size * size * 4);
+  const stretch = (v, k) => Math.max(0, Math.min(255, Math.round(((v - 0.5) * k + 0.5) * 255)));
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const v = y / size;
+      const o = (y * size + x) * 4;
+      data[o] = stretch(fR(u, v), 2.7);
+      data[o + 1] = stretch(fG(u, v), 2.8);
+      data[o + 2] = stretch(fB(u, v), 3.0);
+      data[o + 3] = Math.round(cells(u, v) * 255);
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+SHARED.uNoise.value = makeNoiseTexture();
+
+/** Pack a sun-ceiling grid and a ground-height grid (n x n each) into the texture the shaders read. */
+export function makeCeilTexture(ceil, ground, n) {
+  const data = new Uint16Array(n * n * 2);
+  for (let i = 0; i < n * n; i++) {
+    data[i * 2] = THREE.DataUtils.toHalfFloat(ceil[i]);
+    data[i * 2 + 1] = THREE.DataUtils.toHalfFloat(ground[i]);
+  }
+  const t = new THREE.DataTexture(data, n, n, THREE.RGFormat, THREE.HalfFloatType);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  t.needsUpdate = true;
+  return t;
+}
+
+// before a stage is built there is no terrain shadow: a ceiling far below everything
+SHARED.uSunCeil.value = makeCeilTexture(new Float32Array(4).fill(-1000), new Float32Array(4).fill(0), 2);
+
+// ------------------------------------------------------------------ GLSL shared by materials and the sky
+
+/** Haze colour for a view direction, and how much of it lies along a ray. Needs cameraPosition. */
+export const ATMOS_GLSL = /* glsl */ `
+uniform vec3 uFogColor;
+uniform vec3 uFogSun;
+uniform vec3 uSunDir;
+uniform vec4 uFogParams;
+vec3 atmosColor(vec3 dir) {
+  float s = max(dot(dir, uSunDir), 0.0);
+  return mix(uFogColor, uFogSun, pow(s, 5.0));
+}
+float atmosAmount(vec3 v) {
+  float d = length(v);
+  float k = uFogParams.y;
+  float h0 = clamp(cameraPosition.y - uFogParams.z, -40.0, 600.0);
+  float t = clamp(k * v.y, -8.0, 8.0);
+  float integ = abs(t) > 0.001 ? (1.0 - exp(-t)) / t : 1.0 - 0.5 * t;
+  float od = uFogParams.x * d * exp(-k * h0) * integ;
+  return (1.0 - exp(-od)) * uFogParams.w;
+}
+vec3 atmosFog(vec3 c, vec3 wpos) {
+  vec3 v = wpos - cameraPosition;
+  return mix(c, atmosColor(normalize(v)), atmosAmount(v));
+}
+`;
+
+/** Exact terrain height at a world position, for vertex shaders (same triangles as World.heightAt). */
+export const GROUND_GLSL = /* glsl */ `
+float groundAt(vec2 xz) {
+  float n_ = float(textureSize(uSunCeil, 0).x);
+  vec2 g_ = clamp((xz * uCeilMap.x + uCeilMap.y) * n_ - 0.5, vec2(0.0), vec2(n_ - 1.0001));
+  ivec2 i_ = ivec2(floor(g_));
+  vec2 f_ = g_ - vec2(i_);
+  float a_ = texelFetch(uSunCeil, i_, 0).g;
+  float b_ = texelFetch(uSunCeil, i_ + ivec2(1, 0), 0).g;
+  float c_ = texelFetch(uSunCeil, i_ + ivec2(0, 1), 0).g;
+  float d_ = texelFetch(uSunCeil, i_ + ivec2(1, 1), 0).g;
+  return (f_.x + f_.y <= 1.0) ? a_ + (b_ - a_) * f_.x + (c_ - a_) * f_.y : d_ + (c_ - d_) * (1.0 - f_.x) + (b_ - d_) * (1.0 - f_.y);
+}
+`;
+
+const VERT_PARS = /* glsl */ `
+varying vec3 vWPos;
+uniform float uTime;
+uniform vec3 uWind;
+uniform vec3 uPlayer;
+uniform vec2 uNear;
+uniform sampler2D uNoise;
+uniform sampler2D uSunCeil;
+uniform vec3 uCeilMap;
+${GROUND_GLSL}
+// a world-space offset expressed in the space vertices are in before instancing
+vec3 toLocal(vec3 w) {
+  #ifdef USE_INSTANCING
+    return vec3(
+      dot(w, instanceMatrix[0].xyz) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz),
+      dot(w, instanceMatrix[1].xyz) / dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz),
+      dot(w, instanceMatrix[2].xyz) / dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz));
+  #else
+    return w;
+  #endif
+}
+`;
+
+const VERT_WPOS = /* glsl */ `
+{
+  vec4 wp_ = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+    wp_ = instanceMatrix * wp_;
+  #endif
+  vWPos = (modelMatrix * wp_).xyz;
+}
+`;
+
+const FRAG_PARS = /* glsl */ `
+varying vec3 vWPos;
+uniform float uTime;
+uniform sampler2D uNoise;
+uniform sampler2D uSunCeil;
+uniform vec3 uCeilMap;
+uniform vec3 uFillDir;
+uniform vec3 uFillColor;
+uniform vec3 uCloudSh;
+${ATMOS_GLSL}
+// 1 in open sun, 0 deep inside the shadow a hill or the crater rim throws; cloud shadows drift over it
+float sunVis(vec3 p) {
+  float c = texture2D(uSunCeil, p.xz * uCeilMap.x + uCeilMap.y).r;
+  float v = clamp((p.y - c) / uCeilMap.z + 1.12, 0.0, 1.0);
+  #ifndef LITE
+    float cl = texture2D(uNoise, p.xz * uCloudSh.y + uTime * uCloudSh.z * vec2(1.0, 0.37)).r;
+    v *= 1.0 - uCloudSh.x * smoothstep(0.44, 0.7, cl);
+  #endif
+  return v;
+}
+// terrain height under a world position (smooth; good for contact shading, not for placement)
+float groundH(vec2 xz) {
+  return texture2D(uSunCeil, xz * uCeilMap.x + uCeilMap.y).g;
+}
+// screen-door noise for dithered fades
+float ign(vec2 p) {
+  return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+`;
+
+const LAMBERT_OUT = 'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;';
+const BASIC_OUT = 'vec3 outgoingLight = reflectedLight.indirectDiffuse;';
+
+// Minimal graphics: every patched shader is compiled with LITE defined, and drops its costliest
+// detail inside #ifndef LITE blocks. Flipping it recompiles whatever is still alive, and makes
+// the noise texture cheap to sample (a software renderer pays dearly for anisotropic filtering).
+const PATCHED = [];
+const LITE_AWARE = [];
+let liteOn = false;
+export function setLite(on) {
+  on = !!on;
+  if (on === liteOn) return;
+  liteOn = on;
+  for (let i = PATCHED.length - 1; i >= 0; i--) {
+    const m = PATCHED[i].deref();
+    if (m) m.needsUpdate = true;
+    else PATCHED.splice(i, 1);
+  }
+  for (const m of LITE_AWARE) setDefine(m);
+  const n = SHARED.uNoise.value;
+  n.anisotropy = on ? 1 : 8;
+  n.minFilter = on ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
+  n.needsUpdate = true;
+}
+function setDefine(m) {
+  if (liteOn) m.defines.LITE = 1;
+  else delete m.defines.LITE;
+  m.needsUpdate = true;
+}
+/** A hand-written ShaderMaterial that has #ifdef LITE blocks of its own (kept for the life of the page). */
+export function liteAware(mat) {
+  LITE_AWARE.push(mat);
+  setDefine(mat);
+  return mat;
+}
+
+function rep(src, find, to) {
+  if (!src.includes(find)) console.warn('gfx: shader patch point missing:', find);
+  return src.replace(find, to);
+}
+
+/**
+ * Hooks (all optional GLSL strings):
+ *   vertexPars / fragmentPars  declarations
+ *   vertex      runs after `transformed` exists (object space); may move vertices
+ *   vertexEnd   runs after vWPos is known
+ *   albedo      may change diffuseColor and add to totalEmissiveRadiance (lit only)
+ *   normal      may change `normal` (view space) before lighting (lit only)
+ *   light       may change gSun (direct light scale) and gAO (ambient scale)
+ *   post        may change outgoingLight
+ *   fog: false  leaves the surface out of the haze
+ */
+function patch(mat, o, key) {
+  mat.onBeforeCompile = (sh) => {
+    for (const k in SHARED) sh.uniforms[k] = SHARED[k];
+    if (o.uniforms) for (const k in o.uniforms) sh.uniforms[k] = o.uniforms[k];
+    let v = sh.vertexShader;
+    let f = sh.fragmentShader;
+    v = rep(v, '#include <common>', `#include <common>\n${VERT_PARS}\n${o.vertexPars || ''}`);
+    if (o.vertex) v = rep(v, '#include <begin_vertex>', `#include <begin_vertex>\n${o.vertex}`);
+    v = rep(v, '#include <project_vertex>', `#include <project_vertex>\n${VERT_WPOS}\n${o.vertexEnd || ''}`);
+    f = rep(f, '#include <common>', `#include <common>\n${FRAG_PARS}\n${o.fragmentPars || ''}`);
+    if (o.albedo) f = rep(f, '#include <color_fragment>', `#include <color_fragment>\n${o.albedo}`);
+    if (f.includes(LAMBERT_OUT)) {
+      if (o.normal) f = rep(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.normal}`);
+      f = f.replace(
+        LAMBERT_OUT,
+        `float gSun = sunVis(vWPos);
+         float gAO = 1.0;
+         ${o.light || ''}
+         vec3 fill_ = uFillColor * max(dot(normal, normalize((viewMatrix * vec4(uFillDir, 0.0)).xyz)), 0.0) * BRDF_Lambert(diffuseColor.rgb);
+         vec3 outgoingLight = reflectedLight.directDiffuse * gSun + (reflectedLight.indirectDiffuse + fill_) * gAO + totalEmissiveRadiance;
+         ${o.post || ''}`,
+      );
+    } else {
+      f = rep(f, BASIC_OUT, `${BASIC_OUT}\n${o.post || ''}`);
+    }
+    // additive surfaces fade out in the haze instead of taking its colour
+    const fog = o.fog === false ? '' : o.fog === 'additive' ? 'gl_FragColor.rgb *= 1.0 - atmosAmount(vWPos - cameraPosition);' : 'gl_FragColor.rgb = atmosFog(gl_FragColor.rgb, vWPos);';
+    f = rep(f, '#include <fog_fragment>', fog);
+    const lite = liteOn ? '#define LITE\n' : '';
+    sh.vertexShader = lite + v;
+    sh.fragmentShader = lite + f;
+  };
+  mat.customProgramCacheKey = () => (liteOn ? key + ':lite' : key);
+  if (typeof WeakRef !== 'undefined') PATCHED.push(new WeakRef(mat));
+  return mat;
+}
+
+let autoKey = 0;
+
+/** Vertex-coloured Lambert surface. `flat` gives the faceted low-poly look; terrain turns it off. */
+export function lit(o = {}) {
+  const mat = new THREE.MeshLambertMaterial({
+    vertexColors: o.vertexColors !== false,
+    flatShading: o.flat !== false,
+    side: o.side || THREE.FrontSide,
+    transparent: !!o.transparent,
+  });
+  if (o.color !== undefined) mat.color.set(o.color);
+  if (o.depthWrite === false) mat.depthWrite = false;
+  return patch(mat, o, o.key || 'lit' + autoKey++);
+}
+
+/** Unlit surface whose colour is multiplied past 1.0 so it blooms. */
+export function glow(o = {}) {
+  const mat = new THREE.MeshBasicMaterial({
+    vertexColors: o.vertexColors !== false,
+    side: o.side || THREE.FrontSide,
+    transparent: !!o.transparent,
+    depthWrite: o.depthWrite !== false,
+    blending: o.blending || THREE.NormalBlending,
+  });
+  if (o.color !== undefined) mat.color.set(o.color);
+  const power = (o.power === undefined ? 2 : o.power).toFixed(3);
+  return patch(mat, { ...o, post: `outgoingLight *= ${power};\n${o.post || ''}` }, o.key || 'glow' + autoKey++);
+}
+
+// ------------------------------------------------------------------ reusable hook snippets
+
+/** Merge hook sets: strings are concatenated, uniforms are merged, anything else is overwritten. */
+export function hooks(...sets) {
+  const out = {};
+  for (const s of sets) {
+    if (!s) continue;
+    for (const k in s) {
+      if (typeof s[k] === 'string' && typeof out[k] === 'string') out[k] += '\n' + s[k];
+      else if (k === 'uniforms') out[k] = { ...(out[k] || {}), ...s[k] };
+      else out[k] = s[k];
+    }
+  }
+  return out;
+}
+
+/** Parts tagged with a glow weight (eyes, cores, runes) shine with their own vertex colour. See geo.js `part(..., { glow })`. */
+export const GLOW_ATTR = {
+  vertexPars: 'attribute float aGlow;\nvarying float vGlow;\n',
+  vertex: 'vGlow = aGlow;\n',
+  fragmentPars: 'varying float vGlow;\n',
+  albedo: 'totalEmissiveRadiance += vColor.rgb * vGlow;\n',
+};
+
+/** Darkens the ambient light on anything close to the terrain, so props and creatures sit on the ground. */
+export const CONTACT = { light: 'gAO *= 0.6 + 0.4 * smoothstep(0.0, 0.85, vWPos.y - groundH(vWPos.xz));\n' };
+
+/**
+ * Screen-door fade for anything that gets between the lens and the hero: solid from `far` metres
+ * out, gone at `near`. Goes in the `albedo` hook.
+ */
+export const SEE_THROUGH = (near = 1.2, far = 4.2) => `
+{
+  float cd_ = length(vWPos - cameraPosition);
+  if (cd_ < ${far.toFixed(2)} && ign(gl_FragCoord.xy) > (cd_ - ${near.toFixed(2)}) / ${(far - near).toFixed(2)}) discard;
+}
+`;
+
+/** A soft light from the camera's side, so a figure standing in its own shadow is not a silhouette. */
+export const HEADLIGHT = (strength = 1.2) => `outgoingLight += BRDF_Lambert(diffuseColor.rgb) * uFillColor * ${strength.toFixed(2)} * max(normal.z, 0.0);\n`;
+
+/** A cool rim on the side facing away from the camera, so figures separate from the ground. */
+export const RIM = (strength = 0.5, power = 3.0) => `
+{
+  float rim_ = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), ${power.toFixed(2)});
+  outgoingLight += rim_ * ${strength.toFixed(3)} * (0.35 + 0.65 * gSun) * mix(uFogColor, vec3(1.0), 0.35) * (0.25 + diffuseColor.rgb);
+}
+`;
+
+/** Push colours from a look into the shared uniforms. */
+export function setAtmosphere(look) {
+  const d = SHARED.uSunDir.value.fromArray(look.sun.dir).normalize();
+  SHARED.uFogColor.value.set(look.fog.color);
+  SHARED.uFogSun.value.set(look.fog.sun);
+  SHARED.uFogParams.value.set(look.fog.density, look.fog.falloff, look.fog.base, look.fog.max);
+  SHARED.uFillDir.value.set(-d.x, 0.35, -d.z).normalize();
+  SHARED.uFillColor.value.set(look.fill.color).multiplyScalar(look.fill.intensity);
+  SHARED.uCloudSh.value.set(look.clouds.shadow, 0.0035, look.clouds.speed * 1.2);
+}

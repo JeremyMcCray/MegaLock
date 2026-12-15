@@ -1,0 +1,288 @@
+# Shortcomings
+
+Written for whoever picks this up next. It lists what is unverified, what deviates from the games
+it borrows from, what is missing, and what is probably wrong, with file pointers and a suggested
+fix where there is an obvious one. Ordered by how much it matters.
+
+## 0. What was and was not verified
+
+| Check | Result | What it does not tell you |
+|---|---|---|
+| `npm test`: 38 scripted movement checks on a hand-built test world | All pass | Whether the numbers feel right |
+| `npm test`, second half (`tests/systems.test.mjs`): 61 checks of the Workshop maths, a damaged save, hero unlocks, the evolution table, the stat sheet, default key clashes, 90 s of mashed input on the practice course, and keys held through a card screen | All pass | Anything that needs the game running |
+| `tools/features.py`: 41 checks in headless Chromium. Workshop and hero purchase through the real buttons, banish, prize chest, peddler restock, all 13 evolutions taken through level-up offers and then fought with for 45 s each, all 8 abilities used by the bot over 75 s, lancers charging, the four elite modifiers, death payout, the Workshop revive, the practice course | All pass, no console errors | Whether any of it is fun, fair or readable. "Deals damage" is the bar the evolutions and abilities were held to |
+| Soak with the new systems: 600 s, three bosses, win screen, on into the second loop | No errors; a weapon evolved through the bot's own picks; 296 shards paid (with heavily boosted health and damage) | |
+| `tests/fuzz.test.mjs 16 300`: random input on 16 generated maps, 80 simulated minutes | No NaN, never under terrain, never inside a box, never outside the map, top speed 39 m/s | Only invariants; it cannot see a jitter, a snag or a bad camera |
+| `tools/smoke.py` bot runs, the first five characters, bots `fight` / `hop` / `walk` / `kite` | No console errors | The bots are crude; they are not a player |
+| Soak: 35 simulated minutes on one stage (25 of them in the final swarm, level 563, 246k kills) | No errors, average 1.2 ms per simulated frame | Real GPU cost |
+| Soak: 700 s cycling boss → portal → next stage through three full loops | No errors; win screen and "Keep going" work | |
+| `tests/dev.test.mjs` (third part of `npm test`): 60 checks of the dev toolkit's commands against a stand-in game: cheat switches, which runs are kept out of the save, build edits and their slot limits, spawn caps, teleport, noclip flight | All pass | Anything in the panel itself, the hotkeys, or how a cheat behaves in a live run |
+| `tools/devflow.py`: the dev toolkit through the real panel, keys and pointer lock (51 checks) | **Written, never run.** | Everything it was written to tell |
+| `tools/realflow.py`: real clicks, key events, pointer lock, pause/resume, level-up by key and click, in headless Chromium | Works | Other browsers; a real mouse |
+| `tools/bindflow.py`: key bindings through the real panel (add, replace, remove, take from another action, mouse button, wheel, Esc cancel, reload, reset), in headless Chromium | 34 checks pass | Fullscreen keyboard lock; side mouse buttons; other browsers |
+| Screenshots of title, play, level-up, pause, boss, final swarm, all three stages | Looked at, fixed what was wrong | Motion, animation, sound |
+| Visual pass: the same scenes on a real graphics card (RTX 3070 Ti, headless Chromium, D3D11), every graphics level | No console or shader errors; 1.7 ms per frame on High and 0.8 ms on Low at 1920×1080 at the start of a run | Weaker cards; the frame rate deep in a horde; how it looks in motion |
+| Minimal graphics on software GL | About 34 frames per second at 960×540, 1280×900 and 1920×1080 at the start of a run (the build before the visual pass: 35 to 37 at 1280×900) | Late-game load |
+
+**Not done at all:**
+
+- **No human has played it.** Nobody has held a mouse on this. Every tuned constant, every balance
+  number and the camera are untested by feel. This is the single biggest gap.
+- **The second pass (Workshop, evolutions, abilities, banish, lancers, elite modifiers, practice
+  course, three new heroes) has the same gap, and more of it.** Every number in it was chosen
+  without playing. The checks prove the features work as written, not that they are balanced, and
+  nobody has watched an ability, an evolved weapon or a lancer's charge in motion.
+- **The dev toolkit's panel has never been opened in a browser.** `src/dev.js` builds, its
+  commands pass their node checks, and the game's own tests still pass with its hooks in, but the
+  panel's markup and styles, the hotkeys, the readout, the collision outlines, noclip and time
+  scale in a live run, and the save import have only been read, not run. Run
+  `python3 tools/devflow.py` (about half a minute, on the graphics card) before trusting it.
+- **One graphics card only.** The visual pass was checked on an RTX 3070 Ti, in still frames. Frame
+  rate on integrated graphics, and on any card with 380 enemies on screen, is unknown. The game
+  lowers the graphics level by itself when the title screen or the first seconds of a run are
+  slow (`Game.watchFrameRate`), but that was only exercised with made-up frame times.
+- **Above Minimal, software rendering is unusable** (about 2 frames per second on High). The game
+  picks Minimal when the driver name says software (`SOFTWARE_GL` in `main.js`); a software
+  renderer it does not recognise would start on High and crawl until the step-down catches it.
+- In headless Chromium on software GL the first WebGL context is lost and restored once just after
+  the page loads, which leaves "object does not belong to this context" warnings in
+  `tools/smoke.py` output. The build before the visual pass does the same.
+- **Sound has never been heard.** `src/audio.js` was written blind; volumes and pitches are guesses.
+- Only Chromium was tried. Firefox and Safari are untested (pointer lock, `navigator.keyboard`,
+  `localStorage` under `file://` all differ).
+
+## 1. Balance is guesswork
+
+All numbers come from bot runs. What the bots showed, so you have a baseline:
+
+- The `fight` bot (walks into gems, leans away from enemies, dashes when crowded) with a 125 HP
+  character reaches level 24 and dies around 5:40 on stage 1. With an 85 HP character it dies near
+  2:50. A bot that just walks in a circle dies faster. Real players dodge better, but stage 1 may
+  still be too hard, or far too easy for someone who can chain movement.
+- Boss fight: summoned at 5:00 the stage 1 boss has about 5100 HP, and that bot (given extra
+  health so it survives) takes 26 to 47 HP per second off it, so two to three minutes. The bot
+  circles at 12 m where melee weapons seldom reach, so a person should be much faster, but this is
+  the only measurement there is. Boss base HP is 3400 / 9000 / 20000 (`BOSSES` in `enemies.js`).
+- XP pace: about level 11 at 2 minutes, level 23 at 5 minutes.
+
+Specific suspects:
+
+- **A fast player may trivialise everything.** Enemies top out near 8.6 m/s (wisps); a bunny
+  hopping player holds 18+. Mitigations are in `Director.spawnPoint` (spawn ahead), the straggler
+  speed-up and the recycle distance in `Enemies.update`, but nobody has checked whether a skilled
+  player can simply never be touched. If so, the fix is probably more ranged and flying pressure
+  and bosses, not slower movement.
+- `xpForLevel` in `data.js`, enemy `hp`/`dmg` in `ENEMY_TYPES`, `Director.scale()` and
+  `Director.update()` rates, `BOSSES[].hp`, `ITEM_PRICES`, chest cost growth (`chestCost`), rarity
+  weights: all first guesses.
+- Weapon levels and tome levels have no cap. Cooldown has a 0.06 s floor and flames/mines are
+  capped in number, but damage scales without limit; endless runs will break the curve.
+- **Shards and the Workshop** (`src/meta.js`). `shardsFor` paid 55 for an eight minute death
+  on stage 1 and 296 for the one win measured (a bot with boosted health and damage, ten minutes);
+  upgrades cost 15 to 50 for a first level (300 for the revive) and 55% more each level; the
+  heroes cost 120, 250 and 400. Every upgrade together is 5,040 shards, 5,810 with the heroes. All
+  guesses. A full Workshop is +40 HP, +20% damage, +15% attack speed, +15% armour and a revive,
+  on top of a game whose base difficulty was never measured with a person, so it may make runs
+  trivial or make the first runs feel like a grind toward a required power level.
+- **Evolutions** (`EVOLUTIONS` in `weapons.js`). The multipliers (mostly +20% to +35% damage plus
+  a new behaviour) were not compared with each other. In the 45 s bot runs the evolved weapons
+  dealt very different amounts, but those runs mixed four weapons at a time and say little.
+  Suspects: Corona burns for 2% of max HP per tick, which scales with the Workshop and Vitality
+  with no cap; Galebow pierces everything; Event Horizon also pulls in every gem and coin near it.
+- **Abilities** (`src/abilities.js`). Cooldowns of 10 to 24 s and damage that grows with hero
+  level are first guesses. Over 75 s at levels 6 to 8 the bot got 280 damage from Bulwark and
+  about 1,000 from Bloom, Fan Fire and Blink; that spread is probably too wide. Overdrive deals no
+  damage by design, so its worth cannot be read from a number at all.
+- **Lancers and elite modifiers** (`enemies.js`). Charge speed 27 m/s, 0.8 s wind-up, 1.8× damage
+  on a charge hit; warded elites take 60% less damage above half health; volatile ones leave a
+  blast; splitting ones leave five small enemies. Modifiers start after 2.5 minutes. None tuned.
+- Evasion and thorns now have a tome each (Shadow, Barbs) and items, and Nyx starts with 15%
+  evasion. Evasion uses `e / (1 + e)`, so it cannot reach 100%, but nobody checked how strong a
+  stacked evasion build is.
+- Sprint (`MOVE.SPRINT_*`) only builds with no enemy within 11 m, so in practice it almost never
+  applies.
+
+## 2. Movement: where it differs from Deadlock and Source
+
+The request was Deadlock/Source movement, "all of it". The core is in and tested: Source ground
+and air acceleration, air strafing, bunny hopping, ground dash, air dash, dash jump with the timing
+window, down dash, air jump, wall jump, wall slide, slide with slope gain and late friction, slide
+hop, mantle, mantle glide. These are **not** there or are knowingly different:
+
+| Item | State | Where |
+|---|---|---|
+| Heavy melee, melee jump, heavy melee cancel, parry | Missing. The game has no manual attack at all. | new |
+| Ziplines, ropes, vents | Missing. Bounce pads exist instead (`World.pads`, `PlayerController.checkPads`). | new |
+| Corner boost, edge boost, fast climb | Missing. All walls are axis-aligned boxes with vertical faces, so there is no tilted edge normal to exploit. | `world.js` collision |
+| Crouch storage | Missing. Slide storage (hold crouch in the air, slide on landing) works. | `updateCrouch` |
+| Dash jump discards momentum in Deadlock | Here a dash and a dash jump keep your speed if you were already faster. Friendlier, less faithful. | `tryDash`, `handleJump` |
+| Dash jump early press | Deadlock locks you out. Here a press up to 0.1 s early is buffered (`DASH_JUMP_EARLY`); earlier still locks out. | `handleJump` |
+| Wall jump fatigue | Deadlock: any wall jump within 1.25 s is weakened. Here: only when re-using the same wall, so zig-zag chimney climbs stay strong. | `wallJump` |
+| Wall slide fall cap | Deadlock 600 hu/s (15.2 m/s). Here 7.5 m/s. | `WALL_SLIDE_FALL` |
+| Mantle height | Deadlock up to 4 m. Here 2.5 m. Boxes only, never terrain cliffs. Cannot be cancelled. Only triggers while airborne. | `tryMantle` |
+| Superglide | Present, but the 0.12 s window and speeds are invented. | `stepMantle` |
+| Air jump | Redirects velocity toward input, losing up to 45% on a hard turn. Not Deadlock behaviour as far as the sources say. | `handleJump` |
+| Air control | Deadlock has two regimes split at 450 hu/s with unpublished convar values. The 0.55 scale above that speed is a guess. | `airMove` |
+| Low-speed air assist | Not Source: below run speed you get extra steering so standing jumps are controllable. | `airMove` |
+| Soft speed cap | Not Source: quadratic drag above 14 m/s (`DRAG_START`, `DRAG_K`). Settles near 32 m/s on a 20° slope. | `step` |
+| Stamina regen | 3.5 s per bar instead of 4.5 s. | `STAMINA_REGEN` |
+| Tick rate | Physics is fixed at 120 Hz. Air-strafe gain depends on tick rate, so this differs from Deadlock's. | `GAME.TICK` |
+| Per-hero differences | None. Deadlock heroes differ in dash speed, stamina, move speed. | `config.js` |
+| Slide threshold | `SLIDE_SLOPE_NY` (about 5.7°) counts most of the rolling terrain as "a ramp", so crouch starts a slide almost anywhere, even from a standstill. May feel wrong; raise the angle or require downhill motion. | `updateCrouch` |
+| Slide generic late friction | 1.6 is a guess; only the post-dash (3.19) and post-dash-jump (0.69) values are sourced. | `config.js` |
+
+Things that are implemented but have thin or no test coverage: coyote dash jump (leaving a ledge
+mid-dash), superglide, surfing on steep terrain, wall jumps off steep terrain, ceilings while
+crouched, trimping off kicker ramps. The fuzz run exercises them without checking outcomes.
+
+## 3. World and collision limits
+
+- **Boxes are axis-aligned only.** No rotated walls, no solid ramps, no curved or sloped surf
+  ramps, no moving platforms. Slopes exist only in the heightfield. (`world.js`)
+- **Kicker ramps are coarse.** They are stamped into a 2.5 m grid (`stampKicker`), so the wedge
+  and its drop-off are a few triangles. Launch behaviour off them has never been felt by a person.
+- **Purpose-built surf is absent.** Steep terrain (normal.y < 0.7) surfs correctly, but maps only
+  have it on the crater rim and kicker faces.
+- Step-up is 0.5 m. No ladder, no ledge grab below mantle height other than that step.
+- Structures are placed by rejection sampling on flattened discs; the generator does not check
+  that a chest on top of an alley or tower is actually reachable with base stats. Alleys are 8 to
+  10.5 m tall; the chimney test reaches 7 m with wall jumps alone, so the top needs an air jump
+  plus a mantle. Probably fine, not proven.
+- The three stages share one generator and one set of structures; only palette, hill count, tree
+  count and terrain amplitude change (`THEMES`).
+- Camera (`ChaseCamera` in `scene.js`): collision is a 10-step march that shortens the boom. It can
+  clip through thin walls and lintels, has no vertical smoothing on step-ups or mantles, and gets
+  very close in alleys. No first-person option, no shoulder swap, no zoom.
+
+## 4. Megabonk features missing or thinned out
+
+- **Content volume:** 8 characters, 13 weapons (each with one evolution), 22 tomes, 31 items,
+  8 enemy types, 3 bosses. Megabonk has roughly 20 characters and 29 weapons.
+- **Meta-progression is thin.** There are shards, 16 Workshop upgrades and three heroes to unlock
+  (`src/meta.js`). There are no quests, no weapon or item unlocks (every weapon, tome and item is
+  in the pool from the first run), no difficulty tiers, no leaderboard, and banish works only
+  inside a run. The save has no version number or migration beyond `normalizeMeta` dropping what
+  it does not recognise.
+- **Characters** differ by starting weapon, a few base stats, per-level growth and one active
+  ability. The three new heroes reuse the bodies of older ones under a new head (`BODY` in
+  `playermodel.js`), and movement is identical for all eight.
+- **Weapons** have one evolution each and no other synergies. Evolved weapons keep levelling with
+  the same upgrade table as before. The weapon's icon does not change when it evolves; the slot
+  gets a gold border.
+- **Shrines:** charge, magnet, greed, challenge and the idol (free item) exist. The golden charge
+  shrine, the boss-duplicating shrine and the hidden-boss statue do not.
+- **Chests:** paid chests give one random item with no preview. Free chests (boss, challenge
+  shrine, tower tops) offer one of three.
+- **One peddler per map**, three items. New stock costs gold (12, then 24, then 36, times the
+  stage tier), with no limit on how often.
+- **Bosses** share one rig and one attack pool (slam rings, orb barrage, charge, meteor circles,
+  leap). They differ by colour, stats and which attacks they use. They ignore structures entirely
+  (walk through boxes) and only follow terrain height.
+- **Final swarm** is one enemy type (shades) plus wisps, scaling with time. No six-minute reward.
+- **No stage-specific hazards or mechanics.**
+
+## 5. Enemies and combat: known rough spots
+
+- AI is "walk at the player" with same-cell separation (`Enemies.update`). No pathfinding. Enemies
+  bunch at hash-cell borders and large ones overlap.
+- Enemies climb structures by rising at 6 m/s while pressed against a wall. It works (towers are
+  not safe spots) but looks like levitation, and nothing stops them rising through the underside
+  of an arch lintel or alley bridge: enemies have no ceiling check.
+- Flyers skip wall collision and are snapped up to `surfaceAt + 1.1`, so a wisp crossing a tower
+  pops vertically in one frame.
+- Enemies left 62 m behind are teleported to a new spawn point, which can be in view. Spawn points
+  are 22 to 56 m out with no line-of-sight or on-screen test.
+- Boss shockwave rings only test "feet within 0.9 m of the terrain" (`Zones.update`, type
+  `shock`). Standing on any structure dodges them for free.
+- Free chests from bosses and challenge shrines are placed at a fixed offset and can land inside a
+  structure.
+- The item hooks (`dashDamage`, `landShock`, `wallNova`, `slideWake`, `hopStacks`, `dashPhase`,
+  `revive`) ran in soak tests without errors, but none has a dedicated test or tuned numbers.
+- **Lancers** stalk at 8 to 13 m and charge in a straight line fixed 0.28 s before they go. The
+  charge uses the same wall handling as walking, so a lancer that charges into a structure climbs
+  it like everything else. The lane marker is flat discs along the ground and may be hard to see
+  on slopes or in a crowd. On the practice course nothing charges, so there is nowhere to learn it.
+- **Volatile elites** blast where they die after a short telegraph, including when your own
+  weapons kill them on top of you. Whether that reads as fair has not been seen in motion.
+- **Abilities and structures:** Blink refuses when it finds no clear spot, checked only against
+  the generated maps the bot happened to stand on. Eruption puts each blast on whatever surface is
+  under that point, so used on a tower top most of the ring lands on the ground below.
+- Weapons, enemies and pickups still have no unit tests. `tools/features.py` exercises them in the
+  browser and checks outcomes loosely (damage above zero, no console errors).
+
+## 6. Presentation
+
+- **Art is primitives.** Boxes, cones and icosahedra with vertex colours, shaded with one shared
+  noise texture. No painted textures, no skeletal animation. The hero is a jointed figure posed in
+  code; enemy parts (legs, tails, heads) swing on a sine in the vertex shader, which is cheap
+  but is not a walk cycle.
+- **The visual pass was judged from still frames only.** Wind, clouds, bloom flicker, the
+  screen-door fade on things close to the lens, and the camera in motion have not been watched.
+- Minimal graphics draws about 0.3 megapixels and scales it up, with no grass, no shadows and a
+  plain ground shader. It is a fallback for software rendering, not a look anyone tuned.
+- The screen-door fade (`SEE_THROUGH` in `gfx.js`) is coarse at low render scales.
+- **No music.** Sound effects are synthesised tones and noise bursts, never auditioned.
+- Icons are inline SVG (`src/icons.js`). The `icon:` glyphs in `data.js` and `weapons.js` are now
+  only the fallback for an id without a drawing.
+- Damage numbers are drawn on a 2D overlay canvas every frame, capped at 90.
+- The title screen picks its own camera spot on each map (`Game.findTitleSpot`). It was checked on
+  one seed per stage; another seed could put a hill or a tree behind the hero.
+- The onboarding is timed toasts in the first minutes (`TIPS` in `main.js`) plus the practice
+  course. The course (`makePracticeWorld` in `world.js`) was laid out from numbers: a figure was
+  walked through it in tests, but nobody has tried to clear the dash-jump gaps or the chimney by
+  hand, so a station may be too easy, too hard or awkwardly spaced. It has no goals, timers or
+  ghosts, and its only guidance is one toast per station.
+- The title screen's hero list is now a two-column grid of eight; a ninth hero would need the
+  layout revisited at 720 pixels of height.
+- The ability slot shows the remaining seconds over a darkened icon. There is no sound or flash
+  when it comes back, only a brighter border.
+- No gamepad, no touch. Keys are rebindable (`ACTIONS` in `input.js`, panel in `ui.js`), but key
+  names follow US layout positions (the key labelled Z on a German keyboard shows as Y), there are
+  no modifier chords, and one key cannot drive two actions.
+- No colour-blind options; threat telegraphs rely on red.
+
+## 7. Technical debt
+
+- `game.js` is an unminified 1.6 MB bundle that includes all of three.js. Add `--minify` and tree
+  shaking will cut it to roughly a third.
+- Ctrl is a crouch key and Ctrl+W closes a browser tab. Mitigated (C is the primary key, a
+  `beforeunload` prompt, `navigator.keyboard.lock` in fullscreen), not solved. A desktop wrapper
+  would solve it.
+- Chrome refuses pointer lock for about a second after Esc. The game shows a "click to resume"
+  overlay (`Game.play`, state `wait`). Tested in headless Chromium only.
+- `localStorage` may not persist under `file://` in some browsers; the game then silently plays
+  without saving.
+- `Game` in `main.js` is a 1500-line class doing run state, combat resolution, shops and the frame
+  loop. Splitting out combat and progression would make it testable.
+- Without float render targets `Post` draws straight to the canvas (`post.js`, `hdr` false): no
+  bloom, grade or hurt edge. That path has never been run.
+- The shaders are GLSL strings patched into three.js materials by text replacement (`patch` in
+  `gfx.js`). A three.js upgrade that renames a shader chunk breaks them; `rep` warns in the
+  console when a patch point is missing.
+- No LOD: every tree, prop and enemy is drawn at full detail at any distance.
+- The dev toolkit (`src/dev.js`) has fixed keys: backquote and F2 to F9. A player who binds
+  backquote to a game action gets both; a browser that keeps an F key for itself (F6 and F7 in
+  some) may still act on it outside fullscreen. Its cheats are remembered across reloads on
+  purpose, which makes it possible to forget one is on: the corner tag is the only reminder.
+  In noclip the chase camera still collides with walls, and enemies still chase and attack (pair
+  it with god mode). The readout's "draw" time is the time to submit the frame, not the time the
+  graphics card takes to draw it.
+- `tools/*.py` write screenshots to `<temp dir>/megalock_shots` and assume Playwright with
+  Chromium. They draw on the graphics card; `MEGALOCK_GL=software` switches them to Chromium's
+  software renderer, which pegs every processor core for as long as the game is on screen.
+
+## 8. Suggested order of work
+
+1. **Play it.** Ten minutes with a mouse will find more than everything above. Tune
+   `src/config.js` first (air accel, dash exit speed, slide friction, jump height, camera
+   distance and FOV in `scene.js`).
+2. Decide whether a skilled player can be threatened at all, and rebalance spawns and enemy types
+   around that answer (section 1).
+3. Play each hero's ability and each evolution once and retune the outliers; then decide whether
+   the Workshop's prices and bonuses give a good curve over the first ten runs (section 1).
+4. Run the practice course by hand and move whatever is mis-spaced (section 6). Add a surf ramp
+   and a lancer to it.
+5. Add rotated/sloped collision solids so real ramps, surf and corner boosts become possible
+   (section 3), then heavy melee and ziplines if Deadlock parity matters (section 2).
+6. More content: weapon and item unlocks, quests, stage hazards (section 4).
+7. Add music, give enemies real animation (section 6).

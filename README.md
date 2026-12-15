@@ -1,0 +1,223 @@
+# MegaLock
+
+A horde-survival roguelike in the style of Megabonk, played with Deadlock / Source-engine movement.
+Weapons fire on their own; you steer. Runs in a browser, built on three.js, no assets: every model
+is assembled from primitives and every sound is synthesised.
+
+All characters, enemies, bosses, weapons and names are original to this project. Only the genre
+mechanics are borrowed.
+
+## Play
+
+Open `index.html` in Chrome or Edge (double-click it). Nothing to install, no server needed.
+
+| Input | Action |
+|---|---|
+| W A S D | Move. In the air, hold A or D and turn the camera the same way to air strafe. |
+| Mouse | Look |
+| Space or Backspace (or mouse wheel) | Jump. Hold to bunny hop. Next to a wall in the air: wall jump. Otherwise: air jump (1 stamina). |
+| Shift | Ground dash, 10 m (1 stamina). In the air: air dash, 8 m. |
+| Space during a dash | Dash jump, while the stamina bars under the crosshair glow blue (1 more stamina). |
+| C (or Left Ctrl) | Slide when fast (8.9 m/s) or on any slope. Hold it through a landing, or through the end of a dash, to carry the speed. |
+| C, C in the air | Down dash (half a bar) |
+| Push into a ledge while airborne | Mantle. Hold C during it to glide off the top. Tap Space in its last moments to superglide. |
+| F (or E) | Interact: chests, shrines, idol, peddler, boss gate |
+| Q (or right mouse button) | Hero ability. Each hero has one, on a cooldown shown in the slot at the bottom centre. |
+| R / B / X at a level-up | Reroll the three cards / banish one for the rest of the run / skip for gold |
+| Esc / P | Pause, settings, build stats, key bindings |
+
+These are the defaults. Every key can be changed in the Key bindings panel on the title and pause
+screens: click a key to replace it, + to add another, × to remove it. Mouse buttons and the wheel
+can be bound to anything you do in play (the wheel only to presses, not to movement). A key holds
+one action at a time, so binding it somewhere new takes it from where it was. Esc always pauses:
+the browser releases the mouse on Esc no matter what the page wants. Bindings are saved with the
+settings.
+
+Graphics has four levels under Settings (Minimal, Low, Medium, High). The game starts on High, or
+on Minimal when the browser is drawing without a graphics card, and steps down by itself if the
+title screen cannot be drawn at a playable rate. Once you move the slider it is left alone.
+
+Left Ctrl slides too, but in a normal browser tab Ctrl+W closes the tab. Use C, or press the
+Fullscreen button first (the game locks every bound key in fullscreen where the browser allows it).
+The page also asks before closing while a run is active.
+
+### The run
+
+- Kill things, collect the gems, pick one of three upgrades per level (weapons, tomes, 4 slots each).
+- **Evolutions.** Every weapon has an evolved form. Get the weapon to level 7 while holding its
+  paired tome and the evolution is offered at the next level-up. The cards say which tome each
+  weapon wants; the pause screen lists all of them.
+- **Banish.** At a level-up, press B and pick a new weapon or tome: it is never offered again this
+  run and you get three fresh cards. One banish and three rerolls per run to start with.
+- Chests cost gold and give one item. Chests on top of towers and wall-jump chimneys are free, and
+  those, like the ones bosses and challenge shrines leave, let you pick one of three.
+- The peddler sells three items and will wheel out new stock for gold, as often as you can pay.
+- Elites that turn up after the first few minutes carry a modifier (hasted, volatile, warded,
+  splitting); the game names it when one arrives. Lancers circle at range, show the lane they are
+  about to charge down, then charge: step out of the lane.
+- Blue rings are charge shrines: stand inside until charged for a permanent boon.
+- Find the boss gate (purple triangle, pinned to the minimap rim), press F, kill the boss, step
+  through the portal. Three stages. When the 10 minute stage timer runs out, the final swarm starts.
+
+### Between runs
+
+- **Shards.** Every run pays shards when it ends, win or lose, for kills, levels, bosses, stages
+  and time survived.
+- **Workshop** (title screen). Spend shards on permanent upgrades that apply to every hero: health,
+  damage, speed and so on, plus extra rerolls and banishes, starting gold, more shards per run and
+  one revive per run. Refund all gives every shard back, so nothing bought there is a mistake.
+- **Heroes.** Five are open from the start. Dusty, Kiln and Nyx each open by a deed (beat a boss,
+  reach level 30, win a run) or can be bought with shards from the title screen.
+- **Practice** (title screen). A course with no timer and no horde: a bunny hop lane, dash-jump
+  gaps, mantle steps, a wall-jump chimney, a slide hill with a kicker, a bounce pad, strafe pillars
+  and a yard of training dummies. Each station says what it trains when you walk into it. Nothing
+  done there is recorded or paid.
+
+## Develop
+
+```
+npm install        # three + esbuild
+npm run build      # bundles src/main.js -> game.js (what index.html loads)
+npm run watch      # rebuild on change
+npm test           # 38 scripted movement checks, then 61 checks of upgrades, unlocks, evolutions,
+                   # stats, key bindings, held keys and the practice course, then 60 checks of
+                   # the dev toolkit's commands (node, no browser)
+node tests/fuzz.test.mjs 16 300     # random-input fuzz on 16 generated maps, 300 s each
+python3 tools/smoke.py --secs 300 --bot fight          # headless bot run (needs playwright + chromium)
+python3 tools/shots.py                                  # staged screenshots -> <temp dir>/megalock_shots
+python3 tools/realflow.py                               # real clicks/keys/pointer-lock path
+python3 tools/bindflow.py                               # key binding checks: rebind, conflicts, mouse, save
+python3 tools/features.py                               # Workshop, unlocks, banish, every evolution and ability, lancers, practice
+python3 tools/devflow.py                                # dev toolkit: panel, hotkeys, cheats, time scale, noclip, save tools
+```
+
+The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run them without one
+(slow, and it loads every processor core).
+
+`game.js` is a build product checked in so the game runs by double-click. After editing anything in
+`src/`, run `npm run build`.
+
+### Layout
+
+| File | What it is |
+|---|---|
+| `src/config.js` | Every movement constant, in metres/seconds, each tagged with its source: `[DL]` Deadlock wiki, `[SRC]` Source/Quake convention, `[MB]` Megabonk, `[TUNED]` picked here. Start here to change feel. |
+| `src/player.js` | The movement controller. Pure logic, no three.js. Source friction/accelerate/air-accelerate, plus dash, air dash, dash jump, down dash, air jump, wall jump, wall slide, slide, mantle, pads. Emits events (`jump`, `dashjump`, `land`...) that the game turns into sound, particles and item effects. |
+| `src/world.js` | Map generation and all collision queries. Heightfield terrain + axis-aligned boxes. Pure logic. Also `makeTestWorld()` for the tests and `makePracticeWorld()`, the practice course and its station texts. |
+| `src/scene.js` | three.js side of the world: terrain mesh and its shader, structures, trees, grass and ground scatter, the baked terrain shadow, the minimap image, lights, chase camera. |
+| `src/look.js` | The look of each stage: sky, sun, haze, ground and prop palettes, ambient particles. Start here to change colours. |
+| `src/gfx.js` | The two patched materials everything is drawn with, `lit()` and `glow()`, their shared uniforms (fog, terrain shadow, wind, noise texture) and reusable shader hooks. Also the `LITE` shader variant used by Minimal graphics. |
+| `src/geo.js` | Model building: tinted primitives merged into one geometry. |
+| `src/sky.js` | Sky dome: gradient, sun, clouds, stars. |
+| `src/post.js` | Frame pipeline: HDR multisampled scene target, bloom, tone mapping, grade, vignette, speed streaks, hurt edge. |
+| `src/icons.js` | Inline SVG icons for weapons, tomes, items and the HUD. |
+| `src/enemies.js` | Enemy types, pooled instances, instanced rendering, spawn director, the three bosses, the lancer's charge and the elite modifiers (`AFFIXES`). |
+| `src/weapons.js` | The 13 auto-firing weapons, the weapon level-up roller and the evolutions (`EVOLUTIONS`: which tome, what changes; the behaviour sits in each weapon's `update` behind `w.evo`). |
+| `src/abilities.js` | The hero abilities, one per character: what each does when used and while it runs. |
+| `src/meta.js` | What outlives a run: shards, the Workshop upgrades (`META_UPGRADES`), hero unlocks. Pure logic. |
+| `src/combat.js` | Projectiles (yours and theirs) and ground zones (flames, mines, vortices, groves, bomblets, boss shockwaves). |
+| `src/objects.js` | Gems, gold, power-ups, chests, shrines, idol, peddler, pots, the boss gate. |
+| `src/data.js` | Rarities, characters (with their ability and how they unlock), tomes, items, shrine boons, stat math, XP curve. |
+| `src/fx.js` | Immediate-mode instancing batch, particles, lightning, rings, damage numbers. |
+| `src/playermodel.js` | Procedural hero rig and its pose logic. |
+| `src/ui.js` + `index.html` | HUD, minimap, menus. CSS lives in `index.html`. |
+| `src/audio.js` | WebAudio synthesised sound effects. |
+| `src/input.js` | Keys, mouse, pointer lock, key bindings. The actions and their default keys are the `ACTIONS` table at the top; the player's own bindings are saved in `localStorage`. |
+| `src/dev.js` | The dev toolkit: cheats, the panel, the readout, hotkeys and the `MEGALOCK.dev` console commands. Off unless the page is opened with `?dev`. See Dev toolkit below. |
+| `src/main.js` | `Game`: run state, frame loop, hit/kill/hurt, level-ups, shops, stage flow. The graphics levels are the `QUALITY` table at the top. |
+
+### How a frame runs
+
+`Game.frame` → `Game.step(dt)` → `Game.draw()`. `step` runs the movement controller at a fixed
+120 Hz (`GAME.TICK`; air-strafe gain depends on tick rate, so it is never variable), then
+`update(dt)` for everything else at frame rate, then `sync(dt)` pushes state into the scene.
+Tests call `step` directly with the rAF loop stopped.
+
+### Dev toolkit
+
+Open the game with `?dev` on the end of the address (`index.html?dev`). A pink DEV tag appears in
+the corner and the keys below work. Without `?dev` there is no panel, no hotkey and no cheat: a
+player never meets any of it.
+
+| Key | What it does |
+|---|---|
+| ` (backquote) | The panel. During play it stops the game and frees the mouse. Press it again, press Close, or click the game to carry on. It also opens over the title screen and the menus. |
+| F2 | The readout, top left during play: frame time with a graph of the last 120 frames, milliseconds spent simulating and drawing, draw calls and triangles, how many enemies, shots, ground effects, gems and coins are live, position, speed, move state, the map's seed, the stage clock and the difficulty multipliers. |
+| F3 | God mode |
+| F4 | Noclip: fly along the camera through anything. Jump rises, crouch sinks, dash is three times as fast. |
+| F6 | Kill every ordinary enemy (they drop what they would) |
+| F7 | Gain a level |
+| F8 / F9 | Quarter speed / four times speed. The same key again goes back to normal. |
+
+What the panel holds:
+
+- **Cheats.** God mode, endless stamina, no ability cooldown, one-hit kills, no spawns, freeze
+  enemies, noclip.
+- **Time.** Game speed from 0.1× to 8×, step one frame at a time, move the stage clock a minute on
+  or to ten seconds before the final swarm.
+- **Hero.** Heal, +1 level (a real level-up screen), +10 levels with a random card taken for each,
+  gold, and Kill, which gets past god mode to test revives and the end screen.
+- **Build.** Add or remove any weapon or tome, level them, give any item. Ready brings a weapon to
+  level 7 with its tome so the next level-up offers the evolution; Evolve does it on the spot.
+  The four weapon and four tome slots still apply.
+- **Enemies.** Spawn any type in any number in front of the camera, as elites with a chosen
+  modifier or as harmless dummies; summon or kill any of the three bosses; kill all; clear the field.
+- **Pickups and objects.** Use any power-up, drop gems or coins, place a chest, shrine, idol or
+  the peddler in front of you.
+- **World.** A new run as any hero (locked ones too, without unlocking them) on any stage, the
+  practice course, move the current run to another stage, rebuild a stage from a seed, teleport to
+  the start, the boss gate or the nearest chest or shrine, summon the boss, open the portal, win.
+- **View.** The readout, outlines of every collision box, bounce pad and the edge of the map, and
+  hiding the HUD for screenshots.
+- **Save.** Shards, unlock every hero, export the save as JSON, import one, wipe it.
+
+**Dev runs do not count.** A run that a cheat or a command has touched writes no records, pays no
+shards and unlocks nothing, and its end screen says so. "Runs that used dev tools still count"
+under Save turns that off, for testing the payout itself. The shard, unlock, import and wipe
+buttons under Save do change the save: that is what they are for.
+
+The toolkit remembers its switches in `localStorage` under `megalock.dev`, cheats included, so a
+reload after `npm run build` comes back as you left it. The tag in the corner always lists what
+is on. "Keep dev tools on in this browser" loads it without `?dev`; `MEGALOCK.dev.disable()`
+switches everything off again. With the toolkit on, the page does not ask before closing mid-run.
+
+Every button is also a method on `MEGALOCK.dev`. Each returns true if it did something and leaves
+a line in `MEGALOCK.dev.msg` saying what:
+
+```js
+const d = MEGALOCK.dev;
+d.enable();                                  // switch the toolkit on from the console, and keep it on
+d.cheat('god'); d.cheat('noclip', true);     // flip a cheat, or set it
+d.speed(0.25);                               // game speed
+d.startAs('nyx', 2);                         // new run as Nyx on stage 3
+d.levels(20, true);                          // 20 levels, random cards
+d.weapon('frost'); d.ready('frost');         // add a weapon, bring it to the brink of evolving
+d.tome('might', 5); d.item('twin', 3);       // tome levels, items
+d.spawn('brute', 20, { elite: true, affix: 'warded' });
+d.spawn('grub', 50, { passive: true });      // dummies
+d.boss(2); d.killBoss(); d.killAll();
+d.stage(1, 4242);                            // stage 2 built from seed 4242
+d.tp('gate'); d.tp('chest'); d.tp(40, -12);  // teleport: a place, the nearest object of a type, or x and z
+d.clock(590); d.die(); d.win();
+```
+
+How it is wired: `src/dev.js` is the whole toolkit, its stylesheet included. The game reads two
+things from it, `game.cheats` and `game.timeScale` (search `main.js` and `enemies.js` for
+`cheats.`), and everything else goes through methods the game already had. `tests/dev.test.mjs`
+runs the commands against a stand-in game in node; `tools/devflow.py` drives the real panel.
+
+The game instance itself is `window.MEGALOCK`, for anything the toolkit does not cover:
+
+```js
+const g = MEGALOCK;
+g.run.boons.maxHp = 5000; g.applyStats(true);       // tank
+g.gainXp(500);                                       // XP, with the hero's XP bonus applied
+g.run.weapons[0].s.damage *= 10;                     // edit a weapon's numbers directly
+g.settings.gfx = 1; g.settings.gfxAuto = false; g.applySettings();   // graphics level 0..3
+```
+
+Add `?nolock` to the URL to play without pointer lock (used by the headless tools). It combines
+with `?dev` as `?dev&nolock`.
+
+See `RESEARCH.md` for what the design is based on and `SHORTCOMINGS.md` for what is missing,
+unverified or wrong.
