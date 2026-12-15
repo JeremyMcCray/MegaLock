@@ -246,9 +246,13 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
 
 - `game.js` is an unminified 1.6 MB bundle that includes all of three.js. Add `--minify` and tree
   shaking will cut it to roughly a third.
-- Ctrl is a crouch key and Ctrl+W closes a browser tab. Mitigated (C is the primary key, a
-  `beforeunload` prompt, `navigator.keyboard.lock` in fullscreen), not solved. A desktop wrapper
-  would solve it.
+- Ctrl is a crouch key and Ctrl+W closes a browser tab. Solved only when the game is started from
+  `play.cmd`, which opens it in a Chromium app window (`--app=`): there no key is reserved, and
+  `isCloseChord` in `input.js` swallows Ctrl+W and Ctrl+F4. Checked with real key presses in
+  Chrome on Windows; Edge shares the code but was not run. In a plain tab the browser never shows
+  the page that key, so it is still only mitigated (C is the primary key, a `beforeunload` prompt,
+  `navigator.keyboard.lock` in fullscreen). `play.cmd` is Windows only and looks for Chrome, then
+  Edge, in their usual install folders.
 - Chrome refuses pointer lock for about a second after Esc. The game shows a "click to resume"
   overlay (`Game.play`, state `wait`). Tested in headless Chromium only.
 - `localStorage` may not persist under `file://` in some browsers; the game then silently plays

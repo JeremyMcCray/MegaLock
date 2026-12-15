@@ -129,6 +129,9 @@ export function keyName(code) {
 
 const isPointer = (code) => code.startsWith('Mouse') || code.startsWith('Wheel');
 
+/** True for the key chords a browser closes the tab or window on: Ctrl+W, Ctrl+Shift+W, Ctrl+F4. */
+export const isCloseChord = (e) => (e.ctrlKey || e.metaKey) && !e.altKey && (e.code === 'KeyW' || e.code === 'F4');
+
 export class Input {
   constructor(canvas, binds) {
     this.canvas = canvas;
@@ -149,6 +152,10 @@ export class Input {
     window.addEventListener(
       'keydown',
       (e) => {
+        // Ctrl+W and Ctrl+F4 close the tab or window. Ctrl slides and W runs, so the chord is never
+        // a request to quit, in play or in a menu. A normal tab keeps these keys to itself and
+        // closes anyway; an app window (play.cmd) and fullscreen offer them to the page first.
+        if (isCloseChord(e)) e.preventDefault();
         if (this.listener) {
           e.preventDefault();
           e.stopPropagation();

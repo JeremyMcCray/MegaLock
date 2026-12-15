@@ -6,7 +6,7 @@ import { META_UPGRADES, metaCost, metaSpent, defaultMeta, normalizeMeta, metaSta
 import { CHARACTERS, CHARACTER_BY_ID, TOMES, TOME_BY_ID, ITEMS, computeStats, baseStats, xpForLevel } from '../src/data.js';
 import { WEAPONS, WEAPON_BY_ID, EVOLUTIONS, EVO_LEVEL, makeWeapon, canEvolve, evolveWeapon, weaponName } from '../src/weapons.js';
 import { ABILITIES, makeAbility } from '../src/abilities.js';
-import { ACTIONS, Input, defaultBinds, normalizeBinds } from '../src/input.js';
+import { ACTIONS, Input, defaultBinds, normalizeBinds, isCloseChord } from '../src/input.js';
 import { hasIcon } from '../src/icons.js';
 import { makePracticeWorld } from '../src/world.js';
 import { PlayerController } from '../src/player.js';
@@ -157,6 +157,11 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   const shared = normalizeBinds({ ...d, ability: ['KeyQ'], pick1: ['KeyQ'], dash: ['KeyR'] });
   check('a saved card key that is also a game key goes back to its default', shared.ability.includes('KeyQ') && shared.pick1.join() === 'Digit1', JSON.stringify(shared.pick1));
   check('a card key whose default the game holds is left unbound', shared.dash.includes('KeyR') && shared.reroll.length === 0, JSON.stringify(shared.reroll));
+
+  // slide + forward must never read as "close the window"
+  const ev = (code, mods = {}) => ({ code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });
+  check('Ctrl+W, Ctrl+Shift+W and Ctrl+F4 are close chords', isCloseChord(ev('KeyW', { ctrlKey: true })) && isCloseChord(ev('KeyW', { ctrlKey: true, shiftKey: true })) && isCloseChord(ev('F4', { ctrlKey: true })));
+  check('W alone, Ctrl+S and Alt+F4 are not', !isCloseChord(ev('KeyW')) && !isCloseChord(ev('KeyS', { ctrlKey: true })) && !isCloseChord(ev('F4', { altKey: true })));
 }
 
 // ---------------------------------------------------------------- practice course

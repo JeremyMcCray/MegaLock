@@ -42545,6 +42545,7 @@ void main() {
     return code;
   }
   var isPointer = (code) => code.startsWith("Mouse") || code.startsWith("Wheel");
+  var isCloseChord = (e) => (e.ctrlKey || e.metaKey) && !e.altKey && (e.code === "KeyW" || e.code === "F4");
   var Input = class {
     constructor(canvas, binds) {
       this.canvas = canvas;
@@ -42563,6 +42564,7 @@ void main() {
       window.addEventListener(
         "keydown",
         (e) => {
+          if (isCloseChord(e)) e.preventDefault();
           if (this.listener) {
             e.preventDefault();
             e.stopPropagation();

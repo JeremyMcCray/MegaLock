@@ -13,7 +13,9 @@ mechanics are borrowed.
 
 ## Play
 
-Open `index.html` in Chrome or Edge (double-click it). Nothing to install, no server needed.
+Double-click `play.cmd`. It opens the game in its own Chrome or Edge window, where Ctrl+W does not
+close it. Opening `index.html` in a browser tab works too, but there Ctrl+W closes the tab (see
+below). Nothing to install, no server needed.
 
 | Input | Action |
 |---|---|
@@ -44,9 +46,11 @@ on Minimal when the browser is drawing without a graphics card, and steps down b
 title screen cannot be drawn at a playable rate. Once you move the slider it is left alone.
 Minimal leaves out the ink lines and draws creatures from rougher models.
 
-Left Ctrl slides too, but in a normal browser tab Ctrl+W closes the tab. Use C, or press the
-Fullscreen button first (the game locks every bound key in fullscreen where the browser allows it).
-The page also asks before closing while a run is active.
+Left Ctrl slides too, and Ctrl+W is the browser's "close" key. Started from `play.cmd` the game
+swallows Ctrl+W (and Ctrl+F4), in play and in the menus; close the window with its × or Alt+F4.
+A normal browser tab never lets a page have Ctrl+W, so there use C, or press the Fullscreen button
+first (in fullscreen the browser hands the key over). The page also asks before closing while a
+run is active. `play.cmd` uses your usual browser profile, so saves are shared with the tab.
 
 ### The run
 
