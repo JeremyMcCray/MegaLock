@@ -2747,17 +2747,17 @@
      * @return {Matrix3} A reference to this matrix.
      */
     transpose() {
-      let tmp;
+      let tmp3;
       const m = this.elements;
-      tmp = m[1];
+      tmp3 = m[1];
       m[1] = m[3];
-      m[3] = tmp;
-      tmp = m[2];
+      m[3] = tmp3;
+      tmp3 = m[2];
       m[2] = m[6];
-      m[6] = tmp;
-      tmp = m[5];
+      m[6] = tmp3;
+      tmp3 = m[5];
       m[5] = m[7];
-      m[7] = tmp;
+      m[7] = tmp3;
       return this;
     }
     /**
@@ -5231,25 +5231,25 @@
      */
     transpose() {
       const te = this.elements;
-      let tmp;
-      tmp = te[1];
+      let tmp3;
+      tmp3 = te[1];
       te[1] = te[4];
-      te[4] = tmp;
-      tmp = te[2];
+      te[4] = tmp3;
+      tmp3 = te[2];
       te[2] = te[8];
-      te[8] = tmp;
-      tmp = te[6];
+      te[8] = tmp3;
+      tmp3 = te[6];
       te[6] = te[9];
-      te[9] = tmp;
-      tmp = te[3];
+      te[9] = tmp3;
+      tmp3 = te[3];
       te[3] = te[12];
-      te[12] = tmp;
-      tmp = te[7];
+      te[12] = tmp3;
+      tmp3 = te[7];
       te[7] = te[13];
-      te[13] = tmp;
-      tmp = te[11];
+      te[13] = tmp3;
+      tmp3 = te[11];
       te[11] = te[14];
-      te[14] = tmp;
+      te[14] = tmp3;
       return this;
     }
     /**
@@ -6835,11 +6835,11 @@
       this.matrix.compose(this.position, this.quaternion, this.scale);
       const pivot = this.pivot;
       if (pivot !== null) {
-        const px = pivot.x, py = pivot.y, pz = pivot.z;
+        const px2 = pivot.x, py2 = pivot.y, pz2 = pivot.z;
         const te = this.matrix.elements;
-        te[12] += px - te[0] * px - te[4] * py - te[8] * pz;
-        te[13] += py - te[1] * px - te[5] * py - te[9] * pz;
-        te[14] += pz - te[2] * px - te[6] * py - te[10] * pz;
+        te[12] += px2 - te[0] * px2 - te[4] * py2 - te[8] * pz2;
+        te[13] += py2 - te[1] * px2 - te[5] * py2 - te[9] * pz2;
+        te[14] += pz2 - te[2] * px2 - te[6] * py2 - te[10] * pz2;
       }
       this.matrixWorldNeedsUpdate = true;
     }
@@ -10467,18 +10467,18 @@
           );
         }
       }
-      const tmp = new Vector3(), tmp2 = new Vector3();
+      const tmp3 = new Vector3(), tmp22 = new Vector3();
       const n = new Vector3(), n2 = new Vector3();
       function handleVertex(v) {
         n.fromBufferAttribute(normalAttribute, v);
         n2.copy(n);
         const t = tan1[v];
-        tmp.copy(t);
-        tmp.sub(n.multiplyScalar(n.dot(t))).normalize();
-        tmp2.crossVectors(n2, t);
-        const test = tmp2.dot(tan2[v]);
+        tmp3.copy(t);
+        tmp3.sub(n.multiplyScalar(n.dot(t))).normalize();
+        tmp22.crossVectors(n2, t);
+        const test = tmp22.dot(tan2[v]);
         const w = test < 0 ? -1 : 1;
-        tangentAttribute.setXYZW(v, tmp.x, tmp.y, tmp.z, w);
+        tangentAttribute.setXYZW(v, tmp3.x, tmp3.y, tmp3.z, w);
       }
       for (let i = 0, il = positionAttribute.count; i < il; ++i) {
         if (used[i]) handleVertex(i);
@@ -12223,7 +12223,7 @@
      * @param {Raycaster} raycaster - The raycaster.
      * @param {Array<Object>} intersects - The target array that holds the intersection points.
      */
-    raycast(raycaster, intersects) {
+    raycast(raycaster, intersects2) {
       const geometry = this.geometry;
       const material = this.material;
       const matrixWorld = this.matrixWorld;
@@ -12241,9 +12241,9 @@
       if (geometry.boundingBox !== null) {
         if (_ray$3.intersectsBox(geometry.boundingBox) === false) return;
       }
-      this._computeIntersections(raycaster, intersects, _ray$3);
+      this._computeIntersections(raycaster, intersects2, _ray$3);
     }
-    _computeIntersections(raycaster, intersects, rayLocalSpace) {
+    _computeIntersections(raycaster, intersects2, rayLocalSpace) {
       let intersection;
       const geometry = this.geometry;
       const material = this.material;
@@ -12269,7 +12269,7 @@
               if (intersection) {
                 intersection.faceIndex = Math.floor(j / 3);
                 intersection.face.materialIndex = group.materialIndex;
-                intersects.push(intersection);
+                intersects2.push(intersection);
               }
             }
           }
@@ -12283,7 +12283,7 @@
             intersection = checkGeometryIntersection(this, material, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c2);
             if (intersection) {
               intersection.faceIndex = Math.floor(i / 3);
-              intersects.push(intersection);
+              intersects2.push(intersection);
             }
           }
         }
@@ -12302,7 +12302,7 @@
               if (intersection) {
                 intersection.faceIndex = Math.floor(j / 3);
                 intersection.face.materialIndex = group.materialIndex;
-                intersects.push(intersection);
+                intersects2.push(intersection);
               }
             }
           }
@@ -12316,7 +12316,7 @@
             intersection = checkGeometryIntersection(this, material, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c2);
             if (intersection) {
               intersection.faceIndex = Math.floor(i / 3);
-              intersects.push(intersection);
+              intersects2.push(intersection);
             }
           }
         }
@@ -12545,7 +12545,7 @@
         objectInfluences[i] = array[dataIndex + i];
       }
     }
-    raycast(raycaster, intersects) {
+    raycast(raycaster, intersects2) {
       const matrixWorld = this.matrixWorld;
       const raycastTimes = this.count;
       _mesh$1.geometry = this.geometry;
@@ -12564,7 +12564,7 @@
           const intersect = _instanceIntersects[i];
           intersect.instanceId = instanceId;
           intersect.object = this;
-          intersects.push(intersect);
+          intersects2.push(intersect);
         }
         _instanceIntersects.length = 0;
       }
@@ -13078,7 +13078,7 @@
      * @param {Raycaster} raycaster - The raycaster.
      * @param {Array<Object>} intersects - The target array that holds the intersection points.
      */
-    raycast(raycaster, intersects) {
+    raycast(raycaster, intersects2) {
       const geometry = this.geometry;
       const matrixWorld = this.matrixWorld;
       const threshold = raycaster.params.Line.threshold;
@@ -13104,7 +13104,7 @@
           const b = index.getX(i + 1);
           const intersect = checkIntersection(this, raycaster, _ray$1, localThresholdSq, a, b, i);
           if (intersect) {
-            intersects.push(intersect);
+            intersects2.push(intersect);
           }
         }
         if (this.isLineLoop) {
@@ -13112,7 +13112,7 @@
           const b = index.getX(start);
           const intersect = checkIntersection(this, raycaster, _ray$1, localThresholdSq, a, b, end - 1);
           if (intersect) {
-            intersects.push(intersect);
+            intersects2.push(intersect);
           }
         }
       } else {
@@ -13121,13 +13121,13 @@
         for (let i = start, l = end - 1; i < l; i += step) {
           const intersect = checkIntersection(this, raycaster, _ray$1, localThresholdSq, i, i + 1, i);
           if (intersect) {
-            intersects.push(intersect);
+            intersects2.push(intersect);
           }
         }
         if (this.isLineLoop) {
           const intersect = checkIntersection(this, raycaster, _ray$1, localThresholdSq, end - 1, start, end - 1);
           if (intersect) {
-            intersects.push(intersect);
+            intersects2.push(intersect);
           }
         }
       }
@@ -13292,7 +13292,7 @@
      * @param {Raycaster} raycaster - The raycaster.
      * @param {Array<Object>} intersects - The target array that holds the intersection points.
      */
-    raycast(raycaster, intersects) {
+    raycast(raycaster, intersects2) {
       const geometry = this.geometry;
       const matrixWorld = this.matrixWorld;
       const threshold = raycaster.params.Points.threshold;
@@ -13315,14 +13315,14 @@
         for (let i = start, il = end; i < il; i++) {
           const a = index.getX(i);
           _position$3.fromBufferAttribute(positionAttribute, a);
-          testPoint(_position$3, a, localThresholdSq, matrixWorld, raycaster, intersects, this);
+          testPoint(_position$3, a, localThresholdSq, matrixWorld, raycaster, intersects2, this);
         }
       } else {
         const start = Math.max(0, drawRange.start);
         const end = Math.min(positionAttribute.count, drawRange.start + drawRange.count);
         for (let i = start, l = end; i < l; i++) {
           _position$3.fromBufferAttribute(positionAttribute, i);
-          testPoint(_position$3, i, localThresholdSq, matrixWorld, raycaster, intersects, this);
+          testPoint(_position$3, i, localThresholdSq, matrixWorld, raycaster, intersects2, this);
         }
       }
     }
@@ -13348,7 +13348,7 @@
       }
     }
   };
-  function testPoint(point, index, localThresholdSq, matrixWorld, raycaster, intersects, object) {
+  function testPoint(point, index, localThresholdSq, matrixWorld, raycaster, intersects2, object) {
     const rayPointDistanceSq = _ray.distanceSqToPoint(point);
     if (rayPointDistanceSq < localThresholdSq) {
       const intersectPoint = new Vector3();
@@ -13356,7 +13356,7 @@
       intersectPoint.applyMatrix4(matrixWorld);
       const distance = raycaster.ray.origin.distanceTo(intersectPoint);
       if (distance < raycaster.near || distance > raycaster.far) return;
-      intersects.push({
+      intersects2.push({
         distance,
         distanceToRay: Math.sqrt(rayPointDistanceSq),
         point: intersectPoint,
@@ -13689,10 +13689,10 @@
         const vertex2 = new Vector3();
         let groupCount = 0;
         const radius = top === true ? radiusTop : radiusBottom;
-        const sign = top === true ? 1 : -1;
+        const sign2 = top === true ? 1 : -1;
         for (let x = 1; x <= radialSegments; x++) {
-          vertices.push(0, halfHeight * sign, 0);
-          normals.push(0, sign, 0);
+          vertices.push(0, halfHeight * sign2, 0);
+          normals.push(0, sign2, 0);
           uvs.push(0.5, 0.5);
           index++;
         }
@@ -13703,12 +13703,12 @@
           const cosTheta = Math.cos(theta);
           const sinTheta = Math.sin(theta);
           vertex2.x = radius * sinTheta;
-          vertex2.y = halfHeight * sign;
+          vertex2.y = halfHeight * sign2;
           vertex2.z = radius * cosTheta;
           vertices.push(vertex2.x, vertex2.y, vertex2.z);
-          normals.push(0, sign, 0);
+          normals.push(0, sign2, 0);
           uv.x = cosTheta * 0.5 + 0.5;
-          uv.y = sinTheta * 0.5 * sign + 0.5;
+          uv.y = sinTheta * 0.5 * sign2 + 0.5;
           uvs.push(uv.x, uv.y);
           index++;
         }
@@ -14157,6 +14157,2396 @@
       return new _DodecahedronGeometry(data.radius, data.detail);
     }
   };
+  var Curve = class {
+    /**
+     * Constructs a new curve.
+     */
+    constructor() {
+      this.type = "Curve";
+      this.arcLengthDivisions = 200;
+      this.needsUpdate = false;
+      this.cacheArcLengths = null;
+    }
+    /**
+     * This method returns a vector in 2D or 3D space (depending on the curve definition)
+     * for the given interpolation factor.
+     *
+     * @abstract
+     * @param {number} t - A interpolation factor representing a position on the curve. Must be in the range `[0,1]`.
+     * @param {(Vector2|Vector3)} [optionalTarget] - The optional target vector the result is written to.
+     * @return {(Vector2|Vector3)} The position on the curve. It can be a 2D or 3D vector depending on the curve definition.
+     */
+    getPoint() {
+      warn("Curve: .getPoint() not implemented.");
+    }
+    /**
+     * This method returns a vector in 2D or 3D space (depending on the curve definition)
+     * for the given interpolation factor. Unlike {@link Curve#getPoint}, this method honors the length
+     * of the curve which equidistant samples.
+     *
+     * @param {number} u - A interpolation factor representing a position on the curve. Must be in the range `[0,1]`.
+     * @param {(Vector2|Vector3)} [optionalTarget] - The optional target vector the result is written to.
+     * @return {(Vector2|Vector3)} The position on the curve. It can be a 2D or 3D vector depending on the curve definition.
+     */
+    getPointAt(u, optionalTarget) {
+      const t = this.getUtoTmapping(u);
+      return this.getPoint(t, optionalTarget);
+    }
+    /**
+     * This method samples the curve via {@link Curve#getPoint} and returns an array of points representing
+     * the curve shape.
+     *
+     * @param {number} [divisions=5] - The number of divisions.
+     * @return {Array<(Vector2|Vector3)>} An array holding the sampled curve values. The number of points is `divisions + 1`.
+     */
+    getPoints(divisions = 5) {
+      const points = [];
+      for (let d = 0; d <= divisions; d++) {
+        points.push(this.getPoint(d / divisions));
+      }
+      return points;
+    }
+    // Get sequence of points using getPointAt( u )
+    /**
+     * This method samples the curve via {@link Curve#getPointAt} and returns an array of points representing
+     * the curve shape. Unlike {@link Curve#getPoints}, this method returns equi-spaced points across the entire
+     * curve.
+     *
+     * @param {number} [divisions=5] - The number of divisions.
+     * @return {Array<(Vector2|Vector3)>} An array holding the sampled curve values. The number of points is `divisions + 1`.
+     */
+    getSpacedPoints(divisions = 5) {
+      const points = [];
+      for (let d = 0; d <= divisions; d++) {
+        points.push(this.getPointAt(d / divisions));
+      }
+      return points;
+    }
+    /**
+     * Returns the total arc length of the curve.
+     *
+     * @return {number} The length of the curve.
+     */
+    getLength() {
+      const lengths = this.getLengths();
+      return lengths[lengths.length - 1];
+    }
+    /**
+     * Returns an array of cumulative segment lengths of the curve.
+     *
+     * @param {number} [divisions=this.arcLengthDivisions] - The number of divisions.
+     * @return {Array<number>} An array holding the cumulative segment lengths.
+     */
+    getLengths(divisions = this.arcLengthDivisions) {
+      if (this.cacheArcLengths && this.cacheArcLengths.length === divisions + 1 && !this.needsUpdate) {
+        return this.cacheArcLengths;
+      }
+      this.needsUpdate = false;
+      const cache = [];
+      let current, last = this.getPoint(0);
+      let sum = 0;
+      cache.push(0);
+      for (let p = 1; p <= divisions; p++) {
+        current = this.getPoint(p / divisions);
+        sum += current.distanceTo(last);
+        cache.push(sum);
+        last = current;
+      }
+      this.cacheArcLengths = cache;
+      return cache;
+    }
+    /**
+     * Update the cumulative segment distance cache. The method must be called
+     * every time curve parameters are changed. If an updated curve is part of a
+     * composed curve like {@link CurvePath}, this method must be called on the
+     * composed curve, too.
+     */
+    updateArcLengths() {
+      this.needsUpdate = true;
+      this.getLengths();
+    }
+    /**
+     * Given an interpolation factor in the range `[0,1]`, this method returns an updated
+     * interpolation factor in the same range that can be ued to sample equidistant points
+     * from a curve.
+     *
+     * @param {number} u - The interpolation factor.
+     * @param {?number} distance - An optional distance on the curve.
+     * @return {number} The updated interpolation factor.
+     */
+    getUtoTmapping(u, distance = null) {
+      const arcLengths = this.getLengths();
+      let i = 0;
+      const il = arcLengths.length;
+      let targetArcLength;
+      if (distance) {
+        targetArcLength = distance;
+      } else {
+        targetArcLength = u * arcLengths[il - 1];
+      }
+      let low = 0, high = il - 1, comparison;
+      while (low <= high) {
+        i = Math.floor(low + (high - low) / 2);
+        comparison = arcLengths[i] - targetArcLength;
+        if (comparison < 0) {
+          low = i + 1;
+        } else if (comparison > 0) {
+          high = i - 1;
+        } else {
+          high = i;
+          break;
+        }
+      }
+      i = high;
+      if (arcLengths[i] === targetArcLength) {
+        return i / (il - 1);
+      }
+      const lengthBefore = arcLengths[i];
+      const lengthAfter = arcLengths[i + 1];
+      const segmentLength = lengthAfter - lengthBefore;
+      const segmentFraction = (targetArcLength - lengthBefore) / segmentLength;
+      const t = (i + segmentFraction) / (il - 1);
+      return t;
+    }
+    /**
+     * Returns a unit vector tangent for the given interpolation factor.
+     * If the derived curve does not implement its tangent derivation,
+     * two points a small delta apart will be used to find its gradient
+     * which seems to give a reasonable approximation.
+     *
+     * @param {number} t - The interpolation factor.
+     * @param {(Vector2|Vector3)} [optionalTarget] - The optional target vector the result is written to.
+     * @return {(Vector2|Vector3)} The tangent vector.
+     */
+    getTangent(t, optionalTarget) {
+      const delta = 1e-4;
+      let t1 = t - delta;
+      let t2 = t + delta;
+      if (t1 < 0) t1 = 0;
+      if (t2 > 1) t2 = 1;
+      const pt1 = this.getPoint(t1);
+      const pt2 = this.getPoint(t2);
+      const tangent = optionalTarget || (pt1.isVector2 ? new Vector2() : new Vector3());
+      tangent.copy(pt2).sub(pt1).normalize();
+      return tangent;
+    }
+    /**
+     * Same as {@link Curve#getTangent} but with equidistant samples.
+     *
+     * @param {number} u - The interpolation factor.
+     * @param {(Vector2|Vector3)} [optionalTarget] - The optional target vector the result is written to.
+     * @return {(Vector2|Vector3)} The tangent vector.
+     * @see {@link Curve#getPointAt}
+     */
+    getTangentAt(u, optionalTarget) {
+      const t = this.getUtoTmapping(u);
+      return this.getTangent(t, optionalTarget);
+    }
+    /**
+     * Generates the Frenet Frames. Requires a curve definition in 3D space. Used
+     * in geometries like {@link TubeGeometry} or {@link ExtrudeGeometry}.
+     *
+     * @param {number} segments - The number of segments.
+     * @param {boolean} [closed=false] - Whether the curve is closed or not.
+     * @return {{tangents: Array<Vector3>, normals: Array<Vector3>, binormals: Array<Vector3>}} The Frenet Frames.
+     */
+    computeFrenetFrames(segments, closed = false) {
+      const normal = new Vector3();
+      const tangents = [];
+      const normals = [];
+      const binormals = [];
+      const vec = new Vector3();
+      const mat = new Matrix4();
+      for (let i = 0; i <= segments; i++) {
+        const u = i / segments;
+        tangents[i] = this.getTangentAt(u, new Vector3());
+      }
+      normals[0] = new Vector3();
+      binormals[0] = new Vector3();
+      let min = Number.MAX_VALUE;
+      const tx = Math.abs(tangents[0].x);
+      const ty = Math.abs(tangents[0].y);
+      const tz = Math.abs(tangents[0].z);
+      if (tx <= min) {
+        min = tx;
+        normal.set(1, 0, 0);
+      }
+      if (ty <= min) {
+        min = ty;
+        normal.set(0, 1, 0);
+      }
+      if (tz <= min) {
+        normal.set(0, 0, 1);
+      }
+      vec.crossVectors(tangents[0], normal).normalize();
+      normals[0].crossVectors(tangents[0], vec);
+      binormals[0].crossVectors(tangents[0], normals[0]);
+      for (let i = 1; i <= segments; i++) {
+        normals[i] = normals[i - 1].clone();
+        binormals[i] = binormals[i - 1].clone();
+        vec.crossVectors(tangents[i - 1], tangents[i]);
+        if (vec.length() > Number.EPSILON) {
+          vec.normalize();
+          const theta = Math.acos(clamp(tangents[i - 1].dot(tangents[i]), -1, 1));
+          normals[i].applyMatrix4(mat.makeRotationAxis(vec, theta));
+        }
+        binormals[i].crossVectors(tangents[i], normals[i]);
+      }
+      if (closed === true) {
+        let theta = Math.acos(clamp(normals[0].dot(normals[segments]), -1, 1));
+        theta /= segments;
+        if (tangents[0].dot(vec.crossVectors(normals[0], normals[segments])) > 0) {
+          theta = -theta;
+        }
+        for (let i = 1; i <= segments; i++) {
+          normals[i].applyMatrix4(mat.makeRotationAxis(tangents[i], theta * i));
+          binormals[i].crossVectors(tangents[i], normals[i]);
+        }
+      }
+      return {
+        tangents,
+        normals,
+        binormals
+      };
+    }
+    /**
+     * Returns a new curve with copied values from this instance.
+     *
+     * @return {Curve} A clone of this instance.
+     */
+    clone() {
+      return new this.constructor().copy(this);
+    }
+    /**
+     * Copies the values of the given curve to this instance.
+     *
+     * @param {Curve} source - The curve to copy.
+     * @return {Curve} A reference to this curve.
+     */
+    copy(source) {
+      this.arcLengthDivisions = source.arcLengthDivisions;
+      this.cacheArcLengths = null;
+      return this;
+    }
+    /**
+     * Serializes the curve into JSON.
+     *
+     * @return {Object} A JSON object representing the serialized curve.
+     * @see {@link ObjectLoader#parse}
+     */
+    toJSON() {
+      const data = {
+        metadata: {
+          version: 4.7,
+          type: "Curve",
+          generator: "Curve.toJSON"
+        }
+      };
+      data.arcLengthDivisions = this.arcLengthDivisions;
+      data.type = this.type;
+      return data;
+    }
+    /**
+     * Deserializes the curve from the given JSON.
+     *
+     * @param {Object} json - The JSON holding the serialized curve.
+     * @return {Curve} A reference to this curve.
+     */
+    fromJSON(json) {
+      this.arcLengthDivisions = json.arcLengthDivisions;
+      this.cacheArcLengths = null;
+      return this;
+    }
+  };
+  var EllipseCurve = class extends Curve {
+    /**
+     * Constructs a new ellipse curve.
+     *
+     * @param {number} [aX=0] - The X center of the ellipse.
+     * @param {number} [aY=0] - The Y center of the ellipse.
+     * @param {number} [xRadius=1] - The radius of the ellipse in the x direction.
+     * @param {number} [yRadius=1] - The radius of the ellipse in the y direction.
+     * @param {number} [aStartAngle=0] - The start angle of the curve in radians starting from the positive X axis.
+     * @param {number} [aEndAngle=Math.PI*2] - The end angle of the curve in radians starting from the positive X axis.
+     * @param {boolean} [aClockwise=false] - Whether the ellipse is drawn clockwise or not.
+     * @param {number} [aRotation=0] - The rotation angle of the ellipse in radians, counterclockwise from the positive X axis.
+     */
+    constructor(aX = 0, aY = 0, xRadius = 1, yRadius = 1, aStartAngle = 0, aEndAngle = Math.PI * 2, aClockwise = false, aRotation = 0) {
+      super();
+      this.isEllipseCurve = true;
+      this.type = "EllipseCurve";
+      this.aX = aX;
+      this.aY = aY;
+      this.xRadius = xRadius;
+      this.yRadius = yRadius;
+      this.aStartAngle = aStartAngle;
+      this.aEndAngle = aEndAngle;
+      this.aClockwise = aClockwise;
+      this.aRotation = aRotation;
+    }
+    /**
+     * Returns a point on the curve.
+     *
+     * @param {number} t - A interpolation factor representing a position on the curve. Must be in the range `[0,1]`.
+     * @param {Vector2} [optionalTarget] - The optional target vector the result is written to.
+     * @return {Vector2} The position on the curve.
+     */
+    getPoint(t, optionalTarget = new Vector2()) {
+      const point = optionalTarget;
+      const twoPi = Math.PI * 2;
+      let deltaAngle = this.aEndAngle - this.aStartAngle;
+      const samePoints = Math.abs(deltaAngle) < Number.EPSILON;
+      while (deltaAngle < 0) deltaAngle += twoPi;
+      while (deltaAngle > twoPi) deltaAngle -= twoPi;
+      if (deltaAngle < Number.EPSILON) {
+        if (samePoints) {
+          deltaAngle = 0;
+        } else {
+          deltaAngle = twoPi;
+        }
+      }
+      if (this.aClockwise === true && !samePoints) {
+        if (deltaAngle === twoPi) {
+          deltaAngle = -twoPi;
+        } else {
+          deltaAngle = deltaAngle - twoPi;
+        }
+      }
+      const angle = this.aStartAngle + t * deltaAngle;
+      let x = this.aX + this.xRadius * Math.cos(angle);
+      let y = this.aY + this.yRadius * Math.sin(angle);
+      if (this.aRotation !== 0) {
+        const cos = Math.cos(this.aRotation);
+        const sin = Math.sin(this.aRotation);
+        const tx = x - this.aX;
+        const ty = y - this.aY;
+        x = tx * cos - ty * sin + this.aX;
+        y = tx * sin + ty * cos + this.aY;
+      }
+      return point.set(x, y);
+    }
+    copy(source) {
+      super.copy(source);
+      this.aX = source.aX;
+      this.aY = source.aY;
+      this.xRadius = source.xRadius;
+      this.yRadius = source.yRadius;
+      this.aStartAngle = source.aStartAngle;
+      this.aEndAngle = source.aEndAngle;
+      this.aClockwise = source.aClockwise;
+      this.aRotation = source.aRotation;
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      data.aX = this.aX;
+      data.aY = this.aY;
+      data.xRadius = this.xRadius;
+      data.yRadius = this.yRadius;
+      data.aStartAngle = this.aStartAngle;
+      data.aEndAngle = this.aEndAngle;
+      data.aClockwise = this.aClockwise;
+      data.aRotation = this.aRotation;
+      return data;
+    }
+    fromJSON(json) {
+      super.fromJSON(json);
+      this.aX = json.aX;
+      this.aY = json.aY;
+      this.xRadius = json.xRadius;
+      this.yRadius = json.yRadius;
+      this.aStartAngle = json.aStartAngle;
+      this.aEndAngle = json.aEndAngle;
+      this.aClockwise = json.aClockwise;
+      this.aRotation = json.aRotation;
+      return this;
+    }
+  };
+  var ArcCurve = class extends EllipseCurve {
+    /**
+     * Constructs a new arc curve.
+     *
+     * @param {number} [aX=0] - The X center of the ellipse.
+     * @param {number} [aY=0] - The Y center of the ellipse.
+     * @param {number} [aRadius=1] - The radius of the ellipse in the x direction.
+     * @param {number} [aStartAngle=0] - The start angle of the curve in radians starting from the positive X axis.
+     * @param {number} [aEndAngle=Math.PI*2] - The end angle of the curve in radians starting from the positive X axis.
+     * @param {boolean} [aClockwise=false] - Whether the ellipse is drawn clockwise or not.
+     */
+    constructor(aX, aY, aRadius, aStartAngle, aEndAngle, aClockwise) {
+      super(aX, aY, aRadius, aRadius, aStartAngle, aEndAngle, aClockwise);
+      this.isArcCurve = true;
+      this.type = "ArcCurve";
+    }
+  };
+  function CubicPoly() {
+    let c0 = 0, c1 = 0, c2 = 0, c3 = 0;
+    function init(x0, x1, t0, t1) {
+      c0 = x0;
+      c1 = t0;
+      c2 = -3 * x0 + 3 * x1 - 2 * t0 - t1;
+      c3 = 2 * x0 - 2 * x1 + t0 + t1;
+    }
+    return {
+      initCatmullRom: function(x0, x1, x2, x3, tension) {
+        init(x1, x2, tension * (x2 - x0), tension * (x3 - x1));
+      },
+      initNonuniformCatmullRom: function(x0, x1, x2, x3, dt0, dt1, dt2) {
+        let t1 = (x1 - x0) / dt0 - (x2 - x0) / (dt0 + dt1) + (x2 - x1) / dt1;
+        let t2 = (x2 - x1) / dt1 - (x3 - x1) / (dt1 + dt2) + (x3 - x2) / dt2;
+        t1 *= dt1;
+        t2 *= dt1;
+        init(x1, x2, t1, t2);
+      },
+      calc: function(t) {
+        const t2 = t * t;
+        const t3 = t2 * t;
+        return c0 + c1 * t + c2 * t2 + c3 * t3;
+      }
+    };
+  }
+  var tmp = /* @__PURE__ */ new Vector3();
+  var tmp2 = /* @__PURE__ */ new Vector3();
+  var px = /* @__PURE__ */ new CubicPoly();
+  var py = /* @__PURE__ */ new CubicPoly();
+  var pz = /* @__PURE__ */ new CubicPoly();
+  var CatmullRomCurve3 = class extends Curve {
+    /**
+     * Constructs a new Catmull-Rom curve.
+     *
+     * @param {Array<Vector3>} [points] - An array of 3D points defining the curve.
+     * @param {boolean} [closed=false] - Whether the curve is closed or not.
+     * @param {('centripetal'|'chordal'|'catmullrom')} [curveType='centripetal'] - The curve type.
+     * @param {number} [tension=0.5] - Tension of the curve.
+     */
+    constructor(points = [], closed = false, curveType = "centripetal", tension = 0.5) {
+      super();
+      this.isCatmullRomCurve3 = true;
+      this.type = "CatmullRomCurve3";
+      this.points = points;
+      this.closed = closed;
+      this.curveType = curveType;
+      this.tension = tension;
+    }
+    /**
+     * Returns a point on the curve.
+     *
+     * @param {number} t - A interpolation factor representing a position on the curve. Must be in the range `[0,1]`.
+     * @param {Vector3} [optionalTarget] - The optional target vector the result is written to.
+     * @return {Vector3} The position on the curve.
+     */
+    getPoint(t, optionalTarget = new Vector3()) {
+      const point = optionalTarget;
+      const points = this.points;
+      const l = points.length;
+      const p = (l - (this.closed ? 0 : 1)) * t;
+      let intPoint = Math.floor(p);
+      let weight = p - intPoint;
+      if (this.closed) {
+        intPoint += intPoint > 0 ? 0 : (Math.floor(Math.abs(intPoint) / l) + 1) * l;
+      } else if (weight === 0 && intPoint === l - 1) {
+        intPoint = l - 2;
+        weight = 1;
+      }
+      let p0, p3;
+      if (this.closed || intPoint > 0) {
+        p0 = points[(intPoint - 1) % l];
+      } else {
+        tmp2.subVectors(points[0], points[1]).add(points[0]);
+        p0 = tmp2;
+      }
+      const p1 = points[intPoint % l];
+      const p2 = points[(intPoint + 1) % l];
+      if (this.closed || intPoint + 2 < l) {
+        p3 = points[(intPoint + 2) % l];
+      } else {
+        tmp.subVectors(points[l - 1], points[l - 2]).add(points[l - 1]);
+        p3 = tmp;
+      }
+      if (this.curveType === "centripetal" || this.curveType === "chordal") {
+        const pow = this.curveType === "chordal" ? 0.5 : 0.25;
+        let dt0 = Math.pow(p0.distanceToSquared(p1), pow);
+        let dt1 = Math.pow(p1.distanceToSquared(p2), pow);
+        let dt2 = Math.pow(p2.distanceToSquared(p3), pow);
+        if (dt1 < 1e-4) dt1 = 1;
+        if (dt0 < 1e-4) dt0 = dt1;
+        if (dt2 < 1e-4) dt2 = dt1;
+        px.initNonuniformCatmullRom(p0.x, p1.x, p2.x, p3.x, dt0, dt1, dt2);
+        py.initNonuniformCatmullRom(p0.y, p1.y, p2.y, p3.y, dt0, dt1, dt2);
+        pz.initNonuniformCatmullRom(p0.z, p1.z, p2.z, p3.z, dt0, dt1, dt2);
+      } else if (this.curveType === "catmullrom") {
+        px.initCatmullRom(p0.x, p1.x, p2.x, p3.x, this.tension);
+        py.initCatmullRom(p0.y, p1.y, p2.y, p3.y, this.tension);
+        pz.initCatmullRom(p0.z, p1.z, p2.z, p3.z, this.tension);
+      }
+      point.set(
+        px.calc(weight),
+        py.calc(weight),
+        pz.calc(weight)
+      );
+      return point;
+    }
+    copy(source) {
+      super.copy(source);
+      this.points = [];
+      for (let i = 0, l = source.points.length; i < l; i++) {
+        const point = source.points[i];
+        this.points.push(point.clone());
+      }
+      this.closed = source.closed;
+      this.curveType = source.curveType;
+      this.tension = source.tension;
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      data.points = [];
+      for (let i = 0, l = this.points.length; i < l; i++) {
+        const point = this.points[i];
+        data.points.push(point.toArray());
+      }
+      data.closed = this.closed;
+      data.curveType = this.curveType;
+      data.tension = this.tension;
+      return data;
+    }
+    fromJSON(json) {
+      super.fromJSON(json);
+      this.points = [];
+      for (let i = 0, l = json.points.length; i < l; i++) {
+        const point = json.points[i];
+        this.points.push(new Vector3().fromArray(point));
+      }
+      this.closed = json.closed;
+      this.curveType = json.curveType;
+      this.tension = json.tension;
+      return this;
+    }
+  };
+  function CatmullRom(t, p0, p1, p2, p3) {
+    const v0 = (p2 - p0) * 0.5;
+    const v1 = (p3 - p1) * 0.5;
+    const t2 = t * t;
+    const t3 = t * t2;
+    return (2 * p1 - 2 * p2 + v0 + v1) * t3 + (-3 * p1 + 3 * p2 - 2 * v0 - v1) * t2 + v0 * t + p1;
+  }
+  function QuadraticBezierP0(t, p) {
+    const k = 1 - t;
+    return k * k * p;
+  }
+  function QuadraticBezierP1(t, p) {
+    return 2 * (1 - t) * t * p;
+  }
+  function QuadraticBezierP2(t, p) {
+    return t * t * p;
+  }
+  function QuadraticBezier(t, p0, p1, p2) {
+    return QuadraticBezierP0(t, p0) + QuadraticBezierP1(t, p1) + QuadraticBezierP2(t, p2);
+  }
+  function CubicBezierP0(t, p) {
+    const k = 1 - t;
+    return k * k * k * p;
+  }
+  function CubicBezierP1(t, p) {
+    const k = 1 - t;
+    return 3 * k * k * t * p;
+  }
+  function CubicBezierP2(t, p) {
+    return 3 * (1 - t) * t * t * p;
+  }
+  function CubicBezierP3(t, p) {
+    return t * t * t * p;
+  }
+  function CubicBezier(t, p0, p1, p2, p3) {
+    return CubicBezierP0(t, p0) + CubicBezierP1(t, p1) + CubicBezierP2(t, p2) + CubicBezierP3(t, p3);
+  }
+  var CubicBezierCurve = class extends Curve {
+    /**
+     * Constructs a new Cubic Bezier curve.
+     *
+     * @param {Vector2} [v0] - The start point.
+     * @param {Vector2} [v1] - The first control point.
+     * @param {Vector2} [v2] - The second control point.
+     * @param {Vector2} [v3] - The end point.
+     */
+    constructor(v0 = new Vector2(), v1 = new Vector2(), v2 = new Vector2(), v3 = new Vector2()) {
+      super();
+      this.isCubicBezierCurve = true;
+      this.type = "CubicBezierCurve";
+      this.v0 = v0;
+      this.v1 = v1;
+      this.v2 = v2;
+      this.v3 = v3;
+    }
+    /**
+     * Returns a point on the curve.
+     *
+     * @param {number} t - A interpolation factor representing a position on the curve. Must be in the range `[0,1]`.
+     * @param {Vector2} [optionalTarget] - The optional target vector the result is written to.
+     * @return {Vector2} The position on the curve.
+     */
+    getPoint(t, optionalTarget = new Vector2()) {
+      const point = optionalTarget;
+      const v0 = this.v0, v1 = this.v1, v2 = this.v2, v3 = this.v3;
+      point.set(
+        CubicBezier(t, v0.x, v1.x, v2.x, v3.x),
+        CubicBezier(t, v0.y, v1.y, v2.y, v3.y)
+      );
+      return point;
+    }
+    copy(source) {
+      super.copy(source);
+      this.v0.copy(source.v0);
+      this.v1.copy(source.v1);
+      this.v2.copy(source.v2);
+      this.v3.copy(source.v3);
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      data.v0 = this.v0.toArray();
+      data.v1 = this.v1.toArray();
+      data.v2 = this.v2.toArray();
+      data.v3 = this.v3.toArray();
+      return data;
+    }
+    fromJSON(json) {
+      super.fromJSON(json);
+      this.v0.fromArray(json.v0);
+      this.v1.fromArray(json.v1);
+      this.v2.fromArray(json.v2);
+      this.v3.fromArray(json.v3);
+      return this;
+    }
+  };
+  var CubicBezierCurve3 = class extends Curve {
+    /**
+     * Constructs a new Cubic Bezier curve.
+     *
+     * @param {Vector3} [v0] - The start point.
+     * @param {Vector3} [v1] - The first control point.
+     * @param {Vector3} [v2] - The second control point.
+     * @param {Vector3} [v3] - The end point.
+     */
+    constructor(v0 = new Vector3(), v1 = new Vector3(), v2 = new Vector3(), v3 = new Vector3()) {
+      super();
+      this.isCubicBezierCurve3 = true;
+      this.type = "CubicBezierCurve3";
+      this.v0 = v0;
+      this.v1 = v1;
+      this.v2 = v2;
+      this.v3 = v3;
+    }
+    /**
+     * Returns a point on the curve.
+     *
+     * @param {number} t - A interpolation factor representing a position on the curve. Must be in the range `[0,1]`.
+     * @param {Vector3} [optionalTarget] - The optional target vector the result is written to.
+     * @return {Vector3} The position on the curve.
+     */
+    getPoint(t, optionalTarget = new Vector3()) {
+      const point = optionalTarget;
+      const v0 = this.v0, v1 = this.v1, v2 = this.v2, v3 = this.v3;
+      point.set(
+        CubicBezier(t, v0.x, v1.x, v2.x, v3.x),
+        CubicBezier(t, v0.y, v1.y, v2.y, v3.y),
+        CubicBezier(t, v0.z, v1.z, v2.z, v3.z)
+      );
+      return point;
+    }
+    copy(source) {
+      super.copy(source);
+      this.v0.copy(source.v0);
+      this.v1.copy(source.v1);
+      this.v2.copy(source.v2);
+      this.v3.copy(source.v3);
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      data.v0 = this.v0.toArray();
+      data.v1 = this.v1.toArray();
+      data.v2 = this.v2.toArray();
+      data.v3 = this.v3.toArray();
+      return data;
+    }
+    fromJSON(json) {
+      super.fromJSON(json);
+      this.v0.fromArray(json.v0);
+      this.v1.fromArray(json.v1);
+      this.v2.fromArray(json.v2);
+      this.v3.fromArray(json.v3);
+      return this;
+    }
+  };
+  var LineCurve = class extends Curve {
+    /**
+     * Constructs a new line curve.
+     *
+     * @param {Vector2} [v1] - The start point.
+     * @param {Vector2} [v2] - The end point.
+     */
+    constructor(v1 = new Vector2(), v2 = new Vector2()) {
+      super();
+      this.isLineCurve = true;
+      this.type = "LineCurve";
+      this.v1 = v1;
+      this.v2 = v2;
+    }
+    /**
+     * Returns a point on the line.
+     *
+     * @param {number} t - A interpolation factor representing a position on the line. Must be in the range `[0,1]`.
+     * @param {Vector2} [optionalTarget] - The optional target vector the result is written to.
+     * @return {Vector2} The position on the line.
+     */
+    getPoint(t, optionalTarget = new Vector2()) {
+      const point = optionalTarget;
+      if (t === 1) {
+        point.copy(this.v2);
+      } else {
+        point.copy(this.v2).sub(this.v1);
+        point.multiplyScalar(t).add(this.v1);
+      }
+      return point;
+    }
+    // Line curve is linear, so we can overwrite default getPointAt
+    getPointAt(u, optionalTarget) {
+      return this.getPoint(u, optionalTarget);
+    }
+    getTangent(t, optionalTarget = new Vector2()) {
+      return optionalTarget.subVectors(this.v2, this.v1).normalize();
+    }
+    getTangentAt(u, optionalTarget) {
+      return this.getTangent(u, optionalTarget);
+    }
+    copy(source) {
+      super.copy(source);
+      this.v1.copy(source.v1);
+      this.v2.copy(source.v2);
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      data.v1 = this.v1.toArray();
+      data.v2 = this.v2.toArray();
+      return data;
+    }
+    fromJSON(json) {
+      super.fromJSON(json);
+      this.v1.fromArray(json.v1);
+      this.v2.fromArray(json.v2);
+      return this;
+    }
+  };
+  var LineCurve3 = class extends Curve {
+    /**
+     * Constructs a new line curve.
+     *
+     * @param {Vector3} [v1] - The start point.
+     * @param {Vector3} [v2] - The end point.
+     */
+    constructor(v1 = new Vector3(), v2 = new Vector3()) {
+      super();
+      this.isLineCurve3 = true;
+      this.type = "LineCurve3";
+      this.v1 = v1;
+      this.v2 = v2;
+    }
+    /**
+     * Returns a point on the line.
+     *
+     * @param {number} t - A interpolation factor representing a position on the line. Must be in the range `[0,1]`.
+     * @param {Vector3} [optionalTarget] - The optional target vector the result is written to.
+     * @return {Vector3} The position on the line.
+     */
+    getPoint(t, optionalTarget = new Vector3()) {
+      const point = optionalTarget;
+      if (t === 1) {
+        point.copy(this.v2);
+      } else {
+        point.copy(this.v2).sub(this.v1);
+        point.multiplyScalar(t).add(this.v1);
+      }
+      return point;
+    }
+    // Line curve is linear, so we can overwrite default getPointAt
+    getPointAt(u, optionalTarget) {
+      return this.getPoint(u, optionalTarget);
+    }
+    getTangent(t, optionalTarget = new Vector3()) {
+      return optionalTarget.subVectors(this.v2, this.v1).normalize();
+    }
+    getTangentAt(u, optionalTarget) {
+      return this.getTangent(u, optionalTarget);
+    }
+    copy(source) {
+      super.copy(source);
+      this.v1.copy(source.v1);
+      this.v2.copy(source.v2);
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      data.v1 = this.v1.toArray();
+      data.v2 = this.v2.toArray();
+      return data;
+    }
+    fromJSON(json) {
+      super.fromJSON(json);
+      this.v1.fromArray(json.v1);
+      this.v2.fromArray(json.v2);
+      return this;
+    }
+  };
+  var QuadraticBezierCurve = class extends Curve {
+    /**
+     * Constructs a new Quadratic Bezier curve.
+     *
+     * @param {Vector2} [v0] - The start point.
+     * @param {Vector2} [v1] - The control point.
+     * @param {Vector2} [v2] - The end point.
+     */
+    constructor(v0 = new Vector2(), v1 = new Vector2(), v2 = new Vector2()) {
+      super();
+      this.isQuadraticBezierCurve = true;
+      this.type = "QuadraticBezierCurve";
+      this.v0 = v0;
+      this.v1 = v1;
+      this.v2 = v2;
+    }
+    /**
+     * Returns a point on the curve.
+     *
+     * @param {number} t - A interpolation factor representing a position on the curve. Must be in the range `[0,1]`.
+     * @param {Vector2} [optionalTarget] - The optional target vector the result is written to.
+     * @return {Vector2} The position on the curve.
+     */
+    getPoint(t, optionalTarget = new Vector2()) {
+      const point = optionalTarget;
+      const v0 = this.v0, v1 = this.v1, v2 = this.v2;
+      point.set(
+        QuadraticBezier(t, v0.x, v1.x, v2.x),
+        QuadraticBezier(t, v0.y, v1.y, v2.y)
+      );
+      return point;
+    }
+    copy(source) {
+      super.copy(source);
+      this.v0.copy(source.v0);
+      this.v1.copy(source.v1);
+      this.v2.copy(source.v2);
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      data.v0 = this.v0.toArray();
+      data.v1 = this.v1.toArray();
+      data.v2 = this.v2.toArray();
+      return data;
+    }
+    fromJSON(json) {
+      super.fromJSON(json);
+      this.v0.fromArray(json.v0);
+      this.v1.fromArray(json.v1);
+      this.v2.fromArray(json.v2);
+      return this;
+    }
+  };
+  var QuadraticBezierCurve3 = class extends Curve {
+    /**
+     * Constructs a new Quadratic Bezier curve.
+     *
+     * @param {Vector3} [v0] - The start point.
+     * @param {Vector3} [v1] - The control point.
+     * @param {Vector3} [v2] - The end point.
+     */
+    constructor(v0 = new Vector3(), v1 = new Vector3(), v2 = new Vector3()) {
+      super();
+      this.isQuadraticBezierCurve3 = true;
+      this.type = "QuadraticBezierCurve3";
+      this.v0 = v0;
+      this.v1 = v1;
+      this.v2 = v2;
+    }
+    /**
+     * Returns a point on the curve.
+     *
+     * @param {number} t - A interpolation factor representing a position on the curve. Must be in the range `[0,1]`.
+     * @param {Vector3} [optionalTarget] - The optional target vector the result is written to.
+     * @return {Vector3} The position on the curve.
+     */
+    getPoint(t, optionalTarget = new Vector3()) {
+      const point = optionalTarget;
+      const v0 = this.v0, v1 = this.v1, v2 = this.v2;
+      point.set(
+        QuadraticBezier(t, v0.x, v1.x, v2.x),
+        QuadraticBezier(t, v0.y, v1.y, v2.y),
+        QuadraticBezier(t, v0.z, v1.z, v2.z)
+      );
+      return point;
+    }
+    copy(source) {
+      super.copy(source);
+      this.v0.copy(source.v0);
+      this.v1.copy(source.v1);
+      this.v2.copy(source.v2);
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      data.v0 = this.v0.toArray();
+      data.v1 = this.v1.toArray();
+      data.v2 = this.v2.toArray();
+      return data;
+    }
+    fromJSON(json) {
+      super.fromJSON(json);
+      this.v0.fromArray(json.v0);
+      this.v1.fromArray(json.v1);
+      this.v2.fromArray(json.v2);
+      return this;
+    }
+  };
+  var SplineCurve = class extends Curve {
+    /**
+     * Constructs a new 2D spline curve.
+     *
+     * @param {Array<Vector2>} [points] -  An array of 2D points defining the curve.
+     */
+    constructor(points = []) {
+      super();
+      this.isSplineCurve = true;
+      this.type = "SplineCurve";
+      this.points = points;
+    }
+    /**
+     * Returns a point on the curve.
+     *
+     * @param {number} t - A interpolation factor representing a position on the curve. Must be in the range `[0,1]`.
+     * @param {Vector2} [optionalTarget] - The optional target vector the result is written to.
+     * @return {Vector2} The position on the curve.
+     */
+    getPoint(t, optionalTarget = new Vector2()) {
+      const point = optionalTarget;
+      const points = this.points;
+      const p = (points.length - 1) * t;
+      const intPoint = Math.floor(p);
+      const weight = p - intPoint;
+      const p0 = points[intPoint === 0 ? intPoint : intPoint - 1];
+      const p1 = points[intPoint];
+      const p2 = points[intPoint > points.length - 2 ? points.length - 1 : intPoint + 1];
+      const p3 = points[intPoint > points.length - 3 ? points.length - 1 : intPoint + 2];
+      point.set(
+        CatmullRom(weight, p0.x, p1.x, p2.x, p3.x),
+        CatmullRom(weight, p0.y, p1.y, p2.y, p3.y)
+      );
+      return point;
+    }
+    copy(source) {
+      super.copy(source);
+      this.points = [];
+      for (let i = 0, l = source.points.length; i < l; i++) {
+        const point = source.points[i];
+        this.points.push(point.clone());
+      }
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      data.points = [];
+      for (let i = 0, l = this.points.length; i < l; i++) {
+        const point = this.points[i];
+        data.points.push(point.toArray());
+      }
+      return data;
+    }
+    fromJSON(json) {
+      super.fromJSON(json);
+      this.points = [];
+      for (let i = 0, l = json.points.length; i < l; i++) {
+        const point = json.points[i];
+        this.points.push(new Vector2().fromArray(point));
+      }
+      return this;
+    }
+  };
+  var Curves = /* @__PURE__ */ Object.freeze({
+    __proto__: null,
+    ArcCurve,
+    CatmullRomCurve3,
+    CubicBezierCurve,
+    CubicBezierCurve3,
+    EllipseCurve,
+    LineCurve,
+    LineCurve3,
+    QuadraticBezierCurve,
+    QuadraticBezierCurve3,
+    SplineCurve
+  });
+  var CurvePath = class extends Curve {
+    /**
+     * Constructs a new curve path.
+     */
+    constructor() {
+      super();
+      this.type = "CurvePath";
+      this.curves = [];
+      this.autoClose = false;
+      this.cacheLengths = null;
+    }
+    /**
+     * Adds a curve to this curve path.
+     *
+     * @param {Curve} curve - The curve to add.
+     */
+    add(curve) {
+      this.curves.push(curve);
+    }
+    /**
+     * Adds a line curve to close the path.
+     *
+     * @return {CurvePath} A reference to this curve path.
+     */
+    closePath() {
+      const startPoint = this.curves[0].getPoint(0);
+      const endPoint = this.curves[this.curves.length - 1].getPoint(1);
+      if (!startPoint.equals(endPoint)) {
+        const lineType = startPoint.isVector2 === true ? "LineCurve" : "LineCurve3";
+        this.curves.push(new Curves[lineType](endPoint, startPoint));
+      }
+      return this;
+    }
+    /**
+     * This method returns a vector in 2D or 3D space (depending on the curve definitions)
+     * for the given interpolation factor.
+     *
+     * @param {number} t - A interpolation factor representing a position on the curve. Must be in the range `[0,1]`.
+     * @param {(Vector2|Vector3)} [optionalTarget] - The optional target vector the result is written to.
+     * @return {?(Vector2|Vector3)} The position on the curve. It can be a 2D or 3D vector depending on the curve definition.
+     */
+    getPoint(t, optionalTarget) {
+      const d = t * this.getLength();
+      const curveLengths = this.getCurveLengths();
+      let i = 0;
+      while (i < curveLengths.length) {
+        if (curveLengths[i] >= d) {
+          const diff = curveLengths[i] - d;
+          const curve = this.curves[i];
+          const segmentLength = curve.getLength();
+          const u = segmentLength === 0 ? 0 : 1 - diff / segmentLength;
+          return curve.getPointAt(u, optionalTarget);
+        }
+        i++;
+      }
+      return null;
+    }
+    getLength() {
+      const lens = this.getCurveLengths();
+      return lens[lens.length - 1];
+    }
+    updateArcLengths() {
+      this.needsUpdate = true;
+      this.cacheLengths = null;
+      this.getCurveLengths();
+    }
+    /**
+     * Returns list of cumulative curve lengths of the defined curves.
+     *
+     * @return {Array<number>} The curve lengths.
+     */
+    getCurveLengths() {
+      if (this.cacheLengths && this.cacheLengths.length === this.curves.length) {
+        return this.cacheLengths;
+      }
+      const lengths = [];
+      let sums = 0;
+      for (let i = 0, l = this.curves.length; i < l; i++) {
+        sums += this.curves[i].getLength();
+        lengths.push(sums);
+      }
+      this.cacheLengths = lengths;
+      return lengths;
+    }
+    getSpacedPoints(divisions = 40) {
+      const points = [];
+      for (let i = 0; i <= divisions; i++) {
+        points.push(this.getPoint(i / divisions));
+      }
+      if (this.autoClose) {
+        points.push(points[0]);
+      }
+      return points;
+    }
+    getPoints(divisions = 12) {
+      const points = [];
+      let last;
+      for (let i = 0, curves = this.curves; i < curves.length; i++) {
+        const curve = curves[i];
+        const resolution = curve.isEllipseCurve ? divisions * 2 : curve.isLineCurve || curve.isLineCurve3 ? 1 : curve.isSplineCurve ? divisions * curve.points.length : divisions;
+        const pts = curve.getPoints(resolution);
+        for (let j = 0; j < pts.length; j++) {
+          const point = pts[j];
+          if (last && last.equals(point)) continue;
+          points.push(point);
+          last = point;
+        }
+      }
+      if (this.autoClose && points.length > 1 && !points[points.length - 1].equals(points[0])) {
+        points.push(points[0]);
+      }
+      return points;
+    }
+    copy(source) {
+      super.copy(source);
+      this.curves = [];
+      for (let i = 0, l = source.curves.length; i < l; i++) {
+        const curve = source.curves[i];
+        this.curves.push(curve.clone());
+      }
+      this.autoClose = source.autoClose;
+      this.cacheLengths = null;
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      data.autoClose = this.autoClose;
+      data.curves = [];
+      for (let i = 0, l = this.curves.length; i < l; i++) {
+        const curve = this.curves[i];
+        data.curves.push(curve.toJSON());
+      }
+      return data;
+    }
+    fromJSON(json) {
+      super.fromJSON(json);
+      this.autoClose = json.autoClose;
+      this.curves = [];
+      for (let i = 0, l = json.curves.length; i < l; i++) {
+        const curve = json.curves[i];
+        this.curves.push(new Curves[curve.type]().fromJSON(curve));
+      }
+      this.cacheLengths = null;
+      return this;
+    }
+  };
+  var Path = class extends CurvePath {
+    /**
+     * Constructs a new path.
+     *
+     * @param {Array<Vector2>} [points] - An array of 2D points defining the path.
+     */
+    constructor(points) {
+      super();
+      this.type = "Path";
+      this.currentPoint = new Vector2();
+      if (points) {
+        this.setFromPoints(points);
+      }
+    }
+    /**
+     * Creates a path from the given list of points. The points are added
+     * to the path as instances of {@link LineCurve}.
+     *
+     * @param {Array<Vector2>} points - An array of 2D points.
+     * @return {Path} A reference to this path.
+     */
+    setFromPoints(points) {
+      this.moveTo(points[0].x, points[0].y);
+      for (let i = 1, l = points.length; i < l; i++) {
+        this.lineTo(points[i].x, points[i].y);
+      }
+      return this;
+    }
+    /**
+     * Moves {@link Path#currentPoint} to the given point.
+     *
+     * @param {number} x - The x coordinate.
+     * @param {number} y - The y coordinate.
+     * @return {Path} A reference to this path.
+     */
+    moveTo(x, y) {
+      this.currentPoint.set(x, y);
+      return this;
+    }
+    /**
+     * Adds an instance of {@link LineCurve} to the path by connecting
+     * the current point with the given one.
+     *
+     * @param {number} x - The x coordinate of the end point.
+     * @param {number} y - The y coordinate of the end point.
+     * @return {Path} A reference to this path.
+     */
+    lineTo(x, y) {
+      const curve = new LineCurve(this.currentPoint.clone(), new Vector2(x, y));
+      this.curves.push(curve);
+      this.currentPoint.set(x, y);
+      return this;
+    }
+    /**
+     * Adds an instance of {@link QuadraticBezierCurve} to the path by connecting
+     * the current point with the given one.
+     *
+     * @param {number} aCPx - The x coordinate of the control point.
+     * @param {number} aCPy - The y coordinate of the control point.
+     * @param {number} aX - The x coordinate of the end point.
+     * @param {number} aY - The y coordinate of the end point.
+     * @return {Path} A reference to this path.
+     */
+    quadraticCurveTo(aCPx, aCPy, aX, aY) {
+      const curve = new QuadraticBezierCurve(
+        this.currentPoint.clone(),
+        new Vector2(aCPx, aCPy),
+        new Vector2(aX, aY)
+      );
+      this.curves.push(curve);
+      this.currentPoint.set(aX, aY);
+      return this;
+    }
+    /**
+     * Adds an instance of {@link CubicBezierCurve} to the path by connecting
+     * the current point with the given one.
+     *
+     * @param {number} aCP1x - The x coordinate of the first control point.
+     * @param {number} aCP1y - The y coordinate of the first control point.
+     * @param {number} aCP2x - The x coordinate of the second control point.
+     * @param {number} aCP2y - The y coordinate of the second control point.
+     * @param {number} aX - The x coordinate of the end point.
+     * @param {number} aY - The y coordinate of the end point.
+     * @return {Path} A reference to this path.
+     */
+    bezierCurveTo(aCP1x, aCP1y, aCP2x, aCP2y, aX, aY) {
+      const curve = new CubicBezierCurve(
+        this.currentPoint.clone(),
+        new Vector2(aCP1x, aCP1y),
+        new Vector2(aCP2x, aCP2y),
+        new Vector2(aX, aY)
+      );
+      this.curves.push(curve);
+      this.currentPoint.set(aX, aY);
+      return this;
+    }
+    /**
+     * Adds an instance of {@link SplineCurve} to the path by connecting
+     * the current point with the given list of points.
+     *
+     * @param {Array<Vector2>} pts - An array of points in 2D space.
+     * @return {Path} A reference to this path.
+     */
+    splineThru(pts) {
+      const npts = [this.currentPoint.clone()].concat(pts);
+      const curve = new SplineCurve(npts);
+      this.curves.push(curve);
+      this.currentPoint.copy(pts[pts.length - 1]);
+      return this;
+    }
+    /**
+     * Adds an arc as an instance of {@link EllipseCurve} to the path, positioned relative
+     * to the current point.
+     *
+     * @param {number} [aX=0] - The x coordinate of the center of the arc offsetted from the previous curve.
+     * @param {number} [aY=0] - The y coordinate of the center of the arc offsetted from the previous curve.
+     * @param {number} [aRadius=1] - The radius of the arc.
+     * @param {number} [aStartAngle=0] - The start angle in radians.
+     * @param {number} [aEndAngle=Math.PI*2] - The end angle in radians.
+     * @param {boolean} [aClockwise=false] - Whether to sweep the arc clockwise or not.
+     * @return {Path} A reference to this path.
+     */
+    arc(aX, aY, aRadius, aStartAngle, aEndAngle, aClockwise) {
+      const x0 = this.currentPoint.x;
+      const y0 = this.currentPoint.y;
+      this.absarc(
+        aX + x0,
+        aY + y0,
+        aRadius,
+        aStartAngle,
+        aEndAngle,
+        aClockwise
+      );
+      return this;
+    }
+    /**
+     * Adds an absolutely positioned arc as an instance of {@link EllipseCurve} to the path.
+     *
+     * @param {number} [aX=0] - The x coordinate of the center of the arc.
+     * @param {number} [aY=0] - The y coordinate of the center of the arc.
+     * @param {number} [aRadius=1] - The radius of the arc.
+     * @param {number} [aStartAngle=0] - The start angle in radians.
+     * @param {number} [aEndAngle=Math.PI*2] - The end angle in radians.
+     * @param {boolean} [aClockwise=false] - Whether to sweep the arc clockwise or not.
+     * @return {Path} A reference to this path.
+     */
+    absarc(aX, aY, aRadius, aStartAngle, aEndAngle, aClockwise) {
+      this.absellipse(aX, aY, aRadius, aRadius, aStartAngle, aEndAngle, aClockwise);
+      return this;
+    }
+    /**
+     * Adds an ellipse as an instance of {@link EllipseCurve} to the path, positioned relative
+     * to the current point
+     *
+     * @param {number} [aX=0] - The x coordinate of the center of the ellipse offsetted from the previous curve.
+     * @param {number} [aY=0] - The y coordinate of the center of the ellipse offsetted from the previous curve.
+     * @param {number} [xRadius=1] - The radius of the ellipse in the x axis.
+     * @param {number} [yRadius=1] - The radius of the ellipse in the y axis.
+     * @param {number} [aStartAngle=0] - The start angle in radians.
+     * @param {number} [aEndAngle=Math.PI*2] - The end angle in radians.
+     * @param {boolean} [aClockwise=false] - Whether to sweep the ellipse clockwise or not.
+     * @param {number} [aRotation=0] - The rotation angle of the ellipse in radians, counterclockwise from the positive X axis.
+     * @return {Path} A reference to this path.
+     */
+    ellipse(aX, aY, xRadius, yRadius, aStartAngle, aEndAngle, aClockwise, aRotation) {
+      const x0 = this.currentPoint.x;
+      const y0 = this.currentPoint.y;
+      this.absellipse(aX + x0, aY + y0, xRadius, yRadius, aStartAngle, aEndAngle, aClockwise, aRotation);
+      return this;
+    }
+    /**
+     * Adds an absolutely positioned ellipse as an instance of {@link EllipseCurve} to the path.
+     *
+     * @param {number} [aX=0] - The x coordinate of the absolute center of the ellipse.
+     * @param {number} [aY=0] - The y coordinate of the absolute center of the ellipse.
+     * @param {number} [xRadius=1] - The radius of the ellipse in the x axis.
+     * @param {number} [yRadius=1] - The radius of the ellipse in the y axis.
+     * @param {number} [aStartAngle=0] - The start angle in radians.
+     * @param {number} [aEndAngle=Math.PI*2] - The end angle in radians.
+     * @param {boolean} [aClockwise=false] - Whether to sweep the ellipse clockwise or not.
+     * @param {number} [aRotation=0] - The rotation angle of the ellipse in radians, counterclockwise from the positive X axis.
+     * @return {Path} A reference to this path.
+     */
+    absellipse(aX, aY, xRadius, yRadius, aStartAngle, aEndAngle, aClockwise, aRotation) {
+      const curve = new EllipseCurve(aX, aY, xRadius, yRadius, aStartAngle, aEndAngle, aClockwise, aRotation);
+      if (this.curves.length > 0) {
+        const firstPoint = curve.getPoint(0);
+        if (!firstPoint.equals(this.currentPoint)) {
+          this.lineTo(firstPoint.x, firstPoint.y);
+        }
+      }
+      this.curves.push(curve);
+      const lastPoint = curve.getPoint(1);
+      this.currentPoint.copy(lastPoint);
+      return this;
+    }
+    copy(source) {
+      super.copy(source);
+      this.currentPoint.copy(source.currentPoint);
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      data.currentPoint = this.currentPoint.toArray();
+      return data;
+    }
+    fromJSON(json) {
+      super.fromJSON(json);
+      this.currentPoint.fromArray(json.currentPoint);
+      return this;
+    }
+  };
+  var Shape = class extends Path {
+    /**
+     * Constructs a new shape.
+     *
+     * @param {Array<Vector2>} [points] - An array of 2D points defining the shape.
+     */
+    constructor(points) {
+      super(points);
+      this.uuid = generateUUID();
+      this.type = "Shape";
+      this.holes = [];
+    }
+    /**
+     * Returns an array representing each contour of the holes
+     * as a list of 2D points.
+     *
+     * @param {number} divisions - The fineness of the result.
+     * @return {Array<Array<Vector2>>} The holes as a series of 2D points.
+     */
+    getPointsHoles(divisions) {
+      const holesPts = [];
+      for (let i = 0, l = this.holes.length; i < l; i++) {
+        holesPts[i] = this.holes[i].getPoints(divisions);
+      }
+      return holesPts;
+    }
+    // get points of shape and holes (keypoints based on segments parameter)
+    /**
+     * Returns an object that holds contour data for the shape and its holes as
+     * arrays of 2D points.
+     *
+     * @param {number} divisions - The fineness of the result.
+     * @return {{shape:Array<Vector2>,holes:Array<Array<Vector2>>}} An object with contour data.
+     */
+    extractPoints(divisions) {
+      return {
+        shape: this.getPoints(divisions),
+        holes: this.getPointsHoles(divisions)
+      };
+    }
+    copy(source) {
+      super.copy(source);
+      this.holes = [];
+      for (let i = 0, l = source.holes.length; i < l; i++) {
+        const hole = source.holes[i];
+        this.holes.push(hole.clone());
+      }
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      data.uuid = this.uuid;
+      data.holes = [];
+      for (let i = 0, l = this.holes.length; i < l; i++) {
+        const hole = this.holes[i];
+        data.holes.push(hole.toJSON());
+      }
+      return data;
+    }
+    fromJSON(json) {
+      super.fromJSON(json);
+      this.uuid = json.uuid;
+      this.holes = [];
+      for (let i = 0, l = json.holes.length; i < l; i++) {
+        const hole = json.holes[i];
+        this.holes.push(new Path().fromJSON(hole));
+      }
+      return this;
+    }
+  };
+  function earcut(data, holeIndices, dim2 = 2) {
+    const hasHoles = holeIndices && holeIndices.length;
+    const outerLen = hasHoles ? holeIndices[0] * dim2 : data.length;
+    let outerNode = linkedList(data, 0, outerLen, dim2, true);
+    const triangles = [];
+    if (!outerNode || outerNode.next === outerNode.prev) return triangles;
+    let minX, minY, invSize;
+    if (hasHoles) outerNode = eliminateHoles(data, holeIndices, outerNode, dim2);
+    if (data.length > 80 * dim2) {
+      minX = data[0];
+      minY = data[1];
+      let maxX = minX;
+      let maxY = minY;
+      for (let i = dim2; i < outerLen; i += dim2) {
+        const x = data[i];
+        const y = data[i + 1];
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+      invSize = Math.max(maxX - minX, maxY - minY);
+      invSize = invSize !== 0 ? 32767 / invSize : 0;
+    }
+    earcutLinked(outerNode, triangles, dim2, minX, minY, invSize, 0);
+    return triangles;
+  }
+  function linkedList(data, start, end, dim2, clockwise) {
+    let last;
+    if (clockwise === signedArea(data, start, end, dim2) > 0) {
+      for (let i = start; i < end; i += dim2) last = insertNode(i / dim2 | 0, data[i], data[i + 1], last);
+    } else {
+      for (let i = end - dim2; i >= start; i -= dim2) last = insertNode(i / dim2 | 0, data[i], data[i + 1], last);
+    }
+    if (last && equals(last, last.next)) {
+      removeNode(last);
+      last = last.next;
+    }
+    return last;
+  }
+  function filterPoints(start, end) {
+    if (!start) return start;
+    if (!end) end = start;
+    let p = start, again;
+    do {
+      again = false;
+      if (!p.steiner && (equals(p, p.next) || area(p.prev, p, p.next) === 0)) {
+        removeNode(p);
+        p = end = p.prev;
+        if (p === p.next) break;
+        again = true;
+      } else {
+        p = p.next;
+      }
+    } while (again || p !== end);
+    return end;
+  }
+  function earcutLinked(ear, triangles, dim2, minX, minY, invSize, pass) {
+    if (!ear) return;
+    if (!pass && invSize) indexCurve(ear, minX, minY, invSize);
+    let stop = ear;
+    while (ear.prev !== ear.next) {
+      const prev = ear.prev;
+      const next = ear.next;
+      if (invSize ? isEarHashed(ear, minX, minY, invSize) : isEar(ear)) {
+        triangles.push(prev.i, ear.i, next.i);
+        removeNode(ear);
+        ear = next.next;
+        stop = next.next;
+        continue;
+      }
+      ear = next;
+      if (ear === stop) {
+        if (!pass) {
+          earcutLinked(filterPoints(ear), triangles, dim2, minX, minY, invSize, 1);
+        } else if (pass === 1) {
+          ear = cureLocalIntersections(filterPoints(ear), triangles);
+          earcutLinked(ear, triangles, dim2, minX, minY, invSize, 2);
+        } else if (pass === 2) {
+          splitEarcut(ear, triangles, dim2, minX, minY, invSize);
+        }
+        break;
+      }
+    }
+  }
+  function isEar(ear) {
+    const a = ear.prev, b = ear, c2 = ear.next;
+    if (area(a, b, c2) >= 0) return false;
+    const ax = a.x, bx = b.x, cx = c2.x, ay = a.y, by = b.y, cy = c2.y;
+    const x0 = Math.min(ax, bx, cx), y0 = Math.min(ay, by, cy), x1 = Math.max(ax, bx, cx), y1 = Math.max(ay, by, cy);
+    let p = c2.next;
+    while (p !== a) {
+      if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && pointInTriangleExceptFirst(ax, ay, bx, by, cx, cy, p.x, p.y) && area(p.prev, p, p.next) >= 0) return false;
+      p = p.next;
+    }
+    return true;
+  }
+  function isEarHashed(ear, minX, minY, invSize) {
+    const a = ear.prev, b = ear, c2 = ear.next;
+    if (area(a, b, c2) >= 0) return false;
+    const ax = a.x, bx = b.x, cx = c2.x, ay = a.y, by = b.y, cy = c2.y;
+    const x0 = Math.min(ax, bx, cx), y0 = Math.min(ay, by, cy), x1 = Math.max(ax, bx, cx), y1 = Math.max(ay, by, cy);
+    const minZ = zOrder(x0, y0, minX, minY, invSize), maxZ = zOrder(x1, y1, minX, minY, invSize);
+    let p = ear.prevZ, n = ear.nextZ;
+    while (p && p.z >= minZ && n && n.z <= maxZ) {
+      if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && p !== a && p !== c2 && pointInTriangleExceptFirst(ax, ay, bx, by, cx, cy, p.x, p.y) && area(p.prev, p, p.next) >= 0) return false;
+      p = p.prevZ;
+      if (n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1 && n !== a && n !== c2 && pointInTriangleExceptFirst(ax, ay, bx, by, cx, cy, n.x, n.y) && area(n.prev, n, n.next) >= 0) return false;
+      n = n.nextZ;
+    }
+    while (p && p.z >= minZ) {
+      if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && p !== a && p !== c2 && pointInTriangleExceptFirst(ax, ay, bx, by, cx, cy, p.x, p.y) && area(p.prev, p, p.next) >= 0) return false;
+      p = p.prevZ;
+    }
+    while (n && n.z <= maxZ) {
+      if (n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1 && n !== a && n !== c2 && pointInTriangleExceptFirst(ax, ay, bx, by, cx, cy, n.x, n.y) && area(n.prev, n, n.next) >= 0) return false;
+      n = n.nextZ;
+    }
+    return true;
+  }
+  function cureLocalIntersections(start, triangles) {
+    let p = start;
+    do {
+      const a = p.prev, b = p.next.next;
+      if (!equals(a, b) && intersects(a, p, p.next, b) && locallyInside(a, b) && locallyInside(b, a)) {
+        triangles.push(a.i, p.i, b.i);
+        removeNode(p);
+        removeNode(p.next);
+        p = start = b;
+      }
+      p = p.next;
+    } while (p !== start);
+    return filterPoints(p);
+  }
+  function splitEarcut(start, triangles, dim2, minX, minY, invSize) {
+    let a = start;
+    do {
+      let b = a.next.next;
+      while (b !== a.prev) {
+        if (a.i !== b.i && isValidDiagonal(a, b)) {
+          let c2 = splitPolygon(a, b);
+          a = filterPoints(a, a.next);
+          c2 = filterPoints(c2, c2.next);
+          earcutLinked(a, triangles, dim2, minX, minY, invSize, 0);
+          earcutLinked(c2, triangles, dim2, minX, minY, invSize, 0);
+          return;
+        }
+        b = b.next;
+      }
+      a = a.next;
+    } while (a !== start);
+  }
+  function eliminateHoles(data, holeIndices, outerNode, dim2) {
+    const queue = [];
+    for (let i = 0, len = holeIndices.length; i < len; i++) {
+      const start = holeIndices[i] * dim2;
+      const end = i < len - 1 ? holeIndices[i + 1] * dim2 : data.length;
+      const list = linkedList(data, start, end, dim2, false);
+      if (list === list.next) list.steiner = true;
+      queue.push(getLeftmost(list));
+    }
+    queue.sort(compareXYSlope);
+    for (let i = 0; i < queue.length; i++) {
+      outerNode = eliminateHole(queue[i], outerNode);
+    }
+    return outerNode;
+  }
+  function compareXYSlope(a, b) {
+    let result = a.x - b.x;
+    if (result === 0) {
+      result = a.y - b.y;
+      if (result === 0) {
+        const aSlope = (a.next.y - a.y) / (a.next.x - a.x);
+        const bSlope = (b.next.y - b.y) / (b.next.x - b.x);
+        result = aSlope - bSlope;
+      }
+    }
+    return result;
+  }
+  function eliminateHole(hole, outerNode) {
+    const bridge = findHoleBridge(hole, outerNode);
+    if (!bridge) {
+      return outerNode;
+    }
+    const bridgeReverse = splitPolygon(bridge, hole);
+    filterPoints(bridgeReverse, bridgeReverse.next);
+    return filterPoints(bridge, bridge.next);
+  }
+  function findHoleBridge(hole, outerNode) {
+    let p = outerNode;
+    const hx = hole.x;
+    const hy = hole.y;
+    let qx = -Infinity;
+    let m;
+    if (equals(hole, p)) return p;
+    do {
+      if (equals(hole, p.next)) return p.next;
+      else if (hy <= p.y && hy >= p.next.y && p.next.y !== p.y) {
+        const x = p.x + (hy - p.y) * (p.next.x - p.x) / (p.next.y - p.y);
+        if (x <= hx && x > qx) {
+          qx = x;
+          m = p.x < p.next.x ? p : p.next;
+          if (x === hx) return m;
+        }
+      }
+      p = p.next;
+    } while (p !== outerNode);
+    if (!m) return null;
+    const stop = m;
+    const mx = m.x;
+    const my = m.y;
+    let tanMin = Infinity;
+    p = m;
+    do {
+      if (hx >= p.x && p.x >= mx && hx !== p.x && pointInTriangle(hy < my ? hx : qx, hy, mx, my, hy < my ? qx : hx, hy, p.x, p.y)) {
+        const tan = Math.abs(hy - p.y) / (hx - p.x);
+        if (locallyInside(p, hole) && (tan < tanMin || tan === tanMin && (p.x > m.x || p.x === m.x && sectorContainsSector(m, p)))) {
+          m = p;
+          tanMin = tan;
+        }
+      }
+      p = p.next;
+    } while (p !== stop);
+    return m;
+  }
+  function sectorContainsSector(m, p) {
+    return area(m.prev, m, p.prev) < 0 && area(p.next, m, m.next) < 0;
+  }
+  function indexCurve(start, minX, minY, invSize) {
+    let p = start;
+    do {
+      if (p.z === 0) p.z = zOrder(p.x, p.y, minX, minY, invSize);
+      p.prevZ = p.prev;
+      p.nextZ = p.next;
+      p = p.next;
+    } while (p !== start);
+    p.prevZ.nextZ = null;
+    p.prevZ = null;
+    sortLinked(p);
+  }
+  function sortLinked(list) {
+    let numMerges;
+    let inSize = 1;
+    do {
+      let p = list;
+      let e;
+      list = null;
+      let tail = null;
+      numMerges = 0;
+      while (p) {
+        numMerges++;
+        let q = p;
+        let pSize = 0;
+        for (let i = 0; i < inSize; i++) {
+          pSize++;
+          q = q.nextZ;
+          if (!q) break;
+        }
+        let qSize = inSize;
+        while (pSize > 0 || qSize > 0 && q) {
+          if (pSize !== 0 && (qSize === 0 || !q || p.z <= q.z)) {
+            e = p;
+            p = p.nextZ;
+            pSize--;
+          } else {
+            e = q;
+            q = q.nextZ;
+            qSize--;
+          }
+          if (tail) tail.nextZ = e;
+          else list = e;
+          e.prevZ = tail;
+          tail = e;
+        }
+        p = q;
+      }
+      tail.nextZ = null;
+      inSize *= 2;
+    } while (numMerges > 1);
+    return list;
+  }
+  function zOrder(x, y, minX, minY, invSize) {
+    x = (x - minX) * invSize | 0;
+    y = (y - minY) * invSize | 0;
+    x = (x | x << 8) & 16711935;
+    x = (x | x << 4) & 252645135;
+    x = (x | x << 2) & 858993459;
+    x = (x | x << 1) & 1431655765;
+    y = (y | y << 8) & 16711935;
+    y = (y | y << 4) & 252645135;
+    y = (y | y << 2) & 858993459;
+    y = (y | y << 1) & 1431655765;
+    return x | y << 1;
+  }
+  function getLeftmost(start) {
+    let p = start, leftmost = start;
+    do {
+      if (p.x < leftmost.x || p.x === leftmost.x && p.y < leftmost.y) leftmost = p;
+      p = p.next;
+    } while (p !== start);
+    return leftmost;
+  }
+  function pointInTriangle(ax, ay, bx, by, cx, cy, px2, py2) {
+    return (cx - px2) * (ay - py2) >= (ax - px2) * (cy - py2) && (ax - px2) * (by - py2) >= (bx - px2) * (ay - py2) && (bx - px2) * (cy - py2) >= (cx - px2) * (by - py2);
+  }
+  function pointInTriangleExceptFirst(ax, ay, bx, by, cx, cy, px2, py2) {
+    return !(ax === px2 && ay === py2) && pointInTriangle(ax, ay, bx, by, cx, cy, px2, py2);
+  }
+  function isValidDiagonal(a, b) {
+    return a.next.i !== b.i && a.prev.i !== b.i && !intersectsPolygon(a, b) && // doesn't intersect other edges
+    (locallyInside(a, b) && locallyInside(b, a) && middleInside(a, b) && // locally visible
+    (area(a.prev, a, b.prev) || area(a, b.prev, b)) || // does not create opposite-facing sectors
+    equals(a, b) && area(a.prev, a, a.next) > 0 && area(b.prev, b, b.next) > 0);
+  }
+  function area(p, q, r) {
+    return (q.y - p.y) * (r.x - q.x) - (q.x - p.x) * (r.y - q.y);
+  }
+  function equals(p1, p2) {
+    return p1.x === p2.x && p1.y === p2.y;
+  }
+  function intersects(p1, q1, p2, q2) {
+    const o1 = sign(area(p1, q1, p2));
+    const o2 = sign(area(p1, q1, q2));
+    const o3 = sign(area(p2, q2, p1));
+    const o4 = sign(area(p2, q2, q1));
+    if (o1 !== o2 && o3 !== o4) return true;
+    if (o1 === 0 && onSegment(p1, p2, q1)) return true;
+    if (o2 === 0 && onSegment(p1, q2, q1)) return true;
+    if (o3 === 0 && onSegment(p2, p1, q2)) return true;
+    if (o4 === 0 && onSegment(p2, q1, q2)) return true;
+    return false;
+  }
+  function onSegment(p, q, r) {
+    return q.x <= Math.max(p.x, r.x) && q.x >= Math.min(p.x, r.x) && q.y <= Math.max(p.y, r.y) && q.y >= Math.min(p.y, r.y);
+  }
+  function sign(num) {
+    return num > 0 ? 1 : num < 0 ? -1 : 0;
+  }
+  function intersectsPolygon(a, b) {
+    let p = a;
+    do {
+      if (p.i !== a.i && p.next.i !== a.i && p.i !== b.i && p.next.i !== b.i && intersects(p, p.next, a, b)) return true;
+      p = p.next;
+    } while (p !== a);
+    return false;
+  }
+  function locallyInside(a, b) {
+    return area(a.prev, a, a.next) < 0 ? area(a, b, a.next) >= 0 && area(a, a.prev, b) >= 0 : area(a, b, a.prev) < 0 || area(a, a.next, b) < 0;
+  }
+  function middleInside(a, b) {
+    let p = a;
+    let inside = false;
+    const px2 = (a.x + b.x) / 2;
+    const py2 = (a.y + b.y) / 2;
+    do {
+      if (p.y > py2 !== p.next.y > py2 && p.next.y !== p.y && px2 < (p.next.x - p.x) * (py2 - p.y) / (p.next.y - p.y) + p.x)
+        inside = !inside;
+      p = p.next;
+    } while (p !== a);
+    return inside;
+  }
+  function splitPolygon(a, b) {
+    const a2 = createNode(a.i, a.x, a.y), b2 = createNode(b.i, b.x, b.y), an = a.next, bp = b.prev;
+    a.next = b;
+    b.prev = a;
+    a2.next = an;
+    an.prev = a2;
+    b2.next = a2;
+    a2.prev = b2;
+    bp.next = b2;
+    b2.prev = bp;
+    return b2;
+  }
+  function insertNode(i, x, y, last) {
+    const p = createNode(i, x, y);
+    if (!last) {
+      p.prev = p;
+      p.next = p;
+    } else {
+      p.next = last.next;
+      p.prev = last;
+      last.next.prev = p;
+      last.next = p;
+    }
+    return p;
+  }
+  function removeNode(p) {
+    p.next.prev = p.prev;
+    p.prev.next = p.next;
+    if (p.prevZ) p.prevZ.nextZ = p.nextZ;
+    if (p.nextZ) p.nextZ.prevZ = p.prevZ;
+  }
+  function createNode(i, x, y) {
+    return {
+      i,
+      // vertex index in coordinates array
+      x,
+      y,
+      // vertex coordinates
+      prev: null,
+      // previous and next vertex nodes in a polygon ring
+      next: null,
+      z: 0,
+      // z-order curve value
+      prevZ: null,
+      // previous and next nodes in z-order
+      nextZ: null,
+      steiner: false
+      // indicates whether this is a steiner point
+    };
+  }
+  function signedArea(data, start, end, dim2) {
+    let sum = 0;
+    for (let i = start, j = end - dim2; i < end; i += dim2) {
+      sum += (data[j] - data[i]) * (data[i + 1] + data[j + 1]);
+      j = i;
+    }
+    return sum;
+  }
+  var Earcut = class {
+    /**
+     * Triangulates the given shape definition by returning an array of triangles.
+     *
+     * @param {Array<number>} data - An array with 2D points.
+     * @param {Array<number>} holeIndices - An array with indices defining holes.
+     * @param {number} [dim=2] - The number of coordinates per vertex in the input array.
+     * @return {Array<number>} An array representing the triangulated faces. Each face is defined by three consecutive numbers
+     * representing vertex indices.
+     */
+    static triangulate(data, holeIndices, dim2 = 2) {
+      return earcut(data, holeIndices, dim2);
+    }
+  };
+  var ShapeUtils = class _ShapeUtils {
+    /**
+     * Calculate area of a ( 2D ) contour polygon.
+     *
+     * @param {Array<Vector2>} contour - An array of 2D points.
+     * @return {number} The area.
+     */
+    static area(contour) {
+      const n = contour.length;
+      let a = 0;
+      for (let p = n - 1, q = 0; q < n; p = q++) {
+        a += contour[p].x * contour[q].y - contour[q].x * contour[p].y;
+      }
+      return a * 0.5;
+    }
+    /**
+     * Returns `true` if the given contour uses a clockwise winding order.
+     *
+     * @param {Array<Vector2>} pts - An array of 2D points defining a polygon.
+     * @return {boolean} Whether the given contour uses a clockwise winding order or not.
+     */
+    static isClockWise(pts) {
+      return _ShapeUtils.area(pts) < 0;
+    }
+    /**
+     * Triangulates the given shape definition.
+     *
+     * @param {Array<Vector2>} contour - An array of 2D points defining the contour.
+     * @param {Array<Array<Vector2>>} holes - An array that holds arrays of 2D points defining the holes.
+     * @return {Array<Array<number>>} An array that holds for each face definition an array with three indices.
+     */
+    static triangulateShape(contour, holes) {
+      const vertices = [];
+      const holeIndices = [];
+      const faces = [];
+      removeDupEndPts(contour);
+      addContour(vertices, contour);
+      let holeIndex = contour.length;
+      holes.forEach(removeDupEndPts);
+      for (let i = 0; i < holes.length; i++) {
+        holeIndices.push(holeIndex);
+        holeIndex += holes[i].length;
+        addContour(vertices, holes[i]);
+      }
+      const triangles = Earcut.triangulate(vertices, holeIndices);
+      for (let i = 0; i < triangles.length; i += 3) {
+        faces.push(triangles.slice(i, i + 3));
+      }
+      return faces;
+    }
+  };
+  function removeDupEndPts(points) {
+    const l = points.length;
+    if (l > 2 && points[l - 1].equals(points[0])) {
+      points.pop();
+    }
+  }
+  function addContour(vertices, contour) {
+    for (let i = 0; i < contour.length; i++) {
+      vertices.push(contour[i].x);
+      vertices.push(contour[i].y);
+    }
+  }
+  var ExtrudeGeometry = class _ExtrudeGeometry extends BufferGeometry {
+    /**
+     * Constructs a new extrude geometry.
+     *
+     * @param {Shape|Array<Shape>} [shapes] - A shape or an array of shapes.
+     * @param {ExtrudeGeometry~Options} [options] - The extrude settings.
+     */
+    constructor(shapes = new Shape([new Vector2(0.5, 0.5), new Vector2(-0.5, 0.5), new Vector2(-0.5, -0.5), new Vector2(0.5, -0.5)]), options = {}) {
+      super();
+      this.type = "ExtrudeGeometry";
+      this.parameters = {
+        shapes,
+        options
+      };
+      shapes = Array.isArray(shapes) ? shapes : [shapes];
+      const scope = this;
+      const verticesArray = [];
+      const uvArray = [];
+      for (let i = 0, l = shapes.length; i < l; i++) {
+        const shape = shapes[i];
+        addShape(shape);
+      }
+      this.setAttribute("position", new Float32BufferAttribute(verticesArray, 3));
+      this.setAttribute("uv", new Float32BufferAttribute(uvArray, 2));
+      this.computeVertexNormals();
+      function addShape(shape) {
+        const placeholder = [];
+        const curveSegments = options.curveSegments !== void 0 ? options.curveSegments : 12;
+        const steps = options.steps !== void 0 ? options.steps : 1;
+        const depth = options.depth !== void 0 ? options.depth : 1;
+        let bevelEnabled = options.bevelEnabled !== void 0 ? options.bevelEnabled : true;
+        let bevelThickness = options.bevelThickness !== void 0 ? options.bevelThickness : 0.2;
+        let bevelSize = options.bevelSize !== void 0 ? options.bevelSize : bevelThickness - 0.1;
+        let bevelOffset = options.bevelOffset !== void 0 ? options.bevelOffset : 0;
+        let bevelSegments = options.bevelSegments !== void 0 ? options.bevelSegments : 3;
+        const extrudePath = options.extrudePath;
+        const uvgen = options.UVGenerator !== void 0 ? options.UVGenerator : WorldUVGenerator;
+        let extrudePts, extrudeByPath = false;
+        let splineTube, binormal, normal, position2;
+        if (extrudePath) {
+          extrudePts = extrudePath.getSpacedPoints(steps);
+          extrudeByPath = true;
+          bevelEnabled = false;
+          const isClosed = extrudePath.isCatmullRomCurve3 ? extrudePath.closed : false;
+          splineTube = extrudePath.computeFrenetFrames(steps, isClosed);
+          binormal = new Vector3();
+          normal = new Vector3();
+          position2 = new Vector3();
+        }
+        if (!bevelEnabled) {
+          bevelSegments = 0;
+          bevelThickness = 0;
+          bevelSize = 0;
+          bevelOffset = 0;
+        }
+        const shapePoints = shape.extractPoints(curveSegments);
+        let vertices = shapePoints.shape;
+        const holes = shapePoints.holes;
+        const reverse = !ShapeUtils.isClockWise(vertices);
+        if (reverse) {
+          vertices = vertices.reverse();
+          for (let h = 0, hl = holes.length; h < hl; h++) {
+            const ahole = holes[h];
+            if (ShapeUtils.isClockWise(ahole)) {
+              holes[h] = ahole.reverse();
+            }
+          }
+        }
+        function mergeOverlappingPoints(points) {
+          const THRESHOLD = 1e-10;
+          const THRESHOLD_SQ = THRESHOLD * THRESHOLD;
+          let prevPos = points[0];
+          for (let i = 1; i <= points.length; i++) {
+            const currentIndex = i % points.length;
+            const currentPos = points[currentIndex];
+            const dx = currentPos.x - prevPos.x;
+            const dy = currentPos.y - prevPos.y;
+            const distSq = dx * dx + dy * dy;
+            const scalingFactorSqrt = Math.max(
+              Math.abs(currentPos.x),
+              Math.abs(currentPos.y),
+              Math.abs(prevPos.x),
+              Math.abs(prevPos.y)
+            );
+            const thresholdSqScaled = THRESHOLD_SQ * scalingFactorSqrt * scalingFactorSqrt;
+            if (distSq <= thresholdSqScaled) {
+              points.splice(currentIndex, 1);
+              i--;
+              continue;
+            }
+            prevPos = currentPos;
+          }
+        }
+        mergeOverlappingPoints(vertices);
+        holes.forEach(mergeOverlappingPoints);
+        const numHoles = holes.length;
+        const contour = vertices;
+        for (let h = 0; h < numHoles; h++) {
+          const ahole = holes[h];
+          vertices = vertices.concat(ahole);
+        }
+        function scalePt2(pt, vec, size) {
+          if (!vec) error("ExtrudeGeometry: vec does not exist");
+          return pt.clone().addScaledVector(vec, size);
+        }
+        const vlen = vertices.length;
+        function getBevelVec(inPt, inPrev, inNext) {
+          let v_trans_x, v_trans_y, shrink_by;
+          const v_prev_x = inPt.x - inPrev.x, v_prev_y = inPt.y - inPrev.y;
+          const v_next_x = inNext.x - inPt.x, v_next_y = inNext.y - inPt.y;
+          const v_prev_lensq = v_prev_x * v_prev_x + v_prev_y * v_prev_y;
+          const collinear0 = v_prev_x * v_next_y - v_prev_y * v_next_x;
+          if (Math.abs(collinear0) > Number.EPSILON) {
+            const v_prev_len = Math.sqrt(v_prev_lensq);
+            const v_next_len = Math.sqrt(v_next_x * v_next_x + v_next_y * v_next_y);
+            const ptPrevShift_x = inPrev.x - v_prev_y / v_prev_len;
+            const ptPrevShift_y = inPrev.y + v_prev_x / v_prev_len;
+            const ptNextShift_x = inNext.x - v_next_y / v_next_len;
+            const ptNextShift_y = inNext.y + v_next_x / v_next_len;
+            const sf = ((ptNextShift_x - ptPrevShift_x) * v_next_y - (ptNextShift_y - ptPrevShift_y) * v_next_x) / (v_prev_x * v_next_y - v_prev_y * v_next_x);
+            v_trans_x = ptPrevShift_x + v_prev_x * sf - inPt.x;
+            v_trans_y = ptPrevShift_y + v_prev_y * sf - inPt.y;
+            const v_trans_lensq = v_trans_x * v_trans_x + v_trans_y * v_trans_y;
+            if (v_trans_lensq <= 2) {
+              return new Vector2(v_trans_x, v_trans_y);
+            } else {
+              shrink_by = Math.sqrt(v_trans_lensq / 2);
+            }
+          } else {
+            let direction_eq = false;
+            if (v_prev_x > Number.EPSILON) {
+              if (v_next_x > Number.EPSILON) {
+                direction_eq = true;
+              }
+            } else {
+              if (v_prev_x < -Number.EPSILON) {
+                if (v_next_x < -Number.EPSILON) {
+                  direction_eq = true;
+                }
+              } else {
+                if (Math.sign(v_prev_y) === Math.sign(v_next_y)) {
+                  direction_eq = true;
+                }
+              }
+            }
+            if (direction_eq) {
+              v_trans_x = -v_prev_y;
+              v_trans_y = v_prev_x;
+              shrink_by = Math.sqrt(v_prev_lensq);
+            } else {
+              v_trans_x = v_prev_x;
+              v_trans_y = v_prev_y;
+              shrink_by = Math.sqrt(v_prev_lensq / 2);
+            }
+          }
+          return new Vector2(v_trans_x / shrink_by, v_trans_y / shrink_by);
+        }
+        const contourMovements = [];
+        for (let i = 0, il = contour.length, j = il - 1, k = i + 1; i < il; i++, j++, k++) {
+          if (j === il) j = 0;
+          if (k === il) k = 0;
+          contourMovements[i] = getBevelVec(contour[i], contour[j], contour[k]);
+        }
+        const holesMovements = [];
+        let oneHoleMovements, verticesMovements = contourMovements.concat();
+        for (let h = 0, hl = numHoles; h < hl; h++) {
+          const ahole = holes[h];
+          oneHoleMovements = [];
+          for (let i = 0, il = ahole.length, j = il - 1, k = i + 1; i < il; i++, j++, k++) {
+            if (j === il) j = 0;
+            if (k === il) k = 0;
+            oneHoleMovements[i] = getBevelVec(ahole[i], ahole[j], ahole[k]);
+          }
+          holesMovements.push(oneHoleMovements);
+          verticesMovements = verticesMovements.concat(oneHoleMovements);
+        }
+        let faces;
+        if (bevelSegments === 0) {
+          faces = ShapeUtils.triangulateShape(contour, holes);
+        } else {
+          const contractedContourVertices = [];
+          const expandedHoleVertices = [];
+          for (let b = 0; b < bevelSegments; b++) {
+            const t = b / bevelSegments;
+            const z = bevelThickness * Math.cos(t * Math.PI / 2);
+            const bs2 = bevelSize * Math.sin(t * Math.PI / 2) + bevelOffset;
+            for (let i = 0, il = contour.length; i < il; i++) {
+              const vert = scalePt2(contour[i], contourMovements[i], bs2);
+              v(vert.x, vert.y, -z);
+              if (t === 0) contractedContourVertices.push(vert);
+            }
+            for (let h = 0, hl = numHoles; h < hl; h++) {
+              const ahole = holes[h];
+              oneHoleMovements = holesMovements[h];
+              const oneHoleVertices = [];
+              for (let i = 0, il = ahole.length; i < il; i++) {
+                const vert = scalePt2(ahole[i], oneHoleMovements[i], bs2);
+                v(vert.x, vert.y, -z);
+                if (t === 0) oneHoleVertices.push(vert);
+              }
+              if (t === 0) expandedHoleVertices.push(oneHoleVertices);
+            }
+          }
+          faces = ShapeUtils.triangulateShape(contractedContourVertices, expandedHoleVertices);
+        }
+        const flen = faces.length;
+        const bs = bevelSize + bevelOffset;
+        for (let i = 0; i < vlen; i++) {
+          const vert = bevelEnabled ? scalePt2(vertices[i], verticesMovements[i], bs) : vertices[i];
+          if (!extrudeByPath) {
+            v(vert.x, vert.y, 0);
+          } else {
+            normal.copy(splineTube.normals[0]).multiplyScalar(vert.x);
+            binormal.copy(splineTube.binormals[0]).multiplyScalar(vert.y);
+            position2.copy(extrudePts[0]).add(normal).add(binormal);
+            v(position2.x, position2.y, position2.z);
+          }
+        }
+        for (let s2 = 1; s2 <= steps; s2++) {
+          for (let i = 0; i < vlen; i++) {
+            const vert = bevelEnabled ? scalePt2(vertices[i], verticesMovements[i], bs) : vertices[i];
+            if (!extrudeByPath) {
+              v(vert.x, vert.y, depth / steps * s2);
+            } else {
+              normal.copy(splineTube.normals[s2]).multiplyScalar(vert.x);
+              binormal.copy(splineTube.binormals[s2]).multiplyScalar(vert.y);
+              position2.copy(extrudePts[s2]).add(normal).add(binormal);
+              v(position2.x, position2.y, position2.z);
+            }
+          }
+        }
+        for (let b = bevelSegments - 1; b >= 0; b--) {
+          const t = b / bevelSegments;
+          const z = bevelThickness * Math.cos(t * Math.PI / 2);
+          const bs2 = bevelSize * Math.sin(t * Math.PI / 2) + bevelOffset;
+          for (let i = 0, il = contour.length; i < il; i++) {
+            const vert = scalePt2(contour[i], contourMovements[i], bs2);
+            v(vert.x, vert.y, depth + z);
+          }
+          for (let h = 0, hl = holes.length; h < hl; h++) {
+            const ahole = holes[h];
+            oneHoleMovements = holesMovements[h];
+            for (let i = 0, il = ahole.length; i < il; i++) {
+              const vert = scalePt2(ahole[i], oneHoleMovements[i], bs2);
+              if (!extrudeByPath) {
+                v(vert.x, vert.y, depth + z);
+              } else {
+                v(vert.x, vert.y + extrudePts[steps - 1].y, extrudePts[steps - 1].x + z);
+              }
+            }
+          }
+        }
+        buildLidFaces();
+        buildSideFaces();
+        function buildLidFaces() {
+          const start = verticesArray.length / 3;
+          if (bevelEnabled) {
+            let layer = 0;
+            let offset = vlen * layer;
+            for (let i = 0; i < flen; i++) {
+              const face = faces[i];
+              f3(face[2] + offset, face[1] + offset, face[0] + offset);
+            }
+            layer = steps + bevelSegments * 2;
+            offset = vlen * layer;
+            for (let i = 0; i < flen; i++) {
+              const face = faces[i];
+              f3(face[0] + offset, face[1] + offset, face[2] + offset);
+            }
+          } else {
+            for (let i = 0; i < flen; i++) {
+              const face = faces[i];
+              f3(face[2], face[1], face[0]);
+            }
+            for (let i = 0; i < flen; i++) {
+              const face = faces[i];
+              f3(face[0] + vlen * steps, face[1] + vlen * steps, face[2] + vlen * steps);
+            }
+          }
+          scope.addGroup(start, verticesArray.length / 3 - start, 0);
+        }
+        function buildSideFaces() {
+          const start = verticesArray.length / 3;
+          let layeroffset = 0;
+          sidewalls(contour, layeroffset);
+          layeroffset += contour.length;
+          for (let h = 0, hl = holes.length; h < hl; h++) {
+            const ahole = holes[h];
+            sidewalls(ahole, layeroffset);
+            layeroffset += ahole.length;
+          }
+          scope.addGroup(start, verticesArray.length / 3 - start, 1);
+        }
+        function sidewalls(contour2, layeroffset) {
+          let i = contour2.length;
+          while (--i >= 0) {
+            const j = i;
+            let k = i - 1;
+            if (k < 0) k = contour2.length - 1;
+            for (let s2 = 0, sl = steps + bevelSegments * 2; s2 < sl; s2++) {
+              const slen1 = vlen * s2;
+              const slen2 = vlen * (s2 + 1);
+              const a = layeroffset + j + slen1, b = layeroffset + k + slen1, c2 = layeroffset + k + slen2, d = layeroffset + j + slen2;
+              f4(a, b, c2, d);
+            }
+          }
+        }
+        function v(x, y, z) {
+          placeholder.push(x);
+          placeholder.push(y);
+          placeholder.push(z);
+        }
+        function f3(a, b, c2) {
+          addVertex(a);
+          addVertex(b);
+          addVertex(c2);
+          const nextIndex = verticesArray.length / 3;
+          const uvs = uvgen.generateTopUV(scope, verticesArray, nextIndex - 3, nextIndex - 2, nextIndex - 1);
+          addUV(uvs[0]);
+          addUV(uvs[1]);
+          addUV(uvs[2]);
+        }
+        function f4(a, b, c2, d) {
+          addVertex(a);
+          addVertex(b);
+          addVertex(d);
+          addVertex(b);
+          addVertex(c2);
+          addVertex(d);
+          const nextIndex = verticesArray.length / 3;
+          const uvs = uvgen.generateSideWallUV(scope, verticesArray, nextIndex - 6, nextIndex - 3, nextIndex - 2, nextIndex - 1);
+          addUV(uvs[0]);
+          addUV(uvs[1]);
+          addUV(uvs[3]);
+          addUV(uvs[1]);
+          addUV(uvs[2]);
+          addUV(uvs[3]);
+        }
+        function addVertex(index) {
+          verticesArray.push(placeholder[index * 3 + 0]);
+          verticesArray.push(placeholder[index * 3 + 1]);
+          verticesArray.push(placeholder[index * 3 + 2]);
+        }
+        function addUV(vector2) {
+          uvArray.push(vector2.x);
+          uvArray.push(vector2.y);
+        }
+      }
+    }
+    copy(source) {
+      super.copy(source);
+      this.parameters = Object.assign({}, source.parameters);
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      const shapes = this.parameters.shapes;
+      const options = this.parameters.options;
+      return toJSON$1(shapes, options, data);
+    }
+    /**
+     * Factory method for creating an instance of this class from the given
+     * JSON object.
+     *
+     * @param {Object} data - A JSON object representing the serialized geometry.
+     * @param {Array<Shape>} shapes - An array of shapes.
+     * @return {ExtrudeGeometry} A new instance.
+     */
+    static fromJSON(data, shapes) {
+      const geometryShapes = [];
+      for (let j = 0, jl = data.shapes.length; j < jl; j++) {
+        const shape = shapes[data.shapes[j]];
+        geometryShapes.push(shape);
+      }
+      const extrudePath = data.options.extrudePath;
+      if (extrudePath !== void 0) {
+        data.options.extrudePath = new Curves[extrudePath.type]().fromJSON(extrudePath);
+      }
+      return new _ExtrudeGeometry(geometryShapes, data.options);
+    }
+  };
+  var WorldUVGenerator = {
+    generateTopUV: function(geometry, vertices, indexA, indexB, indexC) {
+      const a_x = vertices[indexA * 3];
+      const a_y = vertices[indexA * 3 + 1];
+      const b_x = vertices[indexB * 3];
+      const b_y = vertices[indexB * 3 + 1];
+      const c_x = vertices[indexC * 3];
+      const c_y = vertices[indexC * 3 + 1];
+      return [
+        new Vector2(a_x, a_y),
+        new Vector2(b_x, b_y),
+        new Vector2(c_x, c_y)
+      ];
+    },
+    generateSideWallUV: function(geometry, vertices, indexA, indexB, indexC, indexD) {
+      const a_x = vertices[indexA * 3];
+      const a_y = vertices[indexA * 3 + 1];
+      const a_z = vertices[indexA * 3 + 2];
+      const b_x = vertices[indexB * 3];
+      const b_y = vertices[indexB * 3 + 1];
+      const b_z = vertices[indexB * 3 + 2];
+      const c_x = vertices[indexC * 3];
+      const c_y = vertices[indexC * 3 + 1];
+      const c_z = vertices[indexC * 3 + 2];
+      const d_x = vertices[indexD * 3];
+      const d_y = vertices[indexD * 3 + 1];
+      const d_z = vertices[indexD * 3 + 2];
+      if (Math.abs(a_y - b_y) < Math.abs(a_x - b_x)) {
+        return [
+          new Vector2(a_x, 1 - a_z),
+          new Vector2(b_x, 1 - b_z),
+          new Vector2(c_x, 1 - c_z),
+          new Vector2(d_x, 1 - d_z)
+        ];
+      } else {
+        return [
+          new Vector2(a_y, 1 - a_z),
+          new Vector2(b_y, 1 - b_z),
+          new Vector2(c_y, 1 - c_z),
+          new Vector2(d_y, 1 - d_z)
+        ];
+      }
+    }
+  };
+  function toJSON$1(shapes, options, data) {
+    data.shapes = [];
+    if (Array.isArray(shapes)) {
+      for (let i = 0, l = shapes.length; i < l; i++) {
+        const shape = shapes[i];
+        data.shapes.push(shape.uuid);
+      }
+    } else {
+      data.shapes.push(shapes.uuid);
+    }
+    data.options = Object.assign({}, options);
+    if (options.extrudePath !== void 0) data.options.extrudePath = options.extrudePath.toJSON();
+    return data;
+  }
   var IcosahedronGeometry = class _IcosahedronGeometry extends PolyhedronGeometry {
     /**
      * Constructs a new icosahedron geometry.
@@ -14663,12 +17053,12 @@
      * @param {number} [thetaStart=0] - Start of the tubular sweep in radians.
      * @param {number} [thetaLength=Math.PI*2] - Length of the tubular sweep in radians.
      */
-    constructor(radius = 1, tube = 0.4, radialSegments = 12, tubularSegments = 48, arc = Math.PI * 2, thetaStart = 0, thetaLength = Math.PI * 2) {
+    constructor(radius = 1, tube2 = 0.4, radialSegments = 12, tubularSegments = 48, arc = Math.PI * 2, thetaStart = 0, thetaLength = Math.PI * 2) {
       super();
       this.type = "TorusGeometry";
       this.parameters = {
         radius,
-        tube,
+        tube: tube2,
         radialSegments,
         tubularSegments,
         arc,
@@ -14688,9 +17078,9 @@
         const v = thetaStart + j / radialSegments * thetaLength;
         for (let i = 0; i <= tubularSegments; i++) {
           const u = i / tubularSegments * arc;
-          vertex2.x = (radius + tube * Math.cos(v)) * Math.cos(u);
-          vertex2.y = (radius + tube * Math.cos(v)) * Math.sin(u);
-          vertex2.z = tube * Math.sin(v);
+          vertex2.x = (radius + tube2 * Math.cos(v)) * Math.cos(u);
+          vertex2.y = (radius + tube2 * Math.cos(v)) * Math.sin(u);
+          vertex2.z = tube2 * Math.sin(v);
           vertices.push(vertex2.x, vertex2.y, vertex2.z);
           center.x = radius * Math.cos(u);
           center.y = radius * Math.sin(u);
@@ -14764,9 +17154,9 @@
   function mergeUniforms(uniforms) {
     const merged = {};
     for (let u = 0; u < uniforms.length; u++) {
-      const tmp = cloneUniforms(uniforms[u]);
-      for (const p in tmp) {
-        merged[p] = tmp[p];
+      const tmp3 = cloneUniforms(uniforms[u]);
+      for (const p in tmp3) {
+        merged[p] = tmp3[p];
       }
     }
     return merged;
@@ -14985,6 +17375,76 @@
       super(parameters);
       this.isRawShaderMaterial = true;
       this.type = "RawShaderMaterial";
+    }
+  };
+  var MeshToonMaterial = class extends Material {
+    /**
+     * Constructs a new mesh toon material.
+     *
+     * @param {Object} [parameters] - An object with one or more properties
+     * defining the material's appearance. Any property of the material
+     * (including any property from inherited materials) can be passed
+     * in here. Color values can be passed any type of value accepted
+     * by {@link Color#set}.
+     */
+    constructor(parameters) {
+      super();
+      this.isMeshToonMaterial = true;
+      this.defines = { "TOON": "" };
+      this.type = "MeshToonMaterial";
+      this.color = new Color(16777215);
+      this.map = null;
+      this.gradientMap = null;
+      this.lightMap = null;
+      this.lightMapIntensity = 1;
+      this.aoMap = null;
+      this.aoMapIntensity = 1;
+      this.emissive = new Color(0);
+      this.emissiveIntensity = 1;
+      this.emissiveMap = null;
+      this.bumpMap = null;
+      this.bumpScale = 1;
+      this.normalMap = null;
+      this.normalMapType = TangentSpaceNormalMap;
+      this.normalScale = new Vector2(1, 1);
+      this.displacementMap = null;
+      this.displacementScale = 1;
+      this.displacementBias = 0;
+      this.alphaMap = null;
+      this.wireframe = false;
+      this.wireframeLinewidth = 1;
+      this.wireframeLinecap = "round";
+      this.wireframeLinejoin = "round";
+      this.fog = true;
+      this.setValues(parameters);
+    }
+    copy(source) {
+      super.copy(source);
+      this.color.copy(source.color);
+      this.map = source.map;
+      this.gradientMap = source.gradientMap;
+      this.lightMap = source.lightMap;
+      this.lightMapIntensity = source.lightMapIntensity;
+      this.aoMap = source.aoMap;
+      this.aoMapIntensity = source.aoMapIntensity;
+      this.emissive.copy(source.emissive);
+      this.emissiveMap = source.emissiveMap;
+      this.emissiveIntensity = source.emissiveIntensity;
+      this.bumpMap = source.bumpMap;
+      this.bumpScale = source.bumpScale;
+      this.normalMap = source.normalMap;
+      this.normalMapType = source.normalMapType;
+      this.normalScale.copy(source.normalScale);
+      this.displacementMap = source.displacementMap;
+      this.displacementScale = source.displacementScale;
+      this.displacementBias = source.displacementBias;
+      this.alphaMap = source.alphaMap;
+      this.wireframe = source.wireframe;
+      this.wireframeLinewidth = source.wireframeLinewidth;
+      this.wireframeLinecap = source.wireframeLinecap;
+      this.wireframeLinejoin = source.wireframeLinejoin;
+      this.fog = source.fog;
+      return this;
     }
   };
   var MeshLambertMaterial = class extends Material {
@@ -29724,12 +32184,12 @@ void main() {
           for (let k = 0; k < count; k++) {
             const a = k / count * TAU + rnd.range(-0.3, 0.3);
             const d = rnd.range(3, 7);
-            const px = x + Math.cos(a) * d;
-            const pz = z + Math.sin(a) * d;
+            const px2 = x + Math.cos(a) * d;
+            const pz2 = z + Math.sin(a) * d;
             const w = rnd.range(0.8, 1.3);
             const H = 1.6 + k * rnd.range(0.9, 1.5);
-            this.addBox(px - w, px + w, y - 3, y + H, pz - w, pz + w);
-            if (k === count - 1) this.sites.push({ type: "pot", x: px, z: pz, y: y + H });
+            this.addBox(px2 - w, px2 + w, y - 3, y + H, pz2 - w, pz2 + w);
+            if (k === count - 1) this.sites.push({ type: "pot", x: px2, z: pz2, y: y + H });
           }
         });
       }
@@ -29919,9 +32379,9 @@ void main() {
     w.addBox(110, 120, -1, 6.5, -6, 6);
     for (let i = 0; i < 8; i++) {
       const a = i / 8 * TAU;
-      const px = -30 + Math.cos(a) * 9;
-      const pz = -36 + Math.sin(a) * 9;
-      w.addBox(px - 0.6, px + 0.6, -1, 3 + i % 2, pz - 0.6, pz + 0.6);
+      const px2 = -30 + Math.cos(a) * 9;
+      const pz2 = -36 + Math.sin(a) * 9;
+      w.addBox(px2 - 0.6, px2 + 0.6, -1, 3 + i % 2, pz2 - 0.6, pz2 + 0.6);
     }
     for (let i = 0; i < 90; i++) {
       const a = rnd() * TAU;
@@ -30194,8 +32654,8 @@ void main() {
         v.z += a * wz;
       }
       if (hs < wishspeed) {
-        const cap = wishspeed * 0.62;
-        const add2 = cap - (v.x * wx + v.z * wz);
+        const cap2 = wishspeed * 0.62;
+        const add2 = cap2 - (v.x * wx + v.z * wz);
         if (add2 > 0) {
           const a2 = Math.min(add2, 14 * dt);
           v.x += a2 * wx;
@@ -31105,6 +33565,920 @@ void main() {
     }
     return result;
   }
+  function mergeVertices(geometry, tolerance = 1e-4) {
+    tolerance = Math.max(tolerance, Number.EPSILON);
+    const hashToIndex = {};
+    const indices = geometry.getIndex();
+    const positions = geometry.getAttribute("position");
+    const vertexCount = indices ? indices.count : positions.count;
+    let nextIndex = 0;
+    const attributeNames = Object.keys(geometry.attributes);
+    const sourceIndices = [];
+    const buffers = /* @__PURE__ */ new Map();
+    const newIndices = [];
+    const getters = ["getX", "getY", "getZ", "getW"];
+    const halfTolerance = tolerance * 0.5;
+    const exponent = Math.log10(1 / tolerance);
+    const hashMultiplier = Math.pow(10, exponent);
+    const hashAdditive = halfTolerance * hashMultiplier;
+    for (let i = 0; i < vertexCount; i++) {
+      const index = indices ? indices.getX(i) : i;
+      let hash = "";
+      for (let j = 0, l = attributeNames.length; j < l; j++) {
+        const name = attributeNames[j];
+        const attribute = geometry.getAttribute(name);
+        const itemSize = attribute.itemSize;
+        for (let k = 0; k < itemSize; k++) {
+          hash += `${Math.trunc(attribute[getters[k]](index) * hashMultiplier + hashAdditive)},`;
+        }
+      }
+      if (hash in hashToIndex) {
+        newIndices.push(hashToIndex[hash]);
+      } else {
+        sourceIndices.push(index);
+        hashToIndex[hash] = nextIndex;
+        newIndices.push(nextIndex);
+        nextIndex++;
+      }
+    }
+    const result = geometry.clone();
+    for (const name in geometry.attributes) {
+      result.setAttribute(name, remapAttribute(geometry.attributes[name], sourceIndices, buffers));
+    }
+    for (const name in geometry.morphAttributes) {
+      result.morphAttributes[name] = geometry.morphAttributes[name].map((attribute) => remapAttribute(attribute, sourceIndices, buffers));
+    }
+    result.setIndex(newIndices);
+    return result;
+  }
+  function remapAttribute(attribute, sourceIndices, buffers = /* @__PURE__ */ new Map()) {
+    const interleaved = attribute.isInterleavedBufferAttribute;
+    const source = interleaved ? attribute.data : attribute;
+    const stride = interleaved ? source.stride : attribute.itemSize;
+    let data = interleaved ? buffers.get(source) : void 0;
+    if (data === void 0) {
+      const array = new source.array.constructor(sourceIndices.length * stride);
+      for (let i = 0; i < sourceIndices.length; i++) {
+        for (let j = 0; j < stride; j++) array[i * stride + j] = source.array[sourceIndices[i] * stride + j];
+      }
+      data = interleaved ? new source.constructor(array, stride, source.meshPerAttribute) : new attribute.constructor(array, attribute.itemSize, attribute.normalized, attribute.meshPerAttribute);
+      data.setUsage(source.usage);
+      if (interleaved) buffers.set(source, data);
+    }
+    const result = interleaved ? new attribute.constructor(data, attribute.itemSize, attribute.offset, attribute.normalized) : data;
+    result.name = attribute.name;
+    if (!interleaved) result.gpuType = attribute.gpuType;
+    return result;
+  }
+
+  // src/sculpt.js
+  var NO = Object.freeze({});
+  var BIG = 1e3;
+  var _c = new Color();
+  var _e = new Euler();
+  var _m2 = new Matrix4();
+  var rgb = (hex2) => {
+    _c.set(hex2);
+    return [_c.r, _c.g, _c.b];
+  };
+  var clamp01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
+  var ell = (color, x, y, z, rx, ry = rx, rz = rx, opt = NO) => ({ isShape: true, kind: "ell", color, x, y, z, rx, ry, rz, opt });
+  var cap = (color, ax, ay, az, bx, by, bz, ra, rb = ra, opt = NO) => ({ isShape: true, kind: "cap", color, ax, ay, az, bx, by, bz, ra, rb, opt });
+  var rbox = (color, x, y, z, hx, hy, hz, opt = NO) => ({ isShape: true, kind: "box", color, x, y, z, hx, hy, hz, opt });
+  var rcyl = (color, x, y, z, r, hy, opt = NO) => ({ isShape: true, kind: "cyl", color, x, y, z, rx: r, rz: opt.rz || r, hy, opt });
+  var torus = (color, x, y, z, R, r, opt = NO) => ({ isShape: true, kind: "tor", color, x, y, z, R0: R, r, opt });
+  function tube(color, pts, radii, opt = NO) {
+    const out = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const ra = Array.isArray(radii) ? radii[i] : radii;
+      const rb = Array.isArray(radii) ? radii[i + 1] : radii;
+      out.push(cap(color, a[0], a[1], a[2], b[0], b[1], b[2], ra, rb, opt));
+    }
+    return out;
+  }
+  function both(fn) {
+    return [fn(1), fn(-1)].flat();
+  }
+  function prep(s2) {
+    const o = s2.opt || NO;
+    const q = { ...s2, o };
+    q.mode = o.cut ? "cut" : o.paint ? "paint" : o.detail ? "detail" : "add";
+    q.col = rgb(s2.color);
+    q.top = o.top !== void 0 ? rgb(o.top) : null;
+    q.shade = o.shade || null;
+    q.glow = o.glow || 0;
+    q.tint = o.tint || 0;
+    q.sway = o.sway || 0;
+    q.anim = o.anim || null;
+    q.ba = o.bump ? o.bump[0] : 0;
+    q.bf = o.bump ? o.bump[1] : 0;
+    q.bs = o.bump ? o.bump[2] || 0 : 0;
+    q.R = null;
+    if (o.rot && (o.rot[0] || o.rot[1] || o.rot[2])) {
+      _m2.makeRotationFromEuler(_e.set(o.rot[0], o.rot[1], o.rot[2]));
+      q.R = Array.from(_m2.elements);
+    }
+    if (s2.kind === "box") {
+      q.r = o.round !== void 0 ? o.round : Math.min(s2.hx, s2.hy, s2.hz) * 0.42;
+      q.tx = o.taper ? o.taper[0] : 1;
+      q.tz = o.taper ? o.taper[1] : 1;
+    } else if (s2.kind === "cyl") {
+      q.r = o.round !== void 0 ? o.round : Math.min(s2.rx, s2.rz, s2.hy) * 0.4;
+      q.t = typeof o.taper === "number" ? o.taper : 1;
+    }
+    return q;
+  }
+  function thickness(q) {
+    switch (q.kind) {
+      case "ell":
+        return 2 * Math.min(q.rx, q.ry, q.rz);
+      case "box":
+        return 2 * Math.min(q.hx * Math.min(1, q.tx), q.hy, q.hz * Math.min(1, q.tz));
+      case "cyl":
+        return 2 * Math.min(q.rx, q.rz, q.hy);
+      case "rc":
+        return 2 * Math.max(q.r1, q.r2) * Math.min(q.ax, q.az);
+      case "cap":
+        return 2 * Math.max(q.ra, q.rb);
+      default:
+        return 2 * q.r;
+    }
+  }
+  function fatten(q, t) {
+    const h = t / 2;
+    switch (q.kind) {
+      case "ell":
+        q.rx = Math.max(q.rx, h);
+        q.ry = Math.max(q.ry, h);
+        q.rz = Math.max(q.rz, h);
+        break;
+      case "box":
+        q.hx = Math.max(q.hx, h / Math.min(1, q.tx));
+        q.hy = Math.max(q.hy, h);
+        q.hz = Math.max(q.hz, h / Math.min(1, q.tz));
+        q.r = Math.min(q.r, q.hx, q.hy, q.hz);
+        break;
+      case "cyl":
+        q.rx = Math.max(q.rx, h);
+        q.rz = Math.max(q.rz, h);
+        q.hy = Math.max(q.hy, h);
+        break;
+      case "rc": {
+        const f2 = h / (Math.max(q.r1, q.r2) * Math.min(q.ax, q.az));
+        q.r1 *= f2;
+        q.r2 *= f2;
+        break;
+      }
+      case "cap": {
+        const f2 = h / Math.max(q.ra, q.rb);
+        q.ra *= f2;
+        q.rb *= f2;
+        break;
+      }
+      default:
+        q.r = Math.max(q.r, h);
+    }
+  }
+  function bounds(q) {
+    let cx = q.x;
+    let cy = q.y;
+    let cz = q.z;
+    let ex;
+    let ey;
+    let ez;
+    switch (q.kind) {
+      case "cap": {
+        const r = Math.max(q.ra, q.rb);
+        q.bb = [Math.min(q.ax, q.bx) - r, Math.min(q.ay, q.by) - r, Math.min(q.az, q.bz) - r, Math.max(q.ax, q.bx) + r, Math.max(q.ay, q.by) + r, Math.max(q.az, q.bz) + r];
+        q.y0 = q.bb[1];
+        q.y1 = q.bb[4];
+        q.cx = (q.ax + q.bx) / 2;
+        q.cy = (q.ay + q.by) / 2;
+        q.cz = (q.az + q.bz) / 2;
+        return;
+      }
+      case "ell":
+        ex = q.rx;
+        ey = q.ry;
+        ez = q.rz;
+        break;
+      case "box":
+        ex = q.hx * Math.max(1, q.tx);
+        ey = q.hy;
+        ez = q.hz * Math.max(1, q.tz);
+        break;
+      case "cyl":
+        ex = q.rx * Math.max(1, q.t);
+        ey = q.hy;
+        ez = q.rz * Math.max(1, q.t);
+        break;
+      case "rc": {
+        const r = Math.max(q.r1, q.r2);
+        ex = r * q.ax;
+        ey = q.hy + r;
+        ez = r * q.az;
+        break;
+      }
+      default:
+        ex = ez = q.R0 + q.r;
+        ey = q.r;
+    }
+    if (q.R) {
+      const R = q.R;
+      const wx = Math.abs(R[0]) * ex + Math.abs(R[4]) * ey + Math.abs(R[8]) * ez;
+      const wy = Math.abs(R[1]) * ex + Math.abs(R[5]) * ey + Math.abs(R[9]) * ez;
+      const wz = Math.abs(R[2]) * ex + Math.abs(R[6]) * ey + Math.abs(R[10]) * ez;
+      ex = wx;
+      ey = wy;
+      ez = wz;
+    }
+    const b = Math.abs(q.ba);
+    q.bb = [cx - ex - b, cy - ey - b, cz - ez - b, cx + ex + b, cy + ey + b, cz + ez + b];
+    q.y0 = q.bb[1];
+    q.y1 = q.bb[4];
+    q.cx = cx;
+    q.cy = cy;
+    q.cz = cz;
+  }
+  function sdf(q, px2, py2, pz2) {
+    let d;
+    if (q.kind === "cap") {
+      const bax = q.bx - q.ax;
+      const bay = q.by - q.ay;
+      const baz = q.bz - q.az;
+      const l2 = bax * bax + bay * bay + baz * baz;
+      const pax = px2 - q.ax;
+      const pay = py2 - q.ay;
+      const paz = pz2 - q.az;
+      if (l2 < 1e-10) d = Math.sqrt(pax * pax + pay * pay + paz * paz) - Math.max(q.ra, q.rb);
+      else {
+        const rr = q.ra - q.rb;
+        const a2 = l2 - rr * rr;
+        const il2 = 1 / l2;
+        const y = pax * bax + pay * bay + paz * baz;
+        const z = y - l2;
+        const vx = pax * l2 - bax * y;
+        const vy = pay * l2 - bay * y;
+        const vz = paz * l2 - baz * y;
+        const x2 = vx * vx + vy * vy + vz * vz;
+        const y2 = y * y * l2;
+        const z2 = z * z * l2;
+        const k = Math.sign(rr) * rr * rr * x2;
+        if (Math.sign(z) * a2 * z2 > k) d = Math.sqrt(x2 + z2) * il2 - q.rb;
+        else if (Math.sign(y) * a2 * y2 < k) d = Math.sqrt(x2 + y2) * il2 - q.ra;
+        else d = (Math.sqrt(x2 * a2 * il2) + y * rr) * il2 - q.ra;
+      }
+    } else {
+      let x = px2 - q.x;
+      let y = py2 - q.y;
+      let z = pz2 - q.z;
+      if (q.R) {
+        const R = q.R;
+        const lx = R[0] * x + R[1] * y + R[2] * z;
+        const ly = R[4] * x + R[5] * y + R[6] * z;
+        const lz = R[8] * x + R[9] * y + R[10] * z;
+        x = lx;
+        y = ly;
+        z = lz;
+      }
+      switch (q.kind) {
+        case "ell": {
+          const kx = x / q.rx;
+          const ky = y / q.ry;
+          const kz = z / q.rz;
+          const k0 = Math.sqrt(kx * kx + ky * ky + kz * kz);
+          const ax = kx / q.rx;
+          const ay = ky / q.ry;
+          const az = kz / q.rz;
+          const k1 = Math.sqrt(ax * ax + ay * ay + az * az);
+          d = k1 < 1e-9 ? -Math.min(q.rx, q.ry, q.rz) : k0 * (k0 - 1) / k1;
+          break;
+        }
+        case "box": {
+          let hx = q.hx;
+          let hz = q.hz;
+          if (q.tx !== 1 || q.tz !== 1) {
+            const t = clamp01((y + q.hy) / (2 * q.hy));
+            hx *= 1 + (q.tx - 1) * t;
+            hz *= 1 + (q.tz - 1) * t;
+          }
+          const r = Math.min(q.r, hx, q.hy, hz);
+          const qx = Math.abs(x) - hx + r;
+          const qy = Math.abs(y) - q.hy + r;
+          const qz = Math.abs(z) - hz + r;
+          const ox = Math.max(qx, 0);
+          const oy = Math.max(qy, 0);
+          const oz = Math.max(qz, 0);
+          d = Math.sqrt(ox * ox + oy * oy + oz * oz) + Math.min(Math.max(qx, qy, qz), 0) - r;
+          break;
+        }
+        case "cyl": {
+          let rad = Math.min(q.rx, q.rz);
+          const sx = q.rx / rad;
+          const sz = q.rz / rad;
+          if (q.t !== 1) rad *= 1 + (q.t - 1) * clamp01((y + q.hy) / (2 * q.hy));
+          const r = Math.min(q.r, rad, q.hy);
+          const dx = Math.hypot(x / sx, z / sz) - rad + r;
+          const dy = Math.abs(y) - q.hy + r;
+          d = Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - r;
+          break;
+        }
+        case "rc": {
+          const h = 2 * q.hy;
+          const qx = Math.hypot(x / q.ax, z / q.az);
+          const qy = y + q.hy;
+          let b = (q.r1 - q.r2) / h;
+          b = b > 0.98 ? 0.98 : b < -0.98 ? -0.98 : b;
+          const a = Math.sqrt(1 - b * b);
+          const k = -qx * b + qy * a;
+          if (k < 0) d = Math.hypot(qx, qy) - q.r1;
+          else if (k > a * h) d = Math.hypot(qx, qy - h) - q.r2;
+          else d = qx * a + qy * b - q.r1;
+          break;
+        }
+        default:
+          d = Math.hypot(Math.hypot(x, z) - q.R0, y) - q.r;
+      }
+    }
+    if (q.ba) d += q.ba * Math.sin(px2 * q.bf + q.bs) * Math.sin(py2 * q.bf + q.bs * 1.7 + 1.3) * Math.sin(pz2 * q.bf + q.bs * 2.3 + 2.1);
+    return d;
+  }
+  function shapeFromPrim(prim, color, x, y, z, sx, sy, sz, rx, ry, rz, opt) {
+    const o = { ...opt || NO };
+    if (rx || ry || rz) o.rot = [rx, ry, rz];
+    const name = typeof prim === "string" ? prim : prim.name;
+    switch (name) {
+      case "box":
+        return rbox(color, x, y, z, sx / 2, sy / 2, sz / 2, o);
+      case "tbox": {
+        const s2 = { ...rbox(color, x, y, z, prim.wb * sx / 2, sy / 2, prim.db * sz / 2, o) };
+        s2.opt = { ...o, taper: [prim.wt / prim.wb, prim.dt / prim.db] };
+        return s2;
+      }
+      case "cyl":
+      case "cyl6":
+      case "cyl12":
+        return { ...rcyl(color, x, y, z, sx / 2, sy / 2, o), rz: sz / 2 };
+      case "taper":
+        return { ...rcyl(color, x, y, z, sx / 2, sy / 2, { ...o, taper: 0.64 }), rz: sz / 2 };
+      case "cone":
+      case "cone4":
+      case "cone8": {
+        const rm = Math.min(sx, sz) / 2;
+        return { isShape: true, kind: "rc", color, x, y, z, hy: sy / 2, r1: rm, r2: rm * 0.1, ax: sx / 2 / rm, az: sz / 2 / rm, opt: o };
+      }
+      case "ico":
+      case "ico1":
+      case "dodec":
+        return ell(color, x, y, z, sx / 2, sy / 2, sz / 2, o);
+      case "torus":
+      case "ring": {
+        _m2.makeRotationFromEuler(_e.set(rx, ry, rz));
+        const q = new Quaternion().setFromRotationMatrix(_m2).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2));
+        _e.setFromQuaternion(q);
+        o.rot = [_e.x, _e.y, _e.z];
+        return torus(color, x, y, z, (sx + sy) / 2 * 0.5, (sx + sy) / 2 * (name === "ring" ? 0.04 : 0.08), o);
+      }
+      default:
+        if (o.soft) return ell(color, x, y, z, sx * 0.4, sy * 0.4, sz * 0.4, o);
+        return null;
+    }
+  }
+  function surfaceNets(f2, NX, NY, NZ) {
+    const CX = NX - 1;
+    const CY = NY - 1;
+    const cellVert = new Int32Array(CX * CY * (NZ - 1)).fill(-1);
+    const verts = [];
+    const quads = [];
+    const corner = new Float32Array(8);
+    for (let k = 0; k < NZ - 1; k++) {
+      for (let j = 0; j < NY - 1; j++) {
+        for (let i = 0; i < NX - 1; i++) {
+          let mask = 0;
+          for (let c2 = 0; c2 < 8; c2++) {
+            const v = f2[i + (c2 & 1) + NX * (j + (c2 >> 1 & 1) + NY * (k + (c2 >> 2 & 1)))];
+            corner[c2] = v;
+            if (v < 0) mask |= 1 << c2;
+          }
+          if (mask === 0 || mask === 255) continue;
+          let sx = 0;
+          let sy = 0;
+          let sz = 0;
+          let n = 0;
+          for (let a = 0; a < 8; a++) {
+            for (let ax = 0; ax < 3; ax++) {
+              const b = a | 1 << ax;
+              if (b === a) continue;
+              const fa = corner[a];
+              const fb = corner[b];
+              if (fa < 0 === fb < 0) continue;
+              const t = fa / (fa - fb);
+              sx += (a & 1) + (ax === 0 ? t : 0);
+              sy += (a >> 1 & 1) + (ax === 1 ? t : 0);
+              sz += (a >> 2 & 1) + (ax === 2 ? t : 0);
+              n++;
+            }
+          }
+          cellVert[i + CX * (j + CY * k)] = verts.length / 3;
+          verts.push(i + sx / n, j + sy / n, k + sz / n);
+        }
+      }
+    }
+    const cv = (i, j, k) => cellVert[i + CX * (j + CY * k)];
+    const quad = (a, b, c2, d, flipIt) => {
+      if (a < 0 || b < 0 || c2 < 0 || d < 0) return;
+      if (flipIt) quads.push(d, c2, b, a);
+      else quads.push(a, b, c2, d);
+    };
+    for (let k = 1; k < NZ - 1; k++) {
+      for (let j = 1; j < NY - 1; j++) {
+        for (let i = 1; i < NX - 1; i++) {
+          const v = f2[i + NX * (j + NY * k)] < 0;
+          if (v !== f2[i + 1 + NX * (j + NY * k)] < 0) quad(cv(i, j - 1, k - 1), cv(i, j, k - 1), cv(i, j, k), cv(i, j - 1, k), !v);
+          if (v !== f2[i + NX * (j + 1 + NY * k)] < 0) quad(cv(i - 1, j, k - 1), cv(i - 1, j, k), cv(i, j, k), cv(i, j, k - 1), !v);
+          if (v !== f2[i + NX * (j + NY * (k + 1))] < 0) quad(cv(i - 1, j - 1, k), cv(i, j - 1, k), cv(i, j, k), cv(i - 1, j, k), !v);
+        }
+      }
+    }
+    return { verts, quads };
+  }
+  function meshBody(solid, paint, cell, kDef, o, out) {
+    if (!solid.length) return;
+    for (const s2 of solid) s2.kE = s2.o.k !== void 0 ? s2.o.k : kDef;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let z0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    let z1 = -Infinity;
+    for (const s2 of solid) {
+      if (s2.mode !== "add") continue;
+      x0 = Math.min(x0, s2.bb[0]);
+      y0 = Math.min(y0, s2.bb[1]);
+      z0 = Math.min(z0, s2.bb[2]);
+      x1 = Math.max(x1, s2.bb[3]);
+      y1 = Math.max(y1, s2.bb[4]);
+      z1 = Math.max(z1, s2.bb[5]);
+    }
+    if (!(x1 > x0)) return;
+    const floor = o.floor;
+    if (floor !== void 0) y0 = Math.max(y0, floor);
+    const pad = 2.5 * cell;
+    const ox = x0 - pad;
+    const oy = y0 - pad;
+    const oz = z0 - pad;
+    const NX = Math.ceil((x1 - x0 + 2 * pad) / cell) + 1;
+    const NY = Math.ceil((y1 - y0 + 2 * pad) / cell) + 1;
+    const NZ = Math.ceil((z1 - z0 + 2 * pad) / cell) + 1;
+    const f2 = new Float32Array(NX * NY * NZ).fill(BIG);
+    for (const s2 of solid) {
+      const m = s2.kE + 1.5 * cell;
+      s2.m = m;
+      const i0 = Math.max(0, Math.floor((s2.bb[0] - m - ox) / cell));
+      const i1 = Math.min(NX - 1, Math.ceil((s2.bb[3] + m - ox) / cell));
+      const j0 = Math.max(0, Math.floor((s2.bb[1] - m - oy) / cell));
+      const j1 = Math.min(NY - 1, Math.ceil((s2.bb[4] + m - oy) / cell));
+      const k0 = Math.max(0, Math.floor((s2.bb[2] - m - oz) / cell));
+      const k1 = Math.min(NZ - 1, Math.ceil((s2.bb[5] + m - oz) / cell));
+      const k = s2.kE;
+      const cut2 = s2.mode === "cut";
+      for (let kk = k0; kk <= k1; kk++) {
+        for (let j = j0; j <= j1; j++) {
+          for (let i = i0; i <= i1; i++) {
+            const id = i + NX * (j + NY * kk);
+            const d = f2[id];
+            let d2 = sdf(s2, ox + i * cell, oy + j * cell, oz + kk * cell);
+            if (cut2) {
+              d2 = -d2;
+              if (k > 0) {
+                const h = clamp01(0.5 - 0.5 * (d - d2) / k);
+                f2[id] = d * (1 - h) + d2 * h + k * h * (1 - h);
+              } else f2[id] = Math.max(d, d2);
+            } else if (k > 0) {
+              const h = clamp01(0.5 + 0.5 * (d - d2) / k);
+              f2[id] = d * (1 - h) + d2 * h - k * h * (1 - h);
+            } else f2[id] = Math.min(d, d2);
+          }
+        }
+      }
+    }
+    if (floor !== void 0) {
+      for (let j = 0; j < NY; j++) {
+        const lim = floor - (oy + j * cell);
+        if (lim < -BIG / 2) continue;
+        for (let kk = 0; kk < NZ; kk++) for (let i = 0; i < NX; i++) f2[i + NX * (j + NY * kk)] = Math.max(f2[i + NX * (j + NY * kk)], lim);
+      }
+    }
+    const F = (x, y, z) => {
+      let d = BIG;
+      for (let n = 0; n < solid.length; n++) {
+        const s2 = solid[n];
+        const b = s2.bb;
+        const m = s2.m;
+        if (x < b[0] - m || x > b[3] + m || y < b[1] - m || y > b[4] + m || z < b[2] - m || z > b[5] + m) continue;
+        const k = s2.kE;
+        let d2 = sdf(s2, x, y, z);
+        if (s2.mode === "cut") {
+          d2 = -d2;
+          if (k > 0) {
+            const h = clamp01(0.5 - 0.5 * (d - d2) / k);
+            d = d * (1 - h) + d2 * h + k * h * (1 - h);
+          } else d = Math.max(d, d2);
+        } else if (k > 0) {
+          const h = clamp01(0.5 + 0.5 * (d - d2) / k);
+          d = d * (1 - h) + d2 * h - k * h * (1 - h);
+        } else d = Math.min(d, d2);
+      }
+      if (floor !== void 0) d = Math.max(d, floor - y);
+      return d;
+    };
+    const net = surfaceNets(f2, NX, NY, NZ);
+    const nv = net.verts.length / 3;
+    const base = out.pos.length / 3;
+    const eps = cell * 0.3;
+    const aoS = o.ao === void 0 ? 0.45 : o.ao;
+    const aoR = (o.aoReach || 3.2) * cell;
+    const soft = cell * 0.55;
+    const tc = [0, 0, 0];
+    const colOf = (s2, y) => {
+      let r = s2.col[0];
+      let g = s2.col[1];
+      let b = s2.col[2];
+      if (s2.top || s2.shade) {
+        const t = clamp01((y - s2.y0) / (s2.y1 - s2.y0 || 1));
+        if (s2.top) {
+          r += (s2.top[0] - r) * t;
+          g += (s2.top[1] - g) * t;
+          b += (s2.top[2] - b) * t;
+        }
+        if (s2.shade) {
+          const kk = s2.shade[0] + (s2.shade[1] - s2.shade[0]) * t;
+          r *= kk;
+          g *= kk;
+          b *= kk;
+        }
+      }
+      tc[0] = r;
+      tc[1] = g;
+      tc[2] = b;
+    };
+    for (let v = 0; v < nv; v++) {
+      let x = ox + net.verts[v * 3] * cell;
+      let y = oy + net.verts[v * 3 + 1] * cell;
+      let z = oz + net.verts[v * 3 + 2] * cell;
+      let gx = 0;
+      let gy = 1;
+      let gz = 0;
+      for (let it = 0; it < 3; it++) {
+        const d2 = F(x, y, z);
+        gx = F(x + eps, y, z) - F(x - eps, y, z);
+        gy = F(x, y + eps, z) - F(x, y - eps, z);
+        gz = F(x, y, z + eps) - F(x, y, z - eps);
+        const gl = Math.hypot(gx, gy, gz) || 1;
+        gx /= gl;
+        gy /= gl;
+        gz /= gl;
+        if (it === 2) break;
+        const step = Math.max(-cell, Math.min(cell, d2 / Math.max(gl / (2 * eps), 0.35)));
+        x -= gx * step;
+        y -= gy * step;
+        z -= gz * step;
+      }
+      let d = BIG;
+      let cr = 0;
+      let cg = 0;
+      let cb = 0;
+      let glowV = 0;
+      let tintV = 0;
+      let swayV = 0;
+      let a0 = 0;
+      let a1 = 0;
+      let a2 = 0;
+      let a3 = 0;
+      let phW = 0;
+      for (let n = 0; n < solid.length; n++) {
+        const s2 = solid[n];
+        const bb = s2.bb;
+        const m = s2.m;
+        if (x < bb[0] - m || x > bb[3] + m || y < bb[1] - m || y > bb[4] + m || z < bb[2] - m || z > bb[5] + m) continue;
+        const k = s2.kE;
+        let d2 = sdf(s2, x, y, z);
+        let h;
+        let hc;
+        const kc = s2.o.kc !== void 0 ? s2.o.kc : Math.max(k * 0.4, cell * 0.4);
+        if (s2.mode === "cut") {
+          d2 = -d2;
+          h = k > 0 ? clamp01(0.5 - 0.5 * (d - d2) / k) : d2 > d ? 1 : 0;
+          hc = clamp01(0.5 - 0.5 * (d - d2) / kc);
+          d = k > 0 ? d * (1 - h) + d2 * h + k * h * (1 - h) : Math.max(d, d2);
+        } else {
+          h = k > 0 ? clamp01(0.5 + 0.5 * (d - d2) / k) : d2 < d ? 1 : 0;
+          hc = clamp01(0.5 + 0.5 * (d - d2) / kc);
+          d = k > 0 ? d * (1 - h) + d2 * h - k * h * (1 - h) : Math.min(d, d2);
+        }
+        colOf(s2, y);
+        cr += (tc[0] - cr) * hc;
+        cg += (tc[1] - cg) * hc;
+        cb += (tc[2] - cb) * hc;
+        glowV += (s2.glow - glowV) * hc;
+        tintV += (s2.tint - tintV) * hc;
+        swayV += (s2.sway * Math.max(0, y) - swayV) * h;
+        let l = 0;
+        let sw = 0;
+        let sy = 0;
+        const an = s2.anim;
+        if (an) {
+          const arm = an.pivot !== void 0 ? Math.max(0, an.pivot - y) : an.from !== void 0 ? Math.max(0, y - an.from) : 1;
+          l = (an.lift || 0) * (an.liftArm ? arm : 1);
+          sw = (an.swing || 0) * arm;
+          sy = (an.sway || 0) * arm;
+        }
+        a0 += (l - a0) * h;
+        a1 += (sw - a1) * h;
+        a2 += (sy - a2) * h;
+        if (an && h >= phW) {
+          a3 = an.phase || 0;
+          phW = h;
+        } else phW *= 1 - h;
+      }
+      for (let n = 0; n < paint.length; n++) {
+        const s2 = paint[n];
+        const bb = s2.bb;
+        if (x < bb[0] - cell || x > bb[3] + cell || y < bb[1] - cell || y > bb[4] + cell || z < bb[2] - cell || z > bb[5] + cell) continue;
+        const w = clamp01(0.5 - (sdf(s2, x, y, z) - s2.padE) / soft);
+        if (w <= 0) continue;
+        colOf(s2, y);
+        cr += (tc[0] - cr) * w;
+        cg += (tc[1] - cg) * w;
+        cb += (tc[2] - cb) * w;
+        glowV += (s2.glow - glowV) * w;
+        tintV += (s2.tint - tintV) * w;
+      }
+      if (aoS > 0) {
+        const ao = clamp01(F(x + gx * aoR, y + gy * aoR, z + gz * aoR) / aoR);
+        const kk = 1 - aoS * (1 - ao) * (1 - ao);
+        cr *= kk;
+        cg *= kk;
+        cb *= kk;
+      }
+      out.pos.push(x, y, z);
+      out.nrm.push(gx, gy, gz);
+      out.col.push(cr, cg, cb);
+      out.glow.push(glowV);
+      out.tint.push(tintV);
+      out.sway.push(swayV);
+      out.anim.push(a0, a1, a2, a3);
+    }
+    const P2 = out.pos;
+    const N = out.nrm;
+    const q = net.quads;
+    const tri = (a, b, c2) => {
+      const ux = P2[b * 3] - P2[a * 3];
+      const uy = P2[b * 3 + 1] - P2[a * 3 + 1];
+      const uz = P2[b * 3 + 2] - P2[a * 3 + 2];
+      const vx = P2[c2 * 3] - P2[a * 3];
+      const vy = P2[c2 * 3 + 1] - P2[a * 3 + 1];
+      const vz = P2[c2 * 3 + 2] - P2[a * 3 + 2];
+      const fx = uy * vz - uz * vy;
+      const fy = uz * vx - ux * vz;
+      const fz = ux * vy - uy * vx;
+      if (fx * fx + fy * fy + fz * fz < 1e-18) return;
+      const facing = fx * (N[a * 3] + N[b * 3] + N[c2 * 3]) + fy * (N[a * 3 + 1] + N[b * 3 + 1] + N[c2 * 3 + 1]) + fz * (N[a * 3 + 2] + N[b * 3 + 2] + N[c2 * 3 + 2]);
+      if (facing >= 0) out.idx.push(a, b, c2);
+      else out.idx.push(a, c2, b);
+    };
+    for (let i = 0; i < q.length; i += 4) {
+      const a = base + q[i];
+      const b = base + q[i + 1];
+      const c2 = base + q[i + 2];
+      const d = base + q[i + 3];
+      const ac = (P2[a * 3] - P2[c2 * 3]) ** 2 + (P2[a * 3 + 1] - P2[c2 * 3 + 1]) ** 2 + (P2[a * 3 + 2] - P2[c2 * 3 + 2]) ** 2;
+      const bd = (P2[b * 3] - P2[d * 3]) ** 2 + (P2[b * 3 + 1] - P2[d * 3 + 1]) ** 2 + (P2[b * 3 + 2] - P2[d * 3 + 2]) ** 2;
+      if (ac <= bd) {
+        tri(a, b, c2);
+        tri(a, c2, d);
+      } else {
+        tri(a, b, d);
+        tri(b, c2, d);
+      }
+    }
+  }
+  function emit(s2, out, x, y, z, nx, ny, nz) {
+    let k = 1;
+    let cr = s2.col[0];
+    let cg = s2.col[1];
+    let cb = s2.col[2];
+    if (s2.top || s2.shade) {
+      const t = clamp01((y - s2.y0) / (s2.y1 - s2.y0 || 1));
+      if (s2.top) {
+        cr += (s2.top[0] - cr) * t;
+        cg += (s2.top[1] - cg) * t;
+        cb += (s2.top[2] - cb) * t;
+      }
+      if (s2.shade) k = s2.shade[0] + (s2.shade[1] - s2.shade[0]) * t;
+    }
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    out.pos.push(x, y, z);
+    out.nrm.push(nx / nl, ny / nl, nz / nl);
+    out.col.push(cr * k, cg * k, cb * k);
+    out.glow.push(s2.glow);
+    out.tint.push(s2.tint);
+    out.sway.push(s2.sway * Math.max(0, y));
+    const an = s2.anim;
+    if (an) {
+      const arm = an.pivot !== void 0 ? Math.max(0, an.pivot - y) : an.from !== void 0 ? Math.max(0, y - an.from) : 1;
+      out.anim.push((an.lift || 0) * (an.liftArm ? arm : 1), (an.swing || 0) * arm, (an.sway || 0) * arm, an.phase || 0);
+    } else out.anim.push(0, 0, 0, 0);
+  }
+  var BALLS = [];
+  function ball(s2, level, out) {
+    const src = BALLS[level] || (BALLS[level] = new IcosahedronGeometry(1, level).attributes.position.array);
+    const R = s2.R;
+    for (let i = 0; i < src.length; i += 3) {
+      const ux = src[i];
+      const uy = src[i + 1];
+      const uz = src[i + 2];
+      let x = ux * s2.rx;
+      let y = uy * s2.ry;
+      let z = uz * s2.rz;
+      let nx = ux / s2.rx;
+      let ny = uy / s2.ry;
+      let nz = uz / s2.rz;
+      if (R) {
+        const tx = R[0] * x + R[4] * y + R[8] * z;
+        const ty = R[1] * x + R[5] * y + R[9] * z;
+        const tz = R[2] * x + R[6] * y + R[10] * z;
+        x = tx;
+        y = ty;
+        z = tz;
+        const mx = R[0] * nx + R[4] * ny + R[8] * nz;
+        const my = R[1] * nx + R[5] * ny + R[9] * nz;
+        const mz = R[2] * nx + R[6] * ny + R[10] * nz;
+        nx = mx;
+        ny = my;
+        nz = mz;
+      }
+      out.idx.push(out.pos.length / 3);
+      emit(s2, out, x + s2.x, y + s2.y, z + s2.z, nx, ny, nz);
+    }
+  }
+  function stick(s2, level, out) {
+    const n = 6 + level * 2;
+    let dx = s2.bx - s2.ax;
+    let dy = s2.by - s2.ay;
+    let dz = s2.bz - s2.az;
+    const L = Math.hypot(dx, dy, dz) || 1e-6;
+    dx /= L;
+    dy /= L;
+    dz /= L;
+    let ux = Math.abs(dy) < 0.9 ? -dz : 0;
+    let uy = Math.abs(dy) < 0.9 ? 0 : -dz;
+    let uz = Math.abs(dy) < 0.9 ? dx : dy;
+    const ul = Math.hypot(ux, uy, uz) || 1;
+    ux /= ul;
+    uy /= ul;
+    uz /= ul;
+    const vx = dy * uz - dz * uy;
+    const vy = dz * ux - dx * uz;
+    const vz = dx * uy - dy * ux;
+    const rings = [
+      [-s2.ra, 1e-3, -1],
+      [-s2.ra * 0.7, s2.ra * 0.71, -0.7],
+      [0, s2.ra, 0],
+      [L, s2.rb, 0],
+      [L + s2.rb * 0.7, s2.rb * 0.71, 0.7],
+      [L + s2.rb, 1e-3, 1]
+    ];
+    const base = out.pos.length / 3;
+    for (const [t, r, na] of rings) {
+      const nr = Math.sqrt(1 - na * na);
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2;
+        const cx = ux * Math.cos(a) + vx * Math.sin(a);
+        const cy = uy * Math.cos(a) + vy * Math.sin(a);
+        const cz = uz * Math.cos(a) + vz * Math.sin(a);
+        emit(s2, out, s2.ax + dx * t + cx * r, s2.ay + dy * t + cy * r, s2.az + dz * t + cz * r, dx * na + cx * nr, dy * na + cy * nr, dz * na + cz * nr);
+      }
+    }
+    for (let j = 0; j < rings.length - 1; j++) {
+      for (let i = 0; i < n; i++) {
+        const a = base + j * n + i;
+        const b = base + j * n + (i + 1) % n;
+        const c2 = b + n;
+        const d = a + n;
+        out.idx.push(a, b, c2, a, c2, d);
+      }
+    }
+  }
+  function sculpt(parts, o = {}) {
+    const shapes = [];
+    const raw = [];
+    for (const p of parts.flat(3)) {
+      if (!p) continue;
+      if (p.isShape) shapes.push(prep(p));
+      else if (p.userData && p.userData.shape && !o.raw) shapes.push(prep(p.userData.shape));
+      else raw.push(p);
+    }
+    for (const s2 of shapes) bounds(s2);
+    let cell = o.cell;
+    if (!cell) {
+      let lo = [Infinity, Infinity, Infinity];
+      let hi = [-Infinity, -Infinity, -Infinity];
+      for (const s2 of shapes) {
+        if (s2.mode !== "add") continue;
+        for (let a = 0; a < 3; a++) {
+          lo[a] = Math.min(lo[a], s2.bb[a]);
+          hi[a] = Math.max(hi[a], s2.bb[a + 3]);
+        }
+      }
+      cell = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 0.01) / (o.res || 22);
+    }
+    const kDef = o.k !== void 0 ? o.k : cell * 1.4;
+    const minT = cell * 1.5;
+    const thick = shapes.filter((s2) => s2.mode === "add" && thickness(s2) >= minT);
+    for (const s2 of shapes) {
+      if (s2.mode !== "add") continue;
+      const t = thickness(s2);
+      if (t >= minT) continue;
+      let onSkin = false;
+      if (!s2.o.solid) {
+        let d = BIG;
+        for (const b of thick) d = Math.min(d, sdf(b, s2.cx, s2.cy, s2.cz));
+        onSkin = d < t / 2 + cell * 0.9;
+      }
+      if (onSkin) s2.mode = "paint";
+      else {
+        fatten(s2, minT);
+        bounds(s2);
+      }
+    }
+    for (const s2 of shapes) if (s2.mode === "paint") s2.padE = s2.o.pad !== void 0 ? s2.o.pad : cell * 0.7;
+    const out = { pos: [], nrm: [], col: [], glow: [], tint: [], sway: [], anim: [], idx: [] };
+    meshBody(
+      shapes.filter((s2) => s2.mode === "add" || s2.mode === "cut"),
+      shapes.filter((s2) => s2.mode === "paint"),
+      cell,
+      kDef,
+      o,
+      out
+    );
+    const level = o.detailLevel === void 0 ? 1 : o.detailLevel;
+    for (const s2 of shapes) {
+      if (s2.mode !== "detail") continue;
+      if (s2.kind === "ell" && !s2.ba) ball(s2, s2.o.level === void 0 ? level : s2.o.level, out);
+      else if (s2.kind === "cap") stick(s2, level, out);
+      else {
+        s2.mode = "add";
+        meshBody([s2], [], Math.min(cell, thickness(s2) / (2.4 + level * 0.8)), 0, { ao: 0 }, out);
+        s2.mode = "detail";
+      }
+    }
+    let extra = { aGlow: false, aAnim: false, aTint: false, aSway: false };
+    for (const s2 of shapes) {
+      if (s2.glow) extra.aGlow = true;
+      if (s2.anim) extra.aAnim = true;
+      if (s2.tint) extra.aTint = true;
+      if (s2.sway) extra.aSway = true;
+    }
+    for (const g2 of raw) {
+      for (const name in extra) if (g2.attributes[name]) extra[name] = true;
+      const src = g2;
+      if (!src.attributes.normal) src.computeVertexNormals();
+      const p = src.attributes.position;
+      const nA = src.attributes.normal;
+      const cA = src.attributes.color;
+      const base = out.pos.length / 3;
+      for (let i = 0; i < p.count; i++) {
+        out.pos.push(p.getX(i), p.getY(i), p.getZ(i));
+        out.nrm.push(nA.getX(i), nA.getY(i), nA.getZ(i));
+        if (cA) out.col.push(cA.getX(i), cA.getY(i), cA.getZ(i));
+        else out.col.push(1, 1, 1);
+        const a = src.attributes;
+        out.glow.push(a.aGlow ? a.aGlow.getX(i) : 0);
+        out.tint.push(a.aTint ? a.aTint.getX(i) : 0);
+        out.sway.push(a.aSway ? a.aSway.getX(i) : 0);
+        if (a.aAnim) out.anim.push(a.aAnim.getX(i), a.aAnim.getY(i), a.aAnim.getZ(i), a.aAnim.getW(i));
+        else out.anim.push(0, 0, 0, 0);
+        if (!src.index) out.idx.push(base + i);
+      }
+      if (src.index) for (let i = 0; i < src.index.count; i++) out.idx.push(base + src.index.getX(i));
+    }
+    const g = new BufferGeometry();
+    const nv = out.pos.length / 3;
+    g.setAttribute("position", new BufferAttribute(new Float32Array(out.pos), 3));
+    g.setAttribute("normal", new BufferAttribute(new Float32Array(out.nrm), 3));
+    g.setAttribute("color", new BufferAttribute(new Float32Array(out.col), 3));
+    if (extra.aGlow) g.setAttribute("aGlow", new BufferAttribute(new Float32Array(out.glow), 1));
+    if (extra.aTint) g.setAttribute("aTint", new BufferAttribute(new Float32Array(out.tint), 1));
+    if (extra.aSway) g.setAttribute("aSway", new BufferAttribute(new Float32Array(out.sway), 1));
+    if (extra.aAnim) g.setAttribute("aAnim", new BufferAttribute(new Float32Array(out.anim), 4));
+    g.setIndex(new BufferAttribute(nv > 65535 ? new Uint32Array(out.idx) : new Uint16Array(out.idx), 1));
+    g.computeBoundingSphere();
+    g.computeBoundingBox();
+    return g;
+  }
 
   // src/geo.js
   var GEO = {
@@ -31125,6 +34499,7 @@ void main() {
     torus: new TorusGeometry(0.5, 0.08, 5, 14),
     ring: new TorusGeometry(0.5, 0.04, 4, 20)
   };
+  for (const name in GEO) GEO[name].userData = { prim: name };
   function taperBox(wBottom, wTop, dBottom = wBottom, dTop = wTop) {
     const g = GEO.box.clone();
     const p = g.attributes.position;
@@ -31133,19 +34508,20 @@ void main() {
       p.setX(i, p.getX(i) * (top ? wTop : wBottom));
       p.setZ(i, p.getZ(i) * (top ? dTop : dBottom));
     }
+    g.userData = { prim: { name: "tbox", wb: wBottom, wt: wTop, db: dBottom, dt: dTop } };
     return g;
   }
-  var _m2 = new Matrix4();
+  var _m4 = new Matrix4();
   var _q = new Quaternion();
-  var _e = new Euler();
+  var _e2 = new Euler();
   var _s = new Vector3();
   var _p = new Vector3();
-  var _c = new Color();
   var _c2 = new Color();
+  var _c22 = new Color();
   function tinted(geo, color, mat4) {
     const g = geo.index ? geo.toNonIndexed() : geo;
     if (mat4) g.applyMatrix4(mat4);
-    const c2 = _c.set(color);
+    const c2 = _c2.set(color);
     const n = g.attributes.position.count;
     const arr = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
@@ -31158,10 +34534,13 @@ void main() {
     return g;
   }
   function part(geo, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0, opt = null) {
-    _e.set(rx, ry, rz);
-    _q.setFromEuler(_e);
-    _m2.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
-    const g = tinted(geo.clone(), color, _m2);
+    _e2.set(rx, ry, rz);
+    _q.setFromEuler(_e2);
+    _m4.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
+    const g = tinted(geo.clone(), color, _m4);
+    const prim = geo.userData && geo.userData.prim;
+    const shape = prim && !(opt && opt.raw) ? shapeFromPrim(prim, color, x, y, z, sx, sy, sz, rx, ry, rz, opt) : null;
+    g.userData = shape ? { shape } : {};
     if (!opt) return g;
     const pos = g.attributes.position;
     const n = pos.count;
@@ -31175,14 +34554,14 @@ void main() {
     const span = hi - lo || 1;
     if (opt.top !== void 0 || opt.shade) {
       const colA = g.attributes.color;
-      _c.set(color);
-      _c2.set(opt.top !== void 0 ? opt.top : color);
+      _c2.set(color);
+      _c22.set(opt.top !== void 0 ? opt.top : color);
       const s0 = opt.shade ? opt.shade[0] : 1;
       const s1 = opt.shade ? opt.shade[1] : 1;
       for (let i = 0; i < n; i++) {
         const t = (pos.getY(i) - lo) / span;
         const k = s0 + (s1 - s0) * t;
-        colA.setXYZ(i, (_c.r + (_c2.r - _c.r) * t) * k, (_c.g + (_c2.g - _c.g) * t) * k, (_c.b + (_c2.b - _c.b) * t) * k);
+        colA.setXYZ(i, (_c2.r + (_c22.r - _c2.r) * t) * k, (_c2.g + (_c22.g - _c2.g) * t) * k, (_c2.b + (_c22.b - _c2.b) * t) * k);
       }
     }
     if (opt.glow) {
@@ -31201,8 +34580,8 @@ void main() {
       const an = opt.anim;
       const a = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) {
-        const py = pos.getY(i);
-        const arm = an.pivot !== void 0 ? Math.max(0, an.pivot - py) : an.from !== void 0 ? Math.max(0, py - an.from) : 1;
+        const py2 = pos.getY(i);
+        const arm = an.pivot !== void 0 ? Math.max(0, an.pivot - py2) : an.from !== void 0 ? Math.max(0, py2 - an.from) : 1;
         a[i * 4] = (an.lift || 0) * (an.liftArm ? arm : 1);
         a[i * 4 + 1] = (an.swing || 0) * arm;
         a[i * 4 + 2] = (an.sway || 0) * arm;
@@ -31214,7 +34593,9 @@ void main() {
   }
   var P = (geo, color, x, y, z, sx, sy, sz, opt = null, rx = 0, ry = 0, rz = 0) => part(geo, color, x, y, z, sx, sy, sz, rx, ry, rz, opt);
   var T = (color, x, y, z, wb, wt, h, db, dt, opt = null, rx = 0, ry = 0, rz = 0) => part(taperBox(wb, wt, db, dt), color, x, y, z, 1, h, 1, rx, ry, rz, opt);
-  function merge(parts) {
+  function merge(parts, o = null) {
+    parts = parts.flat(3).filter(Boolean);
+    if (!(o && o.raw) && parts.some((p) => p.isShape || p.userData && p.userData.shape)) return sculpt(parts, o || {});
     const extra = /* @__PURE__ */ new Map();
     for (const p of parts) for (const name in p.attributes) if (name[0] === "a" && name.length > 1 && name[1] === name[1].toUpperCase()) extra.set(name, p.attributes[name].itemSize);
     for (const [name, size] of extra) {
@@ -31224,6 +34605,51 @@ void main() {
     }
     const g = mergeGeometries(parts, false);
     g.computeVertexNormals();
+    return g;
+  }
+  function lathe(profile, seg = 24) {
+    const n = profile.length;
+    const same = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) < 1e-6;
+    const pos = [];
+    const nrm = [];
+    const colA = [];
+    const glowA = [];
+    const idx = [];
+    let anyGlow = false;
+    for (let j = 0; j < n; j++) {
+      let a = j;
+      let b = j;
+      while (a > 0 && same(profile[a], profile[j])) a--;
+      while (b < n - 1 && same(profile[b], profile[j])) b++;
+      const dx = profile[b][0] - profile[a][0];
+      const dy = profile[b][1] - profile[a][1];
+      const l = Math.hypot(dx, dy) || 1;
+      _c2.set(profile[j][2]);
+      if (profile[j][3]) anyGlow = true;
+      for (let i = 0; i < seg; i++) {
+        const t = i / seg * Math.PI * 2;
+        pos.push(profile[j][0] * Math.cos(t), profile[j][1], profile[j][0] * Math.sin(t));
+        nrm.push(dy / l * Math.cos(t), -dx / l, dy / l * Math.sin(t));
+        colA.push(_c2.r, _c2.g, _c2.b);
+        glowA.push(profile[j][3] || 0);
+      }
+    }
+    for (let j = 0; j < n - 1; j++) {
+      if (same(profile[j], profile[j + 1])) continue;
+      for (let i = 0; i < seg; i++) {
+        const i2 = (i + 1) % seg;
+        const p = j * seg + i;
+        const q = j * seg + i2;
+        if (profile[j][0] > 1e-6) idx.push(p, p + seg, q);
+        if (profile[j + 1][0] > 1e-6) idx.push(q, p + seg, q + seg);
+      }
+    }
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute("normal", new BufferAttribute(new Float32Array(nrm), 3));
+    g.setAttribute("color", new BufferAttribute(new Float32Array(colA), 3));
+    if (anyGlow) g.setAttribute("aGlow", new BufferAttribute(new Float32Array(glowA), 1));
+    g.setIndex(idx);
     return g;
   }
   function tris(pos, colors) {
@@ -31241,24 +34667,6 @@ void main() {
       const k = dark + (1 - dark) * t;
       colA.setXYZ(i, colA.getX(i) * k, colA.getY(i) * k, colA.getZ(i) * k);
     }
-    return g;
-  }
-  function jitter(g, amount, seed = 1) {
-    const pos = g.attributes.position;
-    const h = (x, y, z) => {
-      const s2 = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed * 19.19) * 43758.5453;
-      return s2 - Math.floor(s2);
-    };
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
-      const qx = Math.round(x * 200);
-      const qy = Math.round(y * 200);
-      const qz = Math.round(z * 200);
-      pos.setXYZ(i, x + (h(qx, qy, qz) - 0.5) * 2 * amount, y + (h(qy, qz, qx) - 0.5) * 2 * amount, z + (h(qz, qx, qy) - 0.5) * 2 * amount);
-    }
-    pos.needsUpdate = true;
     return g;
   }
 
@@ -31339,11 +34747,11 @@ void main() {
     const fG = fbm([16, 32, 64, 128]);
     const fB = fbm([64, 128, 256]);
     const N = 14;
-    const px = new Float32Array(N * N);
-    const py = new Float32Array(N * N);
+    const px2 = new Float32Array(N * N);
+    const py2 = new Float32Array(N * N);
     for (let i = 0; i < N * N; i++) {
-      px[i] = 0.15 + rnd() * 0.7;
-      py[i] = 0.15 + rnd() * 0.7;
+      px2[i] = 0.15 + rnd() * 0.7;
+      py2[i] = 0.15 + rnd() * 0.7;
     }
     const cells = (u, v) => {
       const x = u * N;
@@ -31355,7 +34763,7 @@ void main() {
       for (let j = -1; j <= 1; j++) {
         for (let i = -1; i <= 1; i++) {
           const k = ((cy + j) % N + N) % N * N + ((cx + i) % N + N) % N;
-          const d = Math.hypot(cx + i + px[k] - x, cy + j + py[k] - y);
+          const d = Math.hypot(cx + i + px2[k] - x, cy + j + py2[k] - y);
           if (d < f1) {
             f2 = f1;
             f1 = d;
@@ -31541,6 +34949,17 @@ float ign(vec2 p) {
     setDefine(mat);
     return mat;
   }
+  var TOON_RAMP = (
+    /* glsl */
+    `
+vec3 getGradientIrradiance(vec3 normal, vec3 lightDirection) {
+  float d_ = dot(normal, lightDirection);
+  float lo_ = smoothstep(-0.02, 0.10, d_);
+  float hi_ = smoothstep(0.50, 0.62, d_);
+  return vec3(lo_ * (0.8 + 0.2 * hi_) * 0.95);
+}
+`
+  );
   function rep(src, find, to) {
     if (!src.includes(find)) console.warn("gfx: shader patch point missing:", find);
     return src.replace(find, to);
@@ -31562,6 +34981,7 @@ ${o.vertexEnd || ""}`);
       f2 = rep(f2, "#include <common>", `#include <common>
 ${FRAG_PARS}
 ${o.fragmentPars || ""}`);
+      if (mat.isMeshToonMaterial) f2 = rep(f2, "#include <gradientmap_pars_fragment>", TOON_RAMP);
       if (o.albedo) f2 = rep(f2, "#include <color_fragment>", `#include <color_fragment>
 ${o.albedo}`);
       if (f2.includes(LAMBERT_OUT)) {
@@ -31592,12 +35012,12 @@ ${o.post || ""}`);
   }
   var autoKey = 0;
   function lit(o = {}) {
-    const mat = new MeshLambertMaterial({
+    const mat = new (o.toon === false ? MeshLambertMaterial : MeshToonMaterial)({
       vertexColors: o.vertexColors !== false,
-      flatShading: o.flat !== false,
       side: o.side || FrontSide,
       transparent: !!o.transparent
     });
+    mat.flatShading = o.flat === true;
     if (o.color !== void 0) mat.color.set(o.color);
     if (o.depthWrite === false) mat.depthWrite = false;
     return patch(mat, o, o.key || "lit" + autoKey++);
@@ -31614,6 +35034,53 @@ ${o.post || ""}`);
     const power2 = (o.power === void 0 ? 2 : o.power).toFixed(3);
     return patch(mat, { ...o, post: `outgoingLight *= ${power2};
 ${o.post || ""}` }, o.key || "glow" + autoKey++);
+  }
+  var INK_LAYER = 1;
+  var INK = 1446172;
+  function ink(o = {}) {
+    const tint = o.tint === void 0 ? 0.5 : o.tint;
+    const mat = new MeshBasicMaterial({ vertexColors: tint > 0, side: BackSide, color: 16777215 });
+    const w = (o.width === void 0 ? 1 : o.width).toFixed(3);
+    const dir = o.box ? "sign(position) / sqrt(s2_)" : "(in_ / s2_) / max(length(in_ / sqrt(s2_)), 1e-5)";
+    const push = (
+      /* glsl */
+      `
+{
+  vec4 iw_ = vec4(transformed, 1.0);
+  vec3 in_ = normalize(normal);
+  vec3 s2_ = vec3(1.0);
+  #ifdef USE_INSTANCING
+    iw_ = instanceMatrix * iw_;
+    s2_ = max(vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)), vec3(1e-8));
+  #endif
+  float id_ = length((modelMatrix * iw_).xyz - cameraPosition);
+  transformed += ${dir} * (clamp(id_ * 0.0042, 0.016, 0.11) * ${w} / max(length(modelMatrix[0].xyz), 1e-4));
+}
+`
+    );
+    const c2 = new Color(o.color === void 0 ? INK : o.color);
+    const dark = `vec3(${c2.r.toFixed(4)}, ${c2.g.toFixed(4)}, ${c2.b.toFixed(4)})`;
+    const albedo = (o.albedo || "") + (tint > 0 ? `diffuseColor.rgb = mix(${dark}, diffuseColor.rgb * 0.22, ${tint.toFixed(2)});
+` : `diffuseColor.rgb = ${dark};
+`);
+    return patch(mat, { uniforms: o.uniforms, vertexPars: o.vertexPars, vertex: (o.vertex || "") + push, fragmentPars: o.fragmentPars, albedo }, "ink:" + (o.key || autoKey++));
+  }
+  function outline(mesh, mat, hull = null) {
+    let o;
+    const geo = hull || mesh.geometry;
+    if (mesh.isInstancedMesh) {
+      o = new InstancedMesh(geo, mat, 0);
+      o.instanceMatrix = mesh.instanceMatrix;
+      if (mesh.instanceColor) o.instanceColor = mesh.instanceColor;
+      Object.defineProperty(o, "count", { get: () => mesh.count, set() {
+      } });
+    } else o = new Mesh(geo, mat);
+    o.layers.set(INK_LAYER);
+    o.userData.ink = true;
+    o.frustumCulled = mesh.frustumCulled;
+    o.matrixAutoUpdate = false;
+    mesh.add(o);
+    return mesh;
   }
   function hooks(...sets) {
     const out = {};
@@ -31939,9 +35406,9 @@ void main() {
   };
 
   // src/scene.js
-  var _m4 = new Matrix4();
+  var _m5 = new Matrix4();
   var _q2 = new Quaternion();
-  var _e2 = new Euler();
+  var _e3 = new Euler();
   var _s2 = new Vector3();
   var _p2 = new Vector3();
   var _c3 = new Color();
@@ -32440,31 +35907,42 @@ void main() {
     return tris(pos, cols);
   }
   function placed(g, x, y, z, rx, ry, rz, s2 = 1) {
-    _e2.set(rx, ry, rz);
-    _m4.compose(_p2.set(x, y, z), _q2.setFromEuler(_e2), _s2.set(s2, s2, s2));
-    g.applyMatrix4(_m4);
+    _e3.set(rx, ry, rz);
+    _m5.compose(_p2.set(x, y, z), _q2.setFromEuler(_e3), _s2.set(s2, s2, s2));
+    g.applyMatrix4(_m5);
     return g;
   }
   function treeModels(tr, rnd) {
     const dark = shadeHex(tr.trunk, 0.7);
     const light = shadeHex(tr.trunk, 1.25);
     const out = [];
+    const TALL = 3;
+    const trunkGeo = (parts, cell) => {
+      const g = sculpt(parts, { cell, floor: 0, k: 0.1, detailLevel: 0 });
+      g.scale(1, 1 / TALL, 1);
+      return g;
+    };
+    const roots = (v, n = 3) => Array.from({ length: n }, (_, i) => cap(dark, 0, 0.35, 0, Math.cos(i * (TAU / n) + v) * 0.6, 0, Math.sin(i * (TAU / n) + v) * 0.6, 0.2, 0.09));
     for (let v = 0; v < 3; v++) {
       let trunk;
       let canopy;
       let lean = 0;
+      let inked = false;
       if (tr.kind === "palm") {
         lean = 0.22 + v * 0.1;
-        const tp = [part(GEO.cone8, dark, 0, 0.04, 0, 0.8, 0.08, 0.8)];
-        const segs = 7;
-        for (let i = 0; i < segs; i++) {
-          const t = i / segs;
-          const x = lean * t * t;
-          const r = lerp2(0.46, 0.3, t);
-          tp.push(part(GEO.taper, i % 2 ? tr.trunk : light, x, t + 0.5 / segs, 0, r, 1 / segs + 0.02, r, 0, i * 0.9, 0, { shade: [0.78, 1.05] }));
-          tp.push(part(GEO.cyl, dark, x, t + 0.012, 0, r * 1.1, 0.02, r * 1.1));
+        const pts = [];
+        const rad = [];
+        for (let i = 0; i <= 5; i++) {
+          const t = i / 5;
+          pts.push([lean * t * t, t * TALL * 1.02, 0]);
+          rad.push(lerp2(0.25, 0.15, t));
         }
-        trunk = merge(tp);
+        const tp = [...tube(tr.trunk, pts, rad, { top: light, shade: [0.8, 1.05] }), ell(dark, 0, 0.05, 0, 0.4, 0.3, 0.4)];
+        for (let i = 1; i < 8; i++) {
+          const t = i / 8;
+          tp.push(rbox(dark, lean * t * t, t * TALL, 0, 0.4, 0.05, 0.4, { paint: true, pad: 0.02 }));
+        }
+        trunk = trunkGeo(tp, 0.1);
         const cp = [];
         const n = 8 + v;
         for (let i = 0; i < n; i++) {
@@ -32477,21 +35955,20 @@ void main() {
           const lf = tr.leaves[(i + 1) % tr.leaves.length];
           cp.push(placed(frond(shadeHex(lf, 0.75), shadeHex(lf, 1.15), rnd.range(0.55, 0.72), 0.15, 0.13), 0, 0.05, 0, 0, a, rnd.range(0.55, 0.85)));
         }
-        for (let i = 0; i < 3; i++) cp.push(part(GEO.ico, 4863268, Math.cos(i * 2.1) * 0.07, -0.07, Math.sin(i * 2.1) * 0.07, 0.11, 0.12, 0.11));
-        canopy = merge(cp);
+        cp.push(ell(shadeHex(tr.trunk, 0.8), 0, -0.02, 0, 0.1, 0.09, 0.1, { detail: true }));
+        for (let i = 0; i < 3; i++) cp.push(ell(4863268, Math.cos(i * 2.1) * 0.09, -0.08, Math.sin(i * 2.1) * 0.09, 0.065, 0.07, 0.065, { detail: true }));
+        canopy = sculpt(cp, { detailLevel: 1 });
       } else if (tr.kind === "ember") {
-        const tp = [
-          part(GEO.taper, tr.trunk, 0, 0.5, 0, 0.62, 1, 0.62, 0, v, 0, { top: dark, shade: [0.8, 1.1] }),
-          part(GEO.cone8, dark, 0, 0.05, 0, 1, 0.1, 1)
-        ];
+        const tp = [...tube(tr.trunk, [[0, 0, 0], [0.07, TALL * 0.35, -0.04], [-0.05, TALL * 0.7, 0.05], [0, TALL * 1.03, 0]], [0.33, 0.26, 0.22, 0.19], { top: dark, shade: [0.8, 1.1] }), ...roots(v, 4)];
         for (let i = 0; i < 5; i++) {
           const a = rnd() * TAU;
           const y = rnd.range(0.12, 0.85);
           const r = lerp2(0.3, 0.2, y);
-          tp.push(part(GEO.oct, tr.leaves[i % tr.leaves.length], Math.cos(a) * r, y, Math.sin(a) * r, 0.09, 0.035, 0.09, 0, a, 0, { glow: tr.glow * 1.4 }));
+          tp.push(ell(tr.leaves[i % tr.leaves.length], Math.cos(a) * r, y * TALL, Math.sin(a) * r, 0.05, 0.16, 0.05, { glow: tr.glow * 1.4, detail: true }));
         }
-        trunk = merge(tp);
-        const cp = [];
+        trunk = trunkGeo(tp, 0.13);
+        const branches = [];
+        const leaves = [];
         const nb = 4 + v % 2;
         for (let i = 0; i < nb; i++) {
           const a = i / nb * TAU + rnd.range(-0.3, 0.3);
@@ -32500,10 +35977,10 @@ void main() {
           const dx = Math.cos(a) * Math.sin(tilt);
           const dy = Math.cos(tilt);
           const dz = Math.sin(a) * Math.sin(tilt);
-          cp.push(part(GEO.taper, tr.trunk, dx * len * 0.5, dy * len * 0.5 - 0.12, dz * len * 0.5, 0.11, len + 0.2, 0.11, 0, -a, -tilt, { top: dark }));
           const ex = dx * len;
           const ey = dy * len - 0.12;
           const ez = dz * len;
+          branches.push(...tube(tr.trunk, [[0, -0.2, 0], [ex * 0.5, ey * 0.5 - 0.16, ez * 0.5], [ex, ey, ez]], [0.1, 0.075, 0.05], { top: dark }));
           for (let k = 0; k < 2; k++) {
             const a2 = a + rnd.range(-0.9, 0.9);
             const t2 = rnd.range(0.2, 0.7);
@@ -32511,11 +35988,11 @@ void main() {
             const fx = Math.cos(a2) * Math.sin(t2);
             const fy = Math.cos(t2);
             const fz = Math.sin(a2) * Math.sin(t2);
-            cp.push(part(GEO.taper, dark, ex + fx * l2 * 0.5, ey + fy * l2 * 0.5, ez + fz * l2 * 0.5, 0.05, l2, 0.05, 0, -a2, -t2));
+            branches.push(cap(dark, ex, ey, ez, ex + fx * l2, ey + fy * l2, ez + fz * l2, 0.05, 0.035));
             for (let j = 0; j < 5; j++) {
               const lf = tr.leaves[Math.floor(rnd() * tr.leaves.length)];
               const s2 = rnd.range(0.09, 0.17);
-              cp.push(
+              leaves.push(
                 part(GEO.oct, lf, ex + fx * l2 + rnd.range(-0.2, 0.2), ey + fy * l2 + rnd.range(-0.12, 0.2), ez + fz * l2 + rnd.range(-0.2, 0.2), s2, s2 * 1.5, s2 * 0.5, rnd() * 3, rnd() * 3, rnd() * 3, {
                   glow: tr.glow * rnd.range(0.7, 1.5)
                 })
@@ -32523,75 +36000,176 @@ void main() {
             }
           }
         }
-        canopy = merge(cp);
+        canopy = sculpt([...branches, ...leaves], { cell: 0.06, k: 0.05 });
       } else {
-        trunk = merge([
-          part(GEO.taper, tr.trunk, 0, 0.5, 0, 0.66, 1, 0.66, 0, v * 0.7, 0, { top: light, shade: [0.62, 1.05] }),
-          part(GEO.cone8, dark, 0, 0.05, 0, 1.15, 0.1, 1.15, 0, v, 0),
-          part(GEO.cone4, dark, 0.3, 0.035, 0.1, 0.5, 0.07, 0.3, 0, 0.3, 0),
-          part(GEO.cone4, dark, -0.22, 0.035, -0.24, 0.5, 0.07, 0.3, 0, 2.4, 0)
-        ]);
+        inked = true;
+        trunk = trunkGeo(
+          [
+            ...tube(tr.trunk, [[0, 0, 0], [0.05, TALL * 0.4, 0.03], [-0.03, TALL * 0.75, -0.02], [0, TALL * 1.03, 0]], [0.36, 0.27, 0.23, 0.2], { top: light, shade: [0.62, 1.05] }),
+            ...roots(v),
+            ell(dark, 0.21, TALL * (0.42 + v * 0.06), 0.14, 0.09, 0.26, 0.09, { paint: true, pad: 0.03 })
+          ],
+          0.13
+        );
         const L = tr.leaves;
         const cp = [];
-        const blob = (color, x, y, z, s2, sy, seed) => {
-          const g = part(jitter(GEO.ico1.clone(), 0.045, seed), color, x, y, z, s2, s2 * sy, s2, 0, seed, 0, { top: shadeHex(color, 1.3), shade: [0.55, 1.12] });
-          cp.push(g);
-        };
-        blob(L[0], 0, 0.28, 0, 1.5, 0.76, 1 + v);
+        const blob = (color, x, y, z, r, sy, seed) => cp.push(ell(color, x, y, z, r, r * sy, r, { top: shadeHex(color, 1.32), shade: [0.6, 1.1], bump: [0.075, 5.5, seed], kc: 0.07 }));
+        blob(L[0], 0, 0.3, 0, 0.78, 0.76, 1 + v);
         const lobes = 4 + v % 2;
         for (let i = 0; i < lobes; i++) {
           const a = i / lobes * TAU + v;
-          const d = rnd.range(0.48, 0.6);
-          blob(L[(i + 1) % L.length], Math.cos(a) * d, rnd.range(-0.05, 0.2), Math.sin(a) * d, rnd.range(0.8, 1), 0.8, 10 + i + v * 7);
+          const d = rnd.range(0.5, 0.62);
+          blob(L[(i + 1) % L.length], Math.cos(a) * d, rnd.range(-0.05, 0.2), Math.sin(a) * d, rnd.range(0.42, 0.52), 0.82, 10 + i + v * 7);
         }
-        blob(L[3 % L.length], rnd.range(-0.15, 0.15), 0.72, rnd.range(-0.15, 0.15), 0.9, 0.8, 30 + v);
+        blob(L[3 % L.length], rnd.range(-0.15, 0.15), 0.74, rnd.range(-0.15, 0.15), 0.46, 0.8, 30 + v);
         for (let i = 0; i < 3; i++) {
           const a = i * 2.1 + v;
-          cp.push(part(GEO.taper, tr.trunk, Math.cos(a) * 0.2, -0.3, Math.sin(a) * 0.2, 0.09, 0.62, 0.09, 0, -a, -0.6));
+          cp.push(cap(tr.trunk, 0, -0.55, 0, Math.cos(a) * 0.36, -0.02, Math.sin(a) * 0.36, 0.09, 0.06, { kc: 0.04 }));
         }
-        canopy = merge(cp);
+        canopy = sculpt(cp, { cell: 0.18, k: 0.12, ao: 0.6, aoReach: 2.2 });
       }
-      out.push({ trunk, canopy, lean });
+      out.push({ trunk, canopy, lean, inked });
     }
     return out;
   }
+  function rockModel() {
+    const g = sculpt(
+      [
+        rbox(16777215, 0, 0, 0, 0.5, 0.5, 0.5, { round: 0.22, bump: [0.035, 8.5, 3] }),
+        rbox(16777215, 0.58, 0.56, 0.36, 0.3, 0.3, 0.4, { rot: [0.5, 0.6, 0.3], cut: true, k: 0.05 }),
+        rbox(16777215, -0.5, 0.6, -0.5, 0.3, 0.26, 0.34, { rot: [-0.4, 0.3, -0.5], cut: true, k: 0.05 })
+      ],
+      { cell: 0.085, ao: 0 }
+    );
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) pos.setXYZ(i, clamp2(pos.getX(i), -0.5, 0.5), clamp2(pos.getY(i), -0.5, 0.5), clamp2(pos.getZ(i), -0.5, 0.5));
+    g.deleteAttribute("color");
+    return g;
+  }
+  function padModel() {
+    const teal = 3530952;
+    const prof = [
+      [1.78, -0.05, 1974828, 0],
+      [1.78, 0.09, 2764346, 0],
+      [1.72, 0.15, 3356744, 0],
+      [1.54, 0.17, 3817810, 0],
+      [1.5, 0.21, 4541536, 0],
+      [1.3, 0.22, 4541536, 0],
+      [1.3, 0.22, teal, 1.1],
+      [1, 0.22, teal, 1.1],
+      [1, 0.22, 1056810, 0],
+      [0.94, 0.19, 1056810, 0],
+      [0.5, 0.2, 1454140, 0],
+      [0.5, 0.2, 16777215, 2.2],
+      [0.44, 0.31, 16777215, 2.2],
+      [0.27, 0.42, 16777215, 2.2],
+      [0, 0.46, 16777215, 2.2]
+    ];
+    const g = lathe(prof, 32);
+    const studs = [0, 1, 2, 3].map((i) => ell(5923448, Math.cos(i * 1.5708 + 0.785) * 1.62, 0.2, Math.sin(i * 1.5708 + 0.785) * 1.62, 0.2, 0.17, 0.2, { detail: true, shade: [0.75, 1.2] }));
+    return sculpt([g, ...studs], { detailLevel: 1 });
+  }
+  function dome(rx, ry, rz, seed, around = 10, rings = 3) {
+    const pos = [];
+    const nrm = [];
+    const colr = [];
+    const idx = [];
+    const put = (ux, uy, uz, k) => {
+      pos.push(ux * rx * k, uy * ry, uz * rz * k);
+      const l = Math.hypot(ux / rx, uy / ry, uz / rz);
+      nrm.push(ux / rx / l, uy / ry / l, uz / rz / l);
+      const c2 = 0.66 + 0.44 * Math.max(0, uy);
+      colr.push(c2, c2, c2);
+    };
+    for (let j = 0; j < rings; j++) {
+      const el = -0.3 + j / rings * (Math.PI / 2 + 0.3);
+      for (let i = 0; i < around; i++) {
+        const a = i / around * TAU + j * 0.3;
+        put(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), 1 + 0.15 * Math.sin(i * 2.4 + seed) * Math.cos(j * 1.7 + seed * 0.7));
+      }
+    }
+    put(0, 1, 0, 1);
+    const top = rings * around;
+    for (let i = 0; i < around; i++) {
+      const n = (i + 1) % around;
+      for (let j = 0; j < rings - 1; j++) {
+        const l0 = j * around + i;
+        const l1 = j * around + n;
+        idx.push(l0, l0 + around, l1, l1, l0 + around, l1 + around);
+      }
+      idx.push(top, (rings - 1) * around + n, (rings - 1) * around + i);
+    }
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute("normal", new BufferAttribute(new Float32Array(nrm), 3));
+    g.setAttribute("color", new BufferAttribute(new Float32Array(colr), 3));
+    g.setIndex(idx);
+    return g;
+  }
+  function cover(g, tint, sway) {
+    const n = g.attributes.position.count;
+    g.setAttribute("aTint", new BufferAttribute(new Float32Array(n).fill(tint), 1));
+    const sw = new Float32Array(n);
+    for (let k = 0; k < n; k++) sw[k] = sway * Math.max(0, g.attributes.position.getY(k));
+    g.setAttribute("aSway", new BufferAttribute(sw, 1));
+    return g;
+  }
   function scatterModel(kind) {
+    const lump = { detail: true, tint: 1 };
     switch (kind) {
-      case "flower":
-        return merge([
-          part(GEO.box, 4164150, 0, 0.4, 0, 0.05, 0.8, 0.05, 0, 0, 0, { sway: 1 }),
-          part(GEO.tet, 5020218, 0.1, 0.3, 0, 0.3, 0.07, 0.14, 0, 0, 0.4, { sway: 1 }),
-          part(GEO.cone, 16777215, 0, 0.86, 0, 0.46, 0.2, 0.46, Math.PI, 0, 0, { tint: 1, sway: 1, shade: [1.15, 0.7] }),
-          part(GEO.ico, 16765498, 0, 0.9, 0, 0.17, 0.11, 0.17, 0, 0, 0, { sway: 1 })
-        ]);
+      case "flower": {
+        const pos = [];
+        const cols = [];
+        const tri = (a, b, c2, ka, kb, kc) => {
+          pos.push(...a, ...b, ...c2);
+          for (const k of [ka, kb, kc]) cols.push(k, k, k);
+        };
+        for (let i = 0; i < 5; i++) {
+          const a = i / 5 * TAU;
+          const dir = (r, off, y) => [Math.cos(a + off) * r, 0.86 + y, Math.sin(a + off) * r];
+          const base = dir(0.03, 0, 0);
+          const tip = dir(0.27, 0, 0.07);
+          tri(base, dir(0.17, 0.42, 0.03), tip, 0.72, 1, 1);
+          tri(base, tip, dir(0.17, -0.42, 0.03), 0.72, 1, 1);
+        }
+        const leafG = tris([0, 0.28, 0, 0.26, 0.42, 0.06, 0.12, 0.3, -0.07, 0, 0.28, 0, 0.12, 0.3, 0.09, 0.26, 0.42, 0.06], Array(18).fill(0).map((_, i) => [0.07, 0.3, 0.06][i % 3]));
+        return sculpt(
+          [
+            cover(part(GEO.box, 4164150, 0, 0.42, 0, 0.045, 0.84, 0.045, 0, 0.6, 0, { raw: true }), 0, 1),
+            cover(leafG, 0, 1),
+            cover(tris(pos, cols), 1, 1),
+            ell(16765498, 0, 0.885, 0, 0.085, 0.05, 0.085, { detail: true, sway: 1 })
+          ],
+          { detailLevel: 0 }
+        );
+      }
       case "fern": {
         const parts = [];
         for (let i = 0; i < 7; i++) {
           const g = frond(2911792, 16777215, 1, 0.55, 0.13, 3);
-          g.setAttribute("aTint", new BufferAttribute(new Float32Array(g.attributes.position.count).fill(1), 1));
           placed(g, 0, 0.02, 0, 0, i / 7 * TAU + i % 2 * 0.2, 0.75 - i % 3 * 0.12);
-          const sw = new Float32Array(g.attributes.position.count);
-          for (let k = 0; k < sw.length; k++) sw[k] = 0.6 * Math.max(0, g.attributes.position.getY(k));
-          g.setAttribute("aSway", new BufferAttribute(sw, 1));
-          parts.push(g);
+          parts.push(cover(g, 1, 0.6));
         }
-        return merge(parts);
+        return merge(parts, { raw: true });
       }
       case "pebble":
-        return merge([part(jitter(GEO.ico.clone(), 0.09, 4), 16777215, 0, 0.18, 0, 1, 0.55, 0.8, 0, 0, 0, { tint: 1, shade: [0.7, 1.1] })]);
-      case "shrub": {
-        const parts = [];
-        for (let i = 0; i < 9; i++) {
-          const a = i / 9 * TAU + i % 2 * 0.3;
-          const tilt = 0.35 + i % 3 * 0.22;
-          const len = 0.75 + i % 4 * 0.09;
-          parts.push(part(GEO.cone4, 16777215, Math.cos(a) * Math.sin(tilt) * len * 0.5, Math.cos(tilt) * len * 0.5, Math.sin(a) * Math.sin(tilt) * len * 0.5, 0.09, len, 0.09, 0, -a, -tilt, { tint: 1, sway: 0.5, shade: [0.6, 1.2] }));
-        }
-        parts.push(part(GEO.ico, 16777215, 0, 0.1, 0, 0.5, 0.25, 0.5, 0, 0, 0, { tint: 1, shade: [0.6, 0.9] }));
-        return merge(parts);
+        return cover(dome(0.5, 0.3, 0.4, 4), 1, 0);
+      case "shrub":
+        return sculpt(
+          [
+            ell(16777215, 0, 0.26, 0, 0.42, 0.3, 0.42, { ...lump, sway: 0.25, shade: [0.6, 1.15], level: 1 }),
+            ell(16777215, 0.3, 0.2, 0.12, 0.25, 0.2, 0.25, { ...lump, sway: 0.3, shade: [0.62, 1.1] }),
+            ell(16777215, -0.26, 0.22, 0.2, 0.26, 0.22, 0.24, { ...lump, sway: 0.3, shade: [0.62, 1.1] }),
+            ell(16777215, -0.05, 0.24, -0.3, 0.27, 0.22, 0.25, { ...lump, sway: 0.3, shade: [0.62, 1.1] }),
+            ell(16777215, 0.08, 0.5, 0.02, 0.22, 0.17, 0.22, { ...lump, sway: 0.5, shade: [0.9, 1.25] })
+          ],
+          { detailLevel: 0 }
+        );
+      case "ember": {
+        const g = cover(dome(0.5, 0.36, 0.42, 9), 1, 0);
+        g.setAttribute("aGlow", new BufferAttribute(new Float32Array(g.attributes.position.count).fill(1.6), 1));
+        return g;
       }
-      case "ember":
-        return merge([part(jitter(GEO.ico.clone(), 0.1, 9), 16777215, 0, 0.2, 0, 1, 0.6, 0.85, 0, 0, 0, { tint: 1, glow: 1.6 })]);
       case "shard":
         return merge([
           part(GEO.oct, 16777215, 0, 0.42, 0, 0.3, 1, 0.26, 0.12, 0.4, 0.1, { tint: 1, shade: [0.6, 1.3] }),
@@ -32599,7 +36177,7 @@ void main() {
           part(GEO.oct, 16777215, -0.16, 0.2, -0.12, 0.18, 0.5, 0.18, 0.35, 2.2, -0.3, { tint: 1, shade: [0.6, 1.2] })
         ]);
       default:
-        return merge([part(GEO.ico, 16777215, 0, 0.2, 0, 1, 0.5, 1, 0, 0, 0, { tint: 1 })]);
+        return cover(dome(0.5, 0.3, 0.5, 1), 1, 0);
     }
   }
   var SCATTER_RULES = {
@@ -32687,14 +36265,20 @@ void main() {
         uColor: { value: new Color() }
       };
       this.mats = {
-        terrain: lit({ key: "terrain", vertexColors: false, flat: false, uniforms: tu, ...TERRAIN }),
-        stone: lit({ key: "stone", vertexColors: false, flat: false, uniforms: su, ...STONE }),
+        terrain: lit({ key: "terrain", toon: false, vertexColors: false, uniforms: tu, ...TERRAIN }),
+        stone: lit({ key: "stone", toon: false, vertexColors: false, uniforms: su, ...STONE }),
         rock: lit({ key: "rock", vertexColors: false, uniforms: su, ...ROCK }),
         trunk: lit({ key: "trunk", ...hooks(GLOW_ATTR, TRUNK) }),
         canopy: lit({ key: "canopy", side: DoubleSide, ...hooks(GLOW_ATTR, CANOPY) }),
         scatter: lit({ key: "scatter", side: DoubleSide, ...hooks(GLOW_ATTR, SCATTER) }),
-        grass: lit({ key: "grass", vertexColors: false, flat: false, side: DoubleSide, uniforms: gu, ...GRASS }),
+        grass: lit({ key: "grass", toon: false, vertexColors: false, side: DoubleSide, uniforms: gu, ...GRASS }),
         pad: lit({ key: "pad", ...GLOW_ATTR }),
+        // ink lines: each follows the same wind as the surface it is drawn around
+        inkStone: ink({ key: "stone", box: true, tint: 0 }),
+        inkRock: ink({ key: "rock", tint: 0, width: 1.15 }),
+        inkTrunk: ink({ key: "trunk", vertexPars: TRUNK.vertexPars, vertex: TRUNK.vertex }),
+        inkCanopy: ink({ key: "canopy", width: 1.2, vertexPars: CANOPY.vertexPars, vertex: CANOPY.vertex, albedo: CANOPY.albedo }),
+        inkPad: ink({ key: "pad" }),
         padRing: glow({ key: "padring", transparent: true, depthWrite: false, blending: AdditiveBlending, power: 2.4, fog: "additive", ...PAD_RING }),
         motes: new ShaderMaterial({
           uniforms: this.mu,
@@ -32907,13 +36491,13 @@ void main() {
         const to = rest.splice(bi, 1)[0];
         linked.push(to);
         const len = Math.sqrt(bd);
-        const px = -(to.z - bf.z) / len;
-        const pz = (to.x - bf.x) / len;
+        const px2 = -(to.z - bf.z) / len;
+        const pz2 = (to.x - bf.x) / len;
         for (let d = 0; d <= len; d += 1.5) {
           const t2 = d / len;
           const wob = trailN.fbm(d / 24 + bf.x, bf.z * 0.1, 2) * 7 * Math.sin(Math.PI * t2);
-          const x = lerp2(bf.x, to.x, t2) + px * wob;
-          const z = lerp2(bf.z, to.z, t2) + pz * wob;
+          const x = lerp2(bf.x, to.x, t2) + px2 * wob;
+          const z = lerp2(bf.z, to.z, t2) + pz2 * wob;
           rect(x, x, z, z, 2.9, 0.78, 0);
         }
       }
@@ -32934,7 +36518,7 @@ void main() {
           ao[k] *= clamp2(1 - Math.max(0, sum / cnt - vis[k]) * 0.05, 0.58, 1);
         }
       }
-      const cover = this.cover = new Float32Array(N);
+      const cover2 = this.cover = new Float32Array(N);
       const rim = this.rim = new Float32Array(N);
       const t = look.terrain;
       const nrm = this.nrm = new Float32Array(N * 3);
@@ -32954,7 +36538,7 @@ void main() {
           const r = Math.hypot(-half + i * c2, -half + j * c2);
           rim[k] = smooth(clamp2((r - R0 - 1) / 11, 0, 1));
           const steep = smooth(clamp2((1 - 1 / l - t.rockStart * 0.75) / (t.rockEnd * 0.9 - t.rockStart * 0.75), 0, 1));
-          cover[k] = clamp2((1 - smooth(clamp2((dirt[k] - 0.25) / 0.35, 0, 1))) * (1 - steep) * (1 - rim[k]), 0, 1);
+          cover2[k] = clamp2((1 - smooth(clamp2((dirt[k] - 0.25) / 0.35, 0, 1))) * (1 - steep) * (1 - rim[k]), 0, 1);
         }
       }
       for (const kk of world.kickers) {
@@ -32967,7 +36551,7 @@ void main() {
             const z = -half + j * c2 - kk.z;
             const u = x * ca + z * sa + kk.len / 2;
             const v = -x * sa + z * ca;
-            if (u > -1.5 && u < kk.len + 1.5 && Math.abs(v) < kk.width / 2 + 1.5) cover[j * n + i] = 0;
+            if (u > -1.5 && u < kk.len + 1.5 && Math.abs(v) < kk.width / 2 + 1.5) cover2[j * n + i] = 0;
           }
         }
       }
@@ -32975,7 +36559,7 @@ void main() {
       const md = new Uint8Array(N * 4);
       for (let k = 0; k < N; k++) {
         md[k * 4] = Math.round(dirt[k] * 255);
-        md[k * 4 + 1] = Math.round(cover[k] * 255);
+        md[k * 4 + 1] = Math.round(cover2[k] * 255);
         md[k * 4 + 2] = Math.round(ao[k] * 255);
         md[k * 4 + 3] = 255;
       }
@@ -32999,11 +36583,11 @@ void main() {
       const ctx = cv.getContext("2d");
       const img = ctx.createImageData(size, size);
       const d = img.data;
-      const rgb = (hex2) => [parseInt(hex2.slice(1, 3), 16), parseInt(hex2.slice(3, 5), 16), parseInt(hex2.slice(5, 7), 16)];
-      const ground = rgb(mm.ground);
-      const high = rgb(mm.high);
-      const rock = rgb(mm.rock);
-      const trail = rgb(mm.trail);
+      const rgb2 = (hex2) => [parseInt(hex2.slice(1, 3), 16), parseInt(hex2.slice(3, 5), 16), parseInt(hex2.slice(5, 7), 16)];
+      const ground = rgb2(mm.ground);
+      const high = rgb2(mm.high);
+      const rock = rgb2(mm.rock);
+      const trail = rgb2(mm.trail);
       const m = 2 * half / size;
       const R = GAME.PLAY_RADIUS;
       const H = new Float32Array(size * size);
@@ -33065,11 +36649,11 @@ void main() {
         }
       }
       ctx.putImageData(img, 0, 0);
-      const px = (x) => (x + half) / m;
+      const px2 = (x) => (x + half) / m;
       ctx.lineJoin = "round";
       for (const kk of world.kickers) {
         ctx.save();
-        ctx.translate(px(kk.x), px(kk.z));
+        ctx.translate(px2(kk.x), px2(kk.z));
         ctx.rotate(kk.ang);
         const L = kk.len / m;
         const W = kk.width / m;
@@ -33089,8 +36673,8 @@ void main() {
       const sx = -lx * 1.6;
       const sz = -lz * 1.6;
       for (const b of world.boxes) {
-        const x0 = px(b.minX);
-        const z0 = px(b.minZ);
+        const x0 = px2(b.minX);
+        const z0 = px2(b.minZ);
         const w = (b.maxX - b.minX) / m;
         const dp = (b.maxZ - b.minZ) / m;
         if (b.type === "trunk") {
@@ -33129,11 +36713,11 @@ void main() {
       for (const p of world.pads) {
         ctx.fillStyle = "rgba(8,24,28,.85)";
         ctx.beginPath();
-        ctx.arc(px(p.x), px(p.z), 3.1 / m, 0, TAU);
+        ctx.arc(px2(p.x), px2(p.z), 3.1 / m, 0, TAU);
         ctx.fill();
         ctx.fillStyle = "#4ff0d8";
         ctx.beginPath();
-        ctx.arc(px(p.x), px(p.z), 2.1 / m, 0, TAU);
+        ctx.arc(px2(p.x), px2(p.z), 2.1 / m, 0, TAU);
         ctx.fill();
       }
       return cv;
@@ -33196,8 +36780,8 @@ void main() {
       const rnd = mulberry32(world.seed + 5);
       const seeds = new Float32Array(Math.max(1, list.length));
       list.forEach((b, i) => {
-        _m4.compose(_p2.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2), _q2.identity(), _s2.set(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ));
-        mesh.setMatrixAt(i, _m4);
+        _m5.compose(_p2.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2), _q2.identity(), _s2.set(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ));
+        mesh.setMatrixAt(i, _m5);
         seeds[i] = rnd();
         mesh.setColorAt(i, _c3.setScalar(0.9 + rnd() * 0.2));
       });
@@ -33205,21 +36789,11 @@ void main() {
       mesh.count = list.length;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      return mesh;
+      return outline(mesh, this.mats.inkStone);
     }
     rocks(world) {
       const list = world.boxes.filter((b) => b.type === "rock");
-      const geo = new BoxGeometry(1, 1, 1, 3, 3, 3);
-      const pos = geo.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        _p2.fromBufferAttribute(pos, i);
-        _s2.copy(_p2).normalize().multiplyScalar(0.7);
-        _p2.lerp(_s2, 0.55);
-        pos.setXYZ(i, _p2.x, _p2.y, _p2.z);
-      }
-      jitter(geo, 0.03, 12);
-      for (let i = 0; i < pos.count; i++) pos.setXYZ(i, clamp2(pos.getX(i), -0.5, 0.5), clamp2(pos.getY(i), -0.5, 0.5), clamp2(pos.getZ(i), -0.5, 0.5));
-      geo.computeVertexNormals();
+      const geo = rockModel();
       const mesh = new InstancedMesh(geo, this.mats.rock, Math.max(1, list.length));
       const rnd = mulberry32(world.seed + 6);
       const seeds = new Float32Array(Math.max(1, list.length));
@@ -33228,8 +36802,8 @@ void main() {
         const sx = b.maxX - b.minX;
         const sz = b.maxZ - b.minZ;
         _q2.setFromAxisAngle(_p2.set(0, 1, 0), turn * Math.PI / 2);
-        _m4.compose(_p2.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2), _q2, turn % 2 ? _s2.set(sz, b.maxY - b.minY, sx) : _s2.set(sx, b.maxY - b.minY, sz));
-        mesh.setMatrixAt(i, _m4);
+        _m5.compose(_p2.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2), _q2, turn % 2 ? _s2.set(sz, b.maxY - b.minY, sx) : _s2.set(sx, b.maxY - b.minY, sz));
+        mesh.setMatrixAt(i, _m5);
         seeds[i] = rnd();
         mesh.setColorAt(i, _c3.setScalar(0.85 + rnd() * 0.3));
       });
@@ -33237,7 +36811,7 @@ void main() {
       mesh.count = list.length;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      return mesh;
+      return outline(mesh, this.mats.inkRock);
     }
     // ---------------------------------------------------------------- trees
     trees(world, look, group) {
@@ -33260,17 +36834,19 @@ void main() {
           const w = (b.canopy || 2) * 1.12;
           const yaw = rnd() * TAU;
           _q2.setFromAxisAngle(_p2.set(0, 1, 0), yaw);
-          _m4.compose(_p2.set(x, ground - 0.15, z), _q2, _s2.set(1, H + 0.15, 1));
-          trunks.setMatrixAt(i, _m4);
+          _m5.compose(_p2.set(x, ground - 0.15, z), _q2, _s2.set(1, H + 0.15, 1));
+          trunks.setMatrixAt(i, _m5);
           trunks.setColorAt(i, _c3.setScalar(0.85 + rnd() * 0.3));
           const sy = tr.kind === "broadleaf" ? Math.min(w * 0.95, (H - 3.1) / 0.5) : w;
           const lx = mdl.lean * Math.cos(yaw);
           const lz = -mdl.lean * Math.sin(yaw);
-          _m4.compose(_p2.set(x + lx, ground + H, z + lz), _q2, _s2.set(w, sy, w));
-          tops.setMatrixAt(i, _m4);
+          _m5.compose(_p2.set(x + lx, ground + H, z + lz), _q2, _s2.set(w, sy, w));
+          tops.setMatrixAt(i, _m5);
           const k = 0.86 + rnd() * 0.26;
           tops.setColorAt(i, _c3.setRGB(k * (0.94 + rnd() * 0.12), k, k * (0.94 + rnd() * 0.12)));
         });
+        outline(trunks, this.mats.inkTrunk);
+        if (mdl.inked) outline(tops, this.mats.inkCanopy);
         for (const m of [trunks, tops]) {
           m.castShadow = true;
           m.receiveShadow = true;
@@ -33282,32 +36858,25 @@ void main() {
     pads(world, group) {
       if (!world.pads.length) return;
       const teal = 3530952;
-      const base = merge([
-        part(GEO.cyl12, 2764346, 0, 0.07, 0, 3.5, 0.14, 3.5, 0, 0, 0, { shade: [0.7, 1.1] }),
-        part(GEO.cyl12, 3817810, 0, 0.16, 0, 3, 0.06, 3),
-        part(GEO.cyl12, teal, 0, 0.2, 0, 2.5, 0.03, 2.5, 0, 0, 0, { glow: 1.1 }),
-        part(GEO.cyl12, 1056810, 0, 0.215, 0, 1.9, 0.02, 1.9),
-        part(GEO.cone4, 16777215, 0, 0.36, 0, 0.9, 0.3, 0.9, 0, 0.785, 0, { glow: 2.2 }),
-        ...[0, 1, 2, 3].map((i) => part(GEO.box, 4870758, Math.cos(i * 1.5708 + 0.785) * 1.62, 0.2, Math.sin(i * 1.5708 + 0.785) * 1.62, 0.5, 0.3, 0.5, 0, -(i * 1.5708 + 0.785), 0, { shade: [0.8, 1.15] }))
-      ]);
+      const base = padModel();
       const ringParts = [];
       for (let i = 0; i < 3; i++) {
-        const g = part(GEO.ring, teal, 0, 0.25, 0, 2.6, 2.6, 2.6, Math.PI / 2, 0, 0);
+        const g = part(GEO.ring, teal, 0, 0.25, 0, 2.6, 2.6, 2.6, Math.PI / 2, 0, 0, { raw: true });
         g.setAttribute("aRing", new BufferAttribute(new Float32Array(g.attributes.position.count).fill(i / 3), 1));
         ringParts.push(g);
       }
-      const rings = merge(ringParts);
+      const rings = merge(ringParts, { raw: true });
       const a = new InstancedMesh(base, this.mats.pad, world.pads.length);
       const b = new InstancedMesh(rings, this.mats.padRing, world.pads.length);
       world.pads.forEach((p, i) => {
-        _m4.makeTranslation(p.x, p.y, p.z);
-        a.setMatrixAt(i, _m4);
-        b.setMatrixAt(i, _m4);
+        _m5.makeTranslation(p.x, p.y, p.z);
+        a.setMatrixAt(i, _m5);
+        b.setMatrixAt(i, _m5);
       });
       a.castShadow = true;
       a.receiveShadow = true;
       b.frustumCulled = false;
-      group.add(a, b);
+      group.add(outline(a, this.mats.inkPad), b);
     }
     // ---------------------------------------------------------------- ground cover
     scatter(world, look, group) {
@@ -33339,9 +36908,9 @@ void main() {
           if (world.pointInBox(x, y + 0.3, z, 0.3)) continue;
           const size = lerp2(sc.size[0], sc.size[1], rnd() * rnd());
           const sq = lerp2(rule.squash[0], rule.squash[1], rnd());
-          _e2.set(Math.atan2(_n.z, _n.y) * rule.tilt, rnd() * TAU, -Math.atan2(_n.x, _n.y) * rule.tilt, "XZY");
-          _m4.compose(_p2.set(x, y - rule.sink * size, z), _q2.setFromEuler(_e2), _s2.set(size * (rule.plant ? 1 : sq), size * (rule.plant ? sq : 1), size));
-          mesh.setMatrixAt(nPlaced, _m4);
+          _e3.set(Math.atan2(_n.z, _n.y) * rule.tilt, rnd() * TAU, -Math.atan2(_n.x, _n.y) * rule.tilt, "XZY");
+          _m5.compose(_p2.set(x, y - rule.sink * size, z), _q2.setFromEuler(_e3), _s2.set(size * (rule.plant ? 1 : sq), size * (rule.plant ? sq : 1), size));
+          mesh.setMatrixAt(nPlaced, _m5);
           const col2 = palette2[Math.floor(rnd() * palette2.length)];
           const k = 0.85 + rnd() * 0.3;
           cols[nPlaced * 3] = col2.r * k;
@@ -33349,7 +36918,7 @@ void main() {
           cols[nPlaced * 3 + 2] = col2.b * k;
           nPlaced++;
         }
-        _e2.order = "XYZ";
+        _e3.order = "XYZ";
         mesh.count = nPlaced;
         geo.setAttribute("aInstCol", new InstancedBufferAttribute(cols, 3));
         mesh.receiveShadow = true;
@@ -33472,7 +37041,7 @@ void main() {
       this.yaw -= dx * sens;
       this.pitch = clamp2(this.pitch - dy * sens, -1.35, 1.2);
     }
-    update(dt, px, py, pz, crouch, speed, world) {
+    update(dt, px2, py2, pz2, crouch, speed, world) {
       const cam = this.camera;
       this.eyeY = lerp2(this.eyeY, crouch ? 1 : MOVE.EYE, 1 - Math.exp(-14 * dt));
       const cp = Math.cos(this.pitch);
@@ -33482,9 +37051,9 @@ void main() {
       const fz = -Math.cos(this.yaw) * cp;
       const rx = Math.cos(this.yaw);
       const rz = -Math.sin(this.yaw);
-      const tx = px + rx * 0.55;
-      const ty = py + this.eyeY + 0.35;
-      const tz = pz + rz * 0.55;
+      const tx = px2 + rx * 0.55;
+      const ty = py2 + this.eyeY + 0.35;
+      const tz = pz2 + rz * 0.55;
       let d = this.dist;
       const steps = 10;
       for (let i = 1; i <= steps; i++) {
@@ -33879,9 +37448,9 @@ void main() {
   };
 
   // src/fx.js
-  var _m5 = new Matrix4();
+  var _m6 = new Matrix4();
   var _q3 = new Quaternion();
-  var _e3 = new Euler();
+  var _e4 = new Euler();
   var _s3 = new Vector3();
   var _p3 = new Vector3();
   var _c4 = new Color();
@@ -34006,89 +37575,192 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       this.scene = scene;
       this.kinds = {};
       const solid = lit({ key: "fxlit", ...GLOW_ATTR });
+      const line = ink({ key: "fx" });
       const hot = glow({
         key: "fxglow",
         power: 2.4,
+        vertexPars: "varying vec3 vFxN;\n",
+        vertex: (
+          /* glsl */
+          `{
+        vec3 n_ = normal;
+        #ifdef USE_INSTANCING
+          mat3 im_ = mat3(instanceMatrix);
+          n_ = im_ * (n_ / max(vec3(dot(im_[0], im_[0]), dot(im_[1], im_[1]), dot(im_[2], im_[2])), vec3(1e-8)));
+        #endif
+        vFxN = mat3(modelMatrix) * n_;
+      }
+`
+        ),
+        fragmentPars: "varying vec3 vFxN;\n",
         post: (
           /* glsl */
           `{
-        vec3 fn_ = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
-        float fr_ = 1.0 - abs(dot(fn_, normalize(cameraPosition - vWPos)));
+        float fr_ = 1.0 - abs(dot(normalize(vFxN), normalize(cameraPosition - vWPos)));
         outgoingLight = outgoingLight * (0.5 + 0.8 * fr_) + vec3(1.0, 0.95, 0.85) * pow(1.0 - fr_, 3.0) * 1.2;
       }
 `
         )
       });
       const ringed = (inner) => new RingGeometry(inner, 1, 44, inner > 0.01 ? 1 : 7).rotateX(-Math.PI / 2);
-      const dome = new SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+      const dome2 = new SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
       const beam = new CylinderGeometry(0.5, 0.5, 1, 10, 1, true).translate(0, 0.5, 0);
-      this.def("gem", merge([part(GEO.oct, 16777215, 0, 0, 0, 0.42, 0.62, 0.42, 0, 0, 0, { glow: 0.85, shade: [0.75, 1.25] })]), solid, 700);
+      const ball2 = (color, rx, ry, rz, level, opt = null) => sculpt([ell(color, 0, 0, 0, rx, ry, rz, { detail: true, ...opt })], { detailLevel: level });
+      const gem = merge([part(GEO.oct, 16777215, 0, 0, 0, 0.42, 0.62, 0.42, 0, 0, 0, { glow: 0.85, shade: [0.75, 1.25] })]);
+      const gemHull = gem.clone();
+      for (let i = 0, p = gemHull.attributes.position, n = gemHull.attributes.normal; i < p.count; i++) {
+        const l = Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) || 1;
+        n.setXYZ(i, p.getX(i) / l, p.getY(i) / l, p.getZ(i) / l);
+      }
+      this.def("gem", gem, solid, 700, false, line, gemHull);
+      const gold = 16764735;
+      const pale = 16773792;
       this.def(
         "coin",
-        merge([part(GEO.cyl12, 16764735, 0, 0, 0, 0.44, 0.07, 0.44, Math.PI / 2, 0, 0, { glow: 0.3 }), part(GEO.cyl12, 16773792, 0, 0, 0, 0.3, 0.09, 0.3, Math.PI / 2, 0, 0, { glow: 0.5 })]),
+        lathe(
+          [
+            [0, -0.045, pale, 0.5],
+            [0.13, -0.045, pale, 0.5],
+            [0.15, -0.03, gold, 0.3],
+            [0.2, -0.035, gold, 0.3],
+            [0.22, 0, gold, 0.3],
+            [0.2, 0.035, gold, 0.3],
+            [0.15, 0.03, gold, 0.3],
+            [0.13, 0.045, pale, 0.5],
+            [0, 0.045, pale, 0.5]
+          ],
+          14
+        ).rotateX(Math.PI / 2),
         solid,
-        300
+        300,
+        false,
+        line
       );
       this.def(
         "power",
-        merge([
-          part(GEO.ico1, 16777215, 0, 0, 0, 0.66, 0.66, 0.66, 0, 0, 0, { glow: 0.9 }),
-          part(GEO.ring, 16777215, 0, 0, 0, 1, 1, 1, Math.PI / 2, 0, 0, { glow: 1.6 }),
-          part(GEO.cyl, 2238513, 0, -0.52, 0, 0.5, 0.1, 0.5)
-        ]),
+        sculpt(
+          [
+            ell(16777215, 0, 0, 0, 0.33, 0.33, 0.33, { detail: true, glow: 0.9 }),
+            part(new TorusGeometry(0.5, 0.045, 8, 28), 16777215, 0, 0, 0, 1, 1, 1, Math.PI / 2, 0, 0, { glow: 1.6 }),
+            ell(2238513, 0, -0.52, 0, 0.25, 0.06, 0.25, { detail: true, level: 1 })
+          ],
+          { detailLevel: 2 }
+        ),
         solid,
         24,
-        true
+        true,
+        line
       );
-      this.def("bullet", merge([part(GEO.oct, 16773800, 0, 0, 0, 0.16, 0.16, 1.1)]), hot, 160);
-      this.def("fire", merge([part(GEO.ico1, 16747050, 0, 0, 0, 0.7, 0.7, 0.7)]), hot, 80);
+      this.def("bullet", ball2(16773800, 0.08, 0.08, 0.55, 2), hot, 160);
+      this.def("fire", ball2(16747050, 0.35, 0.35, 0.35, 2), hot, 80);
+      const steel = 14541802;
+      const edge = new Shape();
+      edge.moveTo(0.04, 0.2);
+      edge.quadraticCurveTo(0.24, 0.18, 0.4, -0.05);
+      edge.quadraticCurveTo(0.56, 0.3, 0.4, 0.65);
+      edge.quadraticCurveTo(0.24, 0.42, 0.04, 0.4);
+      const blade = (turn) => {
+        const cut2 = new ExtrudeGeometry(edge, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.05, bevelOffset: -0.05, bevelSegments: 1, curveSegments: 7 }).translate(0, 0, -0.01);
+        const g = part(cut2, steel, 0, 0, 0, 1, 1, 1, 0, turn, 0, { glow: 0.15, top: 16777215 });
+        g.deleteAttribute("normal");
+        const smooth2 = mergeVertices(g, 1e-4);
+        smooth2.computeVertexNormals();
+        return smooth2;
+      };
       this.def(
         "axe",
-        merge([
-          part(GEO.box, 8016688, 0, 0, 0, 0.11, 1, 0.11, 0, 0, 0, { shade: [0.8, 1.1] }),
-          part(GEO.box, 14541802, 0.24, 0.32, 0, 0.5, 0.42, 0.07, 0, 0, 0, { glow: 0.15 }),
-          part(GEO.box, 14541802, -0.24, 0.32, 0, 0.5, 0.42, 0.07, 0, 0, 0, { glow: 0.15 }),
-          part(GEO.box, 11121599, 0, 0.32, 0, 0.16, 0.5, 0.13)
-        ]),
+        sculpt(
+          [
+            blade(0),
+            blade(Math.PI),
+            cap(8016688, 0, -0.5, 0, 0, 0.54, 0, 0.05, 0.045, { detail: true, shade: [0.75, 1.1] }),
+            ell(9082275, 0, 0.3, 0, 0.095, 0.15, 0.085, { detail: true }),
+            ell(4863264, 0, -0.52, 0, 0.07, 0.055, 0.07, { detail: true, level: 0 })
+          ],
+          { detailLevel: 1 }
+        ),
         solid,
         80,
-        true
+        true,
+        line
       );
       this.def(
         "arrow",
-        merge([
-          part(GEO.box, 13214315, 0, 0, 0, 0.06, 0.06, 1.3),
-          part(GEO.cone4, 15922938, 0, 0, -0.74, 0.18, 0.36, 0.18, -Math.PI / 2, 0, 0, { glow: 0.5 }),
-          part(GEO.box, 15265010, 0, 0, 0.56, 0.2, 0.02, 0.26),
-          part(GEO.box, 15265010, 0, 0, 0.56, 0.02, 0.2, 0.26)
-        ]),
+        sculpt(
+          [
+            cap(13214315, 0, 0, -0.62, 0, 0, 0.66, 0.03, 0.03, { detail: true }),
+            cap(15922938, 0, 0, -0.6, 0, 0, -0.96, 0.095, 0.012, { detail: true, glow: 0.5 }),
+            part(GEO.box, 15265010, 0, 0, 0.52, 0.22, 0.02, 0.3, 0, 0, 0, { raw: true }),
+            part(GEO.box, 15265010, 0, 0, 0.52, 0.02, 0.22, 0.3, 0, 0, 0, { raw: true })
+          ],
+          { detailLevel: 0 }
+        ),
         solid,
-        160
+        160,
+        false,
+        line
       );
+      const ice = 10479871;
+      const hub = 2912138;
       this.def(
         "disc",
-        merge([
-          part(GEO.cyl12, 10479871, 0, 0, 0, 1.3, 0.06, 1.3, 0, 0, 0, { glow: 0.7 }),
-          part(GEO.cyl12, 2912138, 0, 0, 0, 0.5, 0.13, 0.5),
-          ...[0, 1, 2, 3, 4, 5].map((i) => part(GEO.tet, 15268863, Math.cos(i * 1.047) * 0.66, 0, Math.sin(i * 1.047) * 0.66, 0.26, 0.05, 0.26, 0, -i * 1.047, 0, { glow: 0.9 }))
-        ]),
+        sculpt(
+          [
+            lathe(
+              [
+                [0, -0.07, hub, 0],
+                [0.22, -0.065, hub, 0],
+                [0.27, -0.04, hub, 0],
+                [0.27, -0.04, ice, 0.7],
+                [0.56, -0.03, ice, 0.7],
+                [0.62, 0, 15268863, 0.9],
+                [0.56, 0.03, ice, 0.7],
+                [0.27, 0.04, ice, 0.7],
+                [0.27, 0.04, hub, 0],
+                [0.22, 0.065, hub, 0],
+                [0, 0.07, hub, 0]
+              ],
+              24
+            ),
+            ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+              const a = i * 0.7854;
+              return cap(15268863, Math.cos(a) * 0.54, 0, Math.sin(a) * 0.54, Math.cos(a + 0.5) * 0.76, 0, Math.sin(a + 0.5) * 0.76, 0.075, 0.012, { detail: true, glow: 0.9 });
+            })
+          ],
+          { detailLevel: 0 }
+        ),
         solid,
-        40
+        40,
+        false,
+        line
       );
       this.def(
         "mine",
-        merge([
-          part(GEO.cyl12, 2830138, 0, 0.12, 0, 0.84, 0.24, 0.84, 0, 0, 0, { shade: [0.7, 1.15] }),
-          part(GEO.cyl12, 4870498, 0, 0.25, 0, 0.5, 0.05, 0.5),
-          part(GEO.ico, 16726843, 0, 0.32, 0, 0.26, 0.26, 0.26, 0, 0, 0, { glow: 2.2 })
-        ]),
+        lathe(
+          [
+            [0.4, 0, 1842983, 0],
+            [0.44, 0.08, 2830138, 0],
+            [0.42, 0.18, 3422534, 0],
+            [0.33, 0.25, 4870498, 0],
+            [0.2, 0.27, 4870498, 0],
+            [0.15, 0.27, 4870498, 0],
+            [0.15, 0.27, 16726843, 2.2],
+            [0.13, 0.36, 16726843, 2.2],
+            [0.07, 0.42, 16726843, 2.2],
+            [0, 0.44, 16726843, 2.2]
+          ],
+          18
+        ),
         solid,
-        80
+        80,
+        false,
+        line
       );
-      this.def("stone", merge([part(jitter(GEO.ico1.clone(), 0.06, 3), 10130568, 0, 0, 0, 1, 0.9, 1, 0, 0, 0, { shade: [0.7, 1.15] })]), solid, 40, true);
-      this.def("seed", merge([part(GEO.ico1, 10181887, 0, 0, 0, 0.6, 0.6, 0.6)]), hot, 20);
-      this.def("orb", merge([part(GEO.ico1, 16727950, 0, 0, 0, 0.62, 0.62, 0.62)]), hot, 200);
-      this.def("boulder", merge([part(jitter(GEO.ico1.clone(), 0.07, 8), 7169628, 0, 0, 0, 1, 1, 1, 0, 0, 0, { shade: [0.65, 1.15] })]), solid, 40, true);
+      const lump = (color, ry, seed, shade) => sculpt([ell(color, 0, 0, 0, 0.5, ry, 0.5, { bump: [0.05, 7, seed], shade })], { cell: 0.1, ao: 0.3 });
+      this.def("stone", lump(10130568, 0.45, 3, [0.7, 1.15]), solid, 40, true, line);
+      this.def("seed", ball2(10181887, 0.3, 0.3, 0.3, 2), hot, 20);
+      this.def("orb", ball2(16727950, 0.31, 0.31, 0.31, 2), hot, 200);
+      this.def("boulder", lump(7169628, 0.5, 8, [0.65, 1.15]), solid, 40, true, line);
       this.def("zdisc", ringed(0), decal("zdisc", false, 0.62), 300);
       this.def("zring", ringed(0.86), decal("zring", true, 1), 120);
       this.def("zthick", ringed(0.6), decal("zthick", true, 1), 80);
@@ -34096,20 +37768,22 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       const lane = () => new PlaneGeometry(2, 1, 2, 28).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
       this.def("zfill", lane(), decal("zfill", false, 0.7), 64);
       this.def("zlane", lane(), decal("zlane", true, 1), 64);
-      this.def("dome", dome, decal("dome", true, 1, true), 12);
+      this.def("dome", dome2, decal("dome", true, 1, true), 12);
       this.def("slash", new RingGeometry(0.55, 1, 24, 1, -1.2, 2.4).rotateX(-Math.PI / 2), decal("slash", true, 1.3, true), 24);
       this.def("beam", beam, decal("beam", true, 1, true), 64);
     }
-    def(kind, geo, mat, cap, shadow = false) {
-      const mesh = new InstancedMesh(geo, mat, cap);
+    /** `line`: an ink material, for solid things; `hull` is the geometry the line is drawn from if not `geo`. */
+    def(kind, geo, mat, cap2, shadow = false, line = null, hull = null) {
+      const mesh = new InstancedMesh(geo, mat, cap2);
       mesh.frustumCulled = false;
       mesh.count = 0;
       mesh.castShadow = shadow;
-      mesh.receiveShadow = mat.isMeshLambertMaterial;
+      mesh.receiveShadow = !!(mat.isMeshLambertMaterial || mat.isMeshToonMaterial);
       if (mat.transparent) mesh.renderOrder = 5;
       mesh.setColorAt(0, _c4.set(16777215));
+      if (line) outline(mesh, line, hull);
       this.scene.add(mesh);
-      this.kinds[kind] = { mesh, cap, n: 0 };
+      this.kinds[kind] = { mesh, cap: cap2, n: 0 };
     }
     begin() {
       for (const k in this.kinds) this.kinds[k].n = 0;
@@ -34117,9 +37791,9 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
     add(kind, x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0, color = 16777215) {
       const k = this.kinds[kind];
       if (k.n >= k.cap) return;
-      _e3.set(rx, ry, rz, "YXZ");
-      _m5.compose(_p3.set(x, y, z), _q3.setFromEuler(_e3), _s3.set(sx, sy, sz));
-      k.mesh.setMatrixAt(k.n, _m5);
+      _e4.set(rx, ry, rz, "YXZ");
+      _m6.compose(_p3.set(x, y, z), _q3.setFromEuler(_e4), _s3.set(sx, sy, sz));
+      k.mesh.setMatrixAt(k.n, _m6);
       if (typeof color === "number") _c4.set(color);
       else _c4.setRGB(color.r, color.g, color.b);
       k.mesh.setColorAt(k.n, _c4);
@@ -34904,172 +38578,201 @@ void main() {
   }
 
   // src/enemies.js
-  function buildGeo(id) {
+  var ROUGH_PLAY = 1.3;
+  var ROUGH_LITE = 1.8;
+  function buildGeo(id, rough = ROUGH_PLAY) {
+    const q = rough;
+    const dl = rough > 1.45 ? 0 : 1;
     const leg = (phase, swing = 0.6, pivot = 0.4) => ({ anim: { swing, phase, pivot } });
+    const eye = (x, y, z, r, tilt = 0) => [
+      ell(16777215, x, y, z, r, r * 1.12, r * 0.6, { detail: true, rot: [0, 0, tilt] }),
+      ell(1707286, x * 0.96, y - r * 0.08, z + r * 0.42, r * 0.5, r * 0.62, r * 0.3, { detail: true }),
+      ell(16777215, x * 0.96 + r * 0.16, y + r * 0.2, z + r * 0.66, r * 0.14, r * 0.14, r * 0.1, { detail: true })
+    ];
     switch (id) {
       case "grub": {
         const body = 12600964;
         const dark = 8202840;
+        const hop = { lift: 0.03, phase: 0 };
         return groundShade(
-          merge([
-            part(GEO.ico1, body, 0, 0.56, 0, 1.12, 0.96, 1.16, 0, 0, 0, { top: 14708904, shade: [0.72, 1.1], anim: { lift: 0.03, phase: 0 } }),
-            part(GEO.ico, 16036047, 0, 0.4, 0.3, 0.72, 0.5, 0.62),
-            part(GEO.ico, 16777215, 0.22, 0.78, 0.43, 0.28, 0.32, 0.2),
-            part(GEO.ico, 16777215, -0.22, 0.78, 0.43, 0.28, 0.32, 0.2),
-            part(GEO.box, 1707286, 0.22, 0.77, 0.53, 0.1, 0.14, 0.06),
-            part(GEO.box, 1707286, -0.22, 0.77, 0.53, 0.1, 0.14, 0.06),
-            part(GEO.box, dark, 0.28, 0.08, 0.06, 0.3, 0.16, 0.46, 0, 0, 0, leg(0, 0.7, 0.3)),
-            part(GEO.box, dark, -0.28, 0.08, 0.06, 0.3, 0.16, 0.46, 0, 0, 0, leg(3.14, 0.7, 0.3)),
-            part(GEO.cone4, dark, 0.16, 1.14, 0.08, 0.07, 0.3, 0.07, 0.2, 0, -0.35),
-            part(GEO.cone4, dark, -0.16, 1.14, 0.08, 0.07, 0.3, 0.07, 0.2, 0, 0.35),
-            part(GEO.ico, 16770666, 0.22, 1.29, 0.11, 0.11, 0.11, 0.11, 0, 0, 0, { glow: 1.8 }),
-            part(GEO.ico, 16770666, -0.22, 1.29, 0.11, 0.11, 0.11, 0.11, 0, 0, 0, { glow: 1.8 }),
-            part(GEO.tet, dark, 0, 0.62, -0.58, 0.3, 0.3, 0.3, 0.6, 0, 0)
-          ]),
+          sculpt(
+            [
+              ell(body, 0, 0.56, 0, 0.56, 0.5, 0.6, { top: 14708904, shade: [0.82, 1.08], anim: hop }),
+              ell(16036047, 0, 0.4, 0.3, 0.37, 0.28, 0.34, { kc: 0.05, anim: hop }),
+              ell(14708904, 0, 0.6, 0.55, 0.17, 0.11, 0.1, { anim: hop }),
+              ell(4854838, 0, 0.5, 0.6, 0.085, 0.035, 0.05, { detail: true }),
+              cap(dark, 0, 0.6, -0.5, 0, 0.82, -0.78, 0.13, 0.04, { anim: hop }),
+              ...both((s2) => [
+                ell(dark, s2 * 0.28, 0.1, 0.1, 0.18, 0.13, 0.27, leg(s2 > 0 ? 0 : 3.14, 0.7, 0.3)),
+                cap(dark, s2 * 0.14, 0.96, 0.05, s2 * 0.25, 1.27, 0.12, 0.055, 0.035, { solid: true, anim: hop }),
+                ell(16770666, s2 * 0.26, 1.31, 0.13, 0.075, 0.075, 0.075, { glow: 1.8, detail: true }),
+                ...eye(s2 * 0.21, 0.78, 0.44, 0.15, -s2 * 0.2)
+              ])
+            ],
+            { cell: 0.085 * q, floor: 0, detailLevel: dl }
+          ),
           0,
           0.7,
-          0.72
+          0.78
         );
       }
       case "skitter": {
         const shell = 8211160;
         const limb = 2890578;
         const parts = [
-          part(GEO.oct, shell, 0, 0.44, -0.05, 0.84, 0.44, 1.15, 0, 0, 0, { top: 10910960, shade: [0.65, 1.15] }),
-          part(GEO.oct, 5910704, 0, 0.5, 0.42, 0.5, 0.32, 0.5),
-          part(GEO.ico, 16769354, 0, 0.56, 0.62, 0.24, 0.24, 0.18, 0, 0, 0, { glow: 2.2 }),
-          part(GEO.tet, 16756794, 0.14, 0.4, 0.68, 0.12, 0.12, 0.2, 0, 0, 0, { glow: 0.6 }),
-          part(GEO.tet, 16756794, -0.14, 0.4, 0.68, 0.12, 0.12, 0.2, 0, 0, 0, { glow: 0.6 })
+          ell(shell, 0, 0.44, -0.14, 0.38, 0.25, 0.5, { top: 10910960, shade: [0.72, 1.12] }),
+          ell(11964661, 0, 0.6, -0.16, 0.12, 0.09, 0.4, { kc: 0.04 }),
+          ell(5910704, 0, 0.44, 0.36, 0.27, 0.2, 0.25),
+          ell(16769354, 0, 0.53, 0.55, 0.12, 0.11, 0.09, { glow: 2.2, detail: true }),
+          ell(2756656, 0, 0.53, 0.63, 0.035, 0.075, 0.03, { detail: true }),
+          ...both((s2) => cap(16756794, s2 * 0.13, 0.36, 0.52, s2 * 0.06, 0.28, 0.76, 0.06, 0.025, { glow: 0.6, solid: true }))
         ];
         for (let i = 0; i < 3; i++) {
-          const z = 0.34 - i * 0.34;
-          for (const sd of [1, -1]) {
-            const ph = (i % 2 ? 0 : 3.14) + (sd > 0 ? 0 : 3.14);
-            parts.push(part(GEO.box, limb, sd * 0.42, 0.42, z, 0.5, 0.07, 0.07, 0, 0, sd * 0.5, { anim: { swing: 0.5, phase: ph, pivot: 0.62 } }));
-            parts.push(part(GEO.box, limb, sd * 0.7, 0.2, z, 0.07, 0.44, 0.07, 0, 0, -sd * 0.25, { anim: { swing: 0.9, lift: 0.04, phase: ph, pivot: 0.62 } }));
+          const z = 0.28 - i * 0.3;
+          const out = (1 - i) * 0.1;
+          for (const s2 of [1, -1]) {
+            const ph = (i % 2 ? 0 : 3.14) + (s2 > 0 ? 0 : 3.14);
+            parts.push(cap(limb, s2 * 0.26, 0.4, z, s2 * 0.62, 0.62, z + out, 0.065, 0.05, { solid: true, anim: { swing: 0.5, phase: ph, pivot: 0.66 } }));
+            parts.push(cap(limb, s2 * 0.62, 0.62, z + out, s2 * 0.8, 0.04, z + out * 1.6, 0.05, 0.03, { solid: true, anim: { swing: 0.9, lift: 0.04, phase: ph, pivot: 0.66 } }));
           }
         }
-        return merge(parts);
+        return sculpt(parts, { cell: 0.072 * q, floor: 0, k: 0.05, detailLevel: dl });
       }
       case "brute": {
         const hide = 10635318;
         const deep = 7220258;
         const bone = 15787724;
         return groundShade(
-          merge([
-            part(GEO.box, hide, 0, 1.3, 0, 1.6, 1.4, 1.1, 0, 0, 0, { top: 12607562, shade: [0.8, 1.1] }),
-            part(GEO.box, 13797994, 0, 1.15, 0.5, 1, 0.9, 0.2),
-            part(GEO.box, deep, 0, 2.22, 0.12, 0.84, 0.62, 0.74),
-            part(GEO.box, 2756362, 0, 2.2, 0.48, 0.6, 0.16, 0.06),
-            part(GEO.box, 16765562, 0.2, 2.26, 0.5, 0.15, 0.1, 0.05, 0, 0, 0, { glow: 2.4 }),
-            part(GEO.box, 16765562, -0.2, 2.26, 0.5, 0.15, 0.1, 0.05, 0, 0, 0, { glow: 2.4 }),
-            part(GEO.box, bone, 0, 2.02, 0.5, 0.5, 0.1, 0.08),
-            part(GEO.cone, bone, 0.34, 2.68, 0.1, 0.22, 0.5, 0.22, 0, 0, -0.25),
-            part(GEO.cone, bone, -0.34, 2.68, 0.1, 0.22, 0.5, 0.22, 0, 0, 0.25),
-            // shoulders and arms swing from the shoulder
-            part(GEO.box, deep, 1.02, 1.95, 0.05, 0.72, 0.5, 0.8),
-            part(GEO.box, deep, -1.02, 1.95, 0.05, 0.72, 0.5, 0.8),
-            part(GEO.cone4, bone, 1.12, 2.32, 0.05, 0.26, 0.36, 0.26),
-            part(GEO.cone4, bone, -1.12, 2.32, 0.05, 0.26, 0.36, 0.26),
-            part(GEO.box, hide, 1.06, 1.1, 0.1, 0.5, 1.3, 0.56, 0, 0, 0, { anim: { swing: 0.42, phase: 0, pivot: 1.9 } }),
-            part(GEO.box, hide, -1.06, 1.1, 0.1, 0.5, 1.3, 0.56, 0, 0, 0, { anim: { swing: 0.42, phase: 3.14, pivot: 1.9 } }),
-            part(GEO.box, deep, 1.06, 0.42, 0.14, 0.66, 0.5, 0.7, 0, 0, 0, { anim: { swing: 0.42, phase: 0, pivot: 1.9 } }),
-            part(GEO.box, deep, -1.06, 0.42, 0.14, 0.66, 0.5, 0.7, 0, 0, 0, { anim: { swing: 0.42, phase: 3.14, pivot: 1.9 } }),
-            part(GEO.box, deep, 0.42, 0.3, 0, 0.58, 0.6, 0.74, 0, 0, 0, leg(3.14, 0.55, 0.7)),
-            part(GEO.box, deep, -0.42, 0.3, 0, 0.58, 0.6, 0.74, 0, 0, 0, leg(0, 0.55, 0.7)),
-            part(GEO.box, 3807250, 0, 0.72, 0, 1.5, 0.22, 1.05)
-          ]),
+          sculpt(
+            [
+              ell(hide, 0, 1.5, 0, 0.9, 0.78, 0.66, { top: 12607562, shade: [0.85, 1.08] }),
+              ell(hide, 0, 0.98, 0.04, 0.74, 0.62, 0.6),
+              ell(13797994, 0, 1.12, 0.4, 0.5, 0.56, 0.3, { kc: 0.07 }),
+              rbox(3807250, 0, 0.66, 0, 0.9, 0.1, 0.75, { paint: true }),
+              ell(deep, 0, 2.2, 0.16, 0.42, 0.38, 0.42),
+              ell(deep, 0, 2, 0.42, 0.32, 0.18, 0.22),
+              ell(deep, 0, 2.36, 0.42, 0.36, 0.1, 0.16),
+              ...both((s2) => [
+                ...tube(bone, [[s2 * 0.28, 2.4, 0.1], [s2 * 0.52, 2.6, 0.1], [s2 * 0.58, 2.92, 0.18]], [0.13, 0.1, 0.03], { k: 0.04 }),
+                cap(bone, s2 * 0.2, 2, 0.58, s2 * 0.25, 2.24, 0.64, 0.065, 0.025, { detail: true }),
+                ell(16765562, s2 * 0.17, 2.24, 0.52, 0.08, 0.055, 0.05, { glow: 2.4, detail: true, rot: [0, 0, -s2 * 0.3] }),
+                ell(deep, s2 * 1, 1.95, 0.02, 0.44, 0.36, 0.46),
+                cap(bone, s2 * 1.06, 2.2, 0, s2 * 1.2, 2.56, 0, 0.12, 0.035, { k: 0.05 }),
+                cap(hide, s2 * 1.08, 1.8, 0.05, s2 * 1.12, 0.95, 0.12, 0.3, 0.26, { anim: { swing: 0.42, phase: s2 > 0 ? 0 : 3.14, pivot: 1.9 } }),
+                ell(deep, s2 * 1.12, 0.52, 0.16, 0.37, 0.35, 0.4, { anim: { swing: 0.42, phase: s2 > 0 ? 0 : 3.14, pivot: 1.9 } }),
+                cap(deep, s2 * 0.42, 0.72, 0, s2 * 0.44, 0.26, 0.04, 0.33, 0.31, leg(s2 > 0 ? 3.14 : 0, 0.55, 0.7)),
+                ell(deep, s2 * 0.46, 0.14, 0.14, 0.32, 0.16, 0.44, leg(s2 > 0 ? 3.14 : 0, 0.55, 0.7))
+              ])
+            ],
+            { cell: 0.15 * q, floor: 0, detailLevel: dl }
+          ),
           0,
           1.4,
-          0.74
+          0.78
         );
       }
       case "spitter": {
         const robe = 2068360;
-        return groundShade(
-          merge([
-            part(GEO.cone8, robe, 0, 0.75, 0, 0.95, 1.5, 0.95, 0, 0, 0, { top: 5228990, shade: [0.7, 1.1] }),
-            part(GEO.cone4, 1272421, 0.3, 0.18, 0.2, 0.36, 0.36, 0.36, 0, 0.4, 0),
-            part(GEO.cone4, 1272421, -0.3, 0.18, 0.2, 0.36, 0.36, 0.36, 0, -0.4, 0),
-            part(GEO.cone4, 1272421, 0, 0.18, -0.34, 0.36, 0.36, 0.36),
-            part(GEO.ico1, 8382170, 0, 1.56, 0.08, 0.78, 0.68, 0.78, 0, 0, 0, { shade: [0.75, 1.15], anim: { lift: 0.05, phase: 0 } }),
-            part(GEO.cyl, 936518, 0, 1.56, 0.42, 0.32, 0.3, 0.32, Math.PI / 2, 0, 0, { anim: { lift: 0.05, phase: 0 } }),
-            part(GEO.ico, 16732058, 0, 1.56, 0.54, 0.2, 0.2, 0.2, 0, 0, 0, { glow: 2.6, anim: { lift: 0.05, phase: 0 } }),
-            part(GEO.tet, 5228990, 0.4, 1.75, -0.1, 0.34, 0.5, 0.1, 0, 0, -0.6, { anim: { lift: 0.05, phase: 0 } }),
-            part(GEO.tet, 5228990, -0.4, 1.75, -0.1, 0.34, 0.5, 0.1, 0, 0, 0.6, { anim: { lift: 0.05, phase: 0 } })
-          ]),
-          0,
-          0.9,
-          0.72
+        const bob = { lift: 0.05, phase: 0 };
+        const parts = [
+          cap(robe, 0, 0.36, 0, 0, 1.2, 0, 0.47, 0.17, { top: 5228990, shade: [0.75, 1.1] }),
+          cap(4175018, 0, 1.18, 0, 0, 1.5, 0.05, 0.16, 0.14, { anim: bob }),
+          ell(8382170, 0, 1.58, 0.06, 0.38, 0.34, 0.38, { shade: [0.8, 1.12], anim: bob }),
+          cap(5228990, 0, 1.55, 0.3, 0, 1.55, 0.56, 0.2, 0.2, { anim: bob }),
+          ell(936518, 0, 1.55, 0.7, 0.14, 0.14, 0.2, { cut: true, k: 0.03, anim: bob }),
+          ell(16732058, 0, 1.55, 0.54, 0.11, 0.11, 0.11, { glow: 2.6, detail: true, anim: bob }),
+          ...both((s2) => [
+            ell(5228990, s2 * 0.4, 1.8, -0.1, 0.13, 0.27, 0.07, { rot: [0, 0, -s2 * 0.6], solid: true, anim: bob }),
+            ell(862764, s2 * 0.2, 1.76, 0.3, 0.055, 0.07, 0.04, { detail: true, anim: bob })
+          ])
+        ];
+        for (let i = 0; i < 3; i++) {
+          const a = i * 2.094 + 0.52;
+          parts.push(cap(1272421, Math.sin(a) * 0.2, 0.3, Math.cos(a) * 0.2, Math.sin(a) * 0.5, 0.08, Math.cos(a) * 0.5, 0.2, 0.1));
+        }
+        return groundShade(sculpt(parts, { cell: 0.09 * q, floor: 0, detailLevel: dl }), 0, 0.9, 0.76);
+      }
+      case "wisp": {
+        const tail = (x, y, len, r, ph) => tube(3837905, [[x, y, -0.15], [x * 1.3, y - 0.04, -0.15 - len * 0.5], [x * 1.1, y + 0.08, -0.15 - len]], [r, r * 0.62, 0.03], { glow: 0.3, k: 0.08, anim: { sway: 0.55, phase: ph } });
+        return sculpt(
+          [
+            ell(9429247, 0, 0.5, 0, 0.36, 0.36, 0.36, { glow: 0.75, top: 14219007, shade: [0.85, 1.15] }),
+            ...tail(0, 0.5, 0.95, 0.3, 0),
+            ...tail(0.2, 0.42, 0.62, 0.15, 1.5),
+            ...tail(-0.2, 0.42, 0.62, 0.15, 3),
+            ...both((s2) => ell(860723, s2 * 0.14, 0.56, 0.31, 0.065, 0.1, 0.045, { detail: true, rot: [0, 0, -s2 * 0.25] }))
+          ],
+          { cell: 0.075 * q, k: 0.1, detailLevel: dl }
         );
       }
-      case "wisp":
-        return merge([
-          part(GEO.ico1, 9429247, 0, 0.5, 0, 0.72, 0.72, 0.72, 0, 0, 0, { glow: 0.75, top: 14219007, shade: [0.8, 1.2] }),
-          part(GEO.cone, 3837905, 0, 0.5, -0.62, 0.5, 0.95, 0.5, -Math.PI / 2, 0, 0, { glow: 0.3, anim: { sway: 0.5, phase: 0 } }),
-          part(GEO.cone4, 7324912, 0.22, 0.42, -0.5, 0.2, 0.7, 0.2, -Math.PI / 2, 0, 0, { glow: 0.3, anim: { sway: 0.7, phase: 1.5 } }),
-          part(GEO.cone4, 7324912, -0.22, 0.42, -0.5, 0.2, 0.7, 0.2, -Math.PI / 2, 0, 0, { glow: 0.3, anim: { sway: 0.7, phase: 3 } }),
-          part(GEO.box, 860723, 0.15, 0.56, 0.33, 0.1, 0.17, 0.05),
-          part(GEO.box, 860723, -0.15, 0.56, 0.33, 0.1, 0.17, 0.05)
-        ]);
       case "bloat": {
         const spike = 3806224;
-        return groundShade(
-          merge([
-            part(GEO.ico1, 15229482, 0, 0.82, 0, 1.5, 1.4, 1.5, 0, 0, 0, { top: 16752714, shade: [0.7, 1.1], glow: 0.35 }),
-            part(GEO.ico, 16765562, 0, 0.62, 0.4, 0.8, 0.7, 0.6, 0, 0, 0, { glow: 0.9 }),
-            part(GEO.cone, spike, 0, 1.66, 0, 0.3, 0.55, 0.3),
-            part(GEO.cone, spike, 0.72, 1.12, 0, 0.3, 0.55, 0.3, 0, 0, -1.1),
-            part(GEO.cone, spike, -0.72, 1.12, 0, 0.3, 0.55, 0.3, 0, 0, 1.1),
-            part(GEO.cone, spike, 0, 1.12, -0.72, 0.3, 0.55, 0.3, -1.1, 0, 0),
-            part(GEO.cone, spike, 0.5, 1.4, -0.45, 0.24, 0.42, 0.24, -0.6, 0, -0.6),
-            part(GEO.cone, spike, -0.5, 1.4, -0.45, 0.24, 0.42, 0.24, -0.6, 0, 0.6),
-            part(GEO.box, 2363912, 0.27, 1, 0.7, 0.15, 0.22, 0.06),
-            part(GEO.box, 2363912, -0.27, 1, 0.7, 0.15, 0.22, 0.06),
-            part(GEO.box, spike, 0.3, 0.08, 0.1, 0.3, 0.16, 0.4, 0, 0, 0, leg(0, 0.6, 0.3)),
-            part(GEO.box, spike, -0.3, 0.08, 0.1, 0.3, 0.16, 0.4, 0, 0, 0, leg(3.14, 0.6, 0.3))
-          ]),
-          0,
-          0.8,
-          0.75
-        );
+        const parts = [
+          ell(15229482, 0, 0.84, 0, 0.75, 0.72, 0.75, { top: 16752714, shade: [0.75, 1.1], glow: 0.35 }),
+          ell(16765562, 0, 0.62, 0.42, 0.42, 0.36, 0.36, { glow: 0.9, kc: 0.08 }),
+          ell(spike, 0, 0.7, 0.7, 0.2, 0.035, 0.06, { detail: true }),
+          ...both((s2) => [
+            ell(spike, s2 * 0.3, 0.1, 0.1, 0.19, 0.13, 0.26, leg(s2 > 0 ? 0 : 3.14, 0.6, 0.3)),
+            ell(2363912, s2 * 0.27, 1.02, 0.66, 0.085, 0.12, 0.06, { detail: true, rot: [0, 0, -s2 * 0.5] }),
+            cap(spike, s2 * 0.14, 1.2, 0.62, s2 * 0.42, 1.3, 0.58, 0.05, 0.035, { detail: true })
+          ])
+        ];
+        for (const d of [[0, 1, 0], [0.82, 0.5, 0], [-0.82, 0.5, 0], [0, 0.5, -0.86], [0.55, 0.72, -0.5], [-0.55, 0.72, -0.5], [0.6, 0.7, 0.45], [-0.6, 0.7, 0.45], [0.62, 0.1, -0.7], [-0.62, 0.1, -0.7]]) {
+          const l = Math.hypot(d[0], d[1], d[2]);
+          const x = d[0] / l;
+          const y = d[1] / l;
+          const z = d[2] / l;
+          parts.push(cap(spike, x * 0.66, 0.84 + y * 0.64, z * 0.66, x * 1.08, 0.84 + y * 1.06, z * 1.08, 0.15, 0.025, { k: 0.05, kc: 0.03 }));
+        }
+        return groundShade(sculpt(parts, { cell: 0.105 * q, floor: 0, detailLevel: dl }), 0, 0.8, 0.8);
       }
       case "lancer": {
         const hide = 4872824;
         const dark = 2765640;
         const horn = 16761446;
+        const nod = { lift: 0.03, phase: 0 };
         const parts = [
-          part(GEO.box, hide, 0, 0.86, -0.1, 0.84, 0.66, 1.5, 0, 0, 0, { top: 7375028, shade: [0.7, 1.12] }),
-          part(GEO.box, 6453148, 0, 1.24, -0.2, 0.6, 0.16, 1.1),
-          part(GEO.box, dark, 0, 0.95, 0.78, 0.62, 0.56, 0.6, 0, 0, 0, { anim: { lift: 0.03, phase: 0 } }),
-          part(GEO.cone4, horn, 0, 1, 1.66, 0.24, 1.4, 0.24, Math.PI / 2, 0, 0, { glow: 0.7, anim: { lift: 0.03, phase: 0 } }),
-          part(GEO.box, 16738874, 0.2, 1.08, 1.09, 0.12, 0.08, 0.04, 0, 0, 0, { glow: 2.6 }),
-          part(GEO.box, 16738874, -0.2, 1.08, 1.09, 0.12, 0.08, 0.04, 0, 0, 0, { glow: 2.6 }),
-          part(GEO.cone4, dark, 0, 1.5, -0.2, 0.26, 0.5, 0.26, -0.3, 0, 0),
-          part(GEO.cone4, dark, 0, 1.44, -0.62, 0.22, 0.4, 0.22, -0.4, 0, 0),
-          part(GEO.cone4, dark, 0, 0.9, -1.1, 0.2, 0.6, 0.2, -Math.PI / 2, 0, 0, { anim: { sway: 0.5, phase: 1 } })
+          ell(hide, 0, 0.9, -0.18, 0.44, 0.4, 0.78, { top: 7375028, shade: [0.75, 1.1] }),
+          ell(12175068, 0, 0.7, -0.1, 0.3, 0.22, 0.6, { kc: 0.06 }),
+          ...[0.25, -0.2, -0.62].map((z, i) => ell(8558268, 0, 1.26 - i * 0.04, z, 0.25 - i * 0.03, 0.14, 0.24, { k: 0.04, kc: 0.03 })),
+          ell(dark, 0, 0.92, 0.7, 0.34, 0.32, 0.36, { anim: nod }),
+          ell(dark, 0, 1.2, 0.56, 0.3, 0.14, 0.22, { anim: nod }),
+          ...tube(horn, [[0, 0.96, 0.95], [0, 1, 1.6], [0, 1.12, 2.3]], [0.16, 0.1, 0.03], { glow: 0.7, k: 0.06, kc: 0.03, anim: nod }),
+          ...tube(dark, [[0, 0.98, -0.86], [0, 1.12, -1.16], [0, 1.02, -1.4]], [0.14, 0.115, 0.09], { anim: { sway: 0.5, phase: 1 } }),
+          ...both((s2) => [
+            ell(16738874, s2 * 0.25, 1.04, 0.9, 0.075, 0.05, 0.06, { glow: 2.6, detail: true, rot: [0, 0, -s2 * 0.35], anim: nod }),
+            cap(dark, s2 * 0.32, 0.5, 0.78, s2 * 0.3, 0.3, 0.92, 0.07, 0.03, { detail: true, anim: nod })
+          ])
         ];
-        for (const sx of [1, -1]) {
-          for (const fz of [0.42, -0.6]) {
-            const ph = (sx > 0 ? 0 : 3.14) + (fz > 0 ? 0 : 3.14);
-            parts.push(part(GEO.box, dark, sx * 0.36, 0.3, fz, 0.22, 0.62, 0.26, 0, 0, 0, leg(ph, 0.8, 0.62)));
+        for (const s2 of [1, -1]) {
+          for (const fz of [0.36, -0.6]) {
+            const ph = (s2 > 0 ? 0 : 3.14) + (fz > 0 ? 0 : 3.14);
+            parts.push(cap(dark, s2 * 0.32, 0.72, fz, s2 * 0.36, 0.14, fz + 0.04, 0.17, 0.12, leg(ph, 0.8, 0.66)));
           }
         }
-        return groundShade(merge(parts), 0, 0.9, 0.74);
+        return groundShade(sculpt(parts, { cell: 0.105 * q, floor: 0, detailLevel: dl }), 0, 0.9, 0.78);
       }
       case "shade":
-      default:
-        return merge([
-          part(GEO.cone8, 3813472, 0, 0.92, 0, 1, 1.9, 1, 0, 0, 0, { top: 6970024, shade: [0.6, 1.1], anim: { sway: 0.14, phase: 0, pivot: 1.5 } }),
-          part(GEO.cone4, 2761288, 0.3, 0.3, 0.1, 0.4, 0.7, 0.4, Math.PI, 0.5, 0, { anim: { sway: 0.2, phase: 1, pivot: 1.5 } }),
-          part(GEO.cone4, 2761288, -0.3, 0.3, -0.1, 0.4, 0.7, 0.4, Math.PI, 1.3, 0, { anim: { sway: 0.2, phase: 2, pivot: 1.5 } }),
-          part(GEO.ico1, 5129092, 0, 1.56, 0.04, 0.66, 0.66, 0.66, 0, 0, 0, { shade: [0.7, 1.15] }),
-          part(GEO.box, 788502, 0, 1.56, 0.26, 0.42, 0.2, 0.12),
-          part(GEO.box, 16730698, 0.13, 1.58, 0.33, 0.11, 0.07, 0.05, 0, 0, 0, { glow: 3.2 }),
-          part(GEO.box, 16730698, -0.13, 1.58, 0.33, 0.11, 0.07, 0.05, 0, 0, 0, { glow: 3.2 }),
-          part(GEO.cone4, 5523082, 0.5, 1.12, 0.12, 0.16, 0.8, 0.16, 2.6, 0, -0.5, { anim: { sway: 0.2, phase: 0.5, pivot: 1.6 } }),
-          part(GEO.cone4, 5523082, -0.5, 1.12, 0.12, 0.16, 0.8, 0.16, 2.6, 0, 0.5, { anim: { sway: 0.2, phase: 2.5, pivot: 1.6 } })
-        ]);
+      default: {
+        const cloak = 3813472;
+        const drift = (phase, amt = 0.16) => ({ anim: { sway: amt, phase, pivot: 1.5 } });
+        const parts = [
+          cap(cloak, 0, 0.55, 0, 0, 1.4, 0, 0.42, 0.27, { top: 6970024, shade: [0.62, 1.1], ...drift(0) }),
+          ell(5129092, 0, 1.58, 0.02, 0.37, 0.39, 0.39, { shade: [0.75, 1.12] }),
+          cap(5129092, 0, 1.82, -0.12, 0, 2.02, -0.36, 0.19, 0.04),
+          ell(788502, 0, 1.54, 0.34, 0.25, 0.25, 0.26, { cut: true, k: 0.04 }),
+          ...both((s2) => [
+            ell(16730698, s2 * 0.11, 1.57, 0.17, 0.065, 0.04, 0.04, { glow: 3.2, detail: true, rot: [0, 0, -s2 * 0.3] }),
+            ...tube(5523082, [[s2 * 0.32, 1.3, 0.05], [s2 * 0.56, 1, 0.24], [s2 * 0.5, 0.74, 0.52]], [0.11, 0.085, 0.045], { anim: { sway: 0.2, phase: s2 > 0 ? 0.5 : 2.5, pivot: 1.6 } })
+          ])
+        ];
+        for (let i = 0; i < 6; i++) {
+          const a = i * 1.047 + 0.3;
+          const r = 0.3;
+          parts.push(cap(2761288, Math.sin(a) * r, 0.5, Math.cos(a) * r, Math.sin(a) * r * 1.25, 0.02 + i % 2 * 0.14, Math.cos(a) * r * 1.25, 0.17, 0.04, drift(i, 0.22)));
+        }
+        return sculpt(parts, { cell: 0.09 * q, detailLevel: dl });
+      }
     }
   }
   var ENEMY_HOOKS = {
@@ -35131,9 +38834,13 @@ void main() {
       this.count = 0;
       this.meshes = {};
       const mat = lit({ key: "enemy", ...hooks(GLOW_ATTR, ENEMY_HOOKS) });
+      const line = ink({ key: "enemy", vertexPars: ENEMY_HOOKS.vertexPars, vertex: ENEMY_HOOKS.vertex, albedo: SEE_THROUGH(1.2, 4.2) });
+      this.fine = {};
+      this.coarse = {};
+      this.lite = false;
       for (const id in ENEMY_TYPES) {
         const t = ENEMY_TYPES[id];
-        const geo = buildGeo(id);
+        const geo = this.fine[id] = buildGeo(id);
         geo.setAttribute("aState", new InstancedBufferAttribute(new Float32Array(t.cap * 3), 3));
         const mesh = new InstancedMesh(geo, mat, t.cap);
         mesh.frustumCulled = false;
@@ -35141,6 +38848,7 @@ void main() {
         mesh.receiveShadow = true;
         mesh.count = 0;
         mesh.setColorAt(0, new Color(1, 1, 1));
+        outline(mesh, line);
         scene.add(mesh);
         this.meshes[id] = mesh;
       }
@@ -35149,6 +38857,25 @@ void main() {
       this.scene = scene;
       this._best = null;
       this._bestD = 0;
+    }
+    /** The lowest graphics level draws every creature from about half the triangles. */
+    setLite(on) {
+      on = !!on;
+      if (on === this.lite) return;
+      this.lite = on;
+      for (const id in this.meshes) {
+        const mesh = this.meshes[id];
+        let geo = this.fine[id];
+        if (on) {
+          geo = this.coarse[id];
+          if (!geo) {
+            geo = this.coarse[id] = buildGeo(id, ROUGH_LITE);
+            geo.setAttribute("aState", this.fine[id].attributes.aState);
+          }
+        }
+        mesh.geometry = geo;
+        for (const c2 of mesh.children) if (c2.userData.ink) c2.geometry = geo;
+      }
     }
     clear() {
       for (const e of this.list) this.pool.push(e);
@@ -35806,55 +39533,90 @@ void main() {
   ];
   function makeBossRig(def) {
     const mat = lit({ key: "boss", ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(1.5, 5), post: RIM(0.5, 2.4) }) });
+    const line = ink({ key: "boss", width: 1.5, albedo: SEE_THROUGH(1.5, 5) });
     const stone = def.stone;
     const dark = new Color(stone).multiplyScalar(0.62).getHex();
     const lite = new Color(stone).multiplyScalar(1.3).getHex();
-    const g1 = { glow: 1.6 };
-    const mk = (parts) => {
-      const m = new Mesh(merge(parts), mat);
+    const core = def.core;
+    const trim = def.trim;
+    const rock = (seed, amp = 0.07) => ({ bump: [amp, 2.1, seed] });
+    const mk = (parts, o) => {
+      const m = new Mesh(sculpt(parts, o), mat);
       m.castShadow = true;
       m.receiveShadow = true;
-      return m;
+      return outline(m, line);
     };
-    const extra = { torso: [], arm: [], head: [] };
+    const extra = { torso: [], arm: [], leg: [] };
     if (def.id === "mossback") {
-      for (let i = 0; i < 5; i++) extra.torso.push(part(GEO.ico1, i % 2 ? 5214010 : 7319108, Math.cos(i * 1.3) * 1.5, 1.95 + i % 2 * 0.2, Math.sin(i * 1.3) * 0.8 - 0.2, 1.1, 0.6, 1.1, 0, i, 0, { shade: [0.7, 1.15] }));
-      extra.torso.push(part(GEO.taper, 5914672, 1.3, 2.7, -0.4, 0.3, 1.3, 0.3, 0, 0, -0.2), part(GEO.ico1, 4165434, 1.42, 3.5, -0.4, 1.3, 1, 1.3, 0, 0, 0, { top: 8370236 }));
-      extra.arm.push(part(GEO.ico, 5939264, 0.1, -0.2, 0, 1.3, 0.5, 1.3));
+      const moss = (x, y, z, rx, ry, rz, seed) => ell(seed % 2 ? 5214010 : 7319108, x, y, z, rx, ry, rz, { kc: 0.05, bump: [0.09, 3.4, seed], top: 9357390 });
+      extra.torso.push(
+        moss(1.9, 2.2, -0.1, 1, 0.45, 1, 1),
+        moss(-2, 2.15, 0, 0.95, 0.42, 0.95, 2),
+        moss(0, 3.02, 0.1, 0.72, 0.3, 0.7, 3),
+        moss(0.3, 1.9, -1.05, 1.5, 0.9, 0.4, 4),
+        moss(-0.9, 0.2, 1, 0.5, 0.4, 0.3, 5),
+        ...tube(5914672, [[1.9, 2.3, -0.3], [2.05, 3, -0.4], [1.95, 3.7, -0.35]], [0.26, 0.2, 0.14]),
+        ell(4165434, 1.95, 4.2, -0.35, 0.95, 0.75, 0.95, { top: 8370236, bump: [0.12, 3, 7], kc: 0.05 }),
+        ell(5744698, 1.4, 3.95, -0.1, 0.55, 0.45, 0.55, { top: 9357390, bump: [0.1, 3, 8] })
+      );
+      extra.arm.push(moss(0.1, -0.05, -0.1, 0.8, 0.4, 0.8, 9), moss(0, -2.55, -0.3, 0.6, 0.35, 0.5, 10));
+      extra.leg.push(moss(0, -0.9, -0.5, 0.5, 0.5, 0.3, 11));
     } else if (def.id === "dunewarden") {
-      extra.head.push(part(GEO.cone4, def.trim, 0, 3.5, 0.1, 0.9, 1.5, 0.5, 0, 0, 0, { top: 16773288 }), part(GEO.oct, def.core, 0, 3.25, 0.82, 0.34, 0.5, 0.2, 0, 0, 0, { glow: 2.4 }));
-      extra.torso.push(part(GEO.box, def.trim, 1.75, 2.4, 0, 0.5, 1.7, 0.5, 0, 0.785, 0), part(GEO.box, def.trim, -1.75, 2.4, 0, 0.5, 1.7, 0.5, 0, 0.785, 0));
-      extra.torso.push(part(GEO.box, def.core, 0, 0.5, 1.12, 2.2, 0.12, 0.06, 0, 0, 0, g1), part(GEO.box, def.core, 0, 1, 1.12, 1.4, 0.1, 0.06, 0, 0, 0, g1));
-      extra.arm.push(part(GEO.box, def.trim, 0, -1.2, 0, 1.12, 0.3, 1.12), part(GEO.box, def.trim, 0, -2, 0, 1.12, 0.2, 1.12));
+      for (let i = -2; i <= 2; i++) {
+        const h = i === 0 ? 1.5 : 1 - Math.abs(i) * 0.15;
+        extra.torso.push(cap(trim, i * 0.3, 2.85, 0.35 - Math.abs(i) * 0.12, i * 0.4, 2.9 + h, 0.3 - Math.abs(i) * 0.14, 0.2, 0.04, { top: 16773288, k: 0.06, kc: 0.03 }));
+      }
+      extra.torso.push(
+        torus(trim, 0, 2.9, 0.25, 0.72, 0.14, { kc: 0.03 }),
+        ell(core, 0, 3.05, 0.92, 0.16, 0.22, 0.12, { glow: 2.4, detail: true }),
+        ...both((s2) => [
+          rbox(trim, s2 * 2.05, 2.75, 0, 0.3, 0.8, 0.3, { round: 0.14, rot: [0, 0.785, 0], kc: 0.03, taper: [0.5, 0.5] }),
+          torus(trim, s2 * 2.05, 2.15, 0, 0.5, 0.13, { kc: 0.03 })
+        ]),
+        rbox(core, 0, 0, 0, 2, 0.07, 1.5, { paint: true, glow: 1.6, pad: 0.06 }),
+        rbox(core, 0, -0.42, 0, 2, 0.05, 1.5, { paint: true, glow: 1.6, pad: 0.05 })
+      );
+      extra.arm.push(torus(trim, 0, -1.55, 0, 0.56, 0.16, { kc: 0.03 }), torus(trim, 0, -2.3, 0.05, 0.66, 0.14, { kc: 0.03 }));
+      extra.leg.push(torus(trim, 0, -0.75, 0, 0.66, 0.14, { kc: 0.03 }));
     } else {
-      for (let i = 0; i < 6; i++) extra.head.push(part(GEO.cone4, def.core, Math.cos(i * 1.047) * 0.6, 3.3 + i % 2 * 0.25, Math.sin(i * 1.047) * 0.5 + 0.2, 0.26, 0.9, 0.26, 0, 0, 0, { glow: 2.6, top: 16773280 }));
-      for (let i = 0; i < 7; i++) extra.torso.push(part(GEO.box, def.trim, Math.sin(i * 2.4) * 1.3, -0.4 + i * 0.32, 1.12, 0.1, 0.5, 0.06, 0, 0, Math.sin(i * 5.1) * 0.9, { glow: 2.2 }));
-      extra.arm.push(part(GEO.box, def.trim, 0.2, -1.3, 0.52, 0.1, 1.6, 0.06, 0, 0, 0.2, { glow: 2.2 }), part(GEO.cone4, 1840666, 0, -3.3, 0.5, 0.4, 0.7, 0.4, Math.PI, 0, 0));
+      for (let i = 0; i < 7; i++) {
+        const a = i / 7 * TAU;
+        const h = 0.9 + i % 2 * 0.45;
+        extra.torso.push(cap(core, Math.sin(a) * 0.5, 2.85, 0.25 + Math.cos(a) * 0.48, Math.sin(a) * 0.62, 2.9 + h, 0.25 + Math.cos(a) * 0.6, 0.2, 0.03, { glow: 2.6, top: 16773280, k: 0.08, kc: 0.04 }));
+      }
+      const seam = (pts, r = 0.09) => tube(trim, pts, r, { paint: true, glow: 2.2, pad: 0.05 });
+      extra.torso.push(
+        ...seam([[-1.3, 1.6, 0.95], [-0.7, 1, 1.2], [-0.95, 0.3, 1.15], [-0.4, -0.5, 0.95]]),
+        ...seam([[1.2, 1.7, 0.95], [0.85, 1.2, 1.18], [1.1, 0.5, 1.1]]),
+        ...seam([[0.4, -0.2, 1], [0.75, -0.8, 0.9]]),
+        ...seam([[-0.3, 1.9, -1.1], [0.3, 1, -1.25], [-0.2, 0.2, -1.1]]),
+        ...both((s2) => cap(1840666, s2 * 2.1, 2.1, 0, s2 * 2.6, 3.2, -0.1, 0.42, 0.06, { k: 0.1 }))
+      );
+      extra.arm.push(...seam([[0.3, -0.6, 0.45], [-0.1, -1.4, 0.5], [0.2, -2.2, 0.6]]), ...[-0.45, 0, 0.45].map((x) => cap(1840666, x, -3.4, 0.55, x * 1.2, -3.95, 0.9, 0.2, 0.04, { k: 0.05 })));
+      extra.leg.push(...seam([[0.2, -0.5, 0.6], [-0.15, -1.2, 0.6]]));
     }
     const group = new Group();
     const torso = new Group();
     torso.position.y = 3.3;
     torso.add(
-      mk([
-        part(GEO.box, stone, 0, 0.5, 0, 3.4, 2.6, 2.2, 0, 0, 0, { top: lite, shade: [0.75, 1.1] }),
-        part(GEO.box, dark, 0, -0.9, 0, 2.6, 0.5, 1.8),
-        part(GEO.box, def.trim, 0, 1.7, 0, 3.8, 0.4, 2.5),
-        part(GEO.box, dark, 0, 0.5, 1.02, 2.4, 1.8, 0.2),
-        part(GEO.box, stone, 0, 2.4, 0.2, 1.5, 1.2, 1.4, 0, 0, 0, { top: lite }),
-        part(GEO.box, 789520, 0, 2.45, 0.9, 1.06, 0.34, 0.1),
-        part(GEO.box, def.core, 0.3, 2.45, 0.94, 0.24, 0.17, 0.1, 0, 0, 0, { glow: 3 }),
-        part(GEO.box, def.core, -0.3, 2.45, 0.94, 0.24, 0.17, 0.1, 0, 0, 0, { glow: 3 }),
-        part(GEO.box, dark, 0, 1.95, 0.86, 0.9, 0.2, 0.3),
-        part(GEO.cone, def.trim, 1.5, 2.3, 0, 0.7, 1.2, 0.7),
-        part(GEO.cone, def.trim, -1.5, 2.3, 0, 0.7, 1.2, 0.7),
-        part(GEO.box, dark, 1.95, 1.5, 0, 0.9, 0.7, 1.7),
-        part(GEO.box, dark, -1.95, 1.5, 0, 0.9, 0.7, 1.7),
-        ...extra.torso,
-        ...extra.head
-      ])
+      mk(
+        [
+          ell(stone, 0, 0.75, 0, 1.75, 1.35, 1.2, { top: lite, shade: [0.8, 1.1], ...rock(1) }),
+          ell(dark, 0, -0.6, 0, 1.3, 0.8, 0.95, rock(2)),
+          ...both((s2) => ell(dark, s2 * 2, 1.55, 0, 0.9, 0.75, 0.95, rock(s2 > 0 ? 3 : 3.7))),
+          ell(stone, 0, 2.4, 0.25, 0.78, 0.68, 0.75, { top: lite, ...rock(4, 0.04) }),
+          rbox(dark, 0, 1.9, 0.6, 0.52, 0.22, 0.34, { round: 0.14 }),
+          ell(789520, 0, 2.5, 0.98, 0.6, 0.2, 0.3, { cut: true, k: 0.05 }),
+          ell(dark, 0, 2.78, 0.72, 0.62, 0.14, 0.24),
+          ell(789520, 0, 0.5, 1.3, 0.75, 0.75, 0.6, { cut: true, k: 0.1 }),
+          ...both((s2) => ell(core, s2 * 0.3, 2.5, 0.76, 0.16, 0.1, 0.1, { glow: 3, detail: true, rot: [0, 0, -s2 * 0.25] })),
+          ...extra.torso
+        ],
+        { cell: 0.17 }
+      )
     );
-    const core = new Mesh(
-      GEO.ico1,
+    const coreMesh = new Mesh(
+      new IcosahedronGeometry(0.5, 2),
       glow({
         key: "bosscore",
         vertexColors: false,
@@ -35871,20 +39633,23 @@ void main() {
         )
       })
     );
-    core.position.set(0, 0.5, 1.15);
-    core.scale.setScalar(1);
-    torso.add(core);
+    coreMesh.position.set(0, 0.5, 0.95);
+    torso.add(coreMesh);
     const arm = (side) => {
       const a = new Group();
       a.position.set(side * 2.3, 1.4, 0);
       a.add(
-        mk([
-          part(GEO.box, stone, 0, -1.3, 0, 1, 2.8, 1, 0, 0, 0, { top: lite, shade: [0.8, 1.1] }),
-          part(GEO.box, def.trim, 0, -2.9, 0, 1.4, 1.1, 1.4),
-          part(GEO.box, dark, 0, -3.5, 0, 1.2, 0.3, 1.2),
-          part(GEO.box, dark, 0, -0.1, 0, 1.25, 0.5, 1.25),
-          ...extra.arm.map((p) => p.clone())
-        ])
+        mk(
+          [
+            ell(dark, 0, -0.1, 0, 0.72, 0.62, 0.72, rock(5 + side)),
+            cap(stone, 0, -0.3, 0, 0, -1.7, 0, 0.55, 0.48, { top: lite, shade: [0.85, 1.1], ...rock(6 + side) }),
+            cap(stone, 0, -1.7, 0, 0, -2.5, 0.1, 0.5, 0.66, rock(7 + side)),
+            ell(def.trim, 0, -3, 0.12, 0.85, 0.75, 0.9, rock(8 + side)),
+            ...[-0.45, 0, 0.45].map((x) => ell(dark, x, -3.45, 0.5, 0.27, 0.25, 0.3)),
+            ...extra.arm
+          ],
+          { cell: 0.16 }
+        )
       );
       torso.add(a);
       return a;
@@ -35893,17 +39658,21 @@ void main() {
       const l = new Group();
       l.position.set(side * 0.95, 2.6, 0);
       l.add(
-        mk([
-          part(GEO.box, stone, 0, -1.2, 0, 1.2, 2.6, 1.3, 0, 0, 0, { top: lite, shade: [0.7, 1.05] }),
-          part(GEO.box, dark, 0, -1, 0.6, 0.9, 0.7, 0.3),
-          part(GEO.box, def.trim, 0, -2.4, 0.2, 1.4, 0.5, 1.8)
-        ])
+        mk(
+          [
+            cap(stone, 0, -0.2, 0, 0, -1.5, 0, 0.68, 0.58, { top: lite, shade: [0.75, 1.05], ...rock(9 + side) }),
+            ell(dark, 0, -1.1, 0.5, 0.45, 0.42, 0.32),
+            rbox(def.trim, 0, -2.22, 0.25, 0.75, 0.38, 1, { round: 0.28 }),
+            ...extra.leg
+          ],
+          { cell: 0.16, floor: -2.6 }
+        )
       );
       group.add(l);
       return l;
     };
     group.add(torso);
-    return { group, torso, core, mat, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1) };
+    return { group, torso, core: coreMesh, mat, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1) };
   }
   var Director = class {
     constructor(game) {
@@ -35991,12 +39760,12 @@ void main() {
         surge = 2.3;
       }
       const rate = (2.2 + m * 0.9) * curse * surge * (this.finalSwarm ? 2.4 + this.finalT / 30 : 1);
-      const cap = Math.min(GAME.MAX_ENEMIES, (50 + m * 30) * curse * (surge > 1 ? 1.5 : 1) * (this.finalSwarm ? 2 : 1));
+      const cap2 = Math.min(GAME.MAX_ENEMIES, (50 + m * 30) * curse * (surge > 1 ? 1.5 : 1) * (this.finalSwarm ? 2 : 1));
       this.acc += rate * dt;
       let guard = 12;
       while (this.acc >= 1 && guard-- > 0) {
         this.acc -= 1;
-        if (en.count >= cap) {
+        if (en.count >= cap2) {
           this.acc = Math.min(this.acc, 2);
           break;
         }
@@ -36396,6 +40165,7 @@ void main() {
   var POWER_NAMES = { magnet: "MAGNET", blast: "BLAST", tonic: "TONIC", frenzy: "FRENZY" };
   var MAT = lit({ key: "prop", ...hooks(GLOW_ATTR, CONTACT) });
   var MAT_SPENT = lit({ key: "propSpent", color: 9408406, ...CONTACT });
+  var LINE = ink({ key: "prop" });
   var FLOAT = glow({
     key: "propFloat",
     power: 1.35,
@@ -36445,149 +40215,252 @@ void main() {
     )
   };
   var geoCache = {};
+  var dim = (hex2, k) => new Color(hex2).multiplyScalar(k).getHex();
+  var ringOf = (n, r, fn, turn = 0) => {
+    const a = [];
+    for (let i = 0; i < n; i++) a.push(fn(Math.cos(i / n * TAU + turn) * r, Math.sin(i / n * TAU + turn) * r, i / n * TAU + turn, i));
+    return a;
+  };
+  var drum = (r, top, color, light, depth = 0.95) => lathe(
+    [
+      [r * 1.05, top - depth, dim(color, 0.55), 0],
+      [r * 1.02, top - 0.14, color, 0],
+      [r * 0.97, top - 0.03, light, 0],
+      [r * 0.9, top, light, 0],
+      [0, top, light, 0]
+    ],
+    22
+  );
   function geoFor(type) {
     if (geoCache[type]) return geoCache[type];
     const stone = 9147298;
     const stoneLt = 10857916;
     const stoneDk = 6975872;
     const out = {};
-    const ringOf = (n, r, fn) => {
-      const a = [];
-      for (let i = 0; i < n; i++) a.push(fn(Math.cos(i / n * TAU) * r, Math.sin(i / n * TAU) * r, i / n * TAU, i));
-      return a;
-    };
+    let opts2 = { cell: 0.06, k: 0.03 };
     switch (type) {
       case "chest": {
         const wood = 9067054;
-        const brass = 14266954;
+        const brass = 14727244;
+        const lid = [0, 0, Math.PI / 2];
+        const crisp = { k: 0.012, kc: 0.012 };
         out.base = [
-          T(wood, 0, 0.36, 0, 1.16, 1.2, 0.62, 0.74, 0.78, { shade: [0.72, 1.05] }),
-          T(10251320, 0, 0.8, 0, 1.24, 1.04, 0.26, 0.84, 0.6, { top: 11894847 }),
-          P(GEO.box, brass, 0, 0.68, 0, 1.27, 0.05, 0.87),
-          P(GEO.box, brass, 0.42, 0.37, 0, 0.11, 0.66, 0.82),
-          P(GEO.box, brass, -0.42, 0.37, 0, 0.11, 0.66, 0.82),
-          T(brass, 0.42, 0.805, 0, 0.12, 0.11, 0.28, 0.87, 0.63),
-          T(brass, -0.42, 0.805, 0, 0.12, 0.11, 0.28, 0.87, 0.63),
-          P(GEO.box, 16766826, 0, 0.6, 0.4, 0.22, 0.26, 0.07, { glow: 0.45 }),
-          P(GEO.box, 2759178, 0, 0.58, 0.44, 0.05, 0.1, 0.02),
-          ...[1, -1].flatMap((sx) => [1, -1].map((sz) => P(GEO.box, 4863264, sx * 0.5, 0.03, sz * 0.3, 0.16, 0.08, 0.16)))
+          rbox(wood, 0, 0.35, 0, 0.58, 0.31, 0.38, { round: 0.07, shade: [0.72, 1.05] }),
+          // the lid is a barrel lying on its side
+          rcyl(11039808, 0, 0.64, 0, 0.3, 0.6, { rz: 0.4, rot: lid, round: 0.05, top: 12618826 }),
+          // brass straps over body and lid, and a band where the two meet
+          ...[0.38, -0.38].flatMap((x) => [
+            rbox(brass, x, 0.35, 0, 0.07, 0.325, 0.4, { round: 0.04, ...crisp }),
+            rcyl(brass, x, 0.64, 0, 0.322, 0.07, { rz: 0.422, rot: lid, round: 0.03, ...crisp })
+          ]),
+          rbox(5913114, 0, 0.665, 0, 0.62, 0.022, 0.42, { paint: true, pad: 0.012 }),
+          rbox(16766826, 0, 0.6, 0.39, 0.12, 0.14, 0.055, { round: 0.045, glow: 0.45, ...crisp }),
+          ell(2759178, 0, 0.58, 0.447, 0.03, 0.05, 0.015, { detail: true }),
+          ...[0.38, -0.38].flatMap((x) => [0.16, 0.5].flatMap((y) => [1, -1].map((s2) => ell(16773288, x, y, s2 * 0.4, 0.032, 0.032, 0.022, { detail: true, level: 0 })))),
+          ...[1, -1].flatMap((sx) => [1, -1].map((sz) => ell(4863264, sx * 0.5, 0.05, sz * 0.3, 0.11, 0.08, 0.11, { detail: true })))
         ];
         break;
       }
-      case "charge":
+      case "charge": {
+        const cyan = 7268351;
+        opts2 = { cell: 0.065, k: 0.035 };
         out.base = [
-          P(GEO.cyl12, stoneDk, 0, -0.35, 0, 2.5, 1, 2.5, { shade: [0.65, 1.05] }),
-          P(GEO.cyl12, stone, 0, 0.24, 0, 1.9, 0.2, 1.9),
-          P(GEO.ring, 7268351, 0, 0.345, 0, 1.56, 1.56, 1.2, { glow: 1.6 }, Math.PI / 2),
-          T(6121077, 0, 1, 0, 0.72, 0.46, 1.35, 0.72, 0.46, { top: stone }),
-          P(GEO.box, stoneLt, 0, 1.72, 0, 0.62, 0.1, 0.62),
-          ...ringOf(4, 0.34, (x, z) => P(GEO.cone4, stoneLt, x, 1.93, z, 0.15, 0.36, 0.15)),
-          ...ringOf(4, 1.05, (x, z, a) => P(GEO.box, stone, x, 0.3, z, 0.3, 0.32, 0.3, { top: stoneLt }, 0, -a))
+          drum(1.25, 0.15, stoneDk, stone),
+          lathe(
+            [
+              [0.97, 0.1, stoneDk, 0],
+              [0.96, 0.27, stone, 0],
+              [0.92, 0.335, stoneLt, 0],
+              [0.84, 0.345, stoneLt, 0],
+              [0.8, 0.345, stoneLt, 0],
+              [0.8, 0.345, cyan, 1.6],
+              [0.62, 0.345, cyan, 1.6],
+              [0.62, 0.345, stoneLt, 0],
+              [0, 0.345, stoneLt, 0]
+            ],
+            28
+          ),
+          // the obelisk, a carved line of light down each face
+          rbox(6121077, 0, 1, 0, 0.36, 0.7, 0.36, { taper: [0.62, 0.62], round: 0.09, top: stoneLt, shade: [0.8, 1.05] }),
+          rbox(stoneLt, 0, 1.73, 0, 0.3, 0.07, 0.3, { round: 0.05 }),
+          ...ringOf(4, 0.3, (x, z, a) => rbox(cyan, x, 1, z, 0.06, 0.3, 0.035, { rot: [0, -a, 0], paint: true, glow: 1.3, pad: 0.015 })),
+          // four claws cradle the crystal that floats above
+          ...ringOf(4, 1, (x, z) => cap(stoneLt, x * 0.2, 1.74, z * 0.2, x * 0.43, 2.14, z * 0.43, 0.09, 0.03), 0.785),
+          ...ringOf(4, 1.05, (x, z, a) => rbox(stone, x, 0.3, z, 0.15, 0.2, 0.15, { round: 0.07, rot: [0, -a, 0], top: stoneLt }))
         ];
         out.float = [
-          P(GEO.oct, 7268351, 0, 0, 0, 0.72, 1.3, 0.72, { top: 15138303 }),
+          P(GEO.oct, cyan, 0, 0, 0, 0.72, 1.3, 0.72, { top: 15138303 }),
           ...ringOf(3, 0.78, (x, z, a, i) => P(GEO.oct, 11072511, x, (i - 1) * 0.22, z, 0.16, 0.34, 0.16))
         ];
         out.floatY = 2.75;
         break;
+      }
       case "magnet": {
         const blue = 4165600;
-        out.base = [
-          P(GEO.cyl12, stoneDk, 0, -0.3, 0, 1.9, 1, 1.9, { shade: [0.65, 1.05] }),
-          P(GEO.cyl12, stone, 0, 0.27, 0, 1.4, 0.14, 1.4),
-          P(GEO.box, blue, 0, 0.62, 0, 1.3, 0.42, 0.44, { shade: [0.8, 1.05] }),
-          P(GEO.box, blue, 0.45, 1.35, 0, 0.4, 1.3, 0.44, { top: 7320831 }),
-          P(GEO.box, blue, -0.45, 1.35, 0, 0.4, 1.3, 0.44, { top: 7320831 }),
-          P(GEO.box, 15791352, 0.45, 2.2, 0, 0.42, 0.42, 0.46, { glow: 0.45 }),
-          P(GEO.box, 15791352, -0.45, 2.2, 0, 0.42, 0.42, 0.46, { glow: 0.45 }),
-          P(GEO.box, 2908058, 0, 0.62, 0, 0.5, 0.44, 0.46)
+        const white = 15791352;
+        const U2 = [
+          [0.45, 2.3, 0],
+          [0.45, 1.25, 0],
+          [0.34, 0.86, 0],
+          [0, 0.68, 0],
+          [-0.34, 0.86, 0],
+          [-0.45, 1.25, 0],
+          [-0.45, 2.3, 0]
         ];
-        out.float = [P(GEO.oct, 5824634, 0.5, 0, 0, 0.22, 0.32, 0.22), P(GEO.oct, 5222655, -0.35, 0.12, 0.36, 0.2, 0.3, 0.2), P(GEO.cyl12, 16764735, -0.2, -0.1, -0.45, 0.24, 0.05, 0.24, null, Math.PI / 2)];
+        out.base = [
+          drum(0.95, 0.2, stoneDk, stone),
+          lathe(
+            [
+              [0.72, 0.15, stoneDk, 0],
+              [0.71, 0.29, stone, 0],
+              [0.67, 0.335, stoneLt, 0],
+              [0.6, 0.34, stoneLt, 0],
+              [0, 0.34, stoneLt, 0]
+            ],
+            22
+          ),
+          // a horseshoe magnet stood on its bend
+          ...tube(blue, U2, 0.22, { k: 0.02 }),
+          rbox(2908058, 0, 0.5, 0, 0.3, 0.2, 0.27, { round: 0.1 }),
+          ...both((s2) => cap(white, s2 * 0.45, 1.98, 0, s2 * 0.45, 2.3, 0, 0.226, 0.226, { k: 0.01, kc: 0.01, glow: 0.45 })),
+          rbox(white, 0, 2.62, 0, 1, 0.3, 0.5, { cut: true, k: 0.02, glow: 0.45 }),
+          ...both((s2) => ell(9422079, s2 * 0.45, 1.5, 0.19, 0.05, 0.3, 0.05, { paint: true, pad: 0.03 }))
+        ];
+        out.float = [
+          P(GEO.oct, 5824634, 0.5, 0, 0, 0.22, 0.32, 0.22),
+          P(GEO.oct, 5222655, -0.35, 0.12, 0.36, 0.2, 0.3, 0.2),
+          ell(16764735, -0.2, -0.1, -0.45, 0.13, 0.13, 0.035, { detail: true })
+        ];
         out.floatY = 2.95;
         break;
       }
       case "greed": {
         const gold = 15906354;
+        const crown = 16765514;
         out.base = [
-          P(GEO.box, 8024156, 0, -0.2, 0, 1.4, 1, 1.4, { shade: [0.7, 1.05] }),
-          T(9208428, 0, 0.7, 0, 0.95, 0.72, 0.8, 0.95, 0.72, { top: 10852994 }),
-          ...ringOf(5, 0.56, (x, z, a, i) => P(GEO.cyl12, 16764735, x, 0.34 + i % 2 * 0.06, z, 0.3, 0.07 + i % 3 * 0.05, 0.3, { glow: 0.25 })),
-          P(GEO.ico1, gold, 0, 1.75, 0, 1.15, 1.2, 1.05, { top: 16769146, shade: [0.8, 1.15], glow: 0.1 }),
-          P(GEO.box, 13208090, 0, 1.99, 0.4, 0.82, 0.12, 0.2, null, 0.2),
-          P(GEO.oct, 5234826, 0.22, 1.83, 0.5, 0.2, 0.2, 0.12, { glow: 2 }),
-          P(GEO.oct, 5234826, -0.22, 1.83, 0.5, 0.2, 0.2, 0.12, { glow: 2 }),
-          P(GEO.box, 8014346, 0, 1.5, 0.48, 0.52, 0.09, 0.1),
-          ...[-0.18, -0.06, 0.06, 0.18].map((x) => P(GEO.box, 16773824, x, 1.5, 0.535, 0.08, 0.06, 0.02)),
-          P(GEO.box, 14260762, 0.62, 1.75, 0, 0.14, 0.5, 0.3),
-          P(GEO.box, 14260762, -0.62, 1.75, 0, 0.14, 0.5, 0.3),
-          ...ringOf(5, 0.3, (x, z) => P(GEO.cone4, 16765514, x, 2.46, z, 0.18, 0.42, 0.18, { glow: 0.2 }))
+          rbox(8024156, 0, -0.2, 0, 0.7, 0.5, 0.7, { round: 0.1, shade: [0.7, 1.05] }),
+          rbox(9208428, 0, 0.7, 0, 0.475, 0.42, 0.475, { taper: [0.76, 0.76], round: 0.09, top: 10852994 }),
+          // a fat golden head with a miser's grin
+          ell(gold, 0, 1.72, 0, 0.58, 0.6, 0.54, { top: 16769146, shade: [0.8, 1.15], glow: 0.1 }),
+          rbox(14260762, 0, 1.98, 0.4, 0.4, 0.07, 0.12, { round: 0.06, rot: [0.2, 0, 0] }),
+          ell(15050786, 0, 1.7, 0.55, 0.1, 0.15, 0.1),
+          ...both((s2) => ell(14260762, s2 * 0.6, 1.74, 0, 0.09, 0.26, 0.16)),
+          ...both((s2) => ell(8014346, s2 * 0.21, 1.84, 0.5, 0.1, 0.075, 0.09, { cut: true, k: 0.03 })),
+          rbox(5911046, 0, 1.47, 0.5, 0.26, 0.05, 0.12, { cut: true, k: 0.02, round: 0.04 }),
+          ...both((s2) => ell(5234826, s2 * 0.21, 1.84, 0.44, 0.06, 0.05, 0.05, { detail: true, glow: 2 })),
+          ...[-0.17, -0.057, 0.057, 0.17].map((x) => ell(16773824, x, 1.475, 0.435 - x * x, 0.047, 0.042, 0.03, { detail: true, level: 0 })),
+          torus(crown, 0, 2.25, 0, 0.3, 0.075, { glow: 0.2 }),
+          ...ringOf(5, 0.3, (x, z) => cap(crown, x, 2.27, z, x * 1.27, 2.66, z * 1.27, 0.085, 0.025, { glow: 0.2 }), 0.31),
+          // coins heaped at its foot
+          ...ringOf(7, 0.56, (x, z, a, i) => ell(16764735, x, 0.33 + i % 3 * 0.045, z, 0.16, 0.045, 0.16, { detail: true, glow: 0.25, rot: [i % 2 * 0.35, 0, i % 3 * 0.2] }), 0.4)
         ];
-        out.float = [P(GEO.cyl12, 16764735, 0, 0, 0, 0.42, 0.07, 0.42, null, Math.PI / 2), P(GEO.cyl12, 16773792, 0, 0, 0, 0.28, 0.09, 0.28, null, Math.PI / 2)];
+        out.float = [ell(16764735, 0, 0, 0, 0.21, 0.21, 0.04, { detail: true }), ell(16773792, 0, 0, 0, 0.14, 0.14, 0.055, { detail: true })];
         out.floatY = 3.2;
         break;
       }
       case "challenge": {
         const dark = 6968926;
+        const bone = 15067115;
+        const bit = { detail: true };
+        const skull = (s2) => [
+          cap(bone, -0.5, 0.95, s2 * 0.445, 0.5, 1.62, s2 * 0.375, 0.05, 0.05, bit),
+          cap(bone, 0.5, 0.95, s2 * 0.445, -0.5, 1.62, s2 * 0.375, 0.05, 0.05, bit),
+          ...[1, -1].flatMap((x) => [ell(bone, x * 0.53, 0.92, s2 * 0.45, 0.085, 0.075, 0.07, bit), ell(bone, x * 0.53, 1.65, s2 * 0.375, 0.085, 0.075, 0.07, bit)]),
+          ell(bone, 0, 1.99, s2 * 0.33, 0.2, 0.2, 0.17, { detail: true, level: 2 }),
+          ell(bone, 0, 1.81, s2 * 0.39, 0.11, 0.1, 0.1, bit),
+          ...[1, -1].map((x) => ell(16734794, x * 0.08, 2.01, s2 * 0.468, 0.048, 0.055, 0.035, { detail: true, glow: 2 }))
+        ];
+        opts2 = { cell: 0.07, k: 0.04 };
         out.base = [
-          P(GEO.cyl12, dark, 0, -0.3, 0, 2.2, 1, 2.2, { shade: [0.65, 1.05] }),
-          ...ringOf(6, 0.92, (x, z, a) => P(GEO.cone4, 4864578, x, 0.52, z, 0.3, 0.72, 0.3, null, Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35)),
-          T(9054762, 0, 1.55, 0, 0.95, 0.36, 2.7, 0.95, 0.36, { top: 13649212, shade: [0.7, 1.1] }),
-          P(GEO.box, 15067115, 0, 1.3, 0, 1.9, 0.12, 0.74, null, 0, 0, 0.62),
-          P(GEO.box, 15067115, 0, 1.3, 0, 1.9, 0.12, 0.74, null, 0, 0, -0.62),
-          P(GEO.box, 16734794, 0.12, 2.1, 0.275, 0.1, 0.08, 0.03, { glow: 2 }),
-          P(GEO.box, 16734794, -0.12, 2.1, 0.275, 0.1, 0.08, 0.03, { glow: 2 }),
-          P(GEO.box, 16734794, 0.12, 2.1, -0.275, 0.1, 0.08, 0.03, { glow: 2 }),
-          P(GEO.box, 16734794, -0.12, 2.1, -0.275, 0.1, 0.08, 0.03, { glow: 2 })
+          lathe(
+            [
+              [1.16, -0.85, dim(dark, 0.55), 0],
+              [1.1, 0, dark, 0],
+              [1, 0.14, dark, 0],
+              [0.8, 0.2, 8021614, 0],
+              [0, 0.22, 8021614, 0]
+            ],
+            22
+          ),
+          rbox(9054762, 0, 1.55, 0, 0.475, 1.35, 0.475, { taper: [0.38, 0.38], round: 0.1, top: 13649212, shade: [0.7, 1.1] }),
+          cap(13649212, 0, 2.72, 0, 0, 3.12, 0, 0.19, 0.03, { top: 16743002 }),
+          ...ringOf(6, 1, (x, z) => cap(4864578, x * 0.8, 0.1, z * 0.8, x * 1.1, 0.96, z * 1.1, 0.16, 0.03, { top: dark }), 0.52),
+          ...skull(1),
+          ...skull(-1)
         ];
         out.float = [P(GEO.oct, 16734794, 0, 0, 0, 0.44, 0.7, 0.44, { top: 16761e3 })];
-        out.floatY = 3.45;
+        out.floatY = 3.6;
         break;
       }
-      case "idol":
+      case "idol": {
+        const moss = 6266940;
+        const hollow = 3817544;
+        opts2 = { cell: 0.065, k: 0.035 };
         out.base = [
-          P(GEO.box, stoneDk, 0, -0.25, 0, 1.5, 1, 1.5, { shade: [0.65, 1.05] }),
-          T(stone, 0, 1.3, 0, 0.95, 0.8, 2.1, 0.85, 0.7, { top: stoneLt, shade: [0.75, 1.08] }),
-          P(GEO.box, stoneDk, 0, 1.98, 0.34, 0.84, 0.16, 0.2),
-          T(8094868, 0, 1.6, 0.4, 0.24, 0.14, 0.6, 0.2, 0.1),
-          P(GEO.box, 6543467, 0.2, 1.86, 0.37, 0.16, 0.09, 0.05, { glow: 2.2 }),
-          P(GEO.box, 6543467, -0.2, 1.86, 0.37, 0.16, 0.09, 0.05, { glow: 2.2 }),
-          P(GEO.box, 5660268, 0, 1.16, 0.405, 0.4, 0.07, 0.06),
-          P(GEO.box, 8094868, 0.5, 1.6, 0, 0.12, 0.7, 0.3),
-          P(GEO.box, 8094868, -0.5, 1.6, 0, 0.12, 0.7, 0.3),
-          P(GEO.ico1, 6266940, 0.05, 2.36, -0.02, 0.92, 0.3, 0.8, { top: 9357390 }),
-          P(GEO.ico, 6266940, -0.4, 1, -0.3, 0.4, 0.3, 0.4),
-          P(GEO.cyl12, stoneDk, 0, 0.36, 0.95, 0.62, 0.22, 0.62),
-          P(GEO.cyl12, 3817544, 0, 0.475, 0.95, 0.5, 0.02, 0.5)
+          rbox(stoneDk, 0, -0.25, 0, 0.75, 0.5, 0.75, { round: 0.1, shade: [0.65, 1.05] }),
+          // a long stone face: heavy brow, long nose, long ears
+          rbox(stone, 0, 1.3, 0, 0.47, 1.06, 0.42, { taper: [0.84, 0.82], round: 0.17, top: stoneLt, shade: [0.75, 1.08] }),
+          rbox(stoneDk, 0, 1.97, 0.31, 0.4, 0.09, 0.13, { round: 0.07 }),
+          cap(8094868, 0, 1.9, 0.38, 0, 1.42, 0.47, 0.075, 0.125),
+          ...both((s2) => rbox(8094868, s2 * 0.47, 1.6, 0, 0.085, 0.36, 0.15, { round: 0.07 })),
+          ...both((s2) => ell(hollow, s2 * 0.2, 1.84, 0.4, 0.11, 0.07, 0.08, { cut: true, k: 0.03 })),
+          rbox(hollow, 0, 1.17, 0.42, 0.2, 0.035, 0.07, { cut: true, k: 0.02, round: 0.03 }),
+          ...both((s2) => ell(6543467, s2 * 0.2, 1.84, 0.325, 0.075, 0.045, 0.04, { detail: true, glow: 2.2 })),
+          // moss has taken the crown of its head
+          ell(moss, 0.05, 2.36, -0.02, 0.44, 0.15, 0.38, { top: 9357390, bump: [0.03, 9, 2] }),
+          ell(moss, -0.42, 1, -0.3, 0.2, 0.15, 0.2, { top: 9357390 }),
+          ell(moss, 0.45, 0.3, 0.52, 0.24, 0.1, 0.2, { top: 9357390 }),
+          // the bowl offerings are left in
+          rcyl(stoneDk, 0, 0, 0.95, 0.17, 0.3, { round: 0.06 }),
+          rcyl(stoneDk, 0, 0.37, 0.95, 0.31, 0.12, { round: 0.08, top: stone }),
+          ell(hollow, 0, 0.52, 0.95, 0.24, 0.1, 0.24, { cut: true, k: 0.02 })
         ];
         out.float = [P(GEO.oct, 6543467, 0, 0, 0, 0.28, 0.4, 0.28, { top: 14483424 })];
-        out.floatY = 0.9;
+        out.floatY = 0.95;
         out.floatZ = 0.95;
         break;
+      }
       case "peddler": {
         const wood = 9069112;
         const post = 5914148;
+        const cloth = [12600398, 15918792];
+        const cloak = 3817304;
+        const bit = { detail: true };
+        const stall = sculpt(
+          [
+            rbox(7031342, 0, -0.3, 0, 1.5, 0.45, 1.05, { round: 0.1, shade: [0.65, 1.05] }),
+            rbox(wood, 0, 0.6, 0.45, 1.15, 0.46, 0.4, { round: 0.08, shade: [0.75, 1.05] }),
+            rbox(11106888, 0, 1.11, 0.45, 1.27, 0.08, 0.5, { round: 0.06 }),
+            ...both((s2) => [cap(post, s2 * 1.2, 0.1, -0.7, s2 * 1.2, 2.98, -0.7, 0.075), cap(post, s2 * 1.2, 0.1, 0.92, s2 * 1.2, 2.62, 0.92, 0.075)]),
+            ...[-2, -1, 0, 1, 2].flatMap((i) => {
+              const c2 = cloth[Math.abs(i) % 2];
+              return [rbox(c2, i * 0.54, 2.82, 0.1, 0.275, 0.08, 1.02, { rot: [0.19, 0, 0], round: 0.07, k: 0.03, kc: 0.02, shade: [0.85, 1.05] }), ell(c2, i * 0.54, 2.52, 1.1, 0.26, 0.17, 0.08, { k: 0.03, kc: 0.02 })];
+            }),
+            rbox(8018486, -1.75, 0.38, 0.4, 0.35, 0.35, 0.35, { rot: [0, 0.3, 0], round: 0.06, shade: [0.75, 1.05] }),
+            rbox(9071168, -1.7, 0.95, 0.38, 0.23, 0.22, 0.23, { rot: [0, -0.2, 0], round: 0.05 })
+          ],
+          { cell: 0.1, k: 0.04 }
+        );
+        opts2 = { cell: 0.06, k: 0.04 };
         out.base = [
-          P(GEO.box, 7031342, 0, -0.3, 0, 3, 0.9, 2.1, { shade: [0.65, 1.05] }),
-          P(GEO.box, wood, 0, 0.62, 0.45, 2.3, 0.95, 0.8, { shade: [0.75, 1.05] }),
-          P(GEO.box, 11106888, 0, 1.12, 0.45, 2.5, 0.08, 0.95),
-          ...[1, -1].flatMap((sx) => [P(GEO.box, post, sx * 1.2, 1.55, -0.7, 0.12, 2.8, 0.12), P(GEO.box, post, sx * 1.2, 1.4, 0.92, 0.12, 2.5, 0.12)]),
-          ...[-2, -1, 0, 1, 2].map((i) => P(GEO.box, i % 2 ? 15918792 : 12600398, i * 0.54, 2.82, 0.1, 0.54, 0.08, 2, { shade: [0.85, 1.05] }, 0.19)),
-          ...[-2, -1, 0, 1, 2].map((i) => P(GEO.cone4, i % 2 ? 15918792 : 12600398, i * 0.54, 2.53, 1.08, 0.4, 0.26, 0.1, null, Math.PI)),
-          // the peddler: a cloak, a hood, two bright eyes
-          T(3817304, 0, 1.1, -0.45, 0.95, 0.5, 1.5, 0.8, 0.45, { top: 5396600, shade: [0.7, 1.05] }),
-          P(GEO.ico1, 3027528, 0, 2.02, -0.45, 0.62, 0.6, 0.62),
-          P(GEO.box, 1316127, 0, 2, -0.2, 0.36, 0.3, 0.1),
-          P(GEO.box, 16766826, 0.09, 2.03, -0.145, 0.07, 0.05, 0.02, { glow: 2.4 }),
-          P(GEO.box, 16766826, -0.09, 2.03, -0.145, 0.07, 0.05, 0.02, { glow: 2.4 }),
+          stall,
+          // the peddler: a cloak, a hood, two bright eyes, hands on the counter
+          cap(cloak, 0, 0.55, -0.45, 0, 1.72, -0.45, 0.46, 0.27, { top: 5396600, shade: [0.7, 1.05] }),
+          ell(3027528, 0, 2.02, -0.45, 0.34, 0.35, 0.34),
+          cap(3027528, 0, 2.22, -0.52, 0, 2.5, -0.8, 0.17, 0.04),
+          ell(1316127, 0, 2, -0.17, 0.21, 0.22, 0.19, { cut: true, k: 0.03 }),
+          ...both((s2) => [
+            cap(cloak, s2 * 0.34, 1.55, -0.4, s2 * 0.42, 1.31, 0.12, 0.14, 0.11),
+            ell(14264439, s2 * 0.42, 1.27, 0.2, 0.085, 0.07, 0.1, bit),
+            ell(16766826, s2 * 0.09, 2.03, -0.31, 0.045, 0.035, 0.03, { detail: true, glow: 2.4 })
+          ]),
           // wares
-          P(GEO.ico, 16762938, 0.7, 1.32, 0.45, 0.3, 0.3, 0.3, { glow: 0.5 }),
-          P(GEO.oct, 5222655, -0.6, 1.38, 0.45, 0.28, 0.4, 0.28, { glow: 1.2 }),
-          P(GEO.cyl, 13649212, 0.1, 1.29, 0.58, 0.16, 0.26, 0.16, { glow: 0.5 }),
-          P(GEO.cyl, 15262416, 0.1, 1.46, 0.58, 0.07, 0.1, 0.07),
-          P(GEO.box, post, 0.95, 2.42, 1, 0.03, 0.36, 0.03),
-          P(GEO.ico, 16766826, 0.95, 2.16, 1, 0.24, 0.3, 0.24, { glow: 2.2 }),
-          P(GEO.box, 8018486, -1.75, 0.38, 0.4, 0.7, 0.7, 0.7, { shade: [0.75, 1.05] }, 0, 0.3),
-          P(GEO.box, 9071168, -1.7, 0.95, 0.38, 0.46, 0.44, 0.46, null, 0, -0.2)
+          ell(16762938, 0.7, 1.34, 0.45, 0.15, 0.15, 0.15, { detail: true, glow: 0.5 }),
+          P(GEO.oct, 5222655, -0.6, 1.41, 0.45, 0.28, 0.4, 0.28, { glow: 1.2 }),
+          ell(13649212, 0.1, 1.31, 0.66, 0.1, 0.12, 0.1, { detail: true, glow: 0.5 }),
+          cap(15262416, 0.1, 1.42, 0.66, 0.1, 1.5, 0.66, 0.035, 0.04, bit),
+          cap(post, 0.95, 2.62, 1.02, 0.95, 2.3, 1.02, 0.015, 0.015, bit),
+          ell(16766826, 0.95, 2.16, 1.02, 0.12, 0.15, 0.12, { detail: true, glow: 2.2 })
         ];
         break;
       }
@@ -36595,20 +40468,35 @@ void main() {
         const dark = 3813704;
         const mid = 4866144;
         const lite = 6181496;
+        opts2 = { cell: 0.13, k: 0.06 };
         out.base = [
-          P(GEO.cyl12, dark, 0, -0.8, 0, 7.4, 2, 7.4, { shade: [0.55, 1.05] }),
-          P(GEO.cyl12, mid, 0, 0.26, 0, 6.2, 0.14, 6.2),
-          ...ringOf(10, 3.35, (x, z, a) => P(GEO.box, mid, x, 0.36, z, 0.5, 0.36, 0.5, { top: lite }, 0, -a)),
-          ...[1, -1].flatMap((s2) => [
-            P(GEO.box, dark, s2 * 2.7, 0.6, 0, 1.7, 0.6, 1.7),
-            T(mid, s2 * 2.7, 3.2, 0, 1.3, 0.95, 4.7, 1.3, 0.95, { top: lite, shade: [0.7, 1.1] }),
-            P(GEO.box, lite, s2 * 2.7, 3.5, 0, 1.2, 0.22, 1.2),
-            P(GEO.box, lite, s2 * 2.7, 1.5, 0, 1.36, 0.22, 1.36),
-            P(GEO.cone4, lite, s2 * 3.35, 6.95, 0, 0.75, 1.7, 0.75, { top: 8023192 }, 0, 0, -s2 * 0.5)
+          // the dais
+          lathe(
+            [
+              [3.8, -1.8, dim(dark, 0.55), 0],
+              [3.72, 0.02, dark, 0],
+              [3.6, 0.17, mid, 0],
+              [3.3, 0.2, mid, 0],
+              [3.14, 0.2, mid, 0],
+              [3.1, 0.3, lite, 0],
+              [3, 0.335, lite, 0],
+              [2.8, 0.34, mid, 0],
+              [0, 0.34, mid, 0]
+            ],
+            44
+          ),
+          ...ringOf(10, 3.38, (x, z, a) => rbox(mid, x, 0.38, z, 0.25, 0.2, 0.25, { round: 0.09, top: lite, rot: [0, -a, 0] })),
+          // two pillars, horned, and the lintel across them
+          ...both((s2) => [
+            rbox(dark, s2 * 2.7, 0.6, 0, 0.85, 0.32, 0.85, { round: 0.12 }),
+            rbox(mid, s2 * 2.7, 3.2, 0, 0.65, 2.36, 0.65, { taper: [0.73, 0.73], round: 0.13, top: lite, shade: [0.7, 1.1] }),
+            rbox(lite, s2 * 2.7, 1.5, 0, 0.7, 0.12, 0.7, { round: 0.08 }),
+            rbox(lite, s2 * 2.7, 3.5, 0, 0.62, 0.12, 0.62, { round: 0.08 }),
+            cap(lite, s2 * 2.95, 6.3, 0, s2 * 3.95, 7.75, 0, 0.38, 0.05, { top: 8023192 })
           ]),
-          T(dark, 0, 5.95, 0, 7.2, 6.4, 0.9, 1.5, 1.2, { top: mid }),
-          T(lite, 0, 6, 0, 1.2, 1.7, 1.15, 1.62, 1.44),
-          P(GEO.box, mid, 0, 6.48, 0, 5.4, 0.2, 0.9)
+          rbox(dark, 0, 5.95, 0, 3.6, 0.46, 0.75, { taper: [0.89, 0.8], round: 0.14, top: mid }),
+          rbox(lite, 0, 6, 0, 0.6, 0.58, 0.72, { taper: [1.42, 1.13], round: 0.1 }),
+          rbox(mid, 0, 6.5, 0, 2.7, 0.11, 0.46, { round: 0.08 })
         ];
         out.runes = [
           P(GEO.oct, 16777215, 0, 6.02, 0.78, 0.5, 0.62, 0.2),
@@ -36626,14 +40514,33 @@ void main() {
       }
       default:
         out.base = [
-          P(GEO.ico1, 12611644, 0, 0.42, 0, 0.84, 0.8, 0.84, { top: 14454356, shade: [0.72, 1.1] }),
-          P(GEO.cyl12, 15917760, 0, 0.5, 0, 0.86, 0.07, 0.86),
-          P(GEO.cyl, 11033648, 0, 0.82, 0, 0.44, 0.12, 0.44),
-          P(GEO.cyl, 14454356, 0, 0.9, 0, 0.56, 0.06, 0.56),
-          P(GEO.cyl, 2759186, 0, 0.925, 0, 0.42, 0.02, 0.42)
+          lathe(
+            [
+              [0.2, 0, 9391912, 0],
+              [0.3, 0.06, 11033648, 0],
+              [0.4, 0.22, 12611644, 0],
+              [0.43, 0.36, 13137984, 0],
+              [0.43, 0.4, 13137984, 0],
+              [0.43, 0.4, 15917760, 0],
+              [0.425, 0.5, 15917760, 0],
+              [0.425, 0.5, 13796936, 0],
+              [0.38, 0.64, 14454356, 0],
+              [0.27, 0.76, 14454356, 0],
+              [0.21, 0.82, 11033648, 0],
+              [0.22, 0.87, 14454356, 0],
+              [0.28, 0.92, 15245414, 0],
+              [0.26, 0.945, 15245414, 0],
+              [0.2, 0.93, 2759186, 0],
+              [0.17, 0.84, 1707786, 0],
+              [0, 0.84, 1707786, 0]
+            ],
+            20
+          )
         ];
     }
-    for (const k of ["base", "float", "runes"]) if (out[k]) out[k] = merge(out[k]);
+    if (out.base) out.base = sculpt(out.base, opts2);
+    if (out.float) out.float = sculpt(out.float, { detailLevel: 1 });
+    if (out.runes) out.runes = merge(out.runes, { raw: true });
     return geoCache[type] = out;
   }
   var PROMPTS = {
@@ -36692,7 +40599,7 @@ void main() {
         this.pots.push({ x: s2.x, y: s2.y, z: s2.z, i, alive: true });
       });
       this.potMesh.count = potSites.length;
-      this.group.add(this.potMesh);
+      this.group.add(outline(this.potMesh, LINE));
     }
     add(type, x, y, z, site = {}) {
       const geo = geoFor(type);
@@ -36701,7 +40608,7 @@ void main() {
       mesh.rotation.y = type === "gate" ? Math.atan2(-x, -z) : (x * 13.7 + z * 7.3) % TAU;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      this.group.add(mesh);
+      this.group.add(outline(mesh, LINE));
       const o = { type, x, y, z, mesh, used: false, charge: 0, uses: 0, high: !!site.high, free: !!site.free, t: (x * 3.1 + z * 1.7) % 6, r: type === "gate" ? 5 : type === "charge" ? 4.2 : 2.8 };
       if (geo.float) {
         o.float = new Mesh(geo.float, FLOAT);
@@ -38175,7 +42082,7 @@ void main() {
     constructor(scene) {
       this.scene = scene;
       this.group = new Group();
-      this.mat = lit({ key: "hero", ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(0.5, 1.9), post: RIM(0.55, 2.6) + HEADLIGHT(1.2) }) });
+      this.mat = lit({ key: "hero", toon: false, flat: true, ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(0.5, 1.9), post: RIM(0.55, 2.6) + HEADLIGHT(1.2) }) });
       scene.add(this.group);
       this.yaw = 0;
       this.phase = 0;
@@ -38195,7 +42102,7 @@ void main() {
         o.traverse((m) => m.geometry && m.geometry.dispose());
       }
       const mk = (parts) => {
-        const m = new Mesh(merge(parts), this.mat);
+        const m = new Mesh(merge(parts, { raw: true }), this.mat);
         m.castShadow = true;
         m.receiveShadow = true;
         return m;
@@ -38544,15 +42451,16 @@ void main() {
     { id: "interact", label: "Interact", group: "game", keys: ["KeyF", "KeyE"] },
     { id: "ability", label: "Hero ability", group: "game", keys: ["KeyQ", "Mouse2"] },
     { id: "pause", label: "Pause", group: "game", keys: ["KeyP", "Tab"] },
-    { id: "pick1", label: "Pick card 1", group: "menu", keys: ["Digit1"] },
-    { id: "pick2", label: "Pick card 2", group: "menu", keys: ["Digit2"] },
-    { id: "pick3", label: "Pick card 3", group: "menu", keys: ["Digit3"] },
-    { id: "reroll", label: "Reroll", group: "menu", keys: ["KeyR"] },
-    { id: "skip", label: "Skip / leave", group: "menu", keys: ["KeyX"] },
-    { id: "banish", label: "Banish", group: "menu", keys: ["KeyB"] },
+    { id: "pick1", label: "Pick card 1", group: "menu", live: true, keys: ["Digit1"] },
+    { id: "pick2", label: "Pick card 2", group: "menu", live: true, keys: ["Digit2"] },
+    { id: "pick3", label: "Pick card 3", group: "menu", live: true, keys: ["Digit3"] },
+    { id: "reroll", label: "Reroll", group: "menu", live: true, keys: ["KeyR"] },
+    { id: "skip", label: "Skip / leave", group: "menu", live: true, keys: ["KeyX"] },
+    { id: "banish", label: "Banish", group: "menu", live: true, keys: ["KeyB"] },
     { id: "start", label: "Start run", group: "menu", keys: ["Enter"] }
   ];
   var ACTION_BY_ID = Object.fromEntries(ACTIONS.map((a) => [a.id, a]));
+  var clash = (a, b) => a.group === b.group || a.live && b.group === "game" || b.live && a.group === "game";
   function defaultBinds() {
     const b = {};
     for (const a of ACTIONS) b[a.id] = a.keys.slice();
@@ -38566,12 +42474,19 @@ void main() {
       }
     }
     const seen = { game: /* @__PURE__ */ new Set(), menu: /* @__PURE__ */ new Set() };
+    const lost = [];
     for (const a of ACTIONS) {
+      const had = out[a.id].length;
       out[a.id] = out[a.id].filter((c2) => {
-        if (seen[a.group].has(c2)) return false;
+        if (seen[a.group].has(c2) || a.live && seen.game.has(c2)) return false;
         seen[a.group].add(c2);
         return true;
       });
+      if (a.live && had && !out[a.id].length) lost.push(a);
+    }
+    for (const a of lost) {
+      out[a.id] = a.keys.filter((c2) => !seen.game.has(c2) && !seen.menu.has(c2));
+      for (const c2 of out[a.id]) seen.menu.add(c2);
     }
     return out;
   }
@@ -38787,19 +42702,20 @@ void main() {
     bindError(action, code) {
       const def = ACTION_BY_ID[action];
       if (def.hold && code.startsWith("Wheel")) return `The wheel cannot be held down, so it cannot be used for ${def.label}.`;
-      if (def.group === "menu" && isPointer(code)) return "Menus are clicked with the mouse, so menu actions take keyboard keys only.";
+      if (def.group === "menu" && isPointer(code)) return "Cards and menus take keyboard keys only.";
       return null;
     }
     /**
      * Put `code` in slot `i` of an action (any `i` outside the list adds a slot). The code is removed
-     * from every other action of the same group. Returns the id of the action it was taken from, if any.
+     * from every other action it would clash with: those of the same group, and across the two groups
+     * where one side is a card-tray action. Returns the id of the action it was taken from, if any.
      */
     bind(action, i, code) {
-      const group = ACTION_BY_ID[action].group;
+      const def = ACTION_BY_ID[action];
       const list = this.binds[action];
       let from = null;
       for (const a of ACTIONS) {
-        if (a.group !== group) continue;
+        if (!clash(a, def)) continue;
         const other = this.binds[a.id];
         const j = other.indexOf(code);
         if (j < 0) continue;
@@ -38990,6 +42906,7 @@ void main() {
   var BIND_HELP = "Click a key to change it, + to add another, \xD7 to remove it. Esc always pauses and cannot be changed.";
   var MAP_SIZE = 184;
   var MAP_RANGE = 95;
+  var TRAY_GUARD = 250;
   var MARKERS = { chest: "#ffc83a", charge: "#6ee7ff", magnet: "#4fb0ff", greed: "#ffe27a", challenge: "#ff5a5a", idol: "#63d86b", peddler: "#ffffff", gate: "#c77dff" };
   function controlsHtml(inp) {
     const k = (a) => esc(inp.label(a));
@@ -39042,6 +42959,12 @@ void main() {
         <div id="items"></div>
         <div id="banner"><h2></h2><p></p></div>
         <div id="toasts"></div>
+        <div id="tray">
+          <div class="tray-head"><b id="tray-title"></b><span id="tray-more"></span></div>
+          <div id="tray-sub"></div>
+          <div id="tray-cards"></div>
+          <div id="tray-foot"></div>
+        </div>
         <div id="clickresume">CLICK TO RESUME</div>
       </div>
       <div class="screen" id="title">
@@ -39123,6 +43046,8 @@ void main() {
       this.cache = {};
       this.ghosts = {};
       this.choice = null;
+      this.tray = null;
+      this.trayAt = 0;
       this.listen = null;
       this.bindMsg = "";
       this.current = null;
@@ -39295,7 +43220,7 @@ void main() {
       for (const a of ACTIONS) {
         if (a.group !== group) {
           group = a.group;
-          h += `<div class="grp">${group === "game" ? "In play" : "Menus"}</div>`;
+          h += `<div class="grp">${group === "game" ? "In play" : "Cards and menus"}</div>`;
         }
         h += `<label>${esc(a.label)}</label><div class="bkeys">`;
         inp.binds[a.id].forEach((code, i) => {
@@ -39310,6 +43235,7 @@ void main() {
       const c2 = controlsHtml(inp);
       for (const box of document.querySelectorAll(".controls-box")) box.innerHTML = c2;
       this.cache.prompt = void 0;
+      if (this.tray) this.openTray(this.tray);
       if (this.g.ui) this.buildTitle();
     }
     bindClick(e) {
@@ -39497,6 +43423,10 @@ void main() {
         this.bannerT -= dt;
         if (this.bannerT <= 0) $("banner").classList.remove("on");
       }
+      if (this.tray) {
+        const n = g.offersWaiting();
+        this.set("tray-more", n > 0 ? `+${n} more` : "");
+      }
       if (g.settings.showFps) this.set("fps", `${g.fps} fps \xB7 ${g.enemies.count} enemies`);
       else this.set("fps", "");
       this.minimap();
@@ -39543,8 +43473,8 @@ void main() {
       const R = S / 2;
       const k = R / MAP_RANGE;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const px = Math.round(S * dpr);
-      if (this.mapCanvas.width !== px) this.mapCanvas.width = this.mapCanvas.height = px;
+      const px2 = Math.round(S * dpr);
+      if (this.mapCanvas.width !== px2) this.mapCanvas.width = this.mapCanvas.height = px2;
       const pl = g.pc.pos;
       const yaw = g.cam.yaw;
       const cs = Math.cos(yaw);
@@ -39699,16 +43629,110 @@ void main() {
     setResumeHint(on) {
       $("clickresume").classList.toggle("on", on);
     }
-    // ---------------------------------------------------------------- choice cards
+    // ---------------------------------------------------------------- card tray
     /**
+     * Show a set of cards in the tray at the left of the HUD. Play goes on: the pick keys take a
+     * card whenever the player gets to it, and a click works too where the mouse is free.
+     * cfg: { title, sub, cards: [{icon, title, kind, rarity, rarityLabel, lines[]}], onPick(i),
+     *        foot: [{label, action, onClick}] } and, for level-ups, level: true, canBanish(i), onBanish(i).
+     * At most three cards (the pick1..pick3 actions); foot `action` is one of the live menu actions
+     * of input.js. The queue behind the set on show is the game's (Game.offer).
+     */
+    openTray(cfg) {
+      const inp = this.g.input;
+      this.tray = cfg;
+      this.trayAt = performance.now();
+      this.banishing = false;
+      const el = $("tray");
+      el.classList.remove("banishing");
+      $("tray-title").textContent = cfg.title;
+      $("tray-sub").textContent = cfg.sub || "";
+      const box = $("tray-cards");
+      box.innerHTML = "";
+      cfg.cards.forEach((cd, i) => {
+        const b = document.createElement("button");
+        b.className = "tcard";
+        const r = cd.rarity || RARITIES[0];
+        b.style.setProperty("--rc", r.color);
+        b.innerHTML = `<kbd>${esc(inp.label("pick" + (i + 1)))}</kbd><div class="ic">${cd.icon || ""}</div><div class="tx"><div class="rar">${esc(cd.rarityLabel || r.name)}${cd.kind ? `<span> \xB7 ${esc(cd.kind)}</span>` : ""}</div><h3>${esc(cd.title)}</h3><ul>${cd.lines.map((l) => `<li>${l}</li>`).join("")}</ul></div>`;
+        b.onclick = () => this.trayPick(i);
+        box.appendChild(b);
+      });
+      const foot = $("tray-foot");
+      foot.innerHTML = "";
+      for (const f2 of cfg.foot || []) {
+        const b = document.createElement("button");
+        b.innerHTML = `<kbd>${esc(inp.label(f2.action))}</kbd>${esc(f2.label)}`;
+        b.onclick = f2.onClick;
+        foot.appendChild(b);
+      }
+      this.cache["tray-more"] = void 0;
+      $("tray-more").textContent = "";
+      el.classList.add("on");
+    }
+    closeTray() {
+      this.tray = null;
+      this.banishing = false;
+      $("tray").classList.remove("on", "banishing");
+    }
+    trayPick(i) {
+      const cfg = this.tray;
+      if (!cfg || !cfg.cards[i]) return;
+      if (this.banishing) {
+        if (!cfg.canBanish(i)) {
+          this.g.audio.play("denied", 0.5);
+          return;
+        }
+        this.g.audio.play("ui", 0.8, 0.7);
+        cfg.onBanish(i);
+        return;
+      }
+      this.g.audio.play("ui", 0.8);
+      cfg.onPick(i);
+    }
+    /**
+     * Switch the level-up cards between "take one" and "banish one". Only cards the set says can
+     * be banished (new weapons and tomes) stay lit.
+     */
+    toggleBanish() {
+      const cfg = this.tray;
+      if (!cfg || !cfg.onBanish) return;
+      const on = !this.banishing;
+      if (on && !cfg.cards.some((_, i) => cfg.canBanish(i))) {
+        this.g.audio.play("denied", 0.5);
+        $("tray-sub").textContent = this.g.run.banishes > 0 ? "Only new weapons and new tomes can be banished." : "No banishes left this run.";
+        return;
+      }
+      this.banishing = on;
+      $("tray").classList.toggle("banishing", on);
+      $("tray-sub").textContent = on ? `Banish which? ${this.g.input.label("banish")} again cancels.` : cfg.sub || "";
+      [...$("tray-cards").children].forEach((el, i) => el.classList.toggle("cant", on && !cfg.canBanish(i)));
+    }
+    /** A menu action (see ACTIONS in input.js) was pressed during play: the live ones work the tray. */
+    trayKey(action) {
+      const cfg = this.tray;
+      if (!action || !cfg) return;
+      if (action.startsWith("pick")) {
+        if (performance.now() - this.trayAt >= TRAY_GUARD) this.trayPick(+action.slice(4) - 1);
+        return;
+      }
+      for (const f2 of cfg.foot || []) {
+        if (f2.action === action) {
+          f2.onClick();
+          return;
+        }
+      }
+    }
+    // ---------------------------------------------------------------- card screen
+    /**
+     * A set of cards on a screen of its own, with play stopped: the peddler's shop.
      * cfg: { title, sub, cards: [{icon, title, kind, rarity, lines[], disabled}], onPick(i), foot: [{label, onClick, action}] }
      * At most three cards (the pick1..pick3 actions); foot `action` is a menu action id from input.js.
      * A card's `icon` is markup from icon().
      */
     openChoice(cfg) {
+      const inp = this.g.input;
       this.choice = cfg;
-      this.banishing = false;
-      $("choice").classList.remove("banishing");
       $("choice-title").textContent = cfg.title;
       $("choice-sub").textContent = cfg.sub || "";
       const box = $("cards");
@@ -39718,7 +43742,7 @@ void main() {
         b.className = "card" + (cd.disabled ? " cant" : "");
         const r = cd.rarity || RARITIES[0];
         b.style.setProperty("--rc", r.color);
-        b.innerHTML = `<div class="ic">${cd.icon || ""}</div><div class="rar">${esc(cd.rarityLabel || r.name)}</div><h3>${esc(cd.title)}</h3><div class="kind">${esc(cd.kind || "")}</div><ul>${cd.lines.map((l) => `<li>${l}</li>`).join("")}</ul><span class="hot">${esc(this.g.input.label("pick" + (i + 1)))}</span>`;
+        b.innerHTML = `<div class="ic">${cd.icon || ""}</div><div class="rar">${esc(cd.rarityLabel || r.name)}</div><h3>${esc(cd.title)}</h3><div class="kind">${esc(cd.kind || "")}</div><ul>${cd.lines.map((l) => `<li>${l}</li>`).join("")}</ul><span class="hot">${esc(inp.label("pick" + (i + 1)))}</span>`;
         b.onclick = () => this.pick(i);
         box.appendChild(b);
       });
@@ -39727,7 +43751,7 @@ void main() {
       for (const f2 of cfg.foot || []) {
         const b = document.createElement("button");
         b.className = "btn ghost small";
-        b.textContent = f2.label;
+        b.textContent = `${f2.label}  [${inp.label(f2.action)}]`;
         b.onclick = f2.onClick;
         foot.appendChild(b);
       }
@@ -39735,36 +43759,11 @@ void main() {
     }
     pick(i) {
       const cfg = this.choice;
-      if (!cfg || !cfg.cards[i]) return;
-      if (this.banishing) {
-        if (!cfg.canBanish(i)) return;
-        this.g.audio.play("ui", 0.8, 0.7);
-        cfg.onBanish(i);
-        return;
-      }
-      if (cfg.cards[i].disabled) return;
+      if (!cfg || !cfg.cards[i] || cfg.cards[i].disabled) return;
       this.g.audio.play("ui", 0.8);
       cfg.onPick(i);
     }
-    /**
-     * Switch the level-up cards between "take one" and "banish one". Only cards the choice says can
-     * be banished (new weapons and tomes) stay lit.
-     */
-    toggleBanish() {
-      const cfg = this.choice;
-      if (!cfg || !cfg.onBanish) return;
-      const on = !this.banishing;
-      if (on && !cfg.cards.some((_, i) => cfg.canBanish(i))) {
-        this.g.audio.play("denied", 0.5);
-        $("choice-sub").textContent = this.g.run.banishes > 0 ? "Nothing here can be banished: only new weapons and new tomes can." : "No banishes left this run.";
-        return;
-      }
-      this.banishing = on;
-      $("choice").classList.toggle("banishing", on);
-      $("choice-sub").textContent = on ? "BANISH: pick a new weapon or tome to strike from this run. Press the banish key again to cancel." : cfg.sub || "";
-      [...$("cards").children].forEach((el, i) => el.classList.toggle("cant", on ? !cfg.canBanish(i) : !!cfg.cards[i].disabled));
-    }
-    /** A menu action (see ACTIONS in input.js) was pressed while a choice screen is up. */
+    /** A menu action (see ACTIONS in input.js) was pressed while the card screen is up. */
     key(action) {
       if (!action || !this.choice || !$("choice").classList.contains("on")) return;
       if (action.startsWith("pick")) {
@@ -40156,7 +44155,7 @@ void main() {
       return this.say(`${n >= 0 ? "+" : ""}${n} gold`);
     }
     /**
-     * Gain `n` levels. Normally each one waits as a level-up screen, as if the XP had been earned;
+     * Gain `n` levels. Normally the cards for each wait in the tray, as if the XP had been earned;
      * with `auto` a random card is taken for each on the spot, which is the quick way to a late build.
      */
     levels(n = 1, auto = false) {
@@ -40175,7 +44174,7 @@ void main() {
         if (offers.length) offers[Math.floor(Math.random() * offers.length)].apply();
       }
       this.rebuilt();
-      return this.say(auto ? `+${n} levels, cards picked at random: now level ${g.level}` : `+${n} level${n > 1 ? "s" : ""}: the cards come up when play resumes`);
+      return this.say(auto ? `+${n} levels, cards picked at random: now level ${g.level}` : `+${n} level${n > 1 ? "s" : ""}: the cards are in the tray`);
     }
     /** Land a killing blow on the hero, past god mode, evasion and armour: for testing revives and the end screen. */
     die() {
@@ -40782,8 +44781,8 @@ void main() {
       <details open class="dv-run"><summary>Hero</summary>
         <div class="dv-row">
           <button data-do="heal">Heal</button>
-          <button data-do="level" data-v="1" title="One level-up screen, when play resumes">+1 level <kbd>F7</kbd></button>
-          <button data-do="level" data-v="10" data-auto="1" title="Ten levels with a random card taken for each, no screens">+10 auto</button>
+          <button data-do="level" data-v="1" title="One level-up: its cards wait in the tray">+1 level <kbd>F7</kbd></button>
+          <button data-do="level" data-v="10" data-auto="1" title="Ten levels with a random card taken for each, nothing left in the tray">+10 auto</button>
           <button data-do="gold" data-v="500">+500 gold</button>
           <button data-do="die" title="A killing blow, past god mode: tests revives and the end screen">Kill</button>
         </div>
@@ -41176,6 +45175,9 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.lighting.setShadows(s2.shadows ? q.shadows : 0);
       this.post.setQuality(q.samples, q.bloom);
       setLite(q.lite);
+      if (q.lite) this.camera.layers.disable(INK_LAYER);
+      else this.camera.layers.enable(INK_LAYER);
+      if (this.enemies) this.enemies.setLite(q.lite);
       if (this.builder.detail !== q.detail) {
         this.builder.detail = q.detail;
         if (this.builder.group) this.buildScene();
@@ -41281,6 +45283,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.runTime = 0;
       this.greed = 0;
       this.pendingLevels = 0;
+      this.offers = [];
+      if (this.ui) this.ui.closeTray();
       this.frenzyT = 0;
       this.invulnT = 0;
       this.hurtFlash = 0;
@@ -41467,6 +45471,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       if (this.dev.open) return;
       if (this.state === "choice") {
         this.ui.key(inp.actionFor(code, "menu"));
+      } else if (this.state === "play") {
+        this.ui.trayKey(inp.actionFor(code, "menu"));
       } else if (this.state === "pause") {
         if (inp.actionFor(code, "game") === "pause" && performance.now() - this.pausedAt > 350) this.resume();
       } else if (this.state === "title") {
@@ -41481,12 +45487,34 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     closeChoice() {
       this.ui.choice = null;
-      if (this.pendingLevels > 0) {
-        this.openLevelUp();
-        return;
-      }
       this.ui.show(null);
       this.play();
+    }
+    // ---------------------------------------------------------------- card offers
+    /**
+     * Hand the player a set of cards without stopping play. It sits in the tray at the left of the
+     * screen until one is taken with the pick keys; sets that arrive meanwhile wait behind it.
+     * `cfg` is what ui.openTray takes; its onPick must end in offerDone().
+     */
+    offer(cfg) {
+      this.offers.push(cfg);
+      this.nextOffer();
+    }
+    /** Fill an empty tray: shrine and chest cards first, then the level-ups still owed. */
+    nextOffer() {
+      if (this.ui.tray) return;
+      const cfg = this.offers.shift() || (this.pendingLevels > 0 ? this.levelUpCards() : null);
+      if (cfg) this.ui.openTray(cfg);
+    }
+    /** The cards on show are dealt with: bring on the next set, if one waits. */
+    offerDone() {
+      this.ui.closeTray();
+      this.nextOffer();
+    }
+    /** How many sets of cards wait behind the one on show. */
+    offersWaiting() {
+      const t = this.ui.tray;
+      return this.offers.length + this.pendingLevels - (t && t.level ? 1 : 0);
     }
     // ---------------------------------------------------------------- stats
     applyStats(fill = false) {
@@ -41720,12 +45748,14 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     gainXp(v) {
       this.xp += v * this.stats.xp;
       this.audio.xp();
+      const before = this.level;
       while (this.xp >= this.xpNeed) {
         this.xp -= this.xpNeed;
         this.level++;
         this.xpNeed = xpForLevel(this.level);
         this.pendingLevels++;
       }
+      if (this.level > before) this.audio.play("levelup", 0.7);
     }
     addGold(v) {
       this.gold += v * this.stats.gold * (1 + this.greed * 0.2);
@@ -41858,19 +45888,24 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       }
       return offers;
     }
-    openLevelUp() {
+    /**
+     * The cards for the oldest level-up still owed, as a set for the tray. Drawn when the tray is
+     * ready for them, not when the level was gained, so they reflect what the run holds by then.
+     */
+    levelUpCards() {
       this.applyStats();
       const offers = this.makeOffers();
+      const redraw = () => this.ui.openTray(this.levelUpCards());
       const done = () => {
         this.pendingLevels--;
         this.applyStats();
         this.ui.buildBar();
-        this.closeChoice();
+        this.offerDone();
       };
-      this.audio.play("levelup", 0.7);
-      this.openChoice({
+      return {
+        level: true,
         title: "LEVEL UP",
-        sub: `Level ${this.level - this.pendingLevels + 1}. Pick one.`,
+        sub: `Level ${this.level - this.pendingLevels + 1}`,
         cards: offers,
         onPick: (i) => {
           offers[i].apply();
@@ -41883,44 +45918,49 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
           this.run.banishes--;
           this.run.banished.add(offers[i].banKey);
           this.ui.toast(`${offers[i].title} banished`, "#ff8a8a", "It will not be offered again this run.");
-          this.openLevelUp();
+          redraw();
         },
         foot: [
           {
-            label: `Reroll (${this.run.rerolls})  [${this.input.label("reroll")}]`,
+            label: `Reroll (${this.run.rerolls})`,
             action: "reroll",
             onClick: () => {
-              if (this.run.rerolls <= 0) return;
+              if (this.run.rerolls <= 0) {
+                this.audio.play("denied", 0.5);
+                return;
+              }
               this.run.rerolls--;
-              this.openLevelUp();
+              this.audio.play("ui", 0.8);
+              redraw();
             }
           },
           {
-            label: `Banish (${this.run.banishes})  [${this.input.label("banish")}]`,
+            label: `Banish (${this.run.banishes})`,
             action: "banish",
             onClick: () => this.ui.toggleBanish()
           },
           {
-            label: `Skip for 15 gold  [${this.input.label("skip")}]`,
+            label: "Skip for 15 gold",
             action: "skip",
             onClick: () => {
               this.gold += 15;
+              this.audio.play("gold", 0.5);
               done();
             }
           }
         ]
-      });
+      };
     }
     offerBoons() {
       const boons = rollBoons(this.rnd, this.stats.luck);
-      this.openChoice({
+      this.offer({
         title: "SHRINE CHARGED",
-        sub: "Choose a permanent boon. These do not use a tome slot.",
+        sub: "A permanent boon. It uses no tome slot.",
         cards: boons.map((b) => ({ icon: icon(BOON_ICON[b.boon.stat] || "boon", "\u2726"), title: b.boon.label, kind: "Shrine boon", rarity: b.rarity, lines: [`<b>${b.boon.fmt(b.v)}</b> ${b.boon.label}`] })),
         onPick: (i) => {
           this.run.boons[boons[i].boon.stat] += boons[i].v;
           this.applyStats();
-          this.closeChoice();
+          this.offerDone();
         }
       });
     }
@@ -41930,13 +45970,13 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         const it = rollItem(this.rnd, this.stats.luck, minRarity);
         if (!items.includes(it)) items.push(it);
       }
-      this.openChoice({
+      this.offer({
         title: title.toUpperCase(),
         sub: "Take one.",
         cards: items.map((it) => ({ icon: icon(it.id, it.icon), title: it.name, kind: "Item", rarity: RARITIES[it.rarity], lines: [it.desc] })),
         onPick: (i) => {
           this.giveItem(items[i]);
-          this.closeChoice();
+          this.offerDone();
         }
       });
     }
@@ -41965,7 +46005,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         },
         foot: [
           {
-            label: `New stock for ${restock} gold  [${this.input.label("reroll")}]`,
+            label: `New stock for ${restock} gold`,
             action: "reroll",
             onClick: () => {
               if (this.gold < restock) {
@@ -41979,7 +46019,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
               this.openShop(o);
             }
           },
-          { label: `Leave  [${this.input.label("skip")}]`, action: "skip", onClick: () => this.closeChoice() }
+          { label: "Leave", action: "skip", onClick: () => this.closeChoice() }
         ]
       });
     }
@@ -42227,24 +46267,24 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
           return;
         }
       }
-      if (this.pendingLevels > 0 && this.state === "play") this.openLevelUp();
+      if (this.pendingLevels > 0) this.nextOffer();
     }
     /**
      * The title screen's camera: a long lens on the chosen hero in three-quarter view, lit from the
      * sun's side, standing right of centre so the menu has the left of the frame.
      */
-    titleShot(dt, px, py, pz) {
+    titleShot(dt, px2, py2, pz2) {
       const cam = this.camera;
       const world = this.world;
       const T2 = TITLE;
       const spot = this.titleSpot || (this.titleSpot = this.findTitleSpot());
       const az = spot.az + Math.sin(this.gfxTime * 0.21) * 0.07;
-      const cx = px + Math.sin(az) * T2.dist;
-      const cz = pz + Math.cos(az) * T2.dist;
-      const cy = Math.max(py + T2.eye + Math.sin(this.gfxTime * 0.17) * 0.04, world.heightAt(cx, cz) + 0.35);
-      this.model.update(dt, this.pc, px, py, pz, spot.az - T2.turn + Math.PI);
+      const cx = px2 + Math.sin(az) * T2.dist;
+      const cz = pz2 + Math.cos(az) * T2.dist;
+      const cy = Math.max(py2 + T2.eye + Math.sin(this.gfxTime * 0.17) * 0.04, world.heightAt(cx, cz) + 0.35);
+      this.model.update(dt, this.pc, px2, py2, pz2, spot.az - T2.turn + Math.PI);
       cam.position.set(cx, cy, cz);
-      this.cam.target.set(px, py + T2.aim, pz);
+      this.cam.target.set(px2, py2 + T2.aim, pz2);
       cam.lookAt(this.cam.target);
       const w = window.innerWidth;
       const h = window.innerHeight;
@@ -42276,13 +46316,13 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         const count = ring2 ? 4 + ring2 * 4 : 1;
         for (let q = 0; q < count; q++) {
           const pa = q / count * TAU + ring2 * 0.4;
-          const px = sp.x + Math.sin(pa) * ring2 * 3.2;
-          const pz = sp.z + Math.cos(pa) * ring2 * 3.2;
-          const py = world.heightAt(px, pz);
+          const px2 = sp.x + Math.sin(pa) * ring2 * 3.2;
+          const pz2 = sp.z + Math.cos(pa) * ring2 * 3.2;
+          const py2 = world.heightAt(px2, pz2);
           let uneven = 0;
-          for (let i = 0; i < 4; i++) uneven = Math.max(uneven, Math.abs(world.heightAt(px + Math.sin(i * 1.5708) * 1.3, pz + Math.cos(i * 1.5708) * 1.3) - py));
-          if (ring2 && (uneven > 0.4 || world.pointInBox(px, py + 1, pz, 1.6) || busy.some((o) => Math.hypot(o.x - px, o.z - pz) < 5))) continue;
-          const shade = Math.max(0, b.gridAt(b.ceil, px, pz) - py - 0.3);
+          for (let i = 0; i < 4; i++) uneven = Math.max(uneven, Math.abs(world.heightAt(px2 + Math.sin(i * 1.5708) * 1.3, pz2 + Math.cos(i * 1.5708) * 1.3) - py2));
+          if (ring2 && (uneven > 0.4 || world.pointInBox(px2, py2 + 1, pz2, 1.6) || busy.some((o) => Math.hypot(o.x - px2, o.z - pz2) < 5))) continue;
+          const shade = Math.max(0, b.gridAt(b.ceil, px2, pz2) - py2 - 0.3);
           const here = shade * 0.5 + ring2 * 0.02;
           for (let off = -1.3; off <= 1.75; off += 0.1) {
             const a = sunAz + off;
@@ -42291,13 +46331,13 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
             let clear = true;
             for (let i = 1; i <= 12 && clear; i++) {
               const t = (T2.dist + 1.5) * (i / 12);
-              if (world.heightAt(px + sa * t, pz + ca * t) > py + T2.eye - 0.1 || world.pointInBox(px + sa * t, py + 1, pz + ca * t, 0.5)) clear = false;
+              if (world.heightAt(px2 + sa * t, pz2 + ca * t) > py2 + T2.eye - 0.1 || world.pointInBox(px2 + sa * t, py2 + 1, pz2 + ca * t, 0.5)) clear = false;
             }
             if (!clear) continue;
-            const ex = px + sa * T2.dist;
-            const ez = pz + ca * T2.dist;
-            const lift = Math.max(0, world.heightAt(ex, ez) + 0.35 - (py + T2.eye));
-            const ey = py + T2.eye + lift;
+            const ex = px2 + sa * T2.dist;
+            const ez = pz2 + ca * T2.dist;
+            const lift = Math.max(0, world.heightAt(ex, ez) + 0.35 - (py2 + T2.eye));
+            const ey = py2 + T2.eye + lift;
             let rise = 0;
             for (const phi of [-0.14, 0.1, 0.34]) {
               const dx = -sa * Math.cos(phi) + ca * Math.sin(phi);
@@ -42314,7 +46354,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
             const score = here + rise + lift * 0.5 + Math.abs(off - 0.6) * 0.09;
             if (score < bestScore) {
               bestScore = score;
-              best = { x: px, y: py, z: pz, az: a };
+              best = { x: px2, y: py2, z: pz2, az: a };
             }
           }
         }
@@ -42334,17 +46374,17 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     sync(dt) {
       const pc = this.pc;
       const a = this.state === "play" ? clamp2(this.acc / GAME.TICK, 0, 1) : 1;
-      const px = lerp2(pc.prevPos.x, pc.pos.x, a);
-      const py = lerp2(pc.prevPos.y, pc.pos.y, a);
-      const pz = lerp2(pc.prevPos.z, pc.pos.z, a);
-      if (this.state === "title") this.titleShot(dt, px, py, pz);
+      const px2 = lerp2(pc.prevPos.x, pc.pos.x, a);
+      const py2 = lerp2(pc.prevPos.y, pc.pos.y, a);
+      const pz2 = lerp2(pc.prevPos.z, pc.pos.z, a);
+      if (this.state === "title") this.titleShot(dt, px2, py2, pz2);
       else {
-        this.model.update(dt, pc, px, py, pz, this.cam.yaw);
-        this.cam.update(dt, px, py, pz, pc.crouching, pc.hspeed, this.world);
+        this.model.update(dt, pc, px2, py2, pz2, this.cam.yaw);
+        this.cam.update(dt, px2, py2, pz2, pc.crouching, pc.hspeed, this.world);
       }
       this.camera.updateMatrixWorld();
       this.builder.update(this.camera, this.viewHeight || 720);
-      SHARED.uPlayer.value.set(px, py, pz);
+      SHARED.uPlayer.value.set(px2, py2, pz2);
       const fxp = this.post.fx;
       const playing = this.state !== "title";
       fxp.speed = playing ? clamp2((pc.hspeed - 13) / 16, 0, 1) : 0;

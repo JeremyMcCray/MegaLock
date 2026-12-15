@@ -1,4 +1,4 @@
-// DOM user interface: HUD, minimap, title screen, choice cards, pause and end screens.
+// DOM user interface: HUD, minimap, card tray, title screen, shop cards, pause and end screens.
 // The stylesheet lives in index.html; icons come from icons.js.
 
 import { CHARACTERS, RARITIES, TOME_BY_ID } from './data.js';
@@ -17,6 +17,7 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const BIND_HELP = 'Click a key to change it, + to add another, × to remove it. Esc always pauses and cannot be changed.';
 const MAP_SIZE = 184; // CSS pixels; the canvas itself is drawn at device resolution
 const MAP_RANGE = 95; // metres from the centre of the minimap to its rim
+const TRAY_GUARD = 250; // ms a new set of tray cards ignores the pick keys, so a second tap meant for the last set takes nothing
 const MARKERS = { chest: '#ffc83a', charge: '#6ee7ff', magnet: '#4fb0ff', greed: '#ffe27a', challenge: '#ff5a5a', idol: '#63d86b', peddler: '#ffffff', gate: '#c77dff' };
 
 /** The controls cheat sheet, written with whatever keys are bound right now. */
@@ -72,6 +73,12 @@ export class UI {
         <div id="items"></div>
         <div id="banner"><h2></h2><p></p></div>
         <div id="toasts"></div>
+        <div id="tray">
+          <div class="tray-head"><b id="tray-title"></b><span id="tray-more"></span></div>
+          <div id="tray-sub"></div>
+          <div id="tray-cards"></div>
+          <div id="tray-foot"></div>
+        </div>
         <div id="clickresume">CLICK TO RESUME</div>
       </div>
       <div class="screen" id="title">
@@ -153,11 +160,13 @@ export class UI {
     this.bannerT = 0;
     this.cache = {};
     this.ghosts = {};
-    this.choice = null;
+    this.choice = null; // the card screen that is up (the peddler's shop)
+    this.tray = null; // the set of cards on show in the tray during play
+    this.trayAt = 0;
     this.listen = null; // { action, i } while a binding waits for its key
     this.bindMsg = '';
     this.current = null; // id of the screen that is up, or null in play
-    this.banishing = false; // the level-up cards are being picked to banish, not to take
+    this.banishing = false; // the level-up cards in the tray are being picked to banish, not to take
     this.buildTitle();
     this.buildSettings('settings-title');
     this.buildSettings('settings-pause');
@@ -353,7 +362,7 @@ export class UI {
     for (const a of ACTIONS) {
       if (a.group !== group) {
         group = a.group;
-        h += `<div class="grp">${group === 'game' ? 'In play' : 'Menus'}</div>`;
+        h += `<div class="grp">${group === 'game' ? 'In play' : 'Cards and menus'}</div>`;
       }
       h += `<label>${esc(a.label)}</label><div class="bkeys">`;
       inp.binds[a.id].forEach((code, i) => {
@@ -368,6 +377,7 @@ export class UI {
     const c = controlsHtml(inp);
     for (const box of document.querySelectorAll('.controls-box')) box.innerHTML = c;
     this.cache.prompt = undefined; // the interact prompt names a key too
+    if (this.tray) this.openTray(this.tray); // and so do the cards in the tray
     if (this.g.ui) this.buildTitle(); // the nameplate names the ability key
   }
 
@@ -419,7 +429,7 @@ export class UI {
     this.current = id;
     for (const s of ['title', 'meta', 'choice', 'pause', 'end']) $(s).classList.toggle('on', s === id);
     $('hud').classList.toggle('on', id !== 'title' && id !== 'meta');
-    $('hud').classList.toggle('dim', !!id); // a menu is open: hide the banner and toasts behind it
+    $('hud').classList.toggle('dim', !!id); // a menu is open: hide the banner, toasts and card tray behind it
   }
 
   // ---------------------------------------------------------------- HUD
@@ -574,6 +584,10 @@ export class UI {
     if (this.bannerT > 0) {
       this.bannerT -= dt;
       if (this.bannerT <= 0) $('banner').classList.remove('on');
+    }
+    if (this.tray) {
+      const n = g.offersWaiting();
+      this.set('tray-more', n > 0 ? `+${n} more` : '');
     }
     if (g.settings.showFps) this.set('fps', `${g.fps} fps · ${g.enemies.count} enemies`);
     else this.set('fps', '');
@@ -797,17 +811,117 @@ export class UI {
     $('clickresume').classList.toggle('on', on);
   }
 
-  // ---------------------------------------------------------------- choice cards
+  // ---------------------------------------------------------------- card tray
 
   /**
+   * Show a set of cards in the tray at the left of the HUD. Play goes on: the pick keys take a
+   * card whenever the player gets to it, and a click works too where the mouse is free.
+   * cfg: { title, sub, cards: [{icon, title, kind, rarity, rarityLabel, lines[]}], onPick(i),
+   *        foot: [{label, action, onClick}] } and, for level-ups, level: true, canBanish(i), onBanish(i).
+   * At most three cards (the pick1..pick3 actions); foot `action` is one of the live menu actions
+   * of input.js. The queue behind the set on show is the game's (Game.offer).
+   */
+  openTray(cfg) {
+    const inp = this.g.input;
+    this.tray = cfg;
+    this.trayAt = performance.now();
+    this.banishing = false;
+    const el = $('tray');
+    el.classList.remove('banishing');
+    $('tray-title').textContent = cfg.title;
+    $('tray-sub').textContent = cfg.sub || '';
+    const box = $('tray-cards');
+    box.innerHTML = '';
+    cfg.cards.forEach((cd, i) => {
+      const b = document.createElement('button');
+      b.className = 'tcard';
+      const r = cd.rarity || RARITIES[0];
+      b.style.setProperty('--rc', r.color);
+      b.innerHTML = `<kbd>${esc(inp.label('pick' + (i + 1)))}</kbd><div class="ic">${cd.icon || ''}</div><div class="tx"><div class="rar">${esc(cd.rarityLabel || r.name)}${cd.kind ? `<span> · ${esc(cd.kind)}</span>` : ''}</div><h3>${esc(cd.title)}</h3><ul>${cd.lines.map((l) => `<li>${l}</li>`).join('')}</ul></div>`;
+      b.onclick = () => this.trayPick(i);
+      box.appendChild(b);
+    });
+    const foot = $('tray-foot');
+    foot.innerHTML = '';
+    for (const f of cfg.foot || []) {
+      const b = document.createElement('button');
+      b.innerHTML = `<kbd>${esc(inp.label(f.action))}</kbd>${esc(f.label)}`;
+      b.onclick = f.onClick;
+      foot.appendChild(b);
+    }
+    this.cache['tray-more'] = undefined;
+    $('tray-more').textContent = '';
+    el.classList.add('on');
+  }
+
+  closeTray() {
+    this.tray = null;
+    this.banishing = false;
+    $('tray').classList.remove('on', 'banishing');
+  }
+
+  trayPick(i) {
+    const cfg = this.tray;
+    if (!cfg || !cfg.cards[i]) return;
+    if (this.banishing) {
+      if (!cfg.canBanish(i)) {
+        this.g.audio.play('denied', 0.5);
+        return;
+      }
+      this.g.audio.play('ui', 0.8, 0.7);
+      cfg.onBanish(i);
+      return;
+    }
+    this.g.audio.play('ui', 0.8);
+    cfg.onPick(i);
+  }
+
+  /**
+   * Switch the level-up cards between "take one" and "banish one". Only cards the set says can
+   * be banished (new weapons and tomes) stay lit.
+   */
+  toggleBanish() {
+    const cfg = this.tray;
+    if (!cfg || !cfg.onBanish) return;
+    const on = !this.banishing;
+    if (on && !cfg.cards.some((_, i) => cfg.canBanish(i))) {
+      this.g.audio.play('denied', 0.5);
+      $('tray-sub').textContent = this.g.run.banishes > 0 ? 'Only new weapons and new tomes can be banished.' : 'No banishes left this run.';
+      return;
+    }
+    this.banishing = on;
+    $('tray').classList.toggle('banishing', on);
+    $('tray-sub').textContent = on ? `Banish which? ${this.g.input.label('banish')} again cancels.` : cfg.sub || '';
+    [...$('tray-cards').children].forEach((el, i) => el.classList.toggle('cant', on && !cfg.canBanish(i)));
+  }
+
+  /** A menu action (see ACTIONS in input.js) was pressed during play: the live ones work the tray. */
+  trayKey(action) {
+    const cfg = this.tray;
+    if (!action || !cfg) return;
+    if (action.startsWith('pick')) {
+      if (performance.now() - this.trayAt >= TRAY_GUARD) this.trayPick(+action.slice(4) - 1);
+      return;
+    }
+    for (const f of cfg.foot || []) {
+      if (f.action === action) {
+        f.onClick();
+        return;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- card screen
+
+  /**
+   * A set of cards on a screen of its own, with play stopped: the peddler's shop.
    * cfg: { title, sub, cards: [{icon, title, kind, rarity, lines[], disabled}], onPick(i), foot: [{label, onClick, action}] }
    * At most three cards (the pick1..pick3 actions); foot `action` is a menu action id from input.js.
    * A card's `icon` is markup from icon().
    */
   openChoice(cfg) {
+    const inp = this.g.input;
     this.choice = cfg;
-    this.banishing = false;
-    $('choice').classList.remove('banishing');
     $('choice-title').textContent = cfg.title;
     $('choice-sub').textContent = cfg.sub || '';
     const box = $('cards');
@@ -817,7 +931,7 @@ export class UI {
       b.className = 'card' + (cd.disabled ? ' cant' : '');
       const r = cd.rarity || RARITIES[0];
       b.style.setProperty('--rc', r.color);
-      b.innerHTML = `<div class="ic">${cd.icon || ''}</div><div class="rar">${esc(cd.rarityLabel || r.name)}</div><h3>${esc(cd.title)}</h3><div class="kind">${esc(cd.kind || '')}</div><ul>${cd.lines.map((l) => `<li>${l}</li>`).join('')}</ul><span class="hot">${esc(this.g.input.label('pick' + (i + 1)))}</span>`;
+      b.innerHTML = `<div class="ic">${cd.icon || ''}</div><div class="rar">${esc(cd.rarityLabel || r.name)}</div><h3>${esc(cd.title)}</h3><div class="kind">${esc(cd.kind || '')}</div><ul>${cd.lines.map((l) => `<li>${l}</li>`).join('')}</ul><span class="hot">${esc(inp.label('pick' + (i + 1)))}</span>`;
       b.onclick = () => this.pick(i);
       box.appendChild(b);
     });
@@ -826,7 +940,7 @@ export class UI {
     for (const f of cfg.foot || []) {
       const b = document.createElement('button');
       b.className = 'btn ghost small';
-      b.textContent = f.label;
+      b.textContent = `${f.label}  [${inp.label(f.action)}]`;
       b.onclick = f.onClick;
       foot.appendChild(b);
     }
@@ -835,38 +949,12 @@ export class UI {
 
   pick(i) {
     const cfg = this.choice;
-    if (!cfg || !cfg.cards[i]) return;
-    if (this.banishing) {
-      if (!cfg.canBanish(i)) return;
-      this.g.audio.play('ui', 0.8, 0.7);
-      cfg.onBanish(i);
-      return;
-    }
-    if (cfg.cards[i].disabled) return;
+    if (!cfg || !cfg.cards[i] || cfg.cards[i].disabled) return;
     this.g.audio.play('ui', 0.8);
     cfg.onPick(i);
   }
 
-  /**
-   * Switch the level-up cards between "take one" and "banish one". Only cards the choice says can
-   * be banished (new weapons and tomes) stay lit.
-   */
-  toggleBanish() {
-    const cfg = this.choice;
-    if (!cfg || !cfg.onBanish) return;
-    const on = !this.banishing;
-    if (on && !cfg.cards.some((_, i) => cfg.canBanish(i))) {
-      this.g.audio.play('denied', 0.5);
-      $('choice-sub').textContent = this.g.run.banishes > 0 ? 'Nothing here can be banished: only new weapons and new tomes can.' : 'No banishes left this run.';
-      return;
-    }
-    this.banishing = on;
-    $('choice').classList.toggle('banishing', on);
-    $('choice-sub').textContent = on ? 'BANISH: pick a new weapon or tome to strike from this run. Press the banish key again to cancel.' : cfg.sub || '';
-    [...$('cards').children].forEach((el, i) => el.classList.toggle('cant', on ? !cfg.canBanish(i) : !!cfg.cards[i].disabled));
-  }
-
-  /** A menu action (see ACTIONS in input.js) was pressed while a choice screen is up. */
+  /** A menu action (see ACTIONS in input.js) was pressed while the card screen is up. */
   key(action) {
     if (!action || !this.choice || !$('choice').classList.contains('on')) return;
     if (action.startsWith('pick')) {

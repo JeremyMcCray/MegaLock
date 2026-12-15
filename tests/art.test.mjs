@@ -1,0 +1,305 @@
+// Headless checks of the art: every model sculpts into sound geometry within its triangle
+// budget, and every patched material finds the places in three.js's shaders that it rewrites and
+// leaves balanced GLSL behind. This does not compile a shader (that takes a browser); it catches
+// the mistakes that can be caught without one. Run with: npm test
+
+import * as THREE from 'three';
+
+// Note every material as gfx.js patches it. The hook is an ordinary assignment, so it is caught
+// by a setter on the prototype; this has to be in place before the game's modules are loaded.
+const patched = [];
+Object.defineProperty(THREE.Material.prototype, 'onBeforeCompile', {
+  configurable: true,
+  get() {
+    return () => {};
+  },
+  set(fn) {
+    patched.push({ mat: this, fn });
+    Object.defineProperty(this, 'onBeforeCompile', { value: fn, writable: true, configurable: true });
+  },
+});
+
+const { SceneBuilder, treeModels, scatterModel, rockModel, padModel } = await import('../src/scene.js');
+const { Batch } = await import('../src/fx.js');
+const { Enemies, makeBossRig, buildGeo, BOSSES, ENEMY_TYPES } = await import('../src/enemies.js');
+const { PlayerModel } = await import('../src/playermodel.js');
+const { geoFor } = await import('../src/objects.js');
+const { CHARACTERS } = await import('../src/data.js');
+const { LOOKS } = await import('../src/look.js');
+const { mulberry32 } = await import('../src/util.js');
+const { INK_LAYER } = await import('../src/gfx.js');
+
+let failed = 0;
+const results = [];
+function check(name, cond, detail) {
+  results.push({ name, ok: !!cond, detail });
+  if (!cond) failed++;
+}
+
+// ---------------------------------------------------------------- geometry
+
+/** What is wrong with a geometry, or '' if nothing is. */
+function faults(g) {
+  const p = g.attributes.position;
+  const n = g.attributes.normal;
+  if (!p || !p.count) return 'no vertices';
+  if (!n) return 'no normals';
+  for (const name in g.attributes) {
+    const a = g.attributes[name];
+    if (a.isInstancedBufferAttribute) continue;
+    if (a.count !== p.count) return `${name} has ${a.count} entries for ${p.count} vertices`;
+    for (let i = 0; i < a.array.length; i++) if (!Number.isFinite(a.array[i])) return `${name} holds a non-number`;
+  }
+  if (g.index) {
+    for (let i = 0; i < g.index.count; i++) if (g.index.getX(i) >= p.count) return 'an index points past the last vertex';
+  }
+  // normals must be unit length wherever a triangle is actually drawn (a leaf's tip closes to a
+  // point, and the sliver there has no direction to face)
+  const count = g.index ? g.index.count : p.count;
+  const at = (i) => (g.index ? g.index.getX(i) : i);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  let flat = 0;
+  for (let i = 0; i < count; i += 3) {
+    a.fromBufferAttribute(p, at(i));
+    b.fromBufferAttribute(p, at(i + 1)).sub(a);
+    c.fromBufferAttribute(p, at(i + 2)).sub(a);
+    if (b.cross(c).lengthSq() < 1e-14) continue;
+    for (let k = 0; k < 3; k++) {
+      const v = at(i + k);
+      if (Math.abs(Math.hypot(n.getX(v), n.getY(v), n.getZ(v)) - 1) > 0.02) flat++;
+    }
+  }
+  if (flat) return `${flat} normals are not unit length`;
+  return '';
+}
+const trisOf = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+
+/** Share of triangles whose winding agrees with their vertex normals (1 = all face outward). */
+function outward(g) {
+  const p = g.attributes.position;
+  const n = g.attributes.normal;
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const fn = new THREE.Vector3();
+  const vn = new THREE.Vector3();
+  let good = 0;
+  let all = 0;
+  const count = g.index ? g.index.count : p.count;
+  const at = (i) => (g.index ? g.index.getX(i) : i);
+  for (let i = 0; i < count; i += 3) {
+    const i0 = at(i);
+    const i1 = at(i + 1);
+    const i2 = at(i + 2);
+    a.fromBufferAttribute(p, i0);
+    b.fromBufferAttribute(p, i1);
+    c.fromBufferAttribute(p, i2);
+    fn.subVectors(b, a).cross(c.sub(a));
+    if (fn.lengthSq() < 1e-14) continue;
+    vn.fromBufferAttribute(n, i0).add(b.fromBufferAttribute(n, i1)).add(c.fromBufferAttribute(n, i2));
+    all++;
+    if (fn.dot(vn) > 0) good++;
+  }
+  return all ? good / all : 1;
+}
+
+const scene = new THREE.Scene();
+
+{
+  const bad = [];
+  const heavy = [];
+  let most = 0;
+  for (const id in ENEMY_TYPES) {
+    for (const rough of [undefined, 1.8]) {
+      const g = buildGeo(id, rough);
+      const f = faults(g) || (g.attributes.aAnim ? '' : 'no animation weights') || (outward(g) < 0.995 ? `only ${(outward(g) * 100).toFixed(1)}% of faces look outward` : '');
+      if (f) bad.push(`${id}${rough ? ' (rough)' : ''}: ${f}`);
+      if (!rough) {
+        most = Math.max(most, trisOf(g));
+        if (trisOf(g) > 2200) heavy.push(`${id} ${trisOf(g)}`);
+      }
+    }
+  }
+  check('every creature sculpts into sound geometry, fine and rough', !bad.length, bad.join('; '));
+  // hundreds are drawn at once, each one again for its ink line and for every shadow cascade
+  check('no creature costs more than 2,200 triangles', !heavy.length, heavy.join(', ') || `heaviest ${most}`);
+}
+
+{
+  // the heroes keep the faceted build they always had: no sculpting, no ink line, plain shading
+  const bad = [];
+  let most = 0;
+  for (const ch of CHARACTERS) {
+    const pm = new PlayerModel(new THREE.Group());
+    pm.setCharacter(ch);
+    let tris = 0;
+    let bodies = 0;
+    pm.group.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.userData.ink) bad.push(`${ch.id}: has an ink line`);
+      bodies++;
+      tris += trisOf(o.geometry);
+      const f = faults(o.geometry);
+      if (f) bad.push(`${ch.id}: ${f}`);
+    });
+    if (bodies < 10) bad.push(`${ch.id}: only ${bodies} parts`);
+    if (!pm.mat.isMeshLambertMaterial || !pm.mat.flatShading) bad.push(`${ch.id}: not flat shaded`);
+    most = Math.max(most, tris);
+  }
+  check('every hero builds in its faceted style, without sculpting or ink', !bad.length, bad.join('; '));
+  check('no hero costs more than 3,000 triangles', most <= 3000, `heaviest ${most}`);
+}
+
+{
+  const bad = [];
+  for (const def of BOSSES) {
+    const rig = makeBossRig(def);
+    for (const k of ['group', 'torso', 'core', 'mat', 'armL', 'armR', 'legL', 'legR']) if (!rig[k]) bad.push(`${def.id}: no ${k}`);
+    rig.group.traverse((o) => {
+      if (!o.isMesh || o.userData.ink) return;
+      const f = faults(o.geometry);
+      if (f) bad.push(`${def.id}: ${f}`);
+    });
+  }
+  check('every boss builds with all its limbs', !bad.length, bad.join('; '));
+}
+
+{
+  const bad = [];
+  let most = 0;
+  for (const id in LOOKS) {
+    const models = treeModels(LOOKS[id].trees, mulberry32(47));
+    models.forEach((m, v) => {
+      for (const k of ['trunk', 'canopy']) {
+        const f = faults(m[k]);
+        if (f) bad.push(`${id} tree ${v} ${k}: ${f}`);
+      }
+      const b = new THREE.Box3().setFromBufferAttribute(m.trunk.attributes.position);
+      if (b.min.y < -0.02 || b.max.y < 0.97 || b.max.y > 1.1) bad.push(`${id} tree ${v}: trunk spans ${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)}, not one unit`);
+      most = Math.max(most, trisOf(m.trunk) + trisOf(m.canopy));
+    });
+  }
+  check('every tree builds, with a trunk one unit tall', !bad.length, bad.join('; '));
+  check('no tree costs more than 4,500 triangles', most <= 4500, `heaviest ${most}`);
+
+  const rock = rockModel();
+  const rb = new THREE.Box3().setFromBufferAttribute(rock.attributes.position);
+  const flush = Math.max(...rb.max.toArray(), ...rb.min.toArray().map((v) => -v));
+  const reach = Math.min(...rb.max.toArray(), ...rb.min.toArray().map((v) => -v));
+  check('the boulder is sound and fills its collision box without leaving it', !faults(rock) && flush <= 0.5 + 1e-6 && reach > 0.46, `${faults(rock)} reach ${reach.toFixed(3)}..${flush.toFixed(3)}`);
+  check('the bounce pad is sound and glows', !faults(padModel()) && !!padModel().attributes.aGlow, faults(padModel()));
+}
+
+{
+  // thousands of each are scattered over a map
+  const budget = { flower: 60, fern: 100, pebble: 60, shrub: 180, ember: 60, shard: 30 };
+  const bad = [];
+  for (const kind in budget) {
+    const g = scatterModel(kind);
+    const f = faults(g) || (g.attributes.aTint ? '' : 'takes no instance colour') || (trisOf(g) > budget[kind] ? `${trisOf(g)} triangles, over ${budget[kind]}` : '');
+    if (f) bad.push(`${kind}: ${f}`);
+  }
+  check('ground cover is sound, tintable and within its triangle budgets', !bad.length, bad.join('; '));
+}
+
+{
+  const bad = [];
+  for (const type of ['chest', 'charge', 'magnet', 'greed', 'challenge', 'idol', 'peddler', 'gate', 'pot']) {
+    const g = geoFor(type);
+    for (const k of ['base', 'float', 'runes']) {
+      if (!g[k]) continue;
+      const f = faults(g[k]);
+      if (f) bad.push(`${type} ${k}: ${f}`);
+    }
+    if (!g.base) bad.push(`${type}: no body`);
+    else if (outward(g.base) < 0.99) bad.push(`${type}: only ${(outward(g.base) * 100).toFixed(1)}% of faces look outward`);
+  }
+  check('every prop sculpts into sound geometry', !bad.length, bad.join('; '));
+  check('pots are cheap enough to scatter', trisOf(geoFor('pot').base) <= 800, `${trisOf(geoFor('pot').base)} triangles`);
+  check('the gate keeps its runes as a separate piece', !!geoFor('gate').runes && trisOf(geoFor('gate').runes) > 0);
+}
+
+let batch;
+{
+  batch = new Batch(scene);
+  const bad = [];
+  const heavy = [];
+  for (const kind in batch.kinds) {
+    const k = batch.kinds[kind];
+    const f = faults(k.mesh.geometry);
+    if (f) bad.push(`${kind}: ${f}`);
+    // what one costs, and what the most that can be on screen at once cost
+    const tris = trisOf(k.mesh.geometry);
+    if (tris > 1000 || tris * k.cap > 200000) heavy.push(`${kind} ${tris} x ${k.cap}`);
+  }
+  check('everything the batch draws is sound geometry', !bad.length, bad.join('; '));
+  check('nothing the batch draws is over 1,000 triangles, or 200,000 at its cap', !heavy.length, heavy.join(', '));
+  const gem = batch.kinds.gem.mesh;
+  const line = gem.children.find((c) => c.userData.ink);
+  batch.begin();
+  batch.add('gem', 0, 0, 0);
+  batch.add('gem', 1, 0, 0);
+  batch.end();
+  check('an ink line draws as many instances as the mesh it belongs to', !!line && line.count === 2 && line.instanceMatrix === gem.instanceMatrix && line.instanceColor === gem.instanceColor, line ? `${line.count}` : 'no line');
+}
+
+// ---------------------------------------------------------------- materials
+
+{
+  const builder = new SceneBuilder(scene);
+  const enemies = new Enemies({}, scene);
+  const kinds = { MeshToonMaterial: 'toon', MeshLambertMaterial: 'lambert', MeshBasicMaterial: 'basic' };
+  const missing = [];
+  const unbalanced = [];
+  const warn = console.warn;
+  let toon = 0;
+  let ink = 0;
+  for (const { mat, fn } of patched) {
+    const lib = THREE.ShaderLib[kinds[mat.type]];
+    if (!lib) {
+      missing.push(`${mat.type}: not a material gfx.js knows how to patch`);
+      continue;
+    }
+    if (mat.isMeshToonMaterial) toon++;
+    if (mat.isMeshBasicMaterial && mat.side === THREE.BackSide) ink++;
+    const sh = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
+    const said = [];
+    console.warn = (...a) => said.push(a.join(' '));
+    fn(sh);
+    console.warn = warn;
+    const key = mat.customProgramCacheKey();
+    for (const s of said) missing.push(`${key}: ${s}`);
+    for (const [stage, src] of [
+      ['vertex', sh.vertexShader],
+      ['fragment', sh.fragmentShader],
+    ]) {
+      for (const [open, close] of ['{}', '()', '[]']) {
+        const d = src.split(open).length - src.split(close).length;
+        if (d) unbalanced.push(`${key} ${stage}: ${Math.abs(d)} unmatched ${d > 0 ? open : close}`);
+      }
+      if (/\bundefined\b|\bNaN\b|\[object /.test(src)) unbalanced.push(`${key} ${stage}: a value was pasted in as text`);
+    }
+    if (mat.isMeshToonMaterial && !/vec3 getGradientIrradiance[\s\S]*smoothstep/.test(sh.fragmentShader)) missing.push(`${key}: the cel ramp is not in`);
+    if (!('uSunCeil' in sh.uniforms)) missing.push(`${key}: shared uniforms not passed`);
+  }
+  check('materials were made for the world, the horde, the hero, the props and the effects', patched.length >= 20 && toon >= 8 && ink >= 8, `${patched.length} patched, ${toon} cel shaded, ${ink} ink`);
+  check('every patched material finds its places in the three.js shaders', !missing.length, missing.join('; '));
+  check('every patched shader is balanced', !unbalanced.length, unbalanced.join('; '));
+  check('the ground, masonry and grass are not cel shaded', builder.mats.terrain.isMeshLambertMaterial && builder.mats.stone.isMeshLambertMaterial && builder.mats.grass.isMeshLambertMaterial && builder.mats.trunk.isMeshToonMaterial);
+
+  // the Minimal level swaps every creature, and its ink line, to the rough model and back
+  const grub = enemies.meshes.grub;
+  const line = grub.children.find((c) => c.userData.ink);
+  const fine = grub.geometry;
+  enemies.setLite(true);
+  const rough = grub.geometry;
+  const swapped = rough !== fine && trisOf(rough) < trisOf(fine) * 0.7 && line.geometry === rough && rough.attributes.aState === fine.attributes.aState;
+  enemies.setLite(false);
+  check('Minimal graphics swaps creatures and their ink lines to rough models, and back', swapped && grub.geometry === fine && line.geometry === fine, `${trisOf(fine)} -> ${trisOf(rough)}`);
+}
+
+for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  [${r.detail}]` : ''}`);
+console.log(`\n${results.length - failed}/${results.length} passed`);
+process.exit(failed ? 1 : 0);

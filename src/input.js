@@ -6,7 +6,10 @@
 // { action: [codes] }, which is the same object the save file stores. Esc is the one fixed key:
 // the browser releases the mouse on it whatever the page says, so it always pauses.
 
-/** `keys` are the defaults. Within a group a code drives one action; the two groups never overlap in time. */
+/**
+ * `keys` are the defaults. Within a group a code drives one action. Menu actions marked `live` also
+ * work during play, on the card tray, so a code is never shared between one of those and a game action.
+ */
 export const ACTIONS = [
   { id: 'forward', label: 'Move forward', group: 'game', hold: true, keys: ['KeyW', 'ArrowUp'] },
   { id: 'back', label: 'Move back', group: 'game', hold: true, keys: ['KeyS', 'ArrowDown'] },
@@ -19,15 +22,18 @@ export const ACTIONS = [
   { id: 'interact', label: 'Interact', group: 'game', keys: ['KeyF', 'KeyE'] },
   { id: 'ability', label: 'Hero ability', group: 'game', keys: ['KeyQ', 'Mouse2'] },
   { id: 'pause', label: 'Pause', group: 'game', keys: ['KeyP', 'Tab'] },
-  { id: 'pick1', label: 'Pick card 1', group: 'menu', keys: ['Digit1'] },
-  { id: 'pick2', label: 'Pick card 2', group: 'menu', keys: ['Digit2'] },
-  { id: 'pick3', label: 'Pick card 3', group: 'menu', keys: ['Digit3'] },
-  { id: 'reroll', label: 'Reroll', group: 'menu', keys: ['KeyR'] },
-  { id: 'skip', label: 'Skip / leave', group: 'menu', keys: ['KeyX'] },
-  { id: 'banish', label: 'Banish', group: 'menu', keys: ['KeyB'] },
+  { id: 'pick1', label: 'Pick card 1', group: 'menu', live: true, keys: ['Digit1'] },
+  { id: 'pick2', label: 'Pick card 2', group: 'menu', live: true, keys: ['Digit2'] },
+  { id: 'pick3', label: 'Pick card 3', group: 'menu', live: true, keys: ['Digit3'] },
+  { id: 'reroll', label: 'Reroll', group: 'menu', live: true, keys: ['KeyR'] },
+  { id: 'skip', label: 'Skip / leave', group: 'menu', live: true, keys: ['KeyX'] },
+  { id: 'banish', label: 'Banish', group: 'menu', live: true, keys: ['KeyB'] },
   { id: 'start', label: 'Start run', group: 'menu', keys: ['Enter'] },
 ];
 export const ACTION_BY_ID = Object.fromEntries(ACTIONS.map((a) => [a.id, a]));
+
+/** Whether two actions can be wanted at the same moment, and so cannot share a key. */
+const clash = (a, b) => a.group === b.group || (a.live && b.group === 'game') || (b.live && a.group === 'game');
 
 export function defaultBinds() {
   const b = {};
@@ -44,13 +50,22 @@ export function normalizeBinds(saved) {
       if (Array.isArray(saved[a.id])) out[a.id] = saved[a.id].filter((c) => typeof c === 'string' && c && c !== 'Escape');
     }
   }
+  // game actions come first in ACTIONS, so a key shared with a card-tray action stays with the game
   const seen = { game: new Set(), menu: new Set() };
+  const lost = [];
   for (const a of ACTIONS) {
+    const had = out[a.id].length;
     out[a.id] = out[a.id].filter((c) => {
-      if (seen[a.group].has(c)) return false;
+      if (seen[a.group].has(c) || (a.live && seen.game.has(c))) return false;
       seen[a.group].add(c);
       return true;
     });
+    if (a.live && had && !out[a.id].length) lost.push(a);
+  }
+  // a tray action that lost its only key that way gets its default back, if nothing else holds it
+  for (const a of lost) {
+    out[a.id] = a.keys.filter((c) => !seen.game.has(c) && !seen.menu.has(c));
+    for (const c of out[a.id]) seen.menu.add(c);
   }
   return out;
 }
@@ -227,7 +242,7 @@ export class Input {
     );
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.canvas;
-      // Held keys are kept when the mouse is released: a level-up or chest screen opens mid-hop,
+      // Held keys are kept when the mouse is released: the shop's card screen can open mid-hop,
       // and jump or a strafe key held through it must still count as held on the way back, since
       // the browser sends no new keydown for it. Releases are still seen in a menu (keyup and
       // mouseup above), and leaving the window clears everything (blur).
@@ -293,20 +308,21 @@ export class Input {
   bindError(action, code) {
     const def = ACTION_BY_ID[action];
     if (def.hold && code.startsWith('Wheel')) return `The wheel cannot be held down, so it cannot be used for ${def.label}.`;
-    if (def.group === 'menu' && isPointer(code)) return 'Menus are clicked with the mouse, so menu actions take keyboard keys only.';
+    if (def.group === 'menu' && isPointer(code)) return 'Cards and menus take keyboard keys only.';
     return null;
   }
 
   /**
    * Put `code` in slot `i` of an action (any `i` outside the list adds a slot). The code is removed
-   * from every other action of the same group. Returns the id of the action it was taken from, if any.
+   * from every other action it would clash with: those of the same group, and across the two groups
+   * where one side is a card-tray action. Returns the id of the action it was taken from, if any.
    */
   bind(action, i, code) {
-    const group = ACTION_BY_ID[action].group;
+    const def = ACTION_BY_ID[action];
     const list = this.binds[action];
     let from = null;
     for (const a of ACTIONS) {
-      if (a.group !== group) continue;
+      if (!clash(a, def)) continue;
       const other = this.binds[a.id];
       const j = other.indexOf(code);
       if (j < 0) continue;

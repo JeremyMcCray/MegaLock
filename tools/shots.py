@@ -10,7 +10,7 @@ out = pathlib.Path(tempfile.gettempdir()) / 'megalock_shots'; out.mkdir(parents=
 
 PRE = """
 async (char) => { const g = window.MEGALOCK; g.frame = () => {}; await new Promise(r => setTimeout(r, 60)); g.startRun(char || 'rook');
-  window.sim = (secs, fn) => { const dt = 1/60; for (let t = 0; t < secs; t += dt) { if (g.state === 'choice') { g.ui.pick(0); continue; } if (fn) fn(t); g.step(dt); } g.draw(); };
+  window.sim = (secs, fn) => { const dt = 1/60; for (let t = 0; t < secs; t += dt) { if (g.state === 'choice') { g.ui.pick(0); continue; } if (g.ui.tray) g.ui.trayPick(0); if (fn) fn(t); g.step(dt); } g.draw(); };
   window.give = (...ids) => { for (const id of ids) { const d = g.run.weapons.find(w => w.def.id === id); if (!d) { const mod = g.constructor; } } };
 }
 """

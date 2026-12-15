@@ -1,182 +1,223 @@
 // Enemies: type table, pooled instances, instanced rendering, the spawn director and the stage bosses.
-// All creature designs are original low-poly builds made from primitives.
+// All creature designs are original, sculpted from soft shapes (sculpt.js).
 
 import * as THREE from 'three';
-import { GEO, part, merge, groundShade } from './geo.js';
-import { lit, glow, hooks, GLOW_ATTR, RIM, SEE_THROUGH } from './gfx.js';
+import { groundShade, sculpt, ell, cap, rbox, torus, tube, both } from './geo.js';
+import { lit, glow, ink, outline, hooks, GLOW_ATTR, RIM, SEE_THROUGH } from './gfx.js';
 import { SpatialHash, clamp, TAU, weightedPick } from './util.js';
 import { GAME } from './config.js';
 
 // Models face +Z. Feet at y = 0. Parts tagged `anim` are moved by the vertex shader (legs
 // swing, tails sway, heads bob), so a few hundred creatures animate with no per-frame CPU work.
-function buildGeo(id) {
+// `coarse` builds the same creature from about a third of the triangles (the lowest graphics level).
+// How coarsely creatures are sculpted (a multiple of each model's own grid size). Hundreds are on
+// screen at once and every one is drawn again for its ink line and for each shadow cascade, so
+// they are kept to about 1,500 triangles; the Minimal graphics level halves that again.
+const ROUGH_PLAY = 1.3;
+const ROUGH_LITE = 1.8;
+
+export function buildGeo(id, rough = ROUGH_PLAY) {
+  const q = rough;
+  const dl = rough > 1.45 ? 0 : 1;
   const leg = (phase, swing = 0.6, pivot = 0.4) => ({ anim: { swing, phase, pivot } });
+  const eye = (x, y, z, r, tilt = 0) => [
+    ell(0xffffff, x, y, z, r, r * 1.12, r * 0.6, { detail: true, rot: [0, 0, tilt] }),
+    ell(0x1a0d16, x * 0.96, y - r * 0.08, z + r * 0.42, r * 0.5, r * 0.62, r * 0.3, { detail: true }),
+    ell(0xffffff, x * 0.96 + r * 0.16, y + r * 0.2, z + r * 0.66, r * 0.14, r * 0.14, r * 0.1, { detail: true }),
+  ];
   switch (id) {
     case 'grub': {
+      // a round, hopping pest: all belly, two feelers, a stub of a tail
       const body = 0xc04684;
       const dark = 0x7d2a58;
+      const hop = { lift: 0.03, phase: 0 };
       return groundShade(
-        merge([
-          part(GEO.ico1, body, 0, 0.56, 0, 1.12, 0.96, 1.16, 0, 0, 0, { top: 0xe070a8, shade: [0.72, 1.1], anim: { lift: 0.03, phase: 0 } }),
-          part(GEO.ico, 0xf4b0cf, 0, 0.4, 0.3, 0.72, 0.5, 0.62),
-          part(GEO.ico, 0xffffff, 0.22, 0.78, 0.43, 0.28, 0.32, 0.2),
-          part(GEO.ico, 0xffffff, -0.22, 0.78, 0.43, 0.28, 0.32, 0.2),
-          part(GEO.box, 0x1a0d16, 0.22, 0.77, 0.53, 0.1, 0.14, 0.06),
-          part(GEO.box, 0x1a0d16, -0.22, 0.77, 0.53, 0.1, 0.14, 0.06),
-          part(GEO.box, dark, 0.28, 0.08, 0.06, 0.3, 0.16, 0.46, 0, 0, 0, leg(0, 0.7, 0.3)),
-          part(GEO.box, dark, -0.28, 0.08, 0.06, 0.3, 0.16, 0.46, 0, 0, 0, leg(3.14, 0.7, 0.3)),
-          part(GEO.cone4, dark, 0.16, 1.14, 0.08, 0.07, 0.3, 0.07, 0.2, 0, -0.35),
-          part(GEO.cone4, dark, -0.16, 1.14, 0.08, 0.07, 0.3, 0.07, 0.2, 0, 0.35),
-          part(GEO.ico, 0xffe66a, 0.22, 1.29, 0.11, 0.11, 0.11, 0.11, 0, 0, 0, { glow: 1.8 }),
-          part(GEO.ico, 0xffe66a, -0.22, 1.29, 0.11, 0.11, 0.11, 0.11, 0, 0, 0, { glow: 1.8 }),
-          part(GEO.tet, dark, 0, 0.62, -0.58, 0.3, 0.3, 0.3, 0.6, 0, 0),
-        ]),
+        sculpt(
+          [
+            ell(body, 0, 0.56, 0, 0.56, 0.5, 0.6, { top: 0xe070a8, shade: [0.82, 1.08], anim: hop }),
+            ell(0xf4b0cf, 0, 0.4, 0.3, 0.37, 0.28, 0.34, { kc: 0.05, anim: hop }),
+            ell(0xe070a8, 0, 0.6, 0.55, 0.17, 0.11, 0.1, { anim: hop }),
+            ell(0x4a1436, 0, 0.5, 0.6, 0.085, 0.035, 0.05, { detail: true }),
+            cap(dark, 0, 0.6, -0.5, 0, 0.82, -0.78, 0.13, 0.04, { anim: hop }),
+            ...both((s) => [
+              ell(dark, s * 0.28, 0.1, 0.1, 0.18, 0.13, 0.27, leg(s > 0 ? 0 : 3.14, 0.7, 0.3)),
+              cap(dark, s * 0.14, 0.96, 0.05, s * 0.25, 1.27, 0.12, 0.055, 0.035, { solid: true, anim: hop }),
+              ell(0xffe66a, s * 0.26, 1.31, 0.13, 0.075, 0.075, 0.075, { glow: 1.8, detail: true }),
+              ...eye(s * 0.21, 0.78, 0.44, 0.15, -s * 0.2),
+            ]),
+          ],
+          { cell: 0.085 * q, floor: 0, detailLevel: dl },
+        ),
         0,
         0.7,
-        0.72,
+        0.78,
       );
     }
     case 'skitter': {
+      // a beetle that runs low: domed shell, one lamp of an eye, six jointed legs
       const shell = 0x7d4ad8;
       const limb = 0x2c1b52;
       const parts = [
-        part(GEO.oct, shell, 0, 0.44, -0.05, 0.84, 0.44, 1.15, 0, 0, 0, { top: 0xa67cf0, shade: [0.65, 1.15] }),
-        part(GEO.oct, 0x5a30b0, 0, 0.5, 0.42, 0.5, 0.32, 0.5),
-        part(GEO.ico, 0xffe14a, 0, 0.56, 0.62, 0.24, 0.24, 0.18, 0, 0, 0, { glow: 2.2 }),
-        part(GEO.tet, 0xffb03a, 0.14, 0.4, 0.68, 0.12, 0.12, 0.2, 0, 0, 0, { glow: 0.6 }),
-        part(GEO.tet, 0xffb03a, -0.14, 0.4, 0.68, 0.12, 0.12, 0.2, 0, 0, 0, { glow: 0.6 }),
+        ell(shell, 0, 0.44, -0.14, 0.38, 0.25, 0.5, { top: 0xa67cf0, shade: [0.72, 1.12] }),
+        ell(0xb690f5, 0, 0.6, -0.16, 0.12, 0.09, 0.4, { kc: 0.04 }),
+        ell(0x5a30b0, 0, 0.44, 0.36, 0.27, 0.2, 0.25),
+        ell(0xffe14a, 0, 0.53, 0.55, 0.12, 0.11, 0.09, { glow: 2.2, detail: true }),
+        ell(0x2a1030, 0, 0.53, 0.63, 0.035, 0.075, 0.03, { detail: true }),
+        ...both((s) => cap(0xffb03a, s * 0.13, 0.36, 0.52, s * 0.06, 0.28, 0.76, 0.06, 0.025, { glow: 0.6, solid: true })),
       ];
-      // three legs a side, alternating gait
       for (let i = 0; i < 3; i++) {
-        const z = 0.34 - i * 0.34;
-        for (const sd of [1, -1]) {
-          const ph = (i % 2 ? 0 : 3.14) + (sd > 0 ? 0 : 3.14);
-          parts.push(part(GEO.box, limb, sd * 0.42, 0.42, z, 0.5, 0.07, 0.07, 0, 0, sd * 0.5, { anim: { swing: 0.5, phase: ph, pivot: 0.62 } }));
-          parts.push(part(GEO.box, limb, sd * 0.7, 0.2, z, 0.07, 0.44, 0.07, 0, 0, -sd * 0.25, { anim: { swing: 0.9, lift: 0.04, phase: ph, pivot: 0.62 } }));
+        const z = 0.28 - i * 0.3;
+        const out = (1 - i) * 0.1;
+        for (const s of [1, -1]) {
+          const ph = (i % 2 ? 0 : 3.14) + (s > 0 ? 0 : 3.14);
+          parts.push(cap(limb, s * 0.26, 0.4, z, s * 0.62, 0.62, z + out, 0.065, 0.05, { solid: true, anim: { swing: 0.5, phase: ph, pivot: 0.66 } }));
+          parts.push(cap(limb, s * 0.62, 0.62, z + out, s * 0.8, 0.04, z + out * 1.6, 0.05, 0.03, { solid: true, anim: { swing: 0.9, lift: 0.04, phase: ph, pivot: 0.66 } }));
         }
       }
-      return merge(parts);
+      return sculpt(parts, { cell: 0.072 * q, floor: 0, k: 0.05, detailLevel: dl });
     }
     case 'brute': {
+      // an ogre built like a boulder: no neck, arms to the ground, tusks and a pair of horns
       const hide = 0xa24836;
       const deep = 0x6e2c22;
       const bone = 0xf0e6cc;
       return groundShade(
-        merge([
-          part(GEO.box, hide, 0, 1.3, 0, 1.6, 1.4, 1.1, 0, 0, 0, { top: 0xc0604a, shade: [0.8, 1.1] }),
-          part(GEO.box, 0xd28a6a, 0, 1.15, 0.5, 1.0, 0.9, 0.2),
-          part(GEO.box, deep, 0, 2.22, 0.12, 0.84, 0.62, 0.74),
-          part(GEO.box, 0x2a0f0a, 0, 2.2, 0.48, 0.6, 0.16, 0.06),
-          part(GEO.box, 0xffd27a, 0.2, 2.26, 0.5, 0.15, 0.1, 0.05, 0, 0, 0, { glow: 2.4 }),
-          part(GEO.box, 0xffd27a, -0.2, 2.26, 0.5, 0.15, 0.1, 0.05, 0, 0, 0, { glow: 2.4 }),
-          part(GEO.box, bone, 0, 2.02, 0.5, 0.5, 0.1, 0.08),
-          part(GEO.cone, bone, 0.34, 2.68, 0.1, 0.22, 0.5, 0.22, 0, 0, -0.25),
-          part(GEO.cone, bone, -0.34, 2.68, 0.1, 0.22, 0.5, 0.22, 0, 0, 0.25),
-          // shoulders and arms swing from the shoulder
-          part(GEO.box, deep, 1.02, 1.95, 0.05, 0.72, 0.5, 0.8),
-          part(GEO.box, deep, -1.02, 1.95, 0.05, 0.72, 0.5, 0.8),
-          part(GEO.cone4, bone, 1.12, 2.32, 0.05, 0.26, 0.36, 0.26),
-          part(GEO.cone4, bone, -1.12, 2.32, 0.05, 0.26, 0.36, 0.26),
-          part(GEO.box, hide, 1.06, 1.1, 0.1, 0.5, 1.3, 0.56, 0, 0, 0, { anim: { swing: 0.42, phase: 0, pivot: 1.9 } }),
-          part(GEO.box, hide, -1.06, 1.1, 0.1, 0.5, 1.3, 0.56, 0, 0, 0, { anim: { swing: 0.42, phase: 3.14, pivot: 1.9 } }),
-          part(GEO.box, deep, 1.06, 0.42, 0.14, 0.66, 0.5, 0.7, 0, 0, 0, { anim: { swing: 0.42, phase: 0, pivot: 1.9 } }),
-          part(GEO.box, deep, -1.06, 0.42, 0.14, 0.66, 0.5, 0.7, 0, 0, 0, { anim: { swing: 0.42, phase: 3.14, pivot: 1.9 } }),
-          part(GEO.box, deep, 0.42, 0.3, 0, 0.58, 0.6, 0.74, 0, 0, 0, leg(3.14, 0.55, 0.7)),
-          part(GEO.box, deep, -0.42, 0.3, 0, 0.58, 0.6, 0.74, 0, 0, 0, leg(0, 0.55, 0.7)),
-          part(GEO.box, 0x3a1812, 0, 0.72, 0, 1.5, 0.22, 1.05),
-        ]),
+        sculpt(
+          [
+            ell(hide, 0, 1.5, 0, 0.9, 0.78, 0.66, { top: 0xc0604a, shade: [0.85, 1.08] }),
+            ell(hide, 0, 0.98, 0.04, 0.74, 0.62, 0.6),
+            ell(0xd28a6a, 0, 1.12, 0.4, 0.5, 0.56, 0.3, { kc: 0.07 }),
+            rbox(0x3a1812, 0, 0.66, 0, 0.9, 0.1, 0.75, { paint: true }),
+            ell(deep, 0, 2.2, 0.16, 0.42, 0.38, 0.42),
+            ell(deep, 0, 2.0, 0.42, 0.32, 0.18, 0.22),
+            ell(deep, 0, 2.36, 0.42, 0.36, 0.1, 0.16),
+            ...both((s) => [
+              ...tube(bone, [[s * 0.28, 2.4, 0.1], [s * 0.52, 2.6, 0.1], [s * 0.58, 2.92, 0.18]], [0.13, 0.1, 0.03], { k: 0.04 }),
+              cap(bone, s * 0.2, 2.0, 0.58, s * 0.25, 2.24, 0.64, 0.065, 0.025, { detail: true }),
+              ell(0xffd27a, s * 0.17, 2.24, 0.52, 0.08, 0.055, 0.05, { glow: 2.4, detail: true, rot: [0, 0, -s * 0.3] }),
+              ell(deep, s * 1.0, 1.95, 0.02, 0.44, 0.36, 0.46),
+              cap(bone, s * 1.06, 2.2, 0, s * 1.2, 2.56, 0, 0.12, 0.035, { k: 0.05 }),
+              cap(hide, s * 1.08, 1.8, 0.05, s * 1.12, 0.95, 0.12, 0.3, 0.26, { anim: { swing: 0.42, phase: s > 0 ? 0 : 3.14, pivot: 1.9 } }),
+              ell(deep, s * 1.12, 0.52, 0.16, 0.37, 0.35, 0.4, { anim: { swing: 0.42, phase: s > 0 ? 0 : 3.14, pivot: 1.9 } }),
+              cap(deep, s * 0.42, 0.72, 0, s * 0.44, 0.26, 0.04, 0.33, 0.31, leg(s > 0 ? 3.14 : 0, 0.55, 0.7)),
+              ell(deep, s * 0.46, 0.14, 0.14, 0.32, 0.16, 0.44, leg(s > 0 ? 3.14 : 0, 0.55, 0.7)),
+            ]),
+          ],
+          { cell: 0.15 * q, floor: 0, detailLevel: dl },
+        ),
         0,
         1.4,
-        0.74,
+        0.78,
       );
     }
     case 'spitter': {
+      // a robed thing on three roots, with a trumpet of a mouth that holds its next shot
       const robe = 0x1f8f88;
-      return groundShade(
-        merge([
-          part(GEO.cone8, robe, 0, 0.75, 0, 0.95, 1.5, 0.95, 0, 0, 0, { top: 0x4fc9be, shade: [0.7, 1.1] }),
-          part(GEO.cone4, 0x136a65, 0.3, 0.18, 0.2, 0.36, 0.36, 0.36, 0, 0.4, 0),
-          part(GEO.cone4, 0x136a65, -0.3, 0.18, 0.2, 0.36, 0.36, 0.36, 0, -0.4, 0),
-          part(GEO.cone4, 0x136a65, 0, 0.18, -0.34, 0.36, 0.36, 0.36),
-          part(GEO.ico1, 0x7fe6da, 0, 1.56, 0.08, 0.78, 0.68, 0.78, 0, 0, 0, { shade: [0.75, 1.15], anim: { lift: 0.05, phase: 0 } }),
-          part(GEO.cyl, 0x0e4a46, 0, 1.56, 0.42, 0.32, 0.3, 0.32, Math.PI / 2, 0, 0, { anim: { lift: 0.05, phase: 0 } }),
-          part(GEO.ico, 0xff4f9a, 0, 1.56, 0.54, 0.2, 0.2, 0.2, 0, 0, 0, { glow: 2.6, anim: { lift: 0.05, phase: 0 } }),
-          part(GEO.tet, 0x4fc9be, 0.4, 1.75, -0.1, 0.34, 0.5, 0.1, 0, 0, -0.6, { anim: { lift: 0.05, phase: 0 } }),
-          part(GEO.tet, 0x4fc9be, -0.4, 1.75, -0.1, 0.34, 0.5, 0.1, 0, 0, 0.6, { anim: { lift: 0.05, phase: 0 } }),
+      const bob = { lift: 0.05, phase: 0 };
+      const parts = [
+        cap(robe, 0, 0.36, 0, 0, 1.2, 0, 0.47, 0.17, { top: 0x4fc9be, shade: [0.75, 1.1] }),
+        cap(0x3fb4aa, 0, 1.18, 0, 0, 1.5, 0.05, 0.16, 0.14, { anim: bob }),
+        ell(0x7fe6da, 0, 1.58, 0.06, 0.38, 0.34, 0.38, { shade: [0.8, 1.12], anim: bob }),
+        cap(0x4fc9be, 0, 1.55, 0.3, 0, 1.55, 0.56, 0.2, 0.2, { anim: bob }),
+        ell(0x0e4a46, 0, 1.55, 0.7, 0.14, 0.14, 0.2, { cut: true, k: 0.03, anim: bob }),
+        ell(0xff4f9a, 0, 1.55, 0.54, 0.11, 0.11, 0.11, { glow: 2.6, detail: true, anim: bob }),
+        ...both((s) => [
+          ell(0x4fc9be, s * 0.4, 1.8, -0.1, 0.13, 0.27, 0.07, { rot: [0, 0, -s * 0.6], solid: true, anim: bob }),
+          ell(0x0d2a2c, s * 0.2, 1.76, 0.3, 0.055, 0.07, 0.04, { detail: true, anim: bob }),
         ]),
-        0,
-        0.9,
-        0.72,
+      ];
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.094 + 0.52;
+        parts.push(cap(0x136a65, Math.sin(a) * 0.2, 0.3, Math.cos(a) * 0.2, Math.sin(a) * 0.5, 0.08, Math.cos(a) * 0.5, 0.2, 0.1));
+      }
+      return groundShade(sculpt(parts, { cell: 0.09 * q, floor: 0, detailLevel: dl }), 0, 0.9, 0.76);
+    }
+    case 'wisp': {
+      // a will-o'-the-wisp: a bright head trailing three tongues of flame
+      const tail = (x, y, len, r, ph) =>
+        tube(0x3a8fd1, [[x, y, -0.15], [x * 1.3, y - 0.04, -0.15 - len * 0.5], [x * 1.1, y + 0.08, -0.15 - len]], [r, r * 0.62, 0.03], { glow: 0.3, k: 0.08, anim: { sway: 0.55, phase: ph } });
+      return sculpt(
+        [
+          ell(0x8fe0ff, 0, 0.5, 0, 0.36, 0.36, 0.36, { glow: 0.75, top: 0xd8f6ff, shade: [0.85, 1.15] }),
+          ...tail(0, 0.5, 0.95, 0.3, 0),
+          ...tail(0.2, 0.42, 0.62, 0.15, 1.5),
+          ...tail(-0.2, 0.42, 0.62, 0.15, 3.0),
+          ...both((s) => ell(0x0d2233, s * 0.14, 0.56, 0.31, 0.065, 0.1, 0.045, { detail: true, rot: [0, 0, -s * 0.25] })),
+        ],
+        { cell: 0.075 * q, k: 0.1, detailLevel: dl },
       );
     }
-    case 'wisp':
-      return merge([
-        part(GEO.ico1, 0x8fe0ff, 0, 0.5, 0, 0.72, 0.72, 0.72, 0, 0, 0, { glow: 0.75, top: 0xd8f6ff, shade: [0.8, 1.2] }),
-        part(GEO.cone, 0x3a8fd1, 0, 0.5, -0.62, 0.5, 0.95, 0.5, -Math.PI / 2, 0, 0, { glow: 0.3, anim: { sway: 0.5, phase: 0 } }),
-        part(GEO.cone4, 0x6fc4f0, 0.22, 0.42, -0.5, 0.2, 0.7, 0.2, -Math.PI / 2, 0, 0, { glow: 0.3, anim: { sway: 0.7, phase: 1.5 } }),
-        part(GEO.cone4, 0x6fc4f0, -0.22, 0.42, -0.5, 0.2, 0.7, 0.2, -Math.PI / 2, 0, 0, { glow: 0.3, anim: { sway: 0.7, phase: 3.0 } }),
-        part(GEO.box, 0x0d2233, 0.15, 0.56, 0.33, 0.1, 0.17, 0.05),
-        part(GEO.box, 0x0d2233, -0.15, 0.56, 0.33, 0.1, 0.17, 0.05),
-      ]);
     case 'bloat': {
+      // a puffed-up bomb on two feet, bristling, lit from inside
       const spike = 0x3a1410;
-      return groundShade(
-        merge([
-          part(GEO.ico1, 0xe8622a, 0, 0.82, 0, 1.5, 1.4, 1.5, 0, 0, 0, { top: 0xffa04a, shade: [0.7, 1.1], glow: 0.35 }),
-          part(GEO.ico, 0xffd27a, 0, 0.62, 0.4, 0.8, 0.7, 0.6, 0, 0, 0, { glow: 0.9 }),
-          part(GEO.cone, spike, 0, 1.66, 0, 0.3, 0.55, 0.3),
-          part(GEO.cone, spike, 0.72, 1.12, 0, 0.3, 0.55, 0.3, 0, 0, -1.1),
-          part(GEO.cone, spike, -0.72, 1.12, 0, 0.3, 0.55, 0.3, 0, 0, 1.1),
-          part(GEO.cone, spike, 0, 1.12, -0.72, 0.3, 0.55, 0.3, -1.1, 0, 0),
-          part(GEO.cone, spike, 0.5, 1.4, -0.45, 0.24, 0.42, 0.24, -0.6, 0, -0.6),
-          part(GEO.cone, spike, -0.5, 1.4, -0.45, 0.24, 0.42, 0.24, -0.6, 0, 0.6),
-          part(GEO.box, 0x241208, 0.27, 1.0, 0.7, 0.15, 0.22, 0.06),
-          part(GEO.box, 0x241208, -0.27, 1.0, 0.7, 0.15, 0.22, 0.06),
-          part(GEO.box, spike, 0.3, 0.08, 0.1, 0.3, 0.16, 0.4, 0, 0, 0, leg(0, 0.6, 0.3)),
-          part(GEO.box, spike, -0.3, 0.08, 0.1, 0.3, 0.16, 0.4, 0, 0, 0, leg(3.14, 0.6, 0.3)),
+      const parts = [
+        ell(0xe8622a, 0, 0.84, 0, 0.75, 0.72, 0.75, { top: 0xffa04a, shade: [0.75, 1.1], glow: 0.35 }),
+        ell(0xffd27a, 0, 0.62, 0.42, 0.42, 0.36, 0.36, { glow: 0.9, kc: 0.08 }),
+        ell(spike, 0, 0.7, 0.7, 0.2, 0.035, 0.06, { detail: true }),
+        ...both((s) => [
+          ell(spike, s * 0.3, 0.1, 0.1, 0.19, 0.13, 0.26, leg(s > 0 ? 0 : 3.14, 0.6, 0.3)),
+          ell(0x241208, s * 0.27, 1.02, 0.66, 0.085, 0.12, 0.06, { detail: true, rot: [0, 0, -s * 0.5] }),
+          cap(spike, s * 0.14, 1.2, 0.62, s * 0.42, 1.3, 0.58, 0.05, 0.035, { detail: true }),
         ]),
-        0,
-        0.8,
-        0.75,
-      );
+      ];
+      for (const d of [[0, 1, 0], [0.82, 0.5, 0], [-0.82, 0.5, 0], [0, 0.5, -0.86], [0.55, 0.72, -0.5], [-0.55, 0.72, -0.5], [0.6, 0.7, 0.45], [-0.6, 0.7, 0.45], [0.62, 0.1, -0.7], [-0.62, 0.1, -0.7]]) {
+        const l = Math.hypot(d[0], d[1], d[2]);
+        const x = d[0] / l;
+        const y = d[1] / l;
+        const z = d[2] / l;
+        parts.push(cap(spike, x * 0.66, 0.84 + y * 0.64, z * 0.66, x * 1.08, 0.84 + y * 1.06, z * 1.08, 0.15, 0.025, { k: 0.05, kc: 0.03 }));
+      }
+      return groundShade(sculpt(parts, { cell: 0.105 * q, floor: 0, detailLevel: dl }), 0, 0.8, 0.8);
     }
     case 'lancer': {
       // a low, armoured runner behind one long horn
       const hide = 0x4a5a78;
       const dark = 0x2a3348;
       const horn = 0xffc266;
+      const nod = { lift: 0.03, phase: 0 };
       const parts = [
-        part(GEO.box, hide, 0, 0.86, -0.1, 0.84, 0.66, 1.5, 0, 0, 0, { top: 0x7088b4, shade: [0.7, 1.12] }),
-        part(GEO.box, 0x62779c, 0, 1.24, -0.2, 0.6, 0.16, 1.1),
-        part(GEO.box, dark, 0, 0.95, 0.78, 0.62, 0.56, 0.6, 0, 0, 0, { anim: { lift: 0.03, phase: 0 } }),
-        part(GEO.cone4, horn, 0, 1.0, 1.66, 0.24, 1.4, 0.24, Math.PI / 2, 0, 0, { glow: 0.7, anim: { lift: 0.03, phase: 0 } }),
-        part(GEO.box, 0xff6a3a, 0.2, 1.08, 1.09, 0.12, 0.08, 0.04, 0, 0, 0, { glow: 2.6 }),
-        part(GEO.box, 0xff6a3a, -0.2, 1.08, 1.09, 0.12, 0.08, 0.04, 0, 0, 0, { glow: 2.6 }),
-        part(GEO.cone4, dark, 0, 1.5, -0.2, 0.26, 0.5, 0.26, -0.3, 0, 0),
-        part(GEO.cone4, dark, 0, 1.44, -0.62, 0.22, 0.4, 0.22, -0.4, 0, 0),
-        part(GEO.cone4, dark, 0, 0.9, -1.1, 0.2, 0.6, 0.2, -Math.PI / 2, 0, 0, { anim: { sway: 0.5, phase: 1 } }),
+        ell(hide, 0, 0.9, -0.18, 0.44, 0.4, 0.78, { top: 0x7088b4, shade: [0.75, 1.1] }),
+        ell(0xb9c6dc, 0, 0.7, -0.1, 0.3, 0.22, 0.6, { kc: 0.06 }),
+        ...[0.25, -0.2, -0.62].map((z, i) => ell(0x8296bc, 0, 1.26 - i * 0.04, z, 0.25 - i * 0.03, 0.14, 0.24, { k: 0.04, kc: 0.03 })),
+        ell(dark, 0, 0.92, 0.7, 0.34, 0.32, 0.36, { anim: nod }),
+        ell(dark, 0, 1.2, 0.56, 0.3, 0.14, 0.22, { anim: nod }),
+        ...tube(horn, [[0, 0.96, 0.95], [0, 1.0, 1.6], [0, 1.12, 2.3]], [0.16, 0.1, 0.03], { glow: 0.7, k: 0.06, kc: 0.03, anim: nod }),
+        ...tube(dark, [[0, 0.98, -0.86], [0, 1.12, -1.16], [0, 1.02, -1.4]], [0.14, 0.115, 0.09], { anim: { sway: 0.5, phase: 1 } }),
+        ...both((s) => [
+          ell(0xff6a3a, s * 0.25, 1.04, 0.9, 0.075, 0.05, 0.06, { glow: 2.6, detail: true, rot: [0, 0, -s * 0.35], anim: nod }),
+          cap(dark, s * 0.32, 0.5, 0.78, s * 0.3, 0.3, 0.92, 0.07, 0.03, { detail: true, anim: nod }),
+        ]),
       ];
-      for (const sx of [1, -1]) {
-        for (const fz of [0.42, -0.6]) {
-          const ph = (sx > 0 ? 0 : 3.14) + (fz > 0 ? 0 : 3.14);
-          parts.push(part(GEO.box, dark, sx * 0.36, 0.3, fz, 0.22, 0.62, 0.26, 0, 0, 0, leg(ph, 0.8, 0.62)));
+      for (const s of [1, -1]) {
+        for (const fz of [0.36, -0.6]) {
+          const ph = (s > 0 ? 0 : 3.14) + (fz > 0 ? 0 : 3.14);
+          parts.push(cap(dark, s * 0.32, 0.72, fz, s * 0.36, 0.14, fz + 0.04, 0.17, 0.12, leg(ph, 0.8, 0.66)));
         }
       }
-      return groundShade(merge(parts), 0, 0.9, 0.74);
+      return groundShade(sculpt(parts, { cell: 0.105 * q, floor: 0, detailLevel: dl }), 0, 0.9, 0.78);
     }
     case 'shade':
-    default:
-      return merge([
-        part(GEO.cone8, 0x3a3060, 0, 0.92, 0, 1.0, 1.9, 1.0, 0, 0, 0, { top: 0x6a5aa8, shade: [0.6, 1.1], anim: { sway: 0.14, phase: 0, pivot: 1.5 } }),
-        part(GEO.cone4, 0x2a2248, 0.3, 0.3, 0.1, 0.4, 0.7, 0.4, Math.PI, 0.5, 0, { anim: { sway: 0.2, phase: 1, pivot: 1.5 } }),
-        part(GEO.cone4, 0x2a2248, -0.3, 0.3, -0.1, 0.4, 0.7, 0.4, Math.PI, 1.3, 0, { anim: { sway: 0.2, phase: 2, pivot: 1.5 } }),
-        part(GEO.ico1, 0x4e4384, 0, 1.56, 0.04, 0.66, 0.66, 0.66, 0, 0, 0, { shade: [0.7, 1.15] }),
-        part(GEO.box, 0x0c0816, 0, 1.56, 0.26, 0.42, 0.2, 0.12),
-        part(GEO.box, 0xff4a4a, 0.13, 1.58, 0.33, 0.11, 0.07, 0.05, 0, 0, 0, { glow: 3.2 }),
-        part(GEO.box, 0xff4a4a, -0.13, 1.58, 0.33, 0.11, 0.07, 0.05, 0, 0, 0, { glow: 3.2 }),
-        part(GEO.cone4, 0x54468a, 0.5, 1.12, 0.12, 0.16, 0.8, 0.16, 2.6, 0, -0.5, { anim: { sway: 0.2, phase: 0.5, pivot: 1.6 } }),
-        part(GEO.cone4, 0x54468a, -0.5, 1.12, 0.12, 0.16, 0.8, 0.16, 2.6, 0, 0.5, { anim: { sway: 0.2, phase: 2.5, pivot: 1.6 } }),
-      ]);
+    default: {
+      // a hooded wraith: nothing in the hood but two lights, and a cloak that ends in tatters
+      const cloak = 0x3a3060;
+      const drift = (phase, amt = 0.16) => ({ anim: { sway: amt, phase, pivot: 1.5 } });
+      const parts = [
+        cap(cloak, 0, 0.55, 0, 0, 1.4, 0, 0.42, 0.27, { top: 0x6a5aa8, shade: [0.62, 1.1], ...drift(0) }),
+        ell(0x4e4384, 0, 1.58, 0.02, 0.37, 0.39, 0.39, { shade: [0.75, 1.12] }),
+        cap(0x4e4384, 0, 1.82, -0.12, 0, 2.02, -0.36, 0.19, 0.04),
+        ell(0x0c0816, 0, 1.54, 0.34, 0.25, 0.25, 0.26, { cut: true, k: 0.04 }),
+        ...both((s) => [
+          ell(0xff4a4a, s * 0.11, 1.57, 0.17, 0.065, 0.04, 0.04, { glow: 3.2, detail: true, rot: [0, 0, -s * 0.3] }),
+          ...tube(0x54468a, [[s * 0.32, 1.3, 0.05], [s * 0.56, 1.0, 0.24], [s * 0.5, 0.74, 0.52]], [0.11, 0.085, 0.045], { anim: { sway: 0.2, phase: s > 0 ? 0.5 : 2.5, pivot: 1.6 } }),
+        ]),
+      ];
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.047 + 0.3;
+        const r = 0.3;
+        parts.push(cap(0x2a2248, Math.sin(a) * r, 0.5, Math.cos(a) * r, Math.sin(a) * r * 1.25, 0.02 + (i % 2) * 0.14, Math.cos(a) * r * 1.25, 0.17, 0.04, drift(i, 0.22)));
+      }
+      return sculpt(parts, { cell: 0.09 * q, detailLevel: dl });
+    }
   }
 }
 
@@ -245,9 +286,15 @@ export class Enemies {
     this.count = 0;
     this.meshes = {};
     const mat = lit({ key: 'enemy', ...hooks(GLOW_ATTR, ENEMY_HOOKS) });
+    // the ink line moves with the walk cycle, and thins out near the lens with the body
+    const line = ink({ key: 'enemy', vertexPars: ENEMY_HOOKS.vertexPars, vertex: ENEMY_HOOKS.vertex, albedo: SEE_THROUGH(1.2, 4.2) });
+    this.fine = {};
+    this.coarse = {};
+    this.lite = false;
     for (const id in ENEMY_TYPES) {
       const t = ENEMY_TYPES[id];
-      const geo = buildGeo(id);
+      const geo = (this.fine[id] = buildGeo(id));
+      // every build of a creature reads the same per-instance state
       geo.setAttribute('aState', new THREE.InstancedBufferAttribute(new Float32Array(t.cap * 3), 3));
       const mesh = new THREE.InstancedMesh(geo, mat, t.cap);
       mesh.frustumCulled = false;
@@ -255,6 +302,7 @@ export class Enemies {
       mesh.receiveShadow = true;
       mesh.count = 0;
       mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+      outline(mesh, line);
       scene.add(mesh);
       this.meshes[id] = mesh;
     }
@@ -264,6 +312,26 @@ export class Enemies {
     // reusable callback state for nearest()/forRadius()
     this._best = null;
     this._bestD = 0;
+  }
+
+  /** The lowest graphics level draws every creature from about half the triangles. */
+  setLite(on) {
+    on = !!on;
+    if (on === this.lite) return;
+    this.lite = on;
+    for (const id in this.meshes) {
+      const mesh = this.meshes[id];
+      let geo = this.fine[id];
+      if (on) {
+        geo = this.coarse[id];
+        if (!geo) {
+          geo = this.coarse[id] = buildGeo(id, ROUGH_LITE);
+          geo.setAttribute('aState', this.fine[id].attributes.aState);
+        }
+      }
+      mesh.geometry = geo;
+      for (const c of mesh.children) if (c.userData.ink) c.geometry = geo;
+    }
   }
 
   clear() {
@@ -973,58 +1041,97 @@ export const BOSSES = [
   { id: 'cinder', name: 'Cinder Regent', hp: 20000, dmg: 40, speed: 7.2, attacks: ['meteor', 'slam', 'charge', 'barrage', 'leap'], stone: 0x3a3238, trim: 0xff5a2a, core: 0xffc04a },
 ];
 
-function makeBossRig(def) {
+export function makeBossRig(def) {
   const mat = lit({ key: 'boss', ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(1.5, 5), post: RIM(0.5, 2.4) }) });
+  const line = ink({ key: 'boss', width: 1.5, albedo: SEE_THROUGH(1.5, 5) });
   const stone = def.stone;
   const dark = new THREE.Color(stone).multiplyScalar(0.62).getHex();
   const lite = new THREE.Color(stone).multiplyScalar(1.3).getHex();
-  const g1 = { glow: 1.6 };
-  const mk = (parts) => {
-    const m = new THREE.Mesh(merge(parts), mat);
+  const core = def.core;
+  const trim = def.trim;
+  // every boss is a colossus of weathered rock: lumps, not blocks
+  const rock = (seed, amp = 0.07) => ({ bump: [amp, 2.1, seed] });
+  const mk = (parts, o) => {
+    const m = new THREE.Mesh(sculpt(parts, o), mat);
     m.castShadow = true;
     m.receiveShadow = true;
-    return m;
+    return outline(m, line);
   };
   // what makes each boss its own: growth, gilding or fire
-  const extra = { torso: [], arm: [], head: [] };
+  const extra = { torso: [], arm: [], leg: [] };
   if (def.id === 'mossback') {
-    for (let i = 0; i < 5; i++) extra.torso.push(part(GEO.ico1, i % 2 ? 0x4f8f3a : 0x6fae44, Math.cos(i * 1.3) * 1.5, 1.95 + (i % 2) * 0.2, Math.sin(i * 1.3) * 0.8 - 0.2, 1.1, 0.6, 1.1, 0, i, 0, { shade: [0.7, 1.15] }));
-    extra.torso.push(part(GEO.taper, 0x5a4030, 1.3, 2.7, -0.4, 0.3, 1.3, 0.3, 0, 0, -0.2), part(GEO.ico1, 0x3f8f3a, 1.42, 3.5, -0.4, 1.3, 1.0, 1.3, 0, 0, 0, { top: 0x7fb83c }));
-    extra.arm.push(part(GEO.ico, 0x5aa040, 0.1, -0.2, 0, 1.3, 0.5, 1.3));
+    const moss = (x, y, z, rx, ry, rz, seed) => ell(seed % 2 ? 0x4f8f3a : 0x6fae44, x, y, z, rx, ry, rz, { kc: 0.05, bump: [0.09, 3.4, seed], top: 0x8ec84e });
+    extra.torso.push(
+      moss(1.9, 2.2, -0.1, 1.0, 0.45, 1.0, 1),
+      moss(-2.0, 2.15, 0, 0.95, 0.42, 0.95, 2),
+      moss(0, 3.02, 0.1, 0.72, 0.3, 0.7, 3),
+      moss(0.3, 1.9, -1.05, 1.5, 0.9, 0.4, 4),
+      moss(-0.9, 0.2, 1.0, 0.5, 0.4, 0.3, 5),
+      // a tree has taken root on one shoulder
+      ...tube(0x5a4030, [[1.9, 2.3, -0.3], [2.05, 3.0, -0.4], [1.95, 3.7, -0.35]], [0.26, 0.2, 0.14]),
+      ell(0x3f8f3a, 1.95, 4.2, -0.35, 0.95, 0.75, 0.95, { top: 0x7fb83c, bump: [0.12, 3.0, 7], kc: 0.05 }),
+      ell(0x57a83a, 1.4, 3.95, -0.1, 0.55, 0.45, 0.55, { top: 0x8ec84e, bump: [0.1, 3.0, 8] }),
+    );
+    extra.arm.push(moss(0.1, -0.05, -0.1, 0.8, 0.4, 0.8, 9), moss(0, -2.55, -0.3, 0.6, 0.35, 0.5, 10));
+    extra.leg.push(moss(0, -0.9, -0.5, 0.5, 0.5, 0.3, 11));
   } else if (def.id === 'dunewarden') {
-    extra.head.push(part(GEO.cone4, def.trim, 0, 3.5, 0.1, 0.9, 1.5, 0.5, 0, 0, 0, { top: 0xfff0a8 }), part(GEO.oct, def.core, 0, 3.25, 0.82, 0.34, 0.5, 0.2, 0, 0, 0, { glow: 2.4 }));
-    extra.torso.push(part(GEO.box, def.trim, 1.75, 2.4, 0, 0.5, 1.7, 0.5, 0, 0.785, 0), part(GEO.box, def.trim, -1.75, 2.4, 0, 0.5, 1.7, 0.5, 0, 0.785, 0));
-    extra.torso.push(part(GEO.box, def.core, 0, 0.5, 1.12, 2.2, 0.12, 0.06, 0, 0, 0, g1), part(GEO.box, def.core, 0, 1.0, 1.12, 1.4, 0.1, 0.06, 0, 0, 0, g1));
-    extra.arm.push(part(GEO.box, def.trim, 0, -1.2, 0, 1.12, 0.3, 1.12), part(GEO.box, def.trim, 0, -2.0, 0, 1.12, 0.2, 1.12));
+    // a crowned sentinel: gilt spires on the brow and shoulders, bands of light across the chest
+    for (let i = -2; i <= 2; i++) {
+      const h = i === 0 ? 1.5 : 1.0 - Math.abs(i) * 0.15;
+      extra.torso.push(cap(trim, i * 0.3, 2.85, 0.35 - Math.abs(i) * 0.12, i * 0.4, 2.9 + h, 0.3 - Math.abs(i) * 0.14, 0.2, 0.04, { top: 0xfff0a8, k: 0.06, kc: 0.03 }));
+    }
+    extra.torso.push(
+      torus(trim, 0, 2.9, 0.25, 0.72, 0.14, { kc: 0.03 }),
+      ell(core, 0, 3.05, 0.92, 0.16, 0.22, 0.12, { glow: 2.4, detail: true }),
+      ...both((s) => [
+        rbox(trim, s * 2.05, 2.75, 0, 0.3, 0.8, 0.3, { round: 0.14, rot: [0, 0.785, 0], kc: 0.03, taper: [0.5, 0.5] }),
+        torus(trim, s * 2.05, 2.15, 0, 0.5, 0.13, { kc: 0.03 }),
+      ]),
+      rbox(core, 0, 0.0, 0, 2.0, 0.07, 1.5, { paint: true, glow: 1.6, pad: 0.06 }),
+      rbox(core, 0, -0.42, 0, 2.0, 0.05, 1.5, { paint: true, glow: 1.6, pad: 0.05 }),
+    );
+    extra.arm.push(torus(trim, 0, -1.55, 0, 0.56, 0.16, { kc: 0.03 }), torus(trim, 0, -2.3, 0.05, 0.66, 0.14, { kc: 0.03 }));
+    extra.leg.push(torus(trim, 0, -0.75, 0, 0.66, 0.14, { kc: 0.03 }));
   } else {
-    for (let i = 0; i < 6; i++) extra.head.push(part(GEO.cone4, def.core, Math.cos(i * 1.047) * 0.6, 3.3 + (i % 2) * 0.25, Math.sin(i * 1.047) * 0.5 + 0.2, 0.26, 0.9, 0.26, 0, 0, 0, { glow: 2.6, top: 0xfff0a0 }));
-    for (let i = 0; i < 7; i++) extra.torso.push(part(GEO.box, def.trim, Math.sin(i * 2.4) * 1.3, -0.4 + i * 0.32, 1.12, 0.1, 0.5, 0.06, 0, 0, Math.sin(i * 5.1) * 0.9, { glow: 2.2 }));
-    extra.arm.push(part(GEO.box, def.trim, 0.2, -1.3, 0.52, 0.1, 1.6, 0.06, 0, 0, 0.2, { glow: 2.2 }), part(GEO.cone4, 0x1c161a, 0, -3.3, 0.5, 0.4, 0.7, 0.4, Math.PI, 0, 0));
+    // a king of cinders: a crown of fire, and seams where the heat shows through
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU;
+      const h = 0.9 + (i % 2) * 0.45;
+      extra.torso.push(cap(core, Math.sin(a) * 0.5, 2.85, 0.25 + Math.cos(a) * 0.48, Math.sin(a) * 0.62, 2.9 + h, 0.25 + Math.cos(a) * 0.6, 0.2, 0.03, { glow: 2.6, top: 0xfff0a0, k: 0.08, kc: 0.04 }));
+    }
+    const seam = (pts, r = 0.09) => tube(trim, pts, r, { paint: true, glow: 2.2, pad: 0.05 });
+    extra.torso.push(
+      ...seam([[-1.3, 1.6, 0.95], [-0.7, 1.0, 1.2], [-0.95, 0.3, 1.15], [-0.4, -0.5, 0.95]]),
+      ...seam([[1.2, 1.7, 0.95], [0.85, 1.2, 1.18], [1.1, 0.5, 1.1]]),
+      ...seam([[0.4, -0.2, 1.0], [0.75, -0.8, 0.9]]),
+      ...seam([[-0.3, 1.9, -1.1], [0.3, 1.0, -1.25], [-0.2, 0.2, -1.1]]),
+      ...both((s) => cap(0x1c161a, s * 2.1, 2.1, 0, s * 2.6, 3.2, -0.1, 0.42, 0.06, { k: 0.1 })),
+    );
+    extra.arm.push(...seam([[0.3, -0.6, 0.45], [-0.1, -1.4, 0.5], [0.2, -2.2, 0.6]]), ...[-0.45, 0, 0.45].map((x) => cap(0x1c161a, x, -3.4, 0.55, x * 1.2, -3.95, 0.9, 0.2, 0.04, { k: 0.05 })));
+    extra.leg.push(...seam([[0.2, -0.5, 0.6], [-0.15, -1.2, 0.6]]));
   }
   const group = new THREE.Group();
   const torso = new THREE.Group();
   torso.position.y = 3.3;
   torso.add(
-    mk([
-      part(GEO.box, stone, 0, 0.5, 0, 3.4, 2.6, 2.2, 0, 0, 0, { top: lite, shade: [0.75, 1.1] }),
-      part(GEO.box, dark, 0, -0.9, 0, 2.6, 0.5, 1.8),
-      part(GEO.box, def.trim, 0, 1.7, 0, 3.8, 0.4, 2.5),
-      part(GEO.box, dark, 0, 0.5, 1.02, 2.4, 1.8, 0.2),
-      part(GEO.box, stone, 0, 2.4, 0.2, 1.5, 1.2, 1.4, 0, 0, 0, { top: lite }),
-      part(GEO.box, 0x0c0c10, 0, 2.45, 0.9, 1.06, 0.34, 0.1),
-      part(GEO.box, def.core, 0.3, 2.45, 0.94, 0.24, 0.17, 0.1, 0, 0, 0, { glow: 3 }),
-      part(GEO.box, def.core, -0.3, 2.45, 0.94, 0.24, 0.17, 0.1, 0, 0, 0, { glow: 3 }),
-      part(GEO.box, dark, 0, 1.95, 0.86, 0.9, 0.2, 0.3),
-      part(GEO.cone, def.trim, 1.5, 2.3, 0, 0.7, 1.2, 0.7),
-      part(GEO.cone, def.trim, -1.5, 2.3, 0, 0.7, 1.2, 0.7),
-      part(GEO.box, dark, 1.95, 1.5, 0, 0.9, 0.7, 1.7),
-      part(GEO.box, dark, -1.95, 1.5, 0, 0.9, 0.7, 1.7),
-      ...extra.torso,
-      ...extra.head,
-    ]),
+    mk(
+      [
+        ell(stone, 0, 0.75, 0, 1.75, 1.35, 1.2, { top: lite, shade: [0.8, 1.1], ...rock(1) }),
+        ell(dark, 0, -0.6, 0, 1.3, 0.8, 0.95, rock(2)),
+        ...both((s) => ell(dark, s * 2.0, 1.55, 0, 0.9, 0.75, 0.95, rock(s > 0 ? 3 : 3.7))),
+        ell(stone, 0, 2.4, 0.25, 0.78, 0.68, 0.75, { top: lite, ...rock(4, 0.04) }),
+        rbox(dark, 0, 1.9, 0.6, 0.52, 0.22, 0.34, { round: 0.14 }),
+        ell(0x0c0c10, 0, 2.5, 0.98, 0.6, 0.2, 0.3, { cut: true, k: 0.05 }),
+        ell(dark, 0, 2.78, 0.72, 0.62, 0.14, 0.24),
+        ell(0x0c0c10, 0, 0.5, 1.3, 0.75, 0.75, 0.6, { cut: true, k: 0.1 }),
+        ...both((s) => ell(core, s * 0.3, 2.5, 0.76, 0.16, 0.1, 0.1, { glow: 3, detail: true, rot: [0, 0, -s * 0.25] })),
+        ...extra.torso,
+      ],
+      { cell: 0.17 },
+    ),
   );
-  const core = new THREE.Mesh(
-    GEO.ico1,
+  const coreMesh = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.5, 2),
     glow({
       key: 'bosscore',
       vertexColors: false,
@@ -1038,20 +1145,23 @@ function makeBossRig(def) {
 `,
     }),
   );
-  core.position.set(0, 0.5, 1.15);
-  core.scale.setScalar(1);
-  torso.add(core);
+  coreMesh.position.set(0, 0.5, 0.95);
+  torso.add(coreMesh);
   const arm = (side) => {
     const a = new THREE.Group();
     a.position.set(side * 2.3, 1.4, 0);
     a.add(
-      mk([
-        part(GEO.box, stone, 0, -1.3, 0, 1.0, 2.8, 1.0, 0, 0, 0, { top: lite, shade: [0.8, 1.1] }),
-        part(GEO.box, def.trim, 0, -2.9, 0, 1.4, 1.1, 1.4),
-        part(GEO.box, dark, 0, -3.5, 0, 1.2, 0.3, 1.2),
-        part(GEO.box, dark, 0, -0.1, 0, 1.25, 0.5, 1.25),
-        ...extra.arm.map((p) => p.clone()),
-      ]),
+      mk(
+        [
+          ell(dark, 0, -0.1, 0, 0.72, 0.62, 0.72, rock(5 + side)),
+          cap(stone, 0, -0.3, 0, 0, -1.7, 0, 0.55, 0.48, { top: lite, shade: [0.85, 1.1], ...rock(6 + side) }),
+          cap(stone, 0, -1.7, 0, 0, -2.5, 0.1, 0.5, 0.66, rock(7 + side)),
+          ell(def.trim, 0, -3.0, 0.12, 0.85, 0.75, 0.9, rock(8 + side)),
+          ...[-0.45, 0, 0.45].map((x) => ell(dark, x, -3.45, 0.5, 0.27, 0.25, 0.3)),
+          ...extra.arm,
+        ],
+        { cell: 0.16 },
+      ),
     );
     torso.add(a);
     return a;
@@ -1060,17 +1170,21 @@ function makeBossRig(def) {
     const l = new THREE.Group();
     l.position.set(side * 0.95, 2.6, 0);
     l.add(
-      mk([
-        part(GEO.box, stone, 0, -1.2, 0, 1.2, 2.6, 1.3, 0, 0, 0, { top: lite, shade: [0.7, 1.05] }),
-        part(GEO.box, dark, 0, -1.0, 0.6, 0.9, 0.7, 0.3),
-        part(GEO.box, def.trim, 0, -2.4, 0.2, 1.4, 0.5, 1.8),
-      ]),
+      mk(
+        [
+          cap(stone, 0, -0.2, 0, 0, -1.5, 0, 0.68, 0.58, { top: lite, shade: [0.75, 1.05], ...rock(9 + side) }),
+          ell(dark, 0, -1.1, 0.5, 0.45, 0.42, 0.32),
+          rbox(def.trim, 0, -2.22, 0.25, 0.75, 0.38, 1.0, { round: 0.28 }),
+          ...extra.leg,
+        ],
+        { cell: 0.16, floor: -2.6 },
+      ),
     );
     group.add(l);
     return l;
   };
   group.add(torso);
-  return { group, torso, core, mat, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1) };
+  return { group, torso, core: coreMesh, mat, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1) };
 }
 
 // ------------------------------------------------------------------ spawn director

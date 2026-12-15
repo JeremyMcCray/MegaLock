@@ -1,8 +1,9 @@
 // Headless checks for the systems that are plain data and logic: permanent upgrades, hero unlocks,
-// weapon evolutions, the stat sheet, key bindings and the practice course. Run with: npm test
+// weapon evolutions, the stat sheet, key bindings, the practice course and the card tray's queue.
+// Run with: npm test
 
 import { META_UPGRADES, metaCost, metaSpent, defaultMeta, normalizeMeta, metaStats, metaPerks, buyUpgrade, refundAll, shardsFor, heroUnlocked, unlockByFeats, buyHero } from '../src/meta.js';
-import { CHARACTERS, CHARACTER_BY_ID, TOMES, TOME_BY_ID, ITEMS, computeStats, baseStats } from '../src/data.js';
+import { CHARACTERS, CHARACTER_BY_ID, TOMES, TOME_BY_ID, ITEMS, computeStats, baseStats, xpForLevel } from '../src/data.js';
 import { WEAPONS, WEAPON_BY_ID, EVOLUTIONS, EVO_LEVEL, makeWeapon, canEvolve, evolveWeapon, weaponName } from '../src/weapons.js';
 import { ABILITIES, makeAbility } from '../src/abilities.js';
 import { ACTIONS, Input, defaultBinds, normalizeBinds } from '../src/input.js';
@@ -10,6 +11,7 @@ import { hasIcon } from '../src/icons.js';
 import { makePracticeWorld } from '../src/world.js';
 import { PlayerController } from '../src/player.js';
 import { GAME } from '../src/config.js';
+import { mulberry32 } from '../src/util.js';
 
 let failed = 0;
 const results = [];
@@ -148,6 +150,13 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('a key already bound stays with its action', clash.interact.includes('KeyQ') && !clash.ability.includes('KeyQ'), JSON.stringify(clash.ability));
   const all = Object.entries(normalizeBinds(null)).flatMap(([, v]) => v);
   check('default keys do not collide', new Set(all).size === all.length, all.filter((k, i) => all.indexOf(k) !== i).join(','));
+
+  // the card keys work during play, so they may not double as game keys
+  const live = ACTIONS.filter((a) => a.live).map((a) => a.id);
+  check('the card keys are live in play', ['pick1', 'pick2', 'pick3', 'reroll', 'skip', 'banish'].every((id) => live.includes(id)) && !live.includes('start'));
+  const shared = normalizeBinds({ ...d, ability: ['KeyQ'], pick1: ['KeyQ'], dash: ['KeyR'] });
+  check('a saved card key that is also a game key goes back to its default', shared.ability.includes('KeyQ') && shared.pick1.join() === 'Digit1', JSON.stringify(shared.pick1));
+  check('a card key whose default the game holds is left unbound', shared.dash.includes('KeyR') && shared.reroll.length === 0, JSON.stringify(shared.reroll));
 }
 
 // ---------------------------------------------------------------- practice course
@@ -207,7 +216,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   win.fire('keydown', { code: 'Space' });
   win.fire('keydown', { code: 'KeyD' });
   check('jump reads as held while playing', inp.down('jump') && inp.take('jump'));
-  lock(false); // a level-up or chest screen releases the mouse
+  lock(false); // the shop's card screen releases the mouse
   check('jump and strafe stay held when a card screen opens', inp.down('jump') && inp.down('right'));
   win.fire('keyup', { code: 'KeyD' });
   check('a key let go on the card screen is released', !inp.down('right'));
@@ -220,8 +229,89 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('a key repeat restores the hold without a new press', inp.down('jump') && !inp.take('jump'));
   win.fire('keyup', { code: 'Space' });
   check('releasing jump ends the hold', !inp.down('jump'));
+
+  // rebinding across the two groups: card keys are pressed during play
+  const b = new Input(canvas, defaultBinds());
+  check('a game action takes a key from a card action', b.bind('ability', -1, 'Digit2') === 'pick2' && b.binds.pick2.length === 0 && b.actionFor('Digit2', 'game') === 'ability' && b.actionFor('Digit2', 'menu') === null);
+  check('a card action takes a key from a game action', b.bind('pick1', 0, 'KeyQ') === 'ability' && !b.binds.ability.includes('KeyQ') && b.actionFor('KeyQ', 'menu') === 'pick1' && b.actionFor('KeyQ', 'game') === null);
+  check('a menu-only action can share a key with the game', b.bind('start', -1, 'KeyF') === null && b.binds.interact.includes('KeyF') && b.binds.start.includes('KeyF'));
   globalThis.window = had.window;
   globalThis.document = had.document;
+}
+
+// ---------------------------------------------------------------- the card tray's queue
+{
+  // the real Game methods, on a stand-in with no page and no renderer
+  const had = globalThis.window;
+  globalThis.window = { addEventListener() {} }; // main.js waits for the page before it starts
+  const { Game } = await import('../src/main.js');
+  globalThis.window = had;
+  const g = Object.create(Game.prototype);
+  const ch = CHARACTER_BY_ID.rook;
+  Object.assign(g, {
+    state: 'play',
+    rnd: mulberry32(11),
+    level: 1,
+    xp: 0,
+    xpNeed: xpForLevel(1),
+    pendingLevels: 0,
+    offers: [],
+    gold: 0,
+    hp: 1,
+    shield: 0,
+    stats: baseStats(),
+    run: runOf('rook', { weapons: [makeWeapon(WEAPON_BY_ID[ch.weapon])], boons: Object.fromEntries(Object.keys(baseStats()).map((k) => [k, 0])), banished: new Set(), rerolls: 1, banishes: 1, flags: {} }),
+    pc: { mods: {} },
+    audio: { play() {}, xp() {} },
+    input: { label: (a) => a },
+    ui: { tray: null, opened: 0, openTray(cfg) { this.tray = cfg; this.opened++; }, closeTray() { this.tray = null; }, buildBar() {}, toast() {}, banner() {}, toggleBanish() {} },
+  });
+  g.applyStats(true);
+  const ui = g.ui;
+
+  g.gainXp(g.xpNeed / g.stats.xp + 0.01);
+  check('a level gained does not stop play', g.level === 2 && g.pendingLevels === 1 && g.state === 'play' && ui.tray === null);
+  g.nextOffer(); // what update() does every frame
+  const first = ui.tray;
+  check('its cards come up in the tray', first && first.level && first.cards.length === 3 && g.offersWaiting() === 0, first && first.sub);
+  g.level += 2;
+  g.pendingLevels += 2;
+  g.nextOffer();
+  check('levels gained meanwhile wait behind the cards on show', ui.tray === first && g.offersWaiting() === 2);
+  const held = g.run.weapons.length + g.run.tomes.length + g.run.weapons[0].level;
+  first.onPick(0);
+  check('taking a card brings on the next set', g.pendingLevels === 2 && ui.tray && ui.tray !== first && ui.tray.sub === 'Level 3' && g.offersWaiting() === 1 && g.run.weapons.length + g.run.tomes.length + g.run.weapons[0].level === held + 1, ui.tray && ui.tray.sub);
+
+  const second = ui.tray;
+  second.foot.find((f) => f.action === 'reroll').onClick();
+  const third = ui.tray;
+  check('a reroll draws fresh cards for the same level', third !== second && g.run.rerolls === 0 && g.pendingLevels === 2 && third.sub === 'Level 3');
+  third.foot.find((f) => f.action === 'reroll').onClick();
+  check('no rerolls left: the cards stay', ui.tray === third && g.run.rerolls === 0);
+  let fourth = third;
+  const bi = third.cards.findIndex((_, i) => third.canBanish(i));
+  if (bi >= 0) {
+    const key = third.cards[bi].banKey;
+    third.onBanish(bi);
+    fourth = ui.tray;
+    check('a banish strikes the card and redraws', fourth !== third && g.run.banishes === 0 && g.run.banished.has(key) && !fourth.cards.some((c) => c.banKey === key) && g.pendingLevels === 2);
+  }
+  fourth.foot.find((f) => f.action === 'skip').onClick();
+  check('a skip pays gold and moves on', g.gold === 15 && g.pendingLevels === 1 && ui.tray && ui.tray.sub === 'Level 4');
+
+  const last = ui.tray;
+  const boonsBefore = Object.values(g.run.boons).reduce((a, v) => a + v, 0);
+  g.offerBoons();
+  g.offerItems('Prize chest', 3, 1);
+  check('shrine and chest cards queue behind the set on show', ui.tray === last && g.offers.length === 2 && g.offersWaiting() === 2);
+  last.onPick(0);
+  check('they come up in the order they arrived', g.pendingLevels === 0 && ui.tray && ui.tray.title === 'SHRINE CHARGED' && g.offersWaiting() === 1);
+  ui.tray.onPick(1);
+  check('a boon is taken from the tray', Object.values(g.run.boons).reduce((a, v) => a + v, 0) > boonsBefore && ui.tray && ui.tray.title === 'PRIZE CHEST' && g.offersWaiting() === 0);
+  ui.tray.onPick(2);
+  check('the tray closes when nothing is left', g.run.items.length === 1 && ui.tray === null && g.offers.length === 0 && g.state === 'play');
+  g.offerItems('Prize chest', 3, 1);
+  check('a chest opened with the tray empty shows its cards at once', ui.tray && ui.tray.title === 'PRIZE CHEST');
 }
 
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);

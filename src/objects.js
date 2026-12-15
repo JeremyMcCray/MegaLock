@@ -2,8 +2,8 @@
 // (chests, shrines, idols, the peddler, pots, the boss gate).
 
 import * as THREE from 'three';
-import { GEO, P, T, merge } from './geo.js';
-import { lit, glow, hooks, GLOW_ATTR, CONTACT } from './gfx.js';
+import { GEO, P, merge, lathe, sculpt, ell, cap, rbox, rcyl, torus, tube, both } from './geo.js';
+import { lit, glow, ink, outline, hooks, GLOW_ATTR, CONTACT } from './gfx.js';
 import { TAU, clamp } from './util.js';
 import { BOONS, RARITIES, rollItem, rollRarity } from './data.js';
 import { weightedPick } from './util.js';
@@ -143,6 +143,7 @@ export const POWER_NAMES = { magnet: 'MAGNET', blast: 'BLAST', tonic: 'TONIC', f
 // unlit one for the pieces that float and shine above them.
 const MAT = lit({ key: 'prop', ...hooks(GLOW_ATTR, CONTACT) });
 const MAT_SPENT = lit({ key: 'propSpent', color: 0x8f8f96, ...CONTACT });
+const LINE = ink({ key: 'prop' });
 const FLOAT = glow({
   key: 'propFloat',
   power: 1.35,
@@ -185,150 +186,259 @@ const PORTAL = {
 };
 
 const geoCache = {};
+const dim = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
+const ringOf = (n, r, fn, turn = 0) => {
+  const a = [];
+  for (let i = 0; i < n; i++) a.push(fn(Math.cos((i / n) * TAU + turn) * r, Math.sin((i / n) * TAU + turn) * r, (i / n) * TAU + turn, i));
+  return a;
+};
+/** A stone drum for a shrine to stand on. It goes well below the ground, so a slope never undercuts it. */
+const drum = (r, top, color, light, depth = 0.95) =>
+  lathe(
+    [
+      [r * 1.05, top - depth, dim(color, 0.55), 0],
+      [r * 1.02, top - 0.14, color, 0],
+      [r * 0.97, top - 0.03, light, 0],
+      [r * 0.9, top, light, 0],
+      [0, top, light, 0],
+    ],
+    22,
+  );
+
 /** { base, float?, runes? }: the lit body, the glowing piece that hovers and turns, gate runes. */
-function geoFor(type) {
+export function geoFor(type) {
   if (geoCache[type]) return geoCache[type];
   const stone = 0x8b93a2;
   const stoneLt = 0xa5adbc;
   const stoneDk = 0x6a7180;
   const out = {};
-  const ringOf = (n, r, fn) => {
-    const a = [];
-    for (let i = 0; i < n; i++) a.push(fn(Math.cos((i / n) * TAU) * r, Math.sin((i / n) * TAU) * r, (i / n) * TAU, i));
-    return a;
-  };
+  // how finely the body is sculpted: grid size and blend radius, in metres
+  let opts = { cell: 0.06, k: 0.03 };
   switch (type) {
     case 'chest': {
       const wood = 0x8a5a2e;
-      const brass = 0xd9b24a;
+      const brass = 0xe0b84c;
+      const lid = [0, 0, Math.PI / 2];
+      const crisp = { k: 0.012, kc: 0.012 };
       out.base = [
-        T(wood, 0, 0.36, 0, 1.16, 1.2, 0.62, 0.74, 0.78, { shade: [0.72, 1.05] }),
-        T(0x9c6c38, 0, 0.8, 0, 1.24, 1.04, 0.26, 0.84, 0.6, { top: 0xb5803f }),
-        P(GEO.box, brass, 0, 0.68, 0, 1.27, 0.05, 0.87),
-        P(GEO.box, brass, 0.42, 0.37, 0, 0.11, 0.66, 0.82),
-        P(GEO.box, brass, -0.42, 0.37, 0, 0.11, 0.66, 0.82),
-        T(brass, 0.42, 0.805, 0, 0.12, 0.11, 0.28, 0.87, 0.63),
-        T(brass, -0.42, 0.805, 0, 0.12, 0.11, 0.28, 0.87, 0.63),
-        P(GEO.box, 0xffd76a, 0, 0.6, 0.4, 0.22, 0.26, 0.07, { glow: 0.45 }),
-        P(GEO.box, 0x2a1a0a, 0, 0.58, 0.44, 0.05, 0.1, 0.02),
-        ...[1, -1].flatMap((sx) => [1, -1].map((sz) => P(GEO.box, 0x4a3520, sx * 0.5, 0.03, sz * 0.3, 0.16, 0.08, 0.16))),
+        rbox(wood, 0, 0.35, 0, 0.58, 0.31, 0.38, { round: 0.07, shade: [0.72, 1.05] }),
+        // the lid is a barrel lying on its side
+        rcyl(0xa87440, 0, 0.64, 0, 0.3, 0.6, { rz: 0.4, rot: lid, round: 0.05, top: 0xc08c4a }),
+        // brass straps over body and lid, and a band where the two meet
+        ...[0.38, -0.38].flatMap((x) => [
+          rbox(brass, x, 0.35, 0, 0.07, 0.325, 0.4, { round: 0.04, ...crisp }),
+          rcyl(brass, x, 0.64, 0, 0.322, 0.07, { rz: 0.422, rot: lid, round: 0.03, ...crisp }),
+        ]),
+        rbox(0x5a3a1a, 0, 0.665, 0, 0.62, 0.022, 0.42, { paint: true, pad: 0.012 }),
+        rbox(0xffd76a, 0, 0.6, 0.39, 0.12, 0.14, 0.055, { round: 0.045, glow: 0.45, ...crisp }),
+        ell(0x2a1a0a, 0, 0.58, 0.447, 0.03, 0.05, 0.015, { detail: true }),
+        ...[0.38, -0.38].flatMap((x) => [0.16, 0.5].flatMap((y) => [1, -1].map((s) => ell(0xfff0a8, x, y, s * 0.4, 0.032, 0.032, 0.022, { detail: true, level: 0 })))),
+        ...[1, -1].flatMap((sx) => [1, -1].map((sz) => ell(0x4a3520, sx * 0.5, 0.05, sz * 0.3, 0.11, 0.08, 0.11, { detail: true }))),
       ];
       break;
     }
-    case 'charge':
+    case 'charge': {
+      const cyan = 0x6ee7ff;
+      opts = { cell: 0.065, k: 0.035 };
       out.base = [
-        P(GEO.cyl12, stoneDk, 0, -0.35, 0, 2.5, 1.0, 2.5, { shade: [0.65, 1.05] }),
-        P(GEO.cyl12, stone, 0, 0.24, 0, 1.9, 0.2, 1.9),
-        P(GEO.ring, 0x6ee7ff, 0, 0.345, 0, 1.56, 1.56, 1.2, { glow: 1.6 }, Math.PI / 2),
-        T(0x5d6675, 0, 1.0, 0, 0.72, 0.46, 1.35, 0.72, 0.46, { top: stone }),
-        P(GEO.box, stoneLt, 0, 1.72, 0, 0.62, 0.1, 0.62),
-        ...ringOf(4, 0.34, (x, z) => P(GEO.cone4, stoneLt, x, 1.93, z, 0.15, 0.36, 0.15)),
-        ...ringOf(4, 1.05, (x, z, a) => P(GEO.box, stone, x, 0.3, z, 0.3, 0.32, 0.3, { top: stoneLt }, 0, -a)),
+        drum(1.25, 0.15, stoneDk, stone),
+        lathe(
+          [
+            [0.97, 0.1, stoneDk, 0],
+            [0.96, 0.27, stone, 0],
+            [0.92, 0.335, stoneLt, 0],
+            [0.84, 0.345, stoneLt, 0],
+            [0.8, 0.345, stoneLt, 0],
+            [0.8, 0.345, cyan, 1.6],
+            [0.62, 0.345, cyan, 1.6],
+            [0.62, 0.345, stoneLt, 0],
+            [0, 0.345, stoneLt, 0],
+          ],
+          28,
+        ),
+        // the obelisk, a carved line of light down each face
+        rbox(0x5d6675, 0, 1.0, 0, 0.36, 0.7, 0.36, { taper: [0.62, 0.62], round: 0.09, top: stoneLt, shade: [0.8, 1.05] }),
+        rbox(stoneLt, 0, 1.73, 0, 0.3, 0.07, 0.3, { round: 0.05 }),
+        ...ringOf(4, 0.3, (x, z, a) => rbox(cyan, x, 1.0, z, 0.06, 0.3, 0.035, { rot: [0, -a, 0], paint: true, glow: 1.3, pad: 0.015 })),
+        // four claws cradle the crystal that floats above
+        ...ringOf(4, 1, (x, z) => cap(stoneLt, x * 0.2, 1.74, z * 0.2, x * 0.43, 2.14, z * 0.43, 0.09, 0.03), 0.785),
+        ...ringOf(4, 1.05, (x, z, a) => rbox(stone, x, 0.3, z, 0.15, 0.2, 0.15, { round: 0.07, rot: [0, -a, 0], top: stoneLt })),
       ];
       out.float = [
-        P(GEO.oct, 0x6ee7ff, 0, 0, 0, 0.72, 1.3, 0.72, { top: 0xe6fdff }),
+        P(GEO.oct, cyan, 0, 0, 0, 0.72, 1.3, 0.72, { top: 0xe6fdff }),
         ...ringOf(3, 0.78, (x, z, a, i) => P(GEO.oct, 0xa8f3ff, x, (i - 1) * 0.22, z, 0.16, 0.34, 0.16)),
       ];
       out.floatY = 2.75;
       break;
+    }
     case 'magnet': {
       const blue = 0x3f8fe0;
-      out.base = [
-        P(GEO.cyl12, stoneDk, 0, -0.3, 0, 1.9, 1.0, 1.9, { shade: [0.65, 1.05] }),
-        P(GEO.cyl12, stone, 0, 0.27, 0, 1.4, 0.14, 1.4),
-        P(GEO.box, blue, 0, 0.62, 0, 1.3, 0.42, 0.44, { shade: [0.8, 1.05] }),
-        P(GEO.box, blue, 0.45, 1.35, 0, 0.4, 1.3, 0.44, { top: 0x6fb4ff }),
-        P(GEO.box, blue, -0.45, 1.35, 0, 0.4, 1.3, 0.44, { top: 0x6fb4ff }),
-        P(GEO.box, 0xf0f4f8, 0.45, 2.2, 0, 0.42, 0.42, 0.46, { glow: 0.45 }),
-        P(GEO.box, 0xf0f4f8, -0.45, 2.2, 0, 0.42, 0.42, 0.46, { glow: 0.45 }),
-        P(GEO.box, 0x2c5f9a, 0, 0.62, 0, 0.5, 0.44, 0.46),
+      const white = 0xf0f4f8;
+      const U = [
+        [0.45, 2.3, 0],
+        [0.45, 1.25, 0],
+        [0.34, 0.86, 0],
+        [0, 0.68, 0],
+        [-0.34, 0.86, 0],
+        [-0.45, 1.25, 0],
+        [-0.45, 2.3, 0],
       ];
-      out.float = [P(GEO.oct, 0x58e07a, 0.5, 0, 0, 0.22, 0.32, 0.22), P(GEO.oct, 0x4fb0ff, -0.35, 0.12, 0.36, 0.2, 0.3, 0.2), P(GEO.cyl12, 0xffcf3f, -0.2, -0.1, -0.45, 0.24, 0.05, 0.24, null, Math.PI / 2)];
+      out.base = [
+        drum(0.95, 0.2, stoneDk, stone),
+        lathe(
+          [
+            [0.72, 0.15, stoneDk, 0],
+            [0.71, 0.29, stone, 0],
+            [0.67, 0.335, stoneLt, 0],
+            [0.6, 0.34, stoneLt, 0],
+            [0, 0.34, stoneLt, 0],
+          ],
+          22,
+        ),
+        // a horseshoe magnet stood on its bend
+        ...tube(blue, U, 0.22, { k: 0.02 }),
+        rbox(0x2c5f9a, 0, 0.5, 0, 0.3, 0.2, 0.27, { round: 0.1 }),
+        ...both((s) => cap(white, s * 0.45, 1.98, 0, s * 0.45, 2.3, 0, 0.226, 0.226, { k: 0.01, kc: 0.01, glow: 0.45 })),
+        rbox(white, 0, 2.62, 0, 1, 0.3, 0.5, { cut: true, k: 0.02, glow: 0.45 }),
+        ...both((s) => ell(0x8fc4ff, s * 0.45, 1.5, 0.19, 0.05, 0.3, 0.05, { paint: true, pad: 0.03 })),
+      ];
+      out.float = [
+        P(GEO.oct, 0x58e07a, 0.5, 0, 0, 0.22, 0.32, 0.22),
+        P(GEO.oct, 0x4fb0ff, -0.35, 0.12, 0.36, 0.2, 0.3, 0.2),
+        ell(0xffcf3f, -0.2, -0.1, -0.45, 0.13, 0.13, 0.035, { detail: true }),
+      ];
       out.floatY = 2.95;
       break;
     }
     case 'greed': {
       const gold = 0xf2b632;
+      const crown = 0xffd24a;
       out.base = [
-        P(GEO.box, 0x7a705c, 0, -0.2, 0, 1.4, 1.0, 1.4, { shade: [0.7, 1.05] }),
-        T(0x8c826c, 0, 0.7, 0, 0.95, 0.72, 0.8, 0.95, 0.72, { top: 0xa59a82 }),
-        ...ringOf(5, 0.56, (x, z, a, i) => P(GEO.cyl12, 0xffcf3f, x, 0.34 + (i % 2) * 0.06, z, 0.3, 0.07 + (i % 3) * 0.05, 0.3, { glow: 0.25 })),
-        P(GEO.ico1, gold, 0, 1.75, 0, 1.15, 1.2, 1.05, { top: 0xffe07a, shade: [0.8, 1.15], glow: 0.1 }),
-        P(GEO.box, 0xc98a1a, 0, 1.99, 0.4, 0.82, 0.12, 0.2, null, 0.2),
-        P(GEO.oct, 0x4fe08a, 0.22, 1.83, 0.5, 0.2, 0.2, 0.12, { glow: 2 }),
-        P(GEO.oct, 0x4fe08a, -0.22, 1.83, 0.5, 0.2, 0.2, 0.12, { glow: 2 }),
-        P(GEO.box, 0x7a4a0a, 0, 1.5, 0.48, 0.52, 0.09, 0.1),
-        ...[-0.18, -0.06, 0.06, 0.18].map((x) => P(GEO.box, 0xfff2c0, x, 1.5, 0.535, 0.08, 0.06, 0.02)),
-        P(GEO.box, 0xd99a1a, 0.62, 1.75, 0, 0.14, 0.5, 0.3),
-        P(GEO.box, 0xd99a1a, -0.62, 1.75, 0, 0.14, 0.5, 0.3),
-        ...ringOf(5, 0.3, (x, z) => P(GEO.cone4, 0xffd24a, x, 2.46, z, 0.18, 0.42, 0.18, { glow: 0.2 })),
+        rbox(0x7a705c, 0, -0.2, 0, 0.7, 0.5, 0.7, { round: 0.1, shade: [0.7, 1.05] }),
+        rbox(0x8c826c, 0, 0.7, 0, 0.475, 0.42, 0.475, { taper: [0.76, 0.76], round: 0.09, top: 0xa59a82 }),
+        // a fat golden head with a miser's grin
+        ell(gold, 0, 1.72, 0, 0.58, 0.6, 0.54, { top: 0xffe07a, shade: [0.8, 1.15], glow: 0.1 }),
+        rbox(0xd99a1a, 0, 1.98, 0.4, 0.4, 0.07, 0.12, { round: 0.06, rot: [0.2, 0, 0] }),
+        ell(0xe5a822, 0, 1.7, 0.55, 0.1, 0.15, 0.1),
+        ...both((s) => ell(0xd99a1a, s * 0.6, 1.74, 0, 0.09, 0.26, 0.16)),
+        ...both((s) => ell(0x7a4a0a, s * 0.21, 1.84, 0.5, 0.1, 0.075, 0.09, { cut: true, k: 0.03 })),
+        rbox(0x5a3206, 0, 1.47, 0.5, 0.26, 0.05, 0.12, { cut: true, k: 0.02, round: 0.04 }),
+        ...both((s) => ell(0x4fe08a, s * 0.21, 1.84, 0.44, 0.06, 0.05, 0.05, { detail: true, glow: 2 })),
+        ...[-0.17, -0.057, 0.057, 0.17].map((x) => ell(0xfff2c0, x, 1.475, 0.435 - x * x, 0.047, 0.042, 0.03, { detail: true, level: 0 })),
+        torus(crown, 0, 2.25, 0, 0.3, 0.075, { glow: 0.2 }),
+        ...ringOf(5, 0.3, (x, z) => cap(crown, x, 2.27, z, x * 1.27, 2.66, z * 1.27, 0.085, 0.025, { glow: 0.2 }), 0.31),
+        // coins heaped at its foot
+        ...ringOf(7, 0.56, (x, z, a, i) => ell(0xffcf3f, x, 0.33 + (i % 3) * 0.045, z, 0.16, 0.045, 0.16, { detail: true, glow: 0.25, rot: [(i % 2) * 0.35, 0, (i % 3) * 0.2] }), 0.4),
       ];
-      out.float = [P(GEO.cyl12, 0xffcf3f, 0, 0, 0, 0.42, 0.07, 0.42, null, Math.PI / 2), P(GEO.cyl12, 0xfff2a0, 0, 0, 0, 0.28, 0.09, 0.28, null, Math.PI / 2)];
+      out.float = [ell(0xffcf3f, 0, 0, 0, 0.21, 0.21, 0.04, { detail: true }), ell(0xfff2a0, 0, 0, 0, 0.14, 0.14, 0.055, { detail: true })];
       out.floatY = 3.2;
       break;
     }
     case 'challenge': {
       const dark = 0x6a565e;
+      const bone = 0xe5e7eb;
+      const bit = { detail: true };
+      // a skull over crossed bones, on the front and on the back
+      const skull = (s) => [
+        cap(bone, -0.5, 0.95, s * 0.445, 0.5, 1.62, s * 0.375, 0.05, 0.05, bit),
+        cap(bone, 0.5, 0.95, s * 0.445, -0.5, 1.62, s * 0.375, 0.05, 0.05, bit),
+        ...[1, -1].flatMap((x) => [ell(bone, x * 0.53, 0.92, s * 0.45, 0.085, 0.075, 0.07, bit), ell(bone, x * 0.53, 1.65, s * 0.375, 0.085, 0.075, 0.07, bit)]),
+        ell(bone, 0, 1.99, s * 0.33, 0.2, 0.2, 0.17, { detail: true, level: 2 }),
+        ell(bone, 0, 1.81, s * 0.39, 0.11, 0.1, 0.1, bit),
+        ...[1, -1].map((x) => ell(0xff5a4a, x * 0.08, 2.01, s * 0.468, 0.048, 0.055, 0.035, { detail: true, glow: 2 })),
+      ];
+      opts = { cell: 0.07, k: 0.04 };
       out.base = [
-        P(GEO.cyl12, dark, 0, -0.3, 0, 2.2, 1.0, 2.2, { shade: [0.65, 1.05] }),
-        ...ringOf(6, 0.92, (x, z, a) => P(GEO.cone4, 0x4a3a42, x, 0.52, z, 0.3, 0.72, 0.3, null, Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35)),
-        T(0x8a2a2a, 0, 1.55, 0, 0.95, 0.36, 2.7, 0.95, 0.36, { top: 0xd0453c, shade: [0.7, 1.1] }),
-        P(GEO.box, 0xe5e7eb, 0, 1.3, 0, 1.9, 0.12, 0.74, null, 0, 0, 0.62),
-        P(GEO.box, 0xe5e7eb, 0, 1.3, 0, 1.9, 0.12, 0.74, null, 0, 0, -0.62),
-        P(GEO.box, 0xff5a4a, 0.12, 2.1, 0.275, 0.1, 0.08, 0.03, { glow: 2 }),
-        P(GEO.box, 0xff5a4a, -0.12, 2.1, 0.275, 0.1, 0.08, 0.03, { glow: 2 }),
-        P(GEO.box, 0xff5a4a, 0.12, 2.1, -0.275, 0.1, 0.08, 0.03, { glow: 2 }),
-        P(GEO.box, 0xff5a4a, -0.12, 2.1, -0.275, 0.1, 0.08, 0.03, { glow: 2 }),
+        lathe(
+          [
+            [1.16, -0.85, dim(dark, 0.55), 0],
+            [1.1, 0.0, dark, 0],
+            [1.0, 0.14, dark, 0],
+            [0.8, 0.2, 0x7a666e, 0],
+            [0, 0.22, 0x7a666e, 0],
+          ],
+          22,
+        ),
+        rbox(0x8a2a2a, 0, 1.55, 0, 0.475, 1.35, 0.475, { taper: [0.38, 0.38], round: 0.1, top: 0xd0453c, shade: [0.7, 1.1] }),
+        cap(0xd0453c, 0, 2.72, 0, 0, 3.12, 0, 0.19, 0.03, { top: 0xff7a5a }),
+        ...ringOf(6, 1, (x, z) => cap(0x4a3a42, x * 0.8, 0.1, z * 0.8, x * 1.1, 0.96, z * 1.1, 0.16, 0.03, { top: dark }), 0.52),
+        ...skull(1),
+        ...skull(-1),
       ];
       out.float = [P(GEO.oct, 0xff5a4a, 0, 0, 0, 0.44, 0.7, 0.44, { top: 0xffc0a8 })];
-      out.floatY = 3.45;
+      out.floatY = 3.6;
       break;
     }
-    case 'idol':
+    case 'idol': {
+      const moss = 0x5fa03c;
+      const hollow = 0x3a4048;
+      opts = { cell: 0.065, k: 0.035 };
       out.base = [
-        P(GEO.box, stoneDk, 0, -0.25, 0, 1.5, 1.0, 1.5, { shade: [0.65, 1.05] }),
-        T(stone, 0, 1.3, 0, 0.95, 0.8, 2.1, 0.85, 0.7, { top: stoneLt, shade: [0.75, 1.08] }),
-        P(GEO.box, stoneDk, 0, 1.98, 0.34, 0.84, 0.16, 0.2),
-        T(0x7b8494, 0, 1.6, 0.4, 0.24, 0.14, 0.6, 0.2, 0.1),
-        P(GEO.box, 0x63d86b, 0.2, 1.86, 0.37, 0.16, 0.09, 0.05, { glow: 2.2 }),
-        P(GEO.box, 0x63d86b, -0.2, 1.86, 0.37, 0.16, 0.09, 0.05, { glow: 2.2 }),
-        P(GEO.box, 0x565e6c, 0, 1.16, 0.405, 0.4, 0.07, 0.06),
-        P(GEO.box, 0x7b8494, 0.5, 1.6, 0, 0.12, 0.7, 0.3),
-        P(GEO.box, 0x7b8494, -0.5, 1.6, 0, 0.12, 0.7, 0.3),
-        P(GEO.ico1, 0x5fa03c, 0.05, 2.36, -0.02, 0.92, 0.3, 0.8, { top: 0x8ec84e }),
-        P(GEO.ico, 0x5fa03c, -0.4, 1.0, -0.3, 0.4, 0.3, 0.4),
-        P(GEO.cyl12, stoneDk, 0, 0.36, 0.95, 0.62, 0.22, 0.62),
-        P(GEO.cyl12, 0x3a4048, 0, 0.475, 0.95, 0.5, 0.02, 0.5),
+        rbox(stoneDk, 0, -0.25, 0, 0.75, 0.5, 0.75, { round: 0.1, shade: [0.65, 1.05] }),
+        // a long stone face: heavy brow, long nose, long ears
+        rbox(stone, 0, 1.3, 0, 0.47, 1.06, 0.42, { taper: [0.84, 0.82], round: 0.17, top: stoneLt, shade: [0.75, 1.08] }),
+        rbox(stoneDk, 0, 1.97, 0.31, 0.4, 0.09, 0.13, { round: 0.07 }),
+        cap(0x7b8494, 0, 1.9, 0.38, 0, 1.42, 0.47, 0.075, 0.125),
+        ...both((s) => rbox(0x7b8494, s * 0.47, 1.6, 0, 0.085, 0.36, 0.15, { round: 0.07 })),
+        ...both((s) => ell(hollow, s * 0.2, 1.84, 0.4, 0.11, 0.07, 0.08, { cut: true, k: 0.03 })),
+        rbox(hollow, 0, 1.17, 0.42, 0.2, 0.035, 0.07, { cut: true, k: 0.02, round: 0.03 }),
+        ...both((s) => ell(0x63d86b, s * 0.2, 1.84, 0.325, 0.075, 0.045, 0.04, { detail: true, glow: 2.2 })),
+        // moss has taken the crown of its head
+        ell(moss, 0.05, 2.36, -0.02, 0.44, 0.15, 0.38, { top: 0x8ec84e, bump: [0.03, 9, 2] }),
+        ell(moss, -0.42, 1.0, -0.3, 0.2, 0.15, 0.2, { top: 0x8ec84e }),
+        ell(moss, 0.45, 0.3, 0.52, 0.24, 0.1, 0.2, { top: 0x8ec84e }),
+        // the bowl offerings are left in
+        rcyl(stoneDk, 0, 0.0, 0.95, 0.17, 0.3, { round: 0.06 }),
+        rcyl(stoneDk, 0, 0.37, 0.95, 0.31, 0.12, { round: 0.08, top: stone }),
+        ell(hollow, 0, 0.52, 0.95, 0.24, 0.1, 0.24, { cut: true, k: 0.02 }),
       ];
       out.float = [P(GEO.oct, 0x63d86b, 0, 0, 0, 0.28, 0.4, 0.28, { top: 0xdcffe0 })];
-      out.floatY = 0.9;
+      out.floatY = 0.95;
       out.floatZ = 0.95;
       break;
+    }
     case 'peddler': {
       const wood = 0x8a6238;
       const post = 0x5a3e24;
+      const cloth = [0xc0444e, 0xf2e6c8];
+      const cloak = 0x3a3f58;
+      const bit = { detail: true };
+      // the stall is big and plain: sculpted coarsely, with a chunky striped awning
+      const stall = sculpt(
+        [
+          rbox(0x6b4a2e, 0, -0.3, 0, 1.5, 0.45, 1.05, { round: 0.1, shade: [0.65, 1.05] }),
+          rbox(wood, 0, 0.6, 0.45, 1.15, 0.46, 0.4, { round: 0.08, shade: [0.75, 1.05] }),
+          rbox(0xa97a48, 0, 1.11, 0.45, 1.27, 0.08, 0.5, { round: 0.06 }),
+          ...both((s) => [cap(post, s * 1.2, 0.1, -0.7, s * 1.2, 2.98, -0.7, 0.075), cap(post, s * 1.2, 0.1, 0.92, s * 1.2, 2.62, 0.92, 0.075)]),
+          ...[-2, -1, 0, 1, 2].flatMap((i) => {
+            const c = cloth[Math.abs(i) % 2];
+            return [rbox(c, i * 0.54, 2.82, 0.1, 0.275, 0.08, 1.02, { rot: [0.19, 0, 0], round: 0.07, k: 0.03, kc: 0.02, shade: [0.85, 1.05] }), ell(c, i * 0.54, 2.52, 1.1, 0.26, 0.17, 0.08, { k: 0.03, kc: 0.02 })];
+          }),
+          rbox(0x7a5a36, -1.75, 0.38, 0.4, 0.35, 0.35, 0.35, { rot: [0, 0.3, 0], round: 0.06, shade: [0.75, 1.05] }),
+          rbox(0x8a6a40, -1.7, 0.95, 0.38, 0.23, 0.22, 0.23, { rot: [0, -0.2, 0], round: 0.05 }),
+        ],
+        { cell: 0.1, k: 0.04 },
+      );
+      opts = { cell: 0.06, k: 0.04 };
       out.base = [
-        P(GEO.box, 0x6b4a2e, 0, -0.3, 0, 3.0, 0.9, 2.1, { shade: [0.65, 1.05] }),
-        P(GEO.box, wood, 0, 0.62, 0.45, 2.3, 0.95, 0.8, { shade: [0.75, 1.05] }),
-        P(GEO.box, 0xa97a48, 0, 1.12, 0.45, 2.5, 0.08, 0.95),
-        ...[1, -1].flatMap((sx) => [P(GEO.box, post, sx * 1.2, 1.55, -0.7, 0.12, 2.8, 0.12), P(GEO.box, post, sx * 1.2, 1.4, 0.92, 0.12, 2.5, 0.12)]),
-        ...[-2, -1, 0, 1, 2].map((i) => P(GEO.box, i % 2 ? 0xf2e6c8 : 0xc0444e, i * 0.54, 2.82, 0.1, 0.54, 0.08, 2.0, { shade: [0.85, 1.05] }, 0.19)),
-        ...[-2, -1, 0, 1, 2].map((i) => P(GEO.cone4, i % 2 ? 0xf2e6c8 : 0xc0444e, i * 0.54, 2.53, 1.08, 0.4, 0.26, 0.1, null, Math.PI)),
-        // the peddler: a cloak, a hood, two bright eyes
-        T(0x3a3f58, 0, 1.1, -0.45, 0.95, 0.5, 1.5, 0.8, 0.45, { top: 0x525878, shade: [0.7, 1.05] }),
-        P(GEO.ico1, 0x2e3248, 0, 2.02, -0.45, 0.62, 0.6, 0.62),
-        P(GEO.box, 0x14151f, 0, 2.0, -0.2, 0.36, 0.3, 0.1),
-        P(GEO.box, 0xffd76a, 0.09, 2.03, -0.145, 0.07, 0.05, 0.02, { glow: 2.4 }),
-        P(GEO.box, 0xffd76a, -0.09, 2.03, -0.145, 0.07, 0.05, 0.02, { glow: 2.4 }),
+        stall,
+        // the peddler: a cloak, a hood, two bright eyes, hands on the counter
+        cap(cloak, 0, 0.55, -0.45, 0, 1.72, -0.45, 0.46, 0.27, { top: 0x525878, shade: [0.7, 1.05] }),
+        ell(0x2e3248, 0, 2.02, -0.45, 0.34, 0.35, 0.34),
+        cap(0x2e3248, 0, 2.22, -0.52, 0, 2.5, -0.8, 0.17, 0.04),
+        ell(0x14151f, 0, 2.0, -0.17, 0.21, 0.22, 0.19, { cut: true, k: 0.03 }),
+        ...both((s) => [
+          cap(cloak, s * 0.34, 1.55, -0.4, s * 0.42, 1.31, 0.12, 0.14, 0.11),
+          ell(0xd9a877, s * 0.42, 1.27, 0.2, 0.085, 0.07, 0.1, bit),
+          ell(0xffd76a, s * 0.09, 2.03, -0.31, 0.045, 0.035, 0.03, { detail: true, glow: 2.4 }),
+        ]),
         // wares
-        P(GEO.ico, 0xffc83a, 0.7, 1.32, 0.45, 0.3, 0.3, 0.3, { glow: 0.5 }),
-        P(GEO.oct, 0x4fb0ff, -0.6, 1.38, 0.45, 0.28, 0.4, 0.28, { glow: 1.2 }),
-        P(GEO.cyl, 0xd0453c, 0.1, 1.29, 0.58, 0.16, 0.26, 0.16, { glow: 0.5 }),
-        P(GEO.cyl, 0xe8e2d0, 0.1, 1.46, 0.58, 0.07, 0.1, 0.07),
-        P(GEO.box, post, 0.95, 2.42, 1.0, 0.03, 0.36, 0.03),
-        P(GEO.ico, 0xffd76a, 0.95, 2.16, 1.0, 0.24, 0.3, 0.24, { glow: 2.2 }),
-        P(GEO.box, 0x7a5a36, -1.75, 0.38, 0.4, 0.7, 0.7, 0.7, { shade: [0.75, 1.05] }, 0, 0.3),
-        P(GEO.box, 0x8a6a40, -1.7, 0.95, 0.38, 0.46, 0.44, 0.46, null, 0, -0.2),
+        ell(0xffc83a, 0.7, 1.34, 0.45, 0.15, 0.15, 0.15, { detail: true, glow: 0.5 }),
+        P(GEO.oct, 0x4fb0ff, -0.6, 1.41, 0.45, 0.28, 0.4, 0.28, { glow: 1.2 }),
+        ell(0xd0453c, 0.1, 1.31, 0.66, 0.1, 0.12, 0.1, { detail: true, glow: 0.5 }),
+        cap(0xe8e2d0, 0.1, 1.42, 0.66, 0.1, 1.5, 0.66, 0.035, 0.04, bit),
+        cap(post, 0.95, 2.62, 1.02, 0.95, 2.3, 1.02, 0.015, 0.015, bit),
+        ell(0xffd76a, 0.95, 2.16, 1.02, 0.12, 0.15, 0.12, { detail: true, glow: 2.2 }),
       ];
       break;
     }
@@ -336,20 +446,35 @@ function geoFor(type) {
       const dark = 0x3a3148;
       const mid = 0x4a4060;
       const lite = 0x5e5278;
+      opts = { cell: 0.13, k: 0.06 };
       out.base = [
-        P(GEO.cyl12, dark, 0, -0.8, 0, 7.4, 2.0, 7.4, { shade: [0.55, 1.05] }),
-        P(GEO.cyl12, mid, 0, 0.26, 0, 6.2, 0.14, 6.2),
-        ...ringOf(10, 3.35, (x, z, a) => P(GEO.box, mid, x, 0.36, z, 0.5, 0.36, 0.5, { top: lite }, 0, -a)),
-        ...[1, -1].flatMap((s) => [
-          P(GEO.box, dark, s * 2.7, 0.6, 0, 1.7, 0.6, 1.7),
-          T(mid, s * 2.7, 3.2, 0, 1.3, 0.95, 4.7, 1.3, 0.95, { top: lite, shade: [0.7, 1.1] }),
-          P(GEO.box, lite, s * 2.7, 3.5, 0, 1.2, 0.22, 1.2),
-          P(GEO.box, lite, s * 2.7, 1.5, 0, 1.36, 0.22, 1.36),
-          P(GEO.cone4, lite, s * 3.35, 6.95, 0, 0.75, 1.7, 0.75, { top: 0x7a6c98 }, 0, 0, -s * 0.5),
+        // the dais
+        lathe(
+          [
+            [3.8, -1.8, dim(dark, 0.55), 0],
+            [3.72, 0.02, dark, 0],
+            [3.6, 0.17, mid, 0],
+            [3.3, 0.2, mid, 0],
+            [3.14, 0.2, mid, 0],
+            [3.1, 0.3, lite, 0],
+            [3.0, 0.335, lite, 0],
+            [2.8, 0.34, mid, 0],
+            [0, 0.34, mid, 0],
+          ],
+          44,
+        ),
+        ...ringOf(10, 3.38, (x, z, a) => rbox(mid, x, 0.38, z, 0.25, 0.2, 0.25, { round: 0.09, top: lite, rot: [0, -a, 0] })),
+        // two pillars, horned, and the lintel across them
+        ...both((s) => [
+          rbox(dark, s * 2.7, 0.6, 0, 0.85, 0.32, 0.85, { round: 0.12 }),
+          rbox(mid, s * 2.7, 3.2, 0, 0.65, 2.36, 0.65, { taper: [0.73, 0.73], round: 0.13, top: lite, shade: [0.7, 1.1] }),
+          rbox(lite, s * 2.7, 1.5, 0, 0.7, 0.12, 0.7, { round: 0.08 }),
+          rbox(lite, s * 2.7, 3.5, 0, 0.62, 0.12, 0.62, { round: 0.08 }),
+          cap(lite, s * 2.95, 6.3, 0, s * 3.95, 7.75, 0, 0.38, 0.05, { top: 0x7a6c98 }),
         ]),
-        T(dark, 0, 5.95, 0, 7.2, 6.4, 0.9, 1.5, 1.2, { top: mid }),
-        T(lite, 0, 6.0, 0, 1.2, 1.7, 1.15, 1.62, 1.44),
-        P(GEO.box, mid, 0, 6.48, 0, 5.4, 0.2, 0.9),
+        rbox(dark, 0, 5.95, 0, 3.6, 0.46, 0.75, { taper: [0.89, 0.8], round: 0.14, top: mid }),
+        rbox(lite, 0, 6.0, 0, 0.6, 0.58, 0.72, { taper: [1.42, 1.13], round: 0.1 }),
+        rbox(mid, 0, 6.5, 0, 2.7, 0.11, 0.46, { round: 0.08 }),
       ];
       out.runes = [
         P(GEO.oct, 0xffffff, 0, 6.02, 0.78, 0.5, 0.62, 0.2),
@@ -366,16 +491,36 @@ function geoFor(type) {
       break;
     }
     default:
-      // pot
+      // pot: thrown on a wheel
       out.base = [
-        P(GEO.ico1, 0xc0703c, 0, 0.42, 0, 0.84, 0.8, 0.84, { top: 0xdc8e54, shade: [0.72, 1.1] }),
-        P(GEO.cyl12, 0xf2e2c0, 0, 0.5, 0, 0.86, 0.07, 0.86),
-        P(GEO.cyl, 0xa85c30, 0, 0.82, 0, 0.44, 0.12, 0.44),
-        P(GEO.cyl, 0xdc8e54, 0, 0.9, 0, 0.56, 0.06, 0.56),
-        P(GEO.cyl, 0x2a1a12, 0, 0.925, 0, 0.42, 0.02, 0.42),
+        lathe(
+          [
+            [0.2, 0, 0x8f4f28, 0],
+            [0.3, 0.06, 0xa85c30, 0],
+            [0.4, 0.22, 0xc0703c, 0],
+            [0.43, 0.36, 0xc87840, 0],
+            [0.43, 0.4, 0xc87840, 0],
+            [0.43, 0.4, 0xf2e2c0, 0],
+            [0.425, 0.5, 0xf2e2c0, 0],
+            [0.425, 0.5, 0xd28648, 0],
+            [0.38, 0.64, 0xdc8e54, 0],
+            [0.27, 0.76, 0xdc8e54, 0],
+            [0.21, 0.82, 0xa85c30, 0],
+            [0.22, 0.87, 0xdc8e54, 0],
+            [0.28, 0.92, 0xe8a066, 0],
+            [0.26, 0.945, 0xe8a066, 0],
+            [0.2, 0.93, 0x2a1a12, 0],
+            [0.17, 0.84, 0x1a0f0a, 0],
+            [0, 0.84, 0x1a0f0a, 0],
+          ],
+          20,
+        ),
       ];
   }
-  for (const k of ['base', 'float', 'runes']) if (out[k]) out[k] = merge(out[k]);
+  // floating crystals and the gate's glyphs stay sharp-cut; bodies are sculpted
+  if (out.base) out.base = sculpt(out.base, opts);
+  if (out.float) out.float = sculpt(out.float, { detailLevel: 1 });
+  if (out.runes) out.runes = merge(out.runes, { raw: true });
   return (geoCache[type] = out);
 }
 
@@ -441,7 +586,7 @@ export class Interactables {
       this.pots.push({ x: s.x, y: s.y, z: s.z, i, alive: true });
     });
     this.potMesh.count = potSites.length;
-    this.group.add(this.potMesh);
+    this.group.add(outline(this.potMesh, LINE));
   }
 
   add(type, x, y, z, site = {}) {
@@ -451,7 +596,7 @@ export class Interactables {
     mesh.rotation.y = type === 'gate' ? Math.atan2(-x, -z) : (x * 13.7 + z * 7.3) % TAU;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    this.group.add(mesh);
+    this.group.add(outline(mesh, LINE));
     const o = { type, x, y, z, mesh, used: false, charge: 0, uses: 0, high: !!site.high, free: !!site.free, t: (x * 3.1 + z * 1.7) % 6, r: type === 'gate' ? 5 : type === 'charge' ? 4.2 : 2.8 };
     if (geo.float) {
       o.float = new THREE.Mesh(geo.float, FLOAT);

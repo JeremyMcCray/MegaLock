@@ -99,7 +99,7 @@ function fakeGame(hero = 'rook') {
   const g = fakeGame();
   const dev = new DevTools(g);
   check('gold is added', dev.gold(500) && g.gold === 500 && dev.gold(-900) && g.gold === 0);
-  check('levels queue their level-up screens', dev.levels(3) && g.level === 4 && g.pendingLevels === 3 && g.run.level === 4);
+  check('levels queue their cards for the tray', dev.levels(3) && g.level === 4 && g.pendingLevels === 3 && g.run.level === 4);
   g.stageTime = GAME.STAGE_TIME + 30;
   check('the stage clock can be wound back out of the final swarm', dev.clock(120) && g.stageTime === 120 && g.director.finalSwarm === false);
   g.practice = true;

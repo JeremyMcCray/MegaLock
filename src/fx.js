@@ -2,8 +2,9 @@
 // damage numbers.
 
 import * as THREE from 'three';
-import { GEO, part, merge, jitter } from './geo.js';
-import { SHARED, lit, glow, GLOW_ATTR, hooks } from './gfx.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GEO, part, merge, lathe, sculpt, ell, cap } from './geo.js';
+import { SHARED, lit, glow, ink, outline, GLOW_ATTR, hooks } from './gfx.js';
 import { clamp } from './util.js';
 
 const _m = new THREE.Matrix4();
@@ -106,13 +107,24 @@ export class Batch {
     this.scene = scene;
     this.kinds = {};
     const solid = lit({ key: 'fxlit', ...GLOW_ATTR });
-    // unlit and brighter than white, so shots and embers bloom
+    const line = ink({ key: 'fx' });
+    // unlit and brighter than white, so shots and embers bloom; brightest where they face the lens
     const hot = glow({
       key: 'fxglow',
       power: 2.4,
+      vertexPars: 'varying vec3 vFxN;\n',
+      vertex: /* glsl */ `{
+        vec3 n_ = normal;
+        #ifdef USE_INSTANCING
+          mat3 im_ = mat3(instanceMatrix);
+          n_ = im_ * (n_ / max(vec3(dot(im_[0], im_[0]), dot(im_[1], im_[1]), dot(im_[2], im_[2])), vec3(1e-8)));
+        #endif
+        vFxN = mat3(modelMatrix) * n_;
+      }
+`,
+      fragmentPars: 'varying vec3 vFxN;\n',
       post: /* glsl */ `{
-        vec3 fn_ = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
-        float fr_ = 1.0 - abs(dot(fn_, normalize(cameraPosition - vWPos)));
+        float fr_ = 1.0 - abs(dot(normalize(vFxN), normalize(cameraPosition - vWPos)));
         outgoingLight = outgoingLight * (0.5 + 0.8 * fr_) + vec3(1.0, 0.95, 0.85) * pow(1.0 - fr_, 3.0) * 1.2;
       }
 `,
@@ -121,74 +133,170 @@ export class Batch {
     const ringed = (inner) => new THREE.RingGeometry(inner, 1, 44, inner > 0.01 ? 1 : 7).rotateX(-Math.PI / 2);
     const dome = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     const beam = new THREE.CylinderGeometry(0.5, 0.5, 1, 10, 1, true).translate(0, 0.5, 0);
+    // a ready-made smooth ball: shots and embers are drawn by the hundred, so they are not sculpted
+    const ball = (color, rx, ry, rz, level, opt = null) => sculpt([ell(color, 0, 0, 0, rx, ry, rz, { detail: true, ...opt })], { detailLevel: level });
 
-    this.def('gem', merge([part(GEO.oct, 0xffffff, 0, 0, 0, 0.42, 0.62, 0.42, 0, 0, 0, { glow: 0.85, shade: [0.75, 1.25] })]), solid, 700);
+    // Gems are cut stones and stay faceted. Their ink line needs rounded normals to stay closed.
+    const gem = merge([part(GEO.oct, 0xffffff, 0, 0, 0, 0.42, 0.62, 0.42, 0, 0, 0, { glow: 0.85, shade: [0.75, 1.25] })]);
+    const gemHull = gem.clone();
+    for (let i = 0, p = gemHull.attributes.position, n = gemHull.attributes.normal; i < p.count; i++) {
+      const l = Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) || 1;
+      n.setXYZ(i, p.getX(i) / l, p.getY(i) / l, p.getZ(i) / l);
+    }
+    this.def('gem', gem, solid, 700, false, line, gemHull);
+    // a coin stands on its edge and spins
+    const gold = 0xffcf3f;
+    const pale = 0xfff2a0;
     this.def(
       'coin',
-      merge([part(GEO.cyl12, 0xffcf3f, 0, 0, 0, 0.44, 0.07, 0.44, Math.PI / 2, 0, 0, { glow: 0.3 }), part(GEO.cyl12, 0xfff2a0, 0, 0, 0, 0.3, 0.09, 0.3, Math.PI / 2, 0, 0, { glow: 0.5 })]),
+      lathe(
+        [
+          [0, -0.045, pale, 0.5],
+          [0.13, -0.045, pale, 0.5],
+          [0.15, -0.03, gold, 0.3],
+          [0.2, -0.035, gold, 0.3],
+          [0.22, 0, gold, 0.3],
+          [0.2, 0.035, gold, 0.3],
+          [0.15, 0.03, gold, 0.3],
+          [0.13, 0.045, pale, 0.5],
+          [0, 0.045, pale, 0.5],
+        ],
+        14,
+      ).rotateX(Math.PI / 2),
       solid,
       300,
+      false,
+      line,
     );
     this.def(
       'power',
-      merge([
-        part(GEO.ico1, 0xffffff, 0, 0, 0, 0.66, 0.66, 0.66, 0, 0, 0, { glow: 0.9 }),
-        part(GEO.ring, 0xffffff, 0, 0, 0, 1.0, 1.0, 1.0, Math.PI / 2, 0, 0, { glow: 1.6 }),
-        part(GEO.cyl, 0x222831, 0, -0.52, 0, 0.5, 0.1, 0.5),
-      ]),
+      sculpt(
+        [
+          ell(0xffffff, 0, 0, 0, 0.33, 0.33, 0.33, { detail: true, glow: 0.9 }),
+          part(new THREE.TorusGeometry(0.5, 0.045, 8, 28), 0xffffff, 0, 0, 0, 1, 1, 1, Math.PI / 2, 0, 0, { glow: 1.6 }),
+          ell(0x222831, 0, -0.52, 0, 0.25, 0.06, 0.25, { detail: true, level: 1 }),
+        ],
+        { detailLevel: 2 },
+      ),
       solid,
       24,
       true,
+      line,
     );
-    this.def('bullet', merge([part(GEO.oct, 0xfff2a8, 0, 0, 0, 0.16, 0.16, 1.1)]), hot, 160);
-    this.def('fire', merge([part(GEO.ico1, 0xff8a2a, 0, 0, 0, 0.7, 0.7, 0.7)]), hot, 80);
+    this.def('bullet', ball(0xfff2a8, 0.08, 0.08, 0.55, 2), hot, 160);
+    this.def('fire', ball(0xff8a2a, 0.35, 0.35, 0.35, 2), hot, 80);
+    // A double-bitted throwing axe: handle along y, blades along x. A blade is thin and sharp,
+    // which is exactly what the sculpting grid cannot hold, so it is cut from sheet and bevelled.
+    const steel = 0xdde3ea;
+    const edge = new THREE.Shape();
+    edge.moveTo(0.04, 0.2);
+    edge.quadraticCurveTo(0.24, 0.18, 0.4, -0.05);
+    edge.quadraticCurveTo(0.56, 0.3, 0.4, 0.65);
+    edge.quadraticCurveTo(0.24, 0.42, 0.04, 0.4);
+    const blade = (turn) => {
+      const cut = new THREE.ExtrudeGeometry(edge, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.05, bevelOffset: -0.05, bevelSegments: 1, curveSegments: 7 }).translate(0, 0, -0.01);
+      const g = part(cut, steel, 0, 0, 0, 1, 1, 1, 0, turn, 0, { glow: 0.15, top: 0xffffff });
+      g.deleteAttribute('normal');
+      const smooth = mergeVertices(g, 1e-4);
+      smooth.computeVertexNormals();
+      return smooth;
+    };
     this.def(
       'axe',
-      merge([
-        part(GEO.box, 0x7a5330, 0, 0, 0, 0.11, 1.0, 0.11, 0, 0, 0, { shade: [0.8, 1.1] }),
-        part(GEO.box, 0xdde3ea, 0.24, 0.32, 0, 0.5, 0.42, 0.07, 0, 0, 0, { glow: 0.15 }),
-        part(GEO.box, 0xdde3ea, -0.24, 0.32, 0, 0.5, 0.42, 0.07, 0, 0, 0, { glow: 0.15 }),
-        part(GEO.box, 0xa9b3bf, 0, 0.32, 0, 0.16, 0.5, 0.13),
-      ]),
+      sculpt(
+        [
+          blade(0),
+          blade(Math.PI),
+          cap(0x7a5330, 0, -0.5, 0, 0, 0.54, 0, 0.05, 0.045, { detail: true, shade: [0.75, 1.1] }),
+          ell(0x8a95a3, 0, 0.3, 0, 0.095, 0.15, 0.085, { detail: true }),
+          ell(0x4a3520, 0, -0.52, 0, 0.07, 0.055, 0.07, { detail: true, level: 0 }),
+        ],
+        { detailLevel: 1 },
+      ),
       solid,
       80,
       true,
+      line,
     );
+    // an arrow flies point first along -z
     this.def(
       'arrow',
-      merge([
-        part(GEO.box, 0xc9a26b, 0, 0, 0, 0.06, 0.06, 1.3),
-        part(GEO.cone4, 0xf2f6fa, 0, 0, -0.74, 0.18, 0.36, 0.18, -Math.PI / 2, 0, 0, { glow: 0.5 }),
-        part(GEO.box, 0xe8ecf2, 0, 0, 0.56, 0.2, 0.02, 0.26),
-        part(GEO.box, 0xe8ecf2, 0, 0, 0.56, 0.02, 0.2, 0.26),
-      ]),
+      sculpt(
+        [
+          cap(0xc9a26b, 0, 0, -0.62, 0, 0, 0.66, 0.03, 0.03, { detail: true }),
+          cap(0xf2f6fa, 0, 0, -0.6, 0, 0, -0.96, 0.095, 0.012, { detail: true, glow: 0.5 }),
+          part(GEO.box, 0xe8ecf2, 0, 0, 0.52, 0.22, 0.02, 0.3, 0, 0, 0, { raw: true }),
+          part(GEO.box, 0xe8ecf2, 0, 0, 0.52, 0.02, 0.22, 0.3, 0, 0, 0, { raw: true }),
+        ],
+        { detailLevel: 0 },
+      ),
       solid,
       160,
+      false,
+      line,
     );
+    // a saw disc, toothed
+    const ice = 0x9fe8ff;
+    const hub = 0x2c6f8a;
     this.def(
       'disc',
-      merge([
-        part(GEO.cyl12, 0x9fe8ff, 0, 0, 0, 1.3, 0.06, 1.3, 0, 0, 0, { glow: 0.7 }),
-        part(GEO.cyl12, 0x2c6f8a, 0, 0, 0, 0.5, 0.13, 0.5),
-        ...[0, 1, 2, 3, 4, 5].map((i) => part(GEO.tet, 0xe8fbff, Math.cos(i * 1.047) * 0.66, 0, Math.sin(i * 1.047) * 0.66, 0.26, 0.05, 0.26, 0, -i * 1.047, 0, { glow: 0.9 })),
-      ]),
+      sculpt(
+        [
+          lathe(
+            [
+              [0, -0.07, hub, 0],
+              [0.22, -0.065, hub, 0],
+              [0.27, -0.04, hub, 0],
+              [0.27, -0.04, ice, 0.7],
+              [0.56, -0.03, ice, 0.7],
+              [0.62, 0, 0xe8fbff, 0.9],
+              [0.56, 0.03, ice, 0.7],
+              [0.27, 0.04, ice, 0.7],
+              [0.27, 0.04, hub, 0],
+              [0.22, 0.065, hub, 0],
+              [0, 0.07, hub, 0],
+            ],
+            24,
+          ),
+          ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+            const a = i * 0.7854;
+            return cap(0xe8fbff, Math.cos(a) * 0.54, 0, Math.sin(a) * 0.54, Math.cos(a + 0.5) * 0.76, 0, Math.sin(a + 0.5) * 0.76, 0.075, 0.012, { detail: true, glow: 0.9 });
+          }),
+        ],
+        { detailLevel: 0 },
+      ),
       solid,
       40,
+      false,
+      line,
     );
     this.def(
       'mine',
-      merge([
-        part(GEO.cyl12, 0x2b2f3a, 0, 0.12, 0, 0.84, 0.24, 0.84, 0, 0, 0, { shade: [0.7, 1.15] }),
-        part(GEO.cyl12, 0x4a5162, 0, 0.25, 0, 0.5, 0.05, 0.5),
-        part(GEO.ico, 0xff3b3b, 0, 0.32, 0, 0.26, 0.26, 0.26, 0, 0, 0, { glow: 2.2 }),
-      ]),
+      lathe(
+        [
+          [0.4, 0, 0x1c1f27, 0],
+          [0.44, 0.08, 0x2b2f3a, 0],
+          [0.42, 0.18, 0x343946, 0],
+          [0.33, 0.25, 0x4a5162, 0],
+          [0.2, 0.27, 0x4a5162, 0],
+          [0.15, 0.27, 0x4a5162, 0],
+          [0.15, 0.27, 0xff3b3b, 2.2],
+          [0.13, 0.36, 0xff3b3b, 2.2],
+          [0.07, 0.42, 0xff3b3b, 2.2],
+          [0, 0.44, 0xff3b3b, 2.2],
+        ],
+        18,
+      ),
       solid,
       80,
+      false,
+      line,
     );
-    this.def('stone', merge([part(jitter(GEO.ico1.clone(), 0.06, 3), 0x9a9488, 0, 0, 0, 1, 0.9, 1, 0, 0, 0, { shade: [0.7, 1.15] })]), solid, 40, true);
-    this.def('seed', merge([part(GEO.ico1, 0x9b5cff, 0, 0, 0, 0.6, 0.6, 0.6)]), hot, 20);
-    this.def('orb', merge([part(GEO.ico1, 0xff3f8e, 0, 0, 0, 0.62, 0.62, 0.62)]), hot, 200);
-    this.def('boulder', merge([part(jitter(GEO.ico1.clone(), 0.07, 8), 0x6d665c, 0, 0, 0, 1, 1, 1, 0, 0, 0, { shade: [0.65, 1.15] })]), solid, 40, true);
+    const lump = (color, ry, seed, shade) => sculpt([ell(color, 0, 0, 0, 0.5, ry, 0.5, { bump: [0.05, 7, seed], shade })], { cell: 0.1, ao: 0.3 });
+    this.def('stone', lump(0x9a9488, 0.45, 3, [0.7, 1.15]), solid, 40, true, line);
+    this.def('seed', ball(0x9b5cff, 0.3, 0.3, 0.3, 2), hot, 20);
+    this.def('orb', ball(0xff3f8e, 0.31, 0.31, 0.31, 2), hot, 200);
+    this.def('boulder', lump(0x6d665c, 0.5, 8, [0.65, 1.15]), solid, 40, true, line);
     // rings are additive (bright lines); filled discs blend normally, because additive fills wash
     // out to white on sunlit ground
     this.def('zdisc', ringed(0), decal('zdisc', false, 0.62), 300);
@@ -204,14 +312,16 @@ export class Batch {
     this.def('beam', beam, decal('beam', true, 1, true), 64);
   }
 
-  def(kind, geo, mat, cap, shadow = false) {
+  /** `line`: an ink material, for solid things; `hull` is the geometry the line is drawn from if not `geo`. */
+  def(kind, geo, mat, cap, shadow = false, line = null, hull = null) {
     const mesh = new THREE.InstancedMesh(geo, mat, cap);
     mesh.frustumCulled = false;
     mesh.count = 0;
     mesh.castShadow = shadow;
-    mesh.receiveShadow = mat.isMeshLambertMaterial;
+    mesh.receiveShadow = !!(mat.isMeshLambertMaterial || mat.isMeshToonMaterial);
     if (mat.transparent) mesh.renderOrder = 5;
     mesh.setColorAt(0, _c.set(0xffffff));
+    if (line) outline(mesh, line, hull);
     this.scene.add(mesh);
     this.kinds[kind] = { mesh, cap, n: 0 };
   }

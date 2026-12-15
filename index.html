@@ -152,7 +152,7 @@
 
   #banner { position: absolute; left: 0; right: 0; top: max(21%, 164px); text-align: center; opacity: 0; transform: translateY(10px); transition: opacity .35s, transform .35s; }
   #banner.on { opacity: 1; transform: none; }
-  #hud.dim #banner, #hud.dim #toasts, #hud.dim #prompt { visibility: hidden; }
+  #hud.dim #banner, #hud.dim #toasts, #hud.dim #prompt, #hud.dim #tray { visibility: hidden; }
   #banner h2 { margin: 0; font-size: clamp(32px, 5vw, 62px); letter-spacing: .2em; padding-left: .2em; font-weight: 800; font-stretch: 86%; text-shadow: 0 0 36px rgba(0, 0, 0, .6), 0 3px 0 rgba(0, 0, 0, .32); }
   #banner h2::after { content: ""; display: block; width: min(440px, 52vw); height: 2px; margin: 12px auto 0; background: linear-gradient(90deg, transparent, currentColor, transparent); opacity: .85; }
   #banner p { margin: 11px 0 0; font-size: 15px; color: #eef2f7; letter-spacing: .05em; text-shadow: 0 1px 10px rgba(0, 0, 0, .8), 0 1px 0 rgba(0, 0, 0, .6); }
@@ -161,6 +161,44 @@
   .toast .ico, .toast .glyph { font-size: 22px; color: var(--tc, var(--acc)); }
   .toast small { display: block; color: var(--dim); font-weight: 600; margin-top: 2px; }
   @keyframes tin { from { transform: translateX(34px); opacity: 0; } }
+
+  /* the card tray: level-up, shrine and chest cards, offered at the left edge while play goes on.
+     It sits between the frame counter and the build rows, clear of the health blade */
+  #tray { position: absolute; left: 12px; top: 45%; width: clamp(264px, 22vw, 340px); translate: 0 -50%; transform-origin: 0 50%; display: none; pointer-events: auto; padding: 9px; background: rgba(8, 11, 16, .56); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(6px); box-shadow: 0 10px 26px rgba(0, 0, 0, .36); }
+  #tray.on { display: block; animation: trayin .26s cubic-bezier(.2, .9, .3, 1.1); }
+  @keyframes trayin { from { opacity: 0; translate: -30px -50%; } }
+  @media (min-height: 900px) { #tray { scale: 1.15; } }
+  @media (min-height: 1300px) { #tray { scale: 1.4; } }
+  .tray-head { display: flex; align-items: center; gap: 8px; padding: 0 2px; }
+  #tray-title { font-size: 14px; font-weight: 800; letter-spacing: .2em; font-stretch: 86%; color: var(--acc); }
+  #tray-more { margin-left: auto; font-size: 11px; font-weight: 800; letter-spacing: .04em; color: #10140a; background: var(--acc); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+  #tray-more:empty { display: none; }
+  #tray-sub { font-size: 12px; color: var(--soft); padding: 0 2px; margin-top: 1px; }
+  #tray-cards { display: grid; gap: 6px; margin-top: 7px; }
+  .tcard { display: grid; grid-template-columns: auto 38px 1fr; gap: 9px; align-items: center; width: 100%; text-align: left; padding: 7px 10px 7px 7px; background: linear-gradient(90deg, color-mix(in srgb, var(--rc, #fff) 22%, rgba(16, 21, 31, .94)) 0%, rgba(12, 16, 24, .94) 62%); border: 1px solid color-mix(in srgb, var(--rc, #fff) 50%, transparent); border-left: 3px solid var(--rc, var(--line2)); border-radius: 10px; animation: tcardin .24s cubic-bezier(.2, .9, .3, 1.15) backwards; }
+  .tcard:nth-child(2) { animation-delay: .05s; }
+  .tcard:nth-child(3) { animation-delay: .1s; }
+  @keyframes tcardin { from { opacity: 0; transform: translateX(-16px); } }
+  .tcard:hover { filter: brightness(1.15); }
+  .tcard kbd { font: inherit; font-size: 14px; font-weight: 800; line-height: 1; min-width: 24px; padding: 5px 6px; text-align: center; color: #10141c; background: #f1f4f9; border-radius: 6px; box-shadow: 0 2px 0 #96a2b6; }
+  .tcard .ic { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 24px; line-height: 1; color: var(--rc, #fff); background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--rc, #fff) 30%, transparent), rgba(8, 11, 16, .6) 75%); border: 1px solid color-mix(in srgb, var(--rc, #fff) 45%, transparent); }
+  .tcard .tx { min-width: 0; }
+  .tcard .rar { font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--rc, var(--dim)); }
+  .tcard .rar span { font-weight: 700; letter-spacing: .02em; text-transform: none; color: var(--dim); }
+  .tcard h3 { margin: 1px 0; font-size: 15px; line-height: 1.2; }
+  .tcard ul { margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.35; color: #dfe5ee; }
+  .tcard li b { color: var(--acc); }
+  .tcard .hint { display: block; font-size: 11px; line-height: 1.3; color: #ffcf7a; }
+  .tcard.cant { opacity: .4; filter: saturate(.4); }
+  #tray-foot { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  #tray-foot:empty { display: none; }
+  #tray-foot button { flex: 1 1 auto; display: inline-flex; align-items: center; gap: 6px; background: rgba(16, 21, 31, .9); border: 1px solid var(--line); border-radius: 7px; padding: 3px 8px 3px 4px; font-size: 11px; font-weight: 700; color: var(--soft); white-space: nowrap; }
+  #tray-foot kbd { font: inherit; font-size: 10px; font-weight: 800; color: #10141c; background: #e9edf3; border-radius: 4px; padding: 1px 6px; }
+  #tray.banishing { border-color: #ff6a6a; }
+  #tray.banishing #tray-title { color: #ff8a8a; }
+  #tray.banishing #tray-sub { color: #ffb0b0; }
+  #tray.banishing .tcard:not(.cant) { border-color: #ff6a6a; box-shadow: 0 0 0 1px #ff6a6a; }
+
   #clickresume { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(7, 9, 13, .5); backdrop-filter: blur(4px); font-size: 22px; font-weight: 800; letter-spacing: .22em; pointer-events: auto; cursor: pointer; }
   #clickresume.on { display: flex; }
 
@@ -290,9 +328,6 @@
   .card ul { margin: 12px 0 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; flex: 1; color: #dfe5ee; }
   .card li b { color: var(--acc); }
   .card .hint { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: #ffcf7a; }
-  #choice.banishing h2 { color: #ff8a8a; text-shadow: 0 0 32px rgba(255, 90, 90, .45); }
-  #choice.banishing .sub { color: #ffb0b0; }
-  #choice.banishing .card:not(.cant) { border-color: #ff6a6a; box-shadow: 0 0 0 1px #ff6a6a, 0 10px 30px rgba(0, 0, 0, .45); }
   .card .hot { align-self: flex-end; font-size: 11px; font-weight: 800; color: #10141c; background: #e9edf3; border-radius: 6px; padding: 2px 9px; margin-top: 10px; box-shadow: 0 2px 0 #8d98aa; }
   .card.cant { opacity: .45; filter: saturate(.4); }
 

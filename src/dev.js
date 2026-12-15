@@ -332,7 +332,7 @@ export class DevTools {
   }
 
   /**
-   * Gain `n` levels. Normally each one waits as a level-up screen, as if the XP had been earned;
+   * Gain `n` levels. Normally the cards for each wait in the tray, as if the XP had been earned;
    * with `auto` a random card is taken for each on the spot, which is the quick way to a late build.
    */
   levels(n = 1, auto = false) {
@@ -351,7 +351,7 @@ export class DevTools {
       if (offers.length) offers[Math.floor(Math.random() * offers.length)].apply();
     }
     this.rebuilt();
-    return this.say(auto ? `+${n} levels, cards picked at random: now level ${g.level}` : `+${n} level${n > 1 ? 's' : ''}: the cards come up when play resumes`);
+    return this.say(auto ? `+${n} levels, cards picked at random: now level ${g.level}` : `+${n} level${n > 1 ? 's' : ''}: the cards are in the tray`);
   }
 
   /** Land a killing blow on the hero, past god mode, evasion and armour: for testing revives and the end screen. */
@@ -1015,8 +1015,8 @@ export class DevTools {
       <details open class="dv-run"><summary>Hero</summary>
         <div class="dv-row">
           <button data-do="heal">Heal</button>
-          <button data-do="level" data-v="1" title="One level-up screen, when play resumes">+1 level <kbd>F7</kbd></button>
-          <button data-do="level" data-v="10" data-auto="1" title="Ten levels with a random card taken for each, no screens">+10 auto</button>
+          <button data-do="level" data-v="1" title="One level-up: its cards wait in the tray">+1 level <kbd>F7</kbd></button>
+          <button data-do="level" data-v="10" data-auto="1" title="Ten levels with a random card taken for each, nothing left in the tray">+10 auto</button>
           <button data-do="gold" data-v="500">+500 gold</button>
           <button data-do="die" title="A killing blow, past god mode: tests revives and the end screen">Kill</button>
         </div>

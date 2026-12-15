@@ -7,7 +7,7 @@ import { World, THEMES, makePracticeWorld } from './world.js';
 import { PlayerController } from './player.js';
 import { SceneBuilder, Lighting, ChaseCamera } from './scene.js';
 import { Post } from './post.js';
-import { SHARED, setLite } from './gfx.js';
+import { SHARED, setLite, INK_LAYER } from './gfx.js';
 import { FX } from './fx.js';
 import { Projectiles, Zones } from './combat.js';
 import { Enemies, Director, BOSSES } from './enemies.js';
@@ -233,6 +233,10 @@ class Game {
     this.lighting.setShadows(s.shadows ? q.shadows : 0);
     this.post.setQuality(q.samples, q.bloom);
     setLite(q.lite);
+    // the lowest level drops the ink lines (every outlined model is drawn twice) and uses rougher creatures
+    if (q.lite) this.camera.layers.disable(INK_LAYER);
+    else this.camera.layers.enable(INK_LAYER);
+    if (this.enemies) this.enemies.setLite(q.lite);
     if (this.builder.detail !== q.detail) {
       this.builder.detail = q.detail;
       if (this.builder.group) this.buildScene(); // ground cover is built for a density
@@ -341,7 +345,9 @@ class Game {
     this.stageTime = 0;
     this.runTime = 0;
     this.greed = 0;
-    this.pendingLevels = 0;
+    this.pendingLevels = 0; // level-ups whose cards have not been taken yet
+    this.offers = []; // other sets of cards (shrine boons, prize chests) waiting for the tray
+    if (this.ui) this.ui.closeTray();
     this.frenzyT = 0;
     this.invulnT = 0;
     this.hurtFlash = 0;
@@ -547,6 +553,8 @@ class Game {
     if (this.dev.open) return; // keys typed into the dev panel are not menu keys
     if (this.state === 'choice') {
       this.ui.key(inp.actionFor(code, 'menu'));
+    } else if (this.state === 'play') {
+      this.ui.trayKey(inp.actionFor(code, 'menu')); // the card tray is worked without leaving play
     } else if (this.state === 'pause') {
       if (inp.actionFor(code, 'game') === 'pause' && performance.now() - this.pausedAt > 350) this.resume();
     } else if (this.state === 'title') {
@@ -563,12 +571,39 @@ class Game {
 
   closeChoice() {
     this.ui.choice = null;
-    if (this.pendingLevels > 0) {
-      this.openLevelUp();
-      return;
-    }
     this.ui.show(null);
     this.play();
+  }
+
+  // ---------------------------------------------------------------- card offers
+
+  /**
+   * Hand the player a set of cards without stopping play. It sits in the tray at the left of the
+   * screen until one is taken with the pick keys; sets that arrive meanwhile wait behind it.
+   * `cfg` is what ui.openTray takes; its onPick must end in offerDone().
+   */
+  offer(cfg) {
+    this.offers.push(cfg);
+    this.nextOffer();
+  }
+
+  /** Fill an empty tray: shrine and chest cards first, then the level-ups still owed. */
+  nextOffer() {
+    if (this.ui.tray) return;
+    const cfg = this.offers.shift() || (this.pendingLevels > 0 ? this.levelUpCards() : null);
+    if (cfg) this.ui.openTray(cfg);
+  }
+
+  /** The cards on show are dealt with: bring on the next set, if one waits. */
+  offerDone() {
+    this.ui.closeTray();
+    this.nextOffer();
+  }
+
+  /** How many sets of cards wait behind the one on show. */
+  offersWaiting() {
+    const t = this.ui.tray;
+    return this.offers.length + this.pendingLevels - (t && t.level ? 1 : 0);
   }
 
   // ---------------------------------------------------------------- stats
@@ -824,12 +859,14 @@ class Game {
   gainXp(v) {
     this.xp += v * this.stats.xp;
     this.audio.xp();
+    const before = this.level;
     while (this.xp >= this.xpNeed) {
       this.xp -= this.xpNeed;
       this.level++;
       this.xpNeed = xpForLevel(this.level);
       this.pendingLevels++;
     }
+    if (this.level > before) this.audio.play('levelup', 0.7);
   }
 
   addGold(v) {
@@ -966,19 +1003,24 @@ class Game {
     return offers;
   }
 
-  openLevelUp() {
+  /**
+   * The cards for the oldest level-up still owed, as a set for the tray. Drawn when the tray is
+   * ready for them, not when the level was gained, so they reflect what the run holds by then.
+   */
+  levelUpCards() {
     this.applyStats();
     const offers = this.makeOffers();
+    const redraw = () => this.ui.openTray(this.levelUpCards());
     const done = () => {
       this.pendingLevels--;
       this.applyStats();
       this.ui.buildBar();
-      this.closeChoice();
+      this.offerDone();
     };
-    this.audio.play('levelup', 0.7);
-    this.openChoice({
+    return {
+      level: true,
       title: 'LEVEL UP',
-      sub: `Level ${this.level - this.pendingLevels + 1}. Pick one.`,
+      sub: `Level ${this.level - this.pendingLevels + 1}`,
       cards: offers,
       onPick: (i) => {
         offers[i].apply();
@@ -991,45 +1033,50 @@ class Game {
         this.run.banishes--;
         this.run.banished.add(offers[i].banKey);
         this.ui.toast(`${offers[i].title} banished`, '#ff8a8a', 'It will not be offered again this run.');
-        this.openLevelUp();
+        redraw();
       },
       foot: [
         {
-          label: `Reroll (${this.run.rerolls})  [${this.input.label('reroll')}]`,
+          label: `Reroll (${this.run.rerolls})`,
           action: 'reroll',
           onClick: () => {
-            if (this.run.rerolls <= 0) return;
+            if (this.run.rerolls <= 0) {
+              this.audio.play('denied', 0.5);
+              return;
+            }
             this.run.rerolls--;
-            this.openLevelUp();
+            this.audio.play('ui', 0.8);
+            redraw();
           },
         },
         {
-          label: `Banish (${this.run.banishes})  [${this.input.label('banish')}]`,
+          label: `Banish (${this.run.banishes})`,
           action: 'banish',
           onClick: () => this.ui.toggleBanish(),
         },
         {
-          label: `Skip for 15 gold  [${this.input.label('skip')}]`,
+          label: 'Skip for 15 gold',
           action: 'skip',
           onClick: () => {
             this.gold += 15;
+            this.audio.play('gold', 0.5);
             done();
           },
         },
       ],
-    });
+    };
   }
 
   offerBoons() {
     const boons = rollBoons(this.rnd, this.stats.luck);
-    this.openChoice({
+    this.offer({
       title: 'SHRINE CHARGED',
-      sub: 'Choose a permanent boon. These do not use a tome slot.',
+      sub: 'A permanent boon. It uses no tome slot.',
       cards: boons.map((b) => ({ icon: icon(BOON_ICON[b.boon.stat] || 'boon', '✦'), title: b.boon.label, kind: 'Shrine boon', rarity: b.rarity, lines: [`<b>${b.boon.fmt(b.v)}</b> ${b.boon.label}`] })),
       onPick: (i) => {
         this.run.boons[boons[i].boon.stat] += boons[i].v;
         this.applyStats();
-        this.closeChoice();
+        this.offerDone();
       },
     });
   }
@@ -1040,13 +1087,13 @@ class Game {
       const it = rollItem(this.rnd, this.stats.luck, minRarity);
       if (!items.includes(it)) items.push(it);
     }
-    this.openChoice({
+    this.offer({
       title: title.toUpperCase(),
       sub: 'Take one.',
       cards: items.map((it) => ({ icon: icon(it.id, it.icon), title: it.name, kind: 'Item', rarity: RARITIES[it.rarity], lines: [it.desc] })),
       onPick: (i) => {
         this.giveItem(items[i]);
-        this.closeChoice();
+        this.offerDone();
       },
     });
   }
@@ -1076,7 +1123,7 @@ class Game {
       },
       foot: [
         {
-          label: `New stock for ${restock} gold  [${this.input.label('reroll')}]`,
+          label: `New stock for ${restock} gold`,
           action: 'reroll',
           onClick: () => {
             if (this.gold < restock) {
@@ -1090,7 +1137,7 @@ class Game {
             this.openShop(o);
           },
         },
-        { label: `Leave  [${this.input.label('skip')}]`, action: 'skip', onClick: () => this.closeChoice() },
+        { label: 'Leave', action: 'skip', onClick: () => this.closeChoice() },
       ],
     });
   }
@@ -1358,7 +1405,7 @@ class Game {
         return;
       }
     }
-    if (this.pendingLevels > 0 && this.state === 'play') this.openLevelUp();
+    if (this.pendingLevels > 0) this.nextOffer();
   }
 
   /**

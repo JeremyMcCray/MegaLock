@@ -2,7 +2,11 @@
 
 A horde-survival roguelike in the style of Megabonk, played with Deadlock / Source-engine movement.
 Weapons fire on their own; you steer. Runs in a browser, built on three.js, no assets: every model
-is assembled from primitives and every sound is synthesised.
+is sculpted in code when the game loads and every sound is synthesised.
+
+The look is a sculpted cartoon. Creatures, bosses, trees and props are smooth single-skin forms
+(rounded shapes pressed together like clay, then meshed), shaded in flat bands of light and drawn
+with a dark ink line around them. The heroes are built the older way, from faceted blocks.
 
 All characters, enemies, bosses, weapons and names are original to this project. Only the genre
 mechanics are borrowed.
@@ -23,19 +27,22 @@ Open `index.html` in Chrome or Edge (double-click it). Nothing to install, no se
 | Push into a ledge while airborne | Mantle. Hold C during it to glide off the top. Tap Space in its last moments to superglide. |
 | F (or E) | Interact: chests, shrines, idol, peddler, boss gate |
 | Q (or right mouse button) | Hero ability. Each hero has one, on a cooldown shown in the slot at the bottom centre. |
-| R / B / X at a level-up | Reroll the three cards / banish one for the rest of the run / skip for gold |
+| 1 / 2 / 3 | Take a card from the tray on the left: level-ups, shrine boons, prize chests. The game does not stop for them. |
+| R / B / X with level-up cards up | Reroll the three cards / banish one for the rest of the run / skip for gold |
 | Esc / P | Pause, settings, build stats, key bindings |
 
 These are the defaults. Every key can be changed in the Key bindings panel on the title and pause
 screens: click a key to replace it, + to add another, × to remove it. Mouse buttons and the wheel
 can be bound to anything you do in play (the wheel only to presses, not to movement). A key holds
-one action at a time, so binding it somewhere new takes it from where it was. Esc always pauses:
+one action at a time, so binding it somewhere new takes it from where it was. The card keys are
+pressed during play, so they cannot share a key with a movement or ability key. Esc always pauses:
 the browser releases the mouse on Esc no matter what the page wants. Bindings are saved with the
 settings.
 
 Graphics has four levels under Settings (Minimal, Low, Medium, High). The game starts on High, or
 on Minimal when the browser is drawing without a graphics card, and steps down by itself if the
 title screen cannot be drawn at a playable rate. Once you move the slider it is left alone.
+Minimal leaves out the ink lines and draws creatures from rougher models.
 
 Left Ctrl slides too, but in a normal browser tab Ctrl+W closes the tab. Use C, or press the
 Fullscreen button first (the game locks every bound key in fullscreen where the browser allows it).
@@ -44,11 +51,16 @@ The page also asks before closing while a run is active.
 ### The run
 
 - Kill things, collect the gems, pick one of three upgrades per level (weapons, tomes, 4 slots each).
+- **Cards do not stop the game.** A level-up puts its three cards in a tray at the left edge and the
+  fight carries on. Press 1, 2 or 3 when you get to it. Level up again first and the next set waits
+  behind it (the tray counts how many), so you can take them one after the other. Shrine boons and
+  prize chests arrive the same way. Only the peddler's shop stops the game.
 - **Evolutions.** Every weapon has an evolved form. Get the weapon to level 7 while holding its
   paired tome and the evolution is offered at the next level-up. The cards say which tome each
   weapon wants; the pause screen lists all of them.
-- **Banish.** At a level-up, press B and pick a new weapon or tome: it is never offered again this
-  run and you get three fresh cards. One banish and three rerolls per run to start with.
+- **Banish.** With level-up cards in the tray, press B and then the number of a new weapon or tome:
+  it is never offered again this run and you get three fresh cards. B again cancels. One banish and
+  three rerolls per run to start with.
 - Chests cost gold and give one item. Chests on top of towers and wall-jump chimneys are free, and
   those, like the ones bosses and challenge shrines leave, let you pick one of three.
 - The peddler sells three items and will wheel out new stock for gold, as often as you can pay.
@@ -79,10 +91,16 @@ The page also asks before closing while a run is active.
 npm install        # three + esbuild
 npm run build      # bundles src/main.js -> game.js (what index.html loads)
 npm run watch      # rebuild on change
-npm test           # 38 scripted movement checks, then 61 checks of upgrades, unlocks, evolutions,
-                   # stats, key bindings, held keys and the practice course, then 60 checks of
-                   # the dev toolkit's commands (node, no browser)
+npm test           # 38 scripted movement checks, then 80 checks of upgrades, unlocks, evolutions,
+                   # stats, key bindings, held keys, the practice course and the card tray's
+                   # queue, then 60 checks of
+                   # the dev toolkit's commands, then 21 checks of the art: every model sculpts
+                   # into sound geometry within its triangle budget, every material finds its
+                   # patch points in the three.js shaders (node, no browser)
 node tests/fuzz.test.mjs 16 300     # random-input fuzz on 16 generated maps, 300 s each
+node tools/modelshots.mjs [heroes enemies bosses trees scatter props fx]
+                   # contact sheets of the models, drawn in node (no browser, no graphics card)
+                   # -> <temp dir>/megalock_models; --yaw degrees  --size pixels  --rough 1.8 (Minimal's creatures)
 python3 tools/smoke.py --secs 300 --bot fight          # headless bot run (needs playwright + chromium)
 python3 tools/shots.py                                  # staged screenshots -> <temp dir>/megalock_shots
 python3 tools/realflow.py                               # real clicks/keys/pointer-lock path
@@ -106,8 +124,9 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `src/world.js` | Map generation and all collision queries. Heightfield terrain + axis-aligned boxes. Pure logic. Also `makeTestWorld()` for the tests and `makePracticeWorld()`, the practice course and its station texts. |
 | `src/scene.js` | three.js side of the world: terrain mesh and its shader, structures, trees, grass and ground scatter, the baked terrain shadow, the minimap image, lights, chase camera. |
 | `src/look.js` | The look of each stage: sky, sun, haze, ground and prop palettes, ambient particles. Start here to change colours. |
-| `src/gfx.js` | The two patched materials everything is drawn with, `lit()` and `glow()`, their shared uniforms (fog, terrain shadow, wind, noise texture) and reusable shader hooks. Also the `LITE` shader variant used by Minimal graphics. |
-| `src/geo.js` | Model building: tinted primitives merged into one geometry. |
+| `src/gfx.js` | The three patched materials everything is drawn with: `lit()` (cel shaded; `toon: false` for the ground, grass and masonry), `glow()` and `ink()` (the outline: a model's back faces pushed outward, added with `outline()`). Their shared uniforms (fog, terrain shadow, wind, noise texture) and reusable shader hooks. Also the `LITE` shader variant used by Minimal graphics. |
+| `src/sculpt.js` | The sculptor. A model is a list of soft shapes (`ell`, `cap`, `rbox`, `rcyl`, `torus`, `tube`) that are blended into one skin, carved (`cut`), recoloured (`paint`) and given small separate pieces (`detail`), then meshed. Start here to change how models are made; the header lists every option. |
+| `src/geo.js` | Model building around the sculptor: `part()` and `merge()` (parts made from the old primitives are sculpted too), `lathe()` for turned forms such as pots and plinths, `tris()` for hand-cut leaves. Cut crystals (`GEO.oct`, `GEO.tet`) stay faceted on purpose. |
 | `src/sky.js` | Sky dome: gradient, sun, clouds, stars. |
 | `src/post.js` | Frame pipeline: HDR multisampled scene target, bloom, tone mapping, grade, vignette, speed streaks, hurt edge. |
 | `src/icons.js` | Inline SVG icons for weapons, tomes, items and the HUD. |
@@ -118,13 +137,13 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `src/combat.js` | Projectiles (yours and theirs) and ground zones (flames, mines, vortices, groves, bomblets, boss shockwaves). |
 | `src/objects.js` | Gems, gold, power-ups, chests, shrines, idol, peddler, pots, the boss gate. |
 | `src/data.js` | Rarities, characters (with their ability and how they unlock), tomes, items, shrine boons, stat math, XP curve. |
-| `src/fx.js` | Immediate-mode instancing batch, particles, lightning, rings, damage numbers. |
+| `src/fx.js` | Immediate-mode instancing batch (and the models it draws: gems, coins, shots, the axe, arrows), particles, lightning, rings, damage numbers. |
 | `src/playermodel.js` | Procedural hero rig and its pose logic. |
-| `src/ui.js` + `index.html` | HUD, minimap, menus. CSS lives in `index.html`. |
+| `src/ui.js` + `index.html` | HUD, minimap, the card tray, menus. CSS lives in `index.html`. |
 | `src/audio.js` | WebAudio synthesised sound effects. |
 | `src/input.js` | Keys, mouse, pointer lock, key bindings. The actions and their default keys are the `ACTIONS` table at the top; the player's own bindings are saved in `localStorage`. |
 | `src/dev.js` | The dev toolkit: cheats, the panel, the readout, hotkeys and the `MEGALOCK.dev` console commands. Off unless the page is opened with `?dev`. See Dev toolkit below. |
-| `src/main.js` | `Game`: run state, frame loop, hit/kill/hurt, level-ups, shops, stage flow. The graphics levels are the `QUALITY` table at the top. |
+| `src/main.js` | `Game`: run state, frame loop, hit/kill/hurt, level-ups and the queue of card offers (`offer`, `nextOffer`), shops, stage flow. The graphics levels are the `QUALITY` table at the top. |
 
 ### How a frame runs
 
@@ -155,7 +174,7 @@ What the panel holds:
   enemies, noclip.
 - **Time.** Game speed from 0.1× to 8×, step one frame at a time, move the stage clock a minute on
   or to ten seconds before the final swarm.
-- **Hero.** Heal, +1 level (a real level-up screen), +10 levels with a random card taken for each,
+- **Hero.** Heal, +1 level (its cards go to the tray), +10 levels with a random card taken for each,
   gold, and Kill, which gets past god mode to test revives and the end screen.
 - **Build.** Add or remove any weapon or tome, level them, give any item. Ready brings a weapon to
   level 7 with its tome so the next level-up offers the evolution; Evolve does it on the spot.

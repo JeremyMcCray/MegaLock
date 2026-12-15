@@ -74,24 +74,24 @@ with sync_playwright() as p:
 
     # ---- B. banish at level-up
     pg = page(); start(pg, 'rook')
-    pg.evaluate("() => { const g = window.MEGALOCK; g.gainXp(40); for (let i = 0; i < 30 && g.state !== 'choice'; i++) g.step(1/60); }")
-    st = pg.evaluate("() => { const g = window.MEGALOCK; return { state: g.state, cards: g.ui.choice && g.ui.choice.cards.map(c => [c.title, !!c.banKey]), foot: [...document.querySelectorAll('#choice-foot button, #choice .foot button')].map(b => b.textContent) }; }")
-    check('level-up opens with a banish button', st['state'] == 'choice' and any('Banish' in f for f in st['foot']), json.dumps(st))
+    pg.evaluate("() => { const g = window.MEGALOCK; g.gainXp(40); for (let i = 0; i < 30 && !g.ui.tray; i++) g.step(1/60); }")
+    st = pg.evaluate("() => { const g = window.MEGALOCK; return { state: g.state, cards: g.ui.tray && g.ui.tray.cards.map(c => [c.title, !!c.banKey]), foot: [...document.querySelectorAll('#tray-foot button')].map(b => b.textContent) }; }")
+    check('level-up cards come up in the tray, with a banish button, and play goes on', st['state'] == 'play' and st['cards'] and any('Banish' in f for f in st['foot']), json.dumps(st))
     shot(pg, 'b_levelup')
     pg.evaluate("() => window.MEGALOCK.onKey('KeyB')"); pg.wait_for_timeout(80)
     shot(pg, 'b_banishing')
-    st2 = pg.evaluate("""() => { const g = window.MEGALOCK; const c = g.ui.choice; const i = c.cards.findIndex((_, i) => c.canBanish(i));
-        const key = i >= 0 ? c.cards[i].banKey : null; const on = g.ui.banishing; if (i >= 0) g.ui.pick(i);
+    st2 = pg.evaluate("""() => { const g = window.MEGALOCK; const c = g.ui.tray; const i = c.cards.findIndex((_, i) => c.canBanish(i));
+        const key = i >= 0 ? c.cards[i].banKey : null; const on = g.ui.banishing; if (i >= 0) g.ui.trayPick(i);
         return { on, i, key, banishes: g.run.banishes, has: key ? g.run.banished.has(key) : null, state: g.state, banishingNow: g.ui.banishing,
                  again: (() => { for (let n = 0; n < 60; n++) { if (g.makeOffers().some(o => o.banKey === key)) return true; } return false; })() }; }""")
-    check('banish strikes a card for the whole run', st2['on'] and st2['i'] >= 0 and st2['banishes'] == 0 and st2['has'] and st2['state'] == 'choice' and not st2['banishingNow'] and not st2['again'], json.dumps(st2))
+    check('banish strikes a card for the whole run', st2['on'] and st2['i'] >= 0 and st2['banishes'] == 0 and st2['has'] and st2['state'] == 'play' and not st2['banishingNow'] and not st2['again'], json.dumps(st2))
     pg.evaluate("() => { const g = window.MEGALOCK; g.onKey('KeyB'); }"); pg.wait_for_timeout(50)
-    sub = pg.evaluate("() => document.getElementById('choice-sub').textContent")
+    sub = pg.evaluate("() => document.getElementById('tray-sub').textContent")
     check('no banishes left is explained', 'No banishes left' in sub, sub)
     # prize chest, peddler restock
-    pg.evaluate("() => { const g = window.MEGALOCK; g.ui.pick(0); for (let i = 0; i < 5; i++) g.step(1/60); g.offerItems('Prize chest', 3, 1); }")
+    pg.evaluate("() => { const g = window.MEGALOCK; while (g.ui.tray) g.ui.trayPick(0); for (let i = 0; i < 5; i++) g.step(1/60); g.offerItems('Prize chest', 3, 1); }")
     shot(pg, 'b_prize')
-    st = pg.evaluate("() => { const g = window.MEGALOCK; const n = g.ui.choice.cards.length; const before = g.run.items.length; g.ui.pick(1); return { n, got: g.run.items.length - before, state: g.state, title: g.ui.choice ? g.ui.choice.title : '' }; }")
+    st = pg.evaluate("() => { const g = window.MEGALOCK; const n = g.ui.tray.cards.length; const before = g.run.items.length; g.ui.trayPick(1); return { n, got: g.run.items.length - before, state: g.state, title: g.ui.tray ? g.ui.tray.title : '' }; }")
     check('prize chest offers three and gives one', st['n'] == 3 and st['got'] == 1 and st['title'] != 'PRIZE CHEST', json.dumps(st))
     st = pg.evaluate("""() => { const g = window.MEGALOCK; const o = {}; g.gold = 500; g.openShop(o); const a = o.stock.slice(); const price0 = g.ui.choice.foot[0].label;
         g.ui.choice.foot[0].onClick(); const b = o.stock.slice(); const gold = g.gold; const price1 = g.ui.choice.foot[0].label;
@@ -133,7 +133,7 @@ with sync_playwright() as p:
         dealt = {w.split(' ')[0]: int(w.split(' ')[2][:-3]) for w in r['weapons']}
         check(f'evolved {r["evolved"]} all deal damage over 45 s', r['state'] != 'dead' and all(dealt.get(i, 0) > 0 for i in grp), json.dumps(dealt) + f' kills {r["kills"]} lvl {r["level"]}')
         if gi == 0:
-            pg.evaluate("() => { const g = window.MEGALOCK; if (g.state === 'choice') g.ui.pick(0); g.pause(); }"); pg.wait_for_timeout(120)
+            pg.evaluate("() => { const g = window.MEGALOCK; while (g.ui.tray) g.ui.trayPick(0); g.pause(); }"); pg.wait_for_timeout(120)
             pg.screenshot(path=str(out / 'c_pause.png'))
             ev = pg.evaluate("() => document.getElementById('pause-evos').innerText")
             check('pause screen lists evolutions', 'Guillotine' in ev, ev[:200].replace('\n', ' | '))
@@ -156,7 +156,7 @@ with sync_playwright() as p:
         for (let i = 0; i < 6; i++) g.enemies.spawn('lancer', p.x + 14 * Math.cos(i), p.z + 14 * Math.sin(i));
         for (const [i, a] of ['hasted', 'volatile', 'warded', 'splitting'].entries()) { const e = g.enemies.spawn('brute', p.x + 9 * Math.cos(i * 1.5 + 0.7), p.z + 9 * Math.sin(i * 1.5 + 0.7), { elite: true }); e.affix = a; if (a === 'warded') e.wardT = 6; made.push(e.affix); }
         let charged = 0, hits = 0, hp = g.hp, seen = new Set();
-        for (let i = 0; i < 60 * 12; i++) { g.step(1/60); if (g.state === 'choice') g.ui.pick(0); for (const e of g.enemies.list || []) if (e.alive && e.type.charger && e.cs) seen.add(e.cs); if (g.hp < hp - 10) hits++; hp = g.hp; }
+        for (let i = 0; i < 60 * 12; i++) { g.step(1/60); if (g.ui.tray) g.ui.trayPick(0); for (const e of g.enemies.list || []) if (e.alive && e.type.charger && e.cs) seen.add(e.cs); if (g.hp < hp - 10) hits++; hp = g.hp; }
         return { made, states: [...seen], hits, hp: Math.round(g.hp), count: g.enemies.count, listKey: Object.keys(g.enemies).filter(k => Array.isArray(g.enemies[k])).slice(0, 6) }; }""")
     shot(pg, 'e_lancers')
     check('lancers wind up and charge', len(st['states']) >= 2, json.dumps(st))
@@ -172,7 +172,7 @@ with sync_playwright() as p:
     check('seven minutes in: the director sends lancers', st['lancers'] > 0 or r['kills'] > 100, json.dumps(st) + ' ' + r['log'][-1])
     # ---- G. death screen pays shards
     before = pg.evaluate("() => window.MEGALOCK.save.meta.shards")
-    pg.evaluate("() => { const g = window.MEGALOCK; if (g.state === 'choice') g.ui.pick(0); g.run.revives = 0; g.hp = 1; g.guardT = 0; g.pc.iframes = 0; for (let i = 0; i < 20 && g.state !== 'dead'; i++) { g.hurtT = 0; g.hurtPlayer(99999, null); g.step(1/60); } }")
+    pg.evaluate("() => { const g = window.MEGALOCK; g.run.revives = 0; g.hp = 1; g.guardT = 0; g.pc.iframes = 0; for (let i = 0; i < 20 && g.state !== 'dead'; i++) { g.hurtT = 0; g.hurtPlayer(99999, null); g.step(1/60); } }")
     pg.wait_for_timeout(150); pg.screenshot(path=str(out / 'g_dead.png'))
     st = pg.evaluate("() => { const g = window.MEGALOCK; return { state: g.state, shards: g.save.meta.shards, reward: document.getElementById('end-reward').innerText, rec: g.save.records }; }")
     check('dying pays shards and shows them', st['state'] == 'dead' and st['shards'] > before and str(st['shards'] - before) in st['reward'], json.dumps(st))
@@ -200,7 +200,7 @@ with sync_playwright() as p:
     pg.evaluate("() => { const g = window.MEGALOCK; g.pc.teleport(g.world.spawn.x, 0.2, 0); g.cam.yaw = -Math.PI / 2; g.cam.pitch = -0.1; for (let i = 0; i < 90; i++) g.step(1/60); }")
     shot(pg, 'f_practice')
     st = pg.evaluate("""() => { const g = window.MEGALOCK; const d = g.world.dummies[0]; g.pc.teleport(d.x - 2.5, 0.2, d.z); g.cam.yaw = -Math.PI / 2; let k0 = g.kills; g.input.keys.clear();
-        for (let i = 0; i < 60 * 14; i++) { g.step(1/60); if (i % 120 === 0) g.input.edges.ability = true; if (g.state === 'choice') return { err: 'choice opened in practice' }; }
+        for (let i = 0; i < 60 * 14; i++) { g.step(1/60); if (i % 120 === 0) g.input.edges.ability = true; if (g.state === 'choice' || g.ui.tray) return { err: 'cards offered in practice' }; }
         const out = { kills: g.kills - k0, level: g.level, gems: g.pickups.gems.length, enemies: g.enemies.count, hp: Math.round(g.hp), gold: g.gold, abil: Math.round(g.ability.stat.dealt) };
         g.hurtPlayer(99999, null); for (let i = 0; i < 5; i++) g.step(1/60); out.stateAfterHit = g.state; out.shards = g.save.meta.shards; return out; }""")
     shot(pg, 'f_yard')

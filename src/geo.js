@@ -1,8 +1,13 @@
-// Model building. Every model in the game is a handful of primitives, each tinted, placed and
-// merged into one geometry. Nothing is loaded from a file.
+// Model building. A model is a list of parts, each tinted and placed. merge() sculpts them into
+// one smooth skin (see sculpt.js): boxes become rounded slabs, cones become horns, and parts that
+// touch flow into each other. Crystals (GEO.oct, GEO.tet) and hand-built geometry stay as they
+// are. Nothing is loaded from a file.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { sculpt, shapeFromPrim } from './sculpt.js';
+
+export { sculpt, ell, cap, rbox, rcyl, torus, tube, flip, both } from './sculpt.js';
 
 export const GEO = {
   box: new THREE.BoxGeometry(1, 1, 1),
@@ -21,6 +26,8 @@ export const GEO = {
   torus: new THREE.TorusGeometry(0.5, 0.08, 5, 14),
   ring: new THREE.TorusGeometry(0.5, 0.04, 4, 20),
 };
+// each primitive knows its name, so a part made from it can be sculpted
+for (const name in GEO) GEO[name].userData = { prim: name };
 
 /** A unit-tall box whose top and bottom faces differ in size: limbs, torsos, plinths, obelisks. */
 export function taperBox(wBottom, wTop, dBottom = wBottom, dTop = wTop) {
@@ -31,6 +38,7 @@ export function taperBox(wBottom, wTop, dBottom = wBottom, dTop = wTop) {
     p.setX(i, p.getX(i) * (top ? wTop : wBottom));
     p.setZ(i, p.getZ(i) * (top ? dTop : dBottom));
   }
+  g.userData = { prim: { name: 'tbox', wb: wBottom, wt: wTop, db: dBottom, dt: dTop } };
   return g;
 }
 
@@ -74,6 +82,9 @@ export function part(geo, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx
   _q.setFromEuler(_e);
   _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
   const g = tinted(geo.clone(), color, _m);
+  const prim = geo.userData && geo.userData.prim;
+  const shape = prim && !(opt && opt.raw) ? shapeFromPrim(prim, color, x, y, z, sx, sy, sz, rx, ry, rz, opt) : null;
+  g.userData = shape ? { shape } : {};
   if (!opt) return g;
   const pos = g.attributes.position;
   const n = pos.count;
@@ -133,8 +144,15 @@ export const P = (geo, color, x, y, z, sx, sy, sz, opt = null, rx = 0, ry = 0, r
 /** A tapered box part: bottom width, top width, height, bottom depth, top depth. */
 export const T = (color, x, y, z, wb, wt, h, db, dt, opt = null, rx = 0, ry = 0, rz = 0) => part(taperBox(wb, wt, db, dt), color, x, y, z, 1, h, 1, rx, ry, rz, opt);
 
-/** Merge parts into one geometry. Optional attributes (aGlow, aAnim, aTint, aSway) are zero-filled where a part lacks them. */
-export function merge(parts) {
+/**
+ * Merge parts into one geometry. Parts that came from a primitive are sculpted into one smooth
+ * skin; `o` goes to sculpt() (cell size, blend radius, floor). `o.raw` keeps every part as the
+ * faceted primitive it was. Optional attributes (aGlow, aAnim, aTint, aSway) are zero-filled
+ * where a part lacks them.
+ */
+export function merge(parts, o = null) {
+  parts = parts.flat(3).filter(Boolean);
+  if (!(o && o.raw) && parts.some((p) => p.isShape || (p.userData && p.userData.shape))) return sculpt(parts, o || {});
   const extra = new Map();
   for (const p of parts) for (const name in p.attributes) if (name[0] === 'a' && name.length > 1 && name[1] === name[1].toUpperCase()) extra.set(name, p.attributes[name].itemSize);
   for (const [name, size] of extra) {
@@ -144,6 +162,59 @@ export function merge(parts) {
   }
   const g = mergeGeometries(parts, false);
   g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * A form turned on a lathe around the y axis: pots, plinths, discs. These are round and often
+ * wide and flat, which the sculpting grid spends triangles on badly, so their outline is drawn
+ * directly. `profile` rows are [radius, y, colour, glow], from the outside bottom, up, and in to
+ * the top centre. Two rows at the same place give a sharp change of colour on a smooth surface.
+ */
+export function lathe(profile, seg = 24) {
+  const n = profile.length;
+  const same = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) < 1e-6;
+  const pos = [];
+  const nrm = [];
+  const colA = [];
+  const glowA = [];
+  const idx = [];
+  let anyGlow = false;
+  for (let j = 0; j < n; j++) {
+    // the surface direction at a row runs between its neighbours on either side
+    let a = j;
+    let b = j;
+    while (a > 0 && same(profile[a], profile[j])) a--;
+    while (b < n - 1 && same(profile[b], profile[j])) b++;
+    const dx = profile[b][0] - profile[a][0];
+    const dy = profile[b][1] - profile[a][1];
+    const l = Math.hypot(dx, dy) || 1;
+    _c.set(profile[j][2]);
+    if (profile[j][3]) anyGlow = true;
+    for (let i = 0; i < seg; i++) {
+      const t = (i / seg) * Math.PI * 2;
+      pos.push(profile[j][0] * Math.cos(t), profile[j][1], profile[j][0] * Math.sin(t));
+      nrm.push((dy / l) * Math.cos(t), -dx / l, (dy / l) * Math.sin(t));
+      colA.push(_c.r, _c.g, _c.b);
+      glowA.push(profile[j][3] || 0);
+    }
+  }
+  for (let j = 0; j < n - 1; j++) {
+    if (same(profile[j], profile[j + 1])) continue;
+    for (let i = 0; i < seg; i++) {
+      const i2 = (i + 1) % seg;
+      const p = j * seg + i;
+      const q = j * seg + i2;
+      if (profile[j][0] > 1e-6) idx.push(p, p + seg, q);
+      if (profile[j + 1][0] > 1e-6) idx.push(q, p + seg, q + seg);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nrm), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colA), 3));
+  if (anyGlow) g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(glowA), 1));
+  g.setIndex(idx);
   return g;
 }
 

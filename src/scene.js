@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { mulberry32, clamp, lerp, smooth, makeNoise, TAU } from './util.js';
 import { MOVE as M, GAME } from './config.js';
-import { GEO, part, merge, jitter, tris } from './geo.js';
-import { SHARED, lit, glow, hooks, GLOW_ATTR, makeCeilTexture, setAtmosphere } from './gfx.js';
+import { GEO, part, merge, tris, lathe, sculpt, ell, cap, rbox, tube } from './geo.js';
+import { SHARED, lit, glow, ink, outline, hooks, GLOW_ATTR, makeCeilTexture, setAtmosphere } from './gfx.js';
 import { lookFor } from './look.js';
 import { Sky } from './sky.js';
 
@@ -485,27 +485,42 @@ function placed(g, x, y, z, rx, ry, rz, s = 1) {
 /**
  * Tree models. A trunk is one unit tall (it is stretched to the collision box) with its width in
  * metres; a canopy is about one unit in radius, sitting on the trunk top at its origin.
+ * `inked` says whether the canopy is a closed form that can carry an ink line (fronds cannot).
  */
-function treeModels(tr, rnd) {
+export function treeModels(tr, rnd) {
   const dark = shadeHex(tr.trunk, 0.7);
   const light = shadeHex(tr.trunk, 1.25);
   const out = [];
+  // Trunks are sculpted three units tall and then squashed to one, so the grid is fine across
+  // the trunk and coarse along it: the same stretch they get when they are placed.
+  const TALL = 3;
+  const trunkGeo = (parts, cell) => {
+    const g = sculpt(parts, { cell, floor: 0, k: 0.1, detailLevel: 0 });
+    g.scale(1, 1 / TALL, 1);
+    return g;
+  };
+  const roots = (v, n = 3) => Array.from({ length: n }, (_, i) => cap(dark, 0, 0.35, 0, Math.cos(i * (TAU / n) + v) * 0.6, 0, Math.sin(i * (TAU / n) + v) * 0.6, 0.2, 0.09));
   for (let v = 0; v < 3; v++) {
     let trunk;
     let canopy;
     let lean = 0;
+    let inked = false;
     if (tr.kind === 'palm') {
       lean = 0.22 + v * 0.1;
-      const tp = [part(GEO.cone8, dark, 0, 0.04, 0, 0.8, 0.08, 0.8)];
-      const segs = 7;
-      for (let i = 0; i < segs; i++) {
-        const t = i / segs;
-        const x = lean * t * t;
-        const r = lerp(0.46, 0.3, t);
-        tp.push(part(GEO.taper, i % 2 ? tr.trunk : light, x, t + 0.5 / segs, 0, r, 1 / segs + 0.02, r, 0, i * 0.9, 0, { shade: [0.78, 1.05] }));
-        tp.push(part(GEO.cyl, dark, x, t + 0.012, 0, r * 1.1, 0.02, r * 1.1));
+      const pts = [];
+      const rad = [];
+      for (let i = 0; i <= 5; i++) {
+        const t = i / 5;
+        pts.push([lean * t * t, t * TALL * 1.02, 0]);
+        rad.push(lerp(0.25, 0.15, t));
       }
-      trunk = merge(tp);
+      const tp = [...tube(tr.trunk, pts, rad, { top: light, shade: [0.8, 1.05] }), ell(dark, 0, 0.05, 0, 0.4, 0.3, 0.4)];
+      // the rings old fronds leave behind
+      for (let i = 1; i < 8; i++) {
+        const t = i / 8;
+        tp.push(rbox(dark, lean * t * t, t * TALL, 0, 0.4, 0.05, 0.4, { paint: true, pad: 0.02 }));
+      }
+      trunk = trunkGeo(tp, 0.1);
       const cp = [];
       const n = 8 + v;
       for (let i = 0; i < n; i++) {
@@ -518,22 +533,21 @@ function treeModels(tr, rnd) {
         const lf = tr.leaves[(i + 1) % tr.leaves.length];
         cp.push(placed(frond(shadeHex(lf, 0.75), shadeHex(lf, 1.15), rnd.range(0.55, 0.72), 0.15, 0.13), 0, 0.05, 0, 0, a, rnd.range(0.55, 0.85)));
       }
-      for (let i = 0; i < 3; i++) cp.push(part(GEO.ico, 0x4a3524, Math.cos(i * 2.1) * 0.07, -0.07, Math.sin(i * 2.1) * 0.07, 0.11, 0.12, 0.11));
-      canopy = merge(cp);
+      cp.push(ell(shadeHex(tr.trunk, 0.8), 0, -0.02, 0, 0.1, 0.09, 0.1, { detail: true }));
+      for (let i = 0; i < 3; i++) cp.push(ell(0x4a3524, Math.cos(i * 2.1) * 0.09, -0.08, Math.sin(i * 2.1) * 0.09, 0.065, 0.07, 0.065, { detail: true }));
+      canopy = sculpt(cp, { detailLevel: 1 });
     } else if (tr.kind === 'ember') {
-      const tp = [
-        part(GEO.taper, tr.trunk, 0, 0.5, 0, 0.62, 1, 0.62, 0, v, 0, { top: dark, shade: [0.8, 1.1] }),
-        part(GEO.cone8, dark, 0, 0.05, 0, 1.0, 0.1, 1.0),
-      ];
+      const tp = [...tube(tr.trunk, [[0, 0, 0], [0.07, TALL * 0.35, -0.04], [-0.05, TALL * 0.7, 0.05], [0, TALL * 1.03, 0]], [0.33, 0.26, 0.22, 0.19], { top: dark, shade: [0.8, 1.1] }), ...roots(v, 4)];
       // embers still alive in the bark
       for (let i = 0; i < 5; i++) {
         const a = rnd() * TAU;
         const y = rnd.range(0.12, 0.85);
         const r = lerp(0.3, 0.2, y);
-        tp.push(part(GEO.oct, tr.leaves[i % tr.leaves.length], Math.cos(a) * r, y, Math.sin(a) * r, 0.09, 0.035, 0.09, 0, a, 0, { glow: tr.glow * 1.4 }));
+        tp.push(ell(tr.leaves[i % tr.leaves.length], Math.cos(a) * r, y * TALL, Math.sin(a) * r, 0.05, 0.16, 0.05, { glow: tr.glow * 1.4, detail: true }));
       }
-      trunk = merge(tp);
-      const cp = [];
+      trunk = trunkGeo(tp, 0.13);
+      const branches = [];
+      const leaves = [];
       const nb = 4 + (v % 2);
       for (let i = 0; i < nb; i++) {
         const a = (i / nb) * TAU + rnd.range(-0.3, 0.3);
@@ -542,11 +556,11 @@ function treeModels(tr, rnd) {
         const dx = Math.cos(a) * Math.sin(tilt);
         const dy = Math.cos(tilt);
         const dz = Math.sin(a) * Math.sin(tilt);
-        // start a little inside the trunk top so there is no gap
-        cp.push(part(GEO.taper, tr.trunk, dx * len * 0.5, dy * len * 0.5 - 0.12, dz * len * 0.5, 0.11, len + 0.2, 0.11, 0, -a, -tilt, { top: dark }));
+        // start a little inside the trunk top so there is no gap; each bough sags, then lifts
         const ex = dx * len;
         const ey = dy * len - 0.12;
         const ez = dz * len;
+        branches.push(...tube(tr.trunk, [[0, -0.2, 0], [ex * 0.5, ey * 0.5 - 0.16, ez * 0.5], [ex, ey, ez]], [0.1, 0.075, 0.05], { top: dark }));
         for (let k = 0; k < 2; k++) {
           const a2 = a + rnd.range(-0.9, 0.9);
           const t2 = rnd.range(0.2, 0.7);
@@ -554,11 +568,11 @@ function treeModels(tr, rnd) {
           const fx = Math.cos(a2) * Math.sin(t2);
           const fy = Math.cos(t2);
           const fz = Math.sin(a2) * Math.sin(t2);
-          cp.push(part(GEO.taper, dark, ex + fx * l2 * 0.5, ey + fy * l2 * 0.5, ez + fz * l2 * 0.5, 0.05, l2, 0.05, 0, -a2, -t2));
+          branches.push(cap(dark, ex, ey, ez, ex + fx * l2, ey + fy * l2, ez + fz * l2, 0.05, 0.035));
           for (let j = 0; j < 5; j++) {
             const lf = tr.leaves[Math.floor(rnd() * tr.leaves.length)];
             const s = rnd.range(0.09, 0.17);
-            cp.push(
+            leaves.push(
               part(GEO.oct, lf, ex + fx * l2 + rnd.range(-0.2, 0.2), ey + fy * l2 + rnd.range(-0.12, 0.2), ez + fz * l2 + rnd.range(-0.2, 0.2), s, s * 1.5, s * 0.5, rnd() * 3, rnd() * 3, rnd() * 3, {
                 glow: tr.glow * rnd.range(0.7, 1.5),
               }),
@@ -566,78 +580,205 @@ function treeModels(tr, rnd) {
           }
         }
       }
-      canopy = merge(cp);
+      canopy = sculpt([...branches, ...leaves], { cell: 0.06, k: 0.05 });
     } else {
-      trunk = merge([
-        part(GEO.taper, tr.trunk, 0, 0.5, 0, 0.66, 1, 0.66, 0, v * 0.7, 0, { top: light, shade: [0.62, 1.05] }),
-        part(GEO.cone8, dark, 0, 0.05, 0, 1.15, 0.1, 1.15, 0, v, 0),
-        part(GEO.cone4, dark, 0.3, 0.035, 0.1, 0.5, 0.07, 0.3, 0, 0.3, 0),
-        part(GEO.cone4, dark, -0.22, 0.035, -0.24, 0.5, 0.07, 0.3, 0, 2.4, 0),
-      ]);
+      inked = true;
+      trunk = trunkGeo(
+        [
+          ...tube(tr.trunk, [[0, 0, 0], [0.05, TALL * 0.4, 0.03], [-0.03, TALL * 0.75, -0.02], [0, TALL * 1.03, 0]], [0.36, 0.27, 0.23, 0.2], { top: light, shade: [0.62, 1.05] }),
+          ...roots(v),
+          ell(dark, 0.21, TALL * (0.42 + v * 0.06), 0.14, 0.09, 0.26, 0.09, { paint: true, pad: 0.03 }),
+        ],
+        0.13,
+      );
+      // a crown of rounded clumps, the way a tree is drawn rather than the way one grows
       const L = tr.leaves;
       const cp = [];
-      const blob = (color, x, y, z, s, sy, seed) => {
-        const g = part(jitter(GEO.ico1.clone(), 0.045, seed), color, x, y, z, s, s * sy, s, 0, seed, 0, { top: shadeHex(color, 1.3), shade: [0.55, 1.12] });
-        cp.push(g);
-      };
-      blob(L[0], 0, 0.28, 0, 1.5, 0.76, 1 + v);
+      const blob = (color, x, y, z, r, sy, seed) => cp.push(ell(color, x, y, z, r, r * sy, r, { top: shadeHex(color, 1.32), shade: [0.6, 1.1], bump: [0.075, 5.5, seed], kc: 0.07 }));
+      blob(L[0], 0, 0.3, 0, 0.78, 0.76, 1 + v);
       const lobes = 4 + (v % 2);
       for (let i = 0; i < lobes; i++) {
         const a = (i / lobes) * TAU + v;
-        const d = rnd.range(0.48, 0.6);
-        blob(L[(i + 1) % L.length], Math.cos(a) * d, rnd.range(-0.05, 0.2), Math.sin(a) * d, rnd.range(0.8, 1.0), 0.8, 10 + i + v * 7);
+        const d = rnd.range(0.5, 0.62);
+        blob(L[(i + 1) % L.length], Math.cos(a) * d, rnd.range(-0.05, 0.2), Math.sin(a) * d, rnd.range(0.42, 0.52), 0.82, 10 + i + v * 7);
       }
-      blob(L[3 % L.length], rnd.range(-0.15, 0.15), 0.72, rnd.range(-0.15, 0.15), 0.9, 0.8, 30 + v);
+      blob(L[3 % L.length], rnd.range(-0.15, 0.15), 0.74, rnd.range(-0.15, 0.15), 0.46, 0.8, 30 + v);
       // boughs reaching down to the trunk
       for (let i = 0; i < 3; i++) {
         const a = i * 2.1 + v;
-        cp.push(part(GEO.taper, tr.trunk, Math.cos(a) * 0.2, -0.3, Math.sin(a) * 0.2, 0.09, 0.62, 0.09, 0, -a, -0.6));
+        cp.push(cap(tr.trunk, 0, -0.55, 0, Math.cos(a) * 0.36, -0.02, Math.sin(a) * 0.36, 0.09, 0.06, { kc: 0.04 }));
       }
-      canopy = merge(cp);
+      canopy = sculpt(cp, { cell: 0.18, k: 0.12, ao: 0.6, aoReach: 2.2 });
     }
-    out.push({ trunk, canopy, lean });
+    out.push({ trunk, canopy, lean, inked });
   }
   return out;
 }
 
-/** Small ground cover models, one unit tall (or wide), built so colours can be swapped per instance. */
-function scatterModel(kind) {
+/**
+ * A boulder inside a unit cube. It is stretched to a collision box, so its faces must stay flush
+ * with the cube's: a rounded block with two corners struck off, lumpy, never poking outside.
+ */
+export function rockModel() {
+  const g = sculpt(
+    [
+      rbox(0xffffff, 0, 0, 0, 0.5, 0.5, 0.5, { round: 0.22, bump: [0.035, 8.5, 3] }),
+      rbox(0xffffff, 0.58, 0.56, 0.36, 0.3, 0.3, 0.4, { rot: [0.5, 0.6, 0.3], cut: true, k: 0.05 }),
+      rbox(0xffffff, -0.5, 0.6, -0.5, 0.3, 0.26, 0.34, { rot: [-0.4, 0.3, -0.5], cut: true, k: 0.05 }),
+    ],
+    { cell: 0.085, ao: 0 },
+  );
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setXYZ(i, clamp(pos.getX(i), -0.5, 0.5), clamp(pos.getY(i), -0.5, 0.5), clamp(pos.getZ(i), -0.5, 0.5));
+  g.deleteAttribute('color');
+  return g;
+}
+
+/**
+ * A bounce pad: a stepped disc turned on a lathe, with a lit ring and a glowing dome at its heart.
+ * It is wide and flat, which the sculpting grid is poor at, so its profile is drawn directly.
+ */
+export function padModel() {
+  const teal = 0x35e0c8;
+  // radius, height, colour, glow; a repeated point makes a hard change of colour
+  const prof = [
+    [1.78, -0.05, 0x1e222c, 0],
+    [1.78, 0.09, 0x2a2e3a, 0],
+    [1.72, 0.15, 0x333848, 0],
+    [1.54, 0.17, 0x3a4152, 0],
+    [1.5, 0.21, 0x454c60, 0],
+    [1.3, 0.22, 0x454c60, 0],
+    [1.3, 0.22, teal, 1.1],
+    [1.0, 0.22, teal, 1.1],
+    [1.0, 0.22, 0x10202a, 0],
+    [0.94, 0.19, 0x10202a, 0],
+    [0.5, 0.2, 0x16303c, 0],
+    [0.5, 0.2, 0xffffff, 2.2],
+    [0.44, 0.31, 0xffffff, 2.2],
+    [0.27, 0.42, 0xffffff, 2.2],
+    [0, 0.46, 0xffffff, 2.2],
+  ];
+  const g = lathe(prof, 32);
+  // four studs around the rim
+  const studs = [0, 1, 2, 3].map((i) => ell(0x5a6278, Math.cos(i * 1.5708 + 0.785) * 1.62, 0.2, Math.sin(i * 1.5708 + 0.785) * 1.62, 0.2, 0.17, 0.2, { detail: true, shade: [0.75, 1.2] }));
+  return sculpt([g, ...studs], { detailLevel: 1 });
+}
+
+/**
+ * A low rounded lump half sunk in the ground: a squashed, slightly uneven dome with smooth
+ * normals. Fifty triangles, because pebbles are scattered by the thousand.
+ */
+function dome(rx, ry, rz, seed, around = 10, rings = 3) {
+  const pos = [];
+  const nrm = [];
+  const colr = [];
+  const idx = [];
+  const put = (ux, uy, uz, k) => {
+    pos.push(ux * rx * k, uy * ry, uz * rz * k);
+    const l = Math.hypot(ux / rx, uy / ry, uz / rz);
+    nrm.push(ux / rx / l, uy / ry / l, uz / rz / l);
+    const c = 0.66 + 0.44 * Math.max(0, uy);
+    colr.push(c, c, c);
+  };
+  for (let j = 0; j < rings; j++) {
+    const el = -0.3 + (j / rings) * (Math.PI / 2 + 0.3);
+    for (let i = 0; i < around; i++) {
+      const a = (i / around) * TAU + j * 0.3;
+      put(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a), 1 + 0.15 * Math.sin(i * 2.4 + seed) * Math.cos(j * 1.7 + seed * 0.7));
+    }
+  }
+  put(0, 1, 0, 1);
+  const top = rings * around;
+  for (let i = 0; i < around; i++) {
+    const n = (i + 1) % around;
+    for (let j = 0; j < rings - 1; j++) {
+      const l0 = j * around + i;
+      const l1 = j * around + n;
+      idx.push(l0, l0 + around, l1, l1, l0 + around, l1 + around);
+    }
+    idx.push(top, (rings - 1) * around + n, (rings - 1) * around + i);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nrm), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colr), 3));
+  g.setIndex(idx);
+  return g;
+}
+
+/** Mark a hand-built geometry for the ground-cover shader: how much instance colour it takes, how much it bends. */
+function cover(g, tint, sway) {
+  const n = g.attributes.position.count;
+  g.setAttribute('aTint', new THREE.BufferAttribute(new Float32Array(n).fill(tint), 1));
+  const sw = new Float32Array(n);
+  for (let k = 0; k < n; k++) sw[k] = sway * Math.max(0, g.attributes.position.getY(k));
+  g.setAttribute('aSway', new THREE.BufferAttribute(sw, 1));
+  return g;
+}
+
+/**
+ * Small ground cover models, one unit tall (or wide), built so colours can be swapped per instance.
+ * There are thousands of each on a map, so every one is a few dozen triangles: shapes are cut by
+ * hand or dropped in as ready-made balls, not meshed from the grid.
+ */
+export function scatterModel(kind) {
+  const lump = { detail: true, tint: 1 };
   switch (kind) {
-    case 'flower':
-      return merge([
-        part(GEO.box, 0x3f8a36, 0, 0.4, 0, 0.05, 0.8, 0.05, 0, 0, 0, { sway: 1 }),
-        part(GEO.tet, 0x4c9a3a, 0.1, 0.3, 0, 0.3, 0.07, 0.14, 0, 0, 0.4, { sway: 1 }),
-        part(GEO.cone, 0xffffff, 0, 0.86, 0, 0.46, 0.2, 0.46, Math.PI, 0, 0, { tint: 1, sway: 1, shade: [1.15, 0.7] }),
-        part(GEO.ico, 0xffd23a, 0, 0.9, 0, 0.17, 0.11, 0.17, 0, 0, 0, { sway: 1 }),
-      ]);
+    case 'flower': {
+      // five petals around a button, on a stalk with a leaf
+      const pos = [];
+      const cols = [];
+      const tri = (a, b, c, ka, kb, kc) => {
+        pos.push(...a, ...b, ...c);
+        for (const k of [ka, kb, kc]) cols.push(k, k, k);
+      };
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * TAU;
+        const dir = (r, off, y) => [Math.cos(a + off) * r, 0.86 + y, Math.sin(a + off) * r];
+        const base = dir(0.03, 0, 0);
+        const tip = dir(0.27, 0, 0.07);
+        tri(base, dir(0.17, 0.42, 0.03), tip, 0.72, 1, 1);
+        tri(base, tip, dir(0.17, -0.42, 0.03), 0.72, 1, 1);
+      }
+      const leafG = tris([0, 0.28, 0, 0.26, 0.42, 0.06, 0.12, 0.3, -0.07, 0, 0.28, 0, 0.12, 0.3, 0.09, 0.26, 0.42, 0.06], Array(18).fill(0).map((_, i) => [0.07, 0.3, 0.06][i % 3]));
+      return sculpt(
+        [
+          cover(part(GEO.box, 0x3f8a36, 0, 0.42, 0, 0.045, 0.84, 0.045, 0, 0.6, 0, { raw: true }), 0, 1),
+          cover(leafG, 0, 1),
+          cover(tris(pos, cols), 1, 1),
+          ell(0xffd23a, 0, 0.885, 0, 0.085, 0.05, 0.085, { detail: true, sway: 1 }),
+        ],
+        { detailLevel: 0 },
+      );
+    }
     case 'fern': {
       const parts = [];
       for (let i = 0; i < 7; i++) {
         const g = frond(0x2c6e30, 0xffffff, 1, 0.55, 0.13, 3);
-        g.setAttribute('aTint', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(1), 1));
         placed(g, 0, 0.02, 0, 0, (i / 7) * TAU + (i % 2) * 0.2, 0.75 - (i % 3) * 0.12);
-        const sw = new Float32Array(g.attributes.position.count);
-        for (let k = 0; k < sw.length; k++) sw[k] = 0.6 * Math.max(0, g.attributes.position.getY(k));
-        g.setAttribute('aSway', new THREE.BufferAttribute(sw, 1));
-        parts.push(g);
+        parts.push(cover(g, 1, 0.6));
       }
-      return merge(parts);
+      return merge(parts, { raw: true });
     }
     case 'pebble':
-      return merge([part(jitter(GEO.ico.clone(), 0.09, 4), 0xffffff, 0, 0.18, 0, 1, 0.55, 0.8, 0, 0, 0, { tint: 1, shade: [0.7, 1.1] })]);
-    case 'shrub': {
-      const parts = [];
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * TAU + (i % 2) * 0.3;
-        const tilt = 0.35 + (i % 3) * 0.22;
-        const len = 0.75 + (i % 4) * 0.09;
-        parts.push(part(GEO.cone4, 0xffffff, Math.cos(a) * Math.sin(tilt) * len * 0.5, Math.cos(tilt) * len * 0.5, Math.sin(a) * Math.sin(tilt) * len * 0.5, 0.09, len, 0.09, 0, -a, -tilt, { tint: 1, sway: 0.5, shade: [0.6, 1.2] }));
-      }
-      parts.push(part(GEO.ico, 0xffffff, 0, 0.1, 0, 0.5, 0.25, 0.5, 0, 0, 0, { tint: 1, shade: [0.6, 0.9] }));
-      return merge(parts);
+      return cover(dome(0.5, 0.3, 0.4, 4), 1, 0);
+    case 'shrub':
+      // a low mound of leaf clumps
+      return sculpt(
+        [
+          ell(0xffffff, 0, 0.26, 0, 0.42, 0.3, 0.42, { ...lump, sway: 0.25, shade: [0.6, 1.15], level: 1 }),
+          ell(0xffffff, 0.3, 0.2, 0.12, 0.25, 0.2, 0.25, { ...lump, sway: 0.3, shade: [0.62, 1.1] }),
+          ell(0xffffff, -0.26, 0.22, 0.2, 0.26, 0.22, 0.24, { ...lump, sway: 0.3, shade: [0.62, 1.1] }),
+          ell(0xffffff, -0.05, 0.24, -0.3, 0.27, 0.22, 0.25, { ...lump, sway: 0.3, shade: [0.62, 1.1] }),
+          ell(0xffffff, 0.08, 0.5, 0.02, 0.22, 0.17, 0.22, { ...lump, sway: 0.5, shade: [0.9, 1.25] }),
+        ],
+        { detailLevel: 0 },
+      );
+    case 'ember': {
+      const g = cover(dome(0.5, 0.36, 0.42, 9), 1, 0);
+      g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(1.6), 1));
+      return g;
     }
-    case 'ember':
-      return merge([part(jitter(GEO.ico.clone(), 0.1, 9), 0xffffff, 0, 0.2, 0, 1, 0.6, 0.85, 0, 0, 0, { tint: 1, glow: 1.6 })]);
     case 'shard':
       return merge([
         part(GEO.oct, 0xffffff, 0, 0.42, 0, 0.3, 1.0, 0.26, 0.12, 0.4, 0.1, { tint: 1, shade: [0.6, 1.3] }),
@@ -645,7 +786,7 @@ function scatterModel(kind) {
         part(GEO.oct, 0xffffff, -0.16, 0.2, -0.12, 0.18, 0.5, 0.18, 0.35, 2.2, -0.3, { tint: 1, shade: [0.6, 1.2] }),
       ]);
     default:
-      return merge([part(GEO.ico, 0xffffff, 0, 0.2, 0, 1, 0.5, 1, 0, 0, 0, { tint: 1 })]);
+      return cover(dome(0.5, 0.3, 0.5, 1), 1, 0);
   }
 }
 
@@ -742,14 +883,20 @@ export class SceneBuilder {
       uColor: { value: new THREE.Color() },
     };
     this.mats = {
-      terrain: lit({ key: 'terrain', vertexColors: false, flat: false, uniforms: tu, ...TERRAIN }),
-      stone: lit({ key: 'stone', vertexColors: false, flat: false, uniforms: su, ...STONE }),
+      terrain: lit({ key: 'terrain', toon: false, vertexColors: false, uniforms: tu, ...TERRAIN }),
+      stone: lit({ key: 'stone', toon: false, vertexColors: false, uniforms: su, ...STONE }),
       rock: lit({ key: 'rock', vertexColors: false, uniforms: su, ...ROCK }),
       trunk: lit({ key: 'trunk', ...hooks(GLOW_ATTR, TRUNK) }),
       canopy: lit({ key: 'canopy', side: THREE.DoubleSide, ...hooks(GLOW_ATTR, CANOPY) }),
       scatter: lit({ key: 'scatter', side: THREE.DoubleSide, ...hooks(GLOW_ATTR, SCATTER) }),
-      grass: lit({ key: 'grass', vertexColors: false, flat: false, side: THREE.DoubleSide, uniforms: gu, ...GRASS }),
+      grass: lit({ key: 'grass', toon: false, vertexColors: false, side: THREE.DoubleSide, uniforms: gu, ...GRASS }),
       pad: lit({ key: 'pad', ...GLOW_ATTR }),
+      // ink lines: each follows the same wind as the surface it is drawn around
+      inkStone: ink({ key: 'stone', box: true, tint: 0 }),
+      inkRock: ink({ key: 'rock', tint: 0, width: 1.15 }),
+      inkTrunk: ink({ key: 'trunk', vertexPars: TRUNK.vertexPars, vertex: TRUNK.vertex }),
+      inkCanopy: ink({ key: 'canopy', width: 1.2, vertexPars: CANOPY.vertexPars, vertex: CANOPY.vertex, albedo: CANOPY.albedo }),
+      inkPad: ink({ key: 'pad' }),
       padRing: glow({ key: 'padring', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, power: 2.4, fog: 'additive', ...PAD_RING }),
       motes: new THREE.ShaderMaterial({
         uniforms: this.mu,
@@ -1292,23 +1439,12 @@ export class SceneBuilder {
     mesh.count = list.length;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    return mesh;
+    return outline(mesh, this.mats.inkStone);
   }
 
   rocks(world) {
     const list = world.boxes.filter((b) => b.type === 'rock');
-    // a cube with its corners knocked off; faces stay flush with the collision box
-    const geo = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3);
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      _p.fromBufferAttribute(pos, i);
-      _s.copy(_p).normalize().multiplyScalar(0.7);
-      _p.lerp(_s, 0.55);
-      pos.setXYZ(i, _p.x, _p.y, _p.z);
-    }
-    jitter(geo, 0.03, 12);
-    for (let i = 0; i < pos.count; i++) pos.setXYZ(i, clamp(pos.getX(i), -0.5, 0.5), clamp(pos.getY(i), -0.5, 0.5), clamp(pos.getZ(i), -0.5, 0.5));
-    geo.computeVertexNormals();
+    const geo = rockModel();
     const mesh = new THREE.InstancedMesh(geo, this.mats.rock, Math.max(1, list.length));
     const rnd = mulberry32(world.seed + 6);
     const seeds = new Float32Array(Math.max(1, list.length));
@@ -1327,7 +1463,7 @@ export class SceneBuilder {
     mesh.count = list.length;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    return mesh;
+    return outline(mesh, this.mats.inkRock);
   }
 
   // ---------------------------------------------------------------- trees
@@ -1364,6 +1500,8 @@ export class SceneBuilder {
         const k = 0.86 + rnd() * 0.26;
         tops.setColorAt(i, _c.setRGB(k * (0.94 + rnd() * 0.12), k, k * (0.94 + rnd() * 0.12)));
       });
+      outline(trunks, this.mats.inkTrunk);
+      if (mdl.inked) outline(tops, this.mats.inkCanopy);
       for (const m of [trunks, tops]) {
         m.castShadow = true;
         m.receiveShadow = true;
@@ -1377,21 +1515,14 @@ export class SceneBuilder {
   pads(world, group) {
     if (!world.pads.length) return;
     const teal = 0x35e0c8;
-    const base = merge([
-      part(GEO.cyl12, 0x2a2e3a, 0, 0.07, 0, 3.5, 0.14, 3.5, 0, 0, 0, { shade: [0.7, 1.1] }),
-      part(GEO.cyl12, 0x3a4152, 0, 0.16, 0, 3.0, 0.06, 3.0),
-      part(GEO.cyl12, teal, 0, 0.2, 0, 2.5, 0.03, 2.5, 0, 0, 0, { glow: 1.1 }),
-      part(GEO.cyl12, 0x10202a, 0, 0.215, 0, 1.9, 0.02, 1.9),
-      part(GEO.cone4, 0xffffff, 0, 0.36, 0, 0.9, 0.3, 0.9, 0, 0.785, 0, { glow: 2.2 }),
-      ...[0, 1, 2, 3].map((i) => part(GEO.box, 0x4a5266, Math.cos(i * 1.5708 + 0.785) * 1.62, 0.2, Math.sin(i * 1.5708 + 0.785) * 1.62, 0.5, 0.3, 0.5, 0, -(i * 1.5708 + 0.785), 0, { shade: [0.8, 1.15] })),
-    ]);
+    const base = padModel();
     const ringParts = [];
     for (let i = 0; i < 3; i++) {
-      const g = part(GEO.ring, teal, 0, 0.25, 0, 2.6, 2.6, 2.6, Math.PI / 2, 0, 0);
+      const g = part(GEO.ring, teal, 0, 0.25, 0, 2.6, 2.6, 2.6, Math.PI / 2, 0, 0, { raw: true });
       g.setAttribute('aRing', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(i / 3), 1));
       ringParts.push(g);
     }
-    const rings = merge(ringParts);
+    const rings = merge(ringParts, { raw: true });
     const a = new THREE.InstancedMesh(base, this.mats.pad, world.pads.length);
     const b = new THREE.InstancedMesh(rings, this.mats.padRing, world.pads.length);
     world.pads.forEach((p, i) => {
@@ -1402,7 +1533,7 @@ export class SceneBuilder {
     a.castShadow = true;
     a.receiveShadow = true;
     b.frustumCulled = false;
-    group.add(a, b);
+    group.add(outline(a, this.mats.inkPad), b);
   }
 
   // ---------------------------------------------------------------- ground cover

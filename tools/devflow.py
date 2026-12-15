@@ -90,14 +90,15 @@ with sync_playwright() as p:
     # --- back into play: the queued level-up arrives and offers the evolution
     pg.keyboard.press("Backquote"); wait(700)
     s = st()
-    cards = pg.locator("#cards .card h3").all_inner_texts()
+    cards = pg.locator("#tray-cards .tcard h3").all_inner_texts()
     for _ in range(3):  # an evolution that is ready is all but certain to be offered, not certain
         if "Absolute Zero" in cards: break
         pg.keyboard.press("KeyR"); wait(300)
-        cards = pg.locator("#cards .card h3").all_inner_texts()
-    check("closing resumes, and the level-up screen comes up", not s["shown"] and s["state"] == "choice", json.dumps(s["state"]))
+        cards = pg.locator("#tray-cards .tcard h3").all_inner_texts()
+    check("closing resumes, and the level-up cards are in the tray", not s["shown"] and s["state"] == "play" and len(cards) > 0, json.dumps(s["state"]))
     check("the readied weapon's evolution is on the table", "Absolute Zero" in cards, json.dumps(cards))
-    pg.locator("#cards .card", has_text="Absolute Zero").click(); wait(700)
+    if "Absolute Zero" in cards: pg.keyboard.press("Digit%d" % (cards.index("Absolute Zero") + 1))
+    wait(700)
     s = st()
     check("taking it returns to play with the weapon evolved", s["state"] == "play" and s["locked"] and "frost:8*" in s["weapons"], json.dumps(s["weapons"]))
 

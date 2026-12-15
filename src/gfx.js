@@ -1,6 +1,6 @@
-// Shared shading. Every surface in the game is drawn with one of two patched three.js materials:
-// lit() (Lambert: sun, sky light, shadows) or glow() (unlit, HDR, feeds the bloom). Both get the
-// same atmosphere: height fog tinted toward the sun, and the big soft terrain shadow that
+// Shared shading. Every surface in the game is drawn with one of three patched three.js materials:
+// lit() (sun in cel bands, sky light, shadows), glow() (unlit, HDR, feeds the bloom) or ink() (the
+// dark line around a model: its back faces, pushed outward). All get the same atmosphere: height fog tinted toward the sun, and the big soft terrain shadow that
 // scene.js bakes into a "sun ceiling" map. The uniforms in SHARED are shared by reference, so one
 // write per frame reaches every material.
 
@@ -293,6 +293,18 @@ export function liteAware(mat) {
   return mat;
 }
 
+// The cel ramp: where a smooth model would shade gradually from lit to unlit, the sun falls in two
+// steps, a terminator and a lighter band on what faces it squarely. Shadow maps, the sky light and
+// the fill still apply on top, so the dark side is never flat black.
+const TOON_RAMP = /* glsl */ `
+vec3 getGradientIrradiance(vec3 normal, vec3 lightDirection) {
+  float d_ = dot(normal, lightDirection);
+  float lo_ = smoothstep(-0.02, 0.10, d_);
+  float hi_ = smoothstep(0.50, 0.62, d_);
+  return vec3(lo_ * (0.8 + 0.2 * hi_) * 0.95);
+}
+`;
+
 function rep(src, find, to) {
   if (!src.includes(find)) console.warn('gfx: shader patch point missing:', find);
   return src.replace(find, to);
@@ -319,6 +331,7 @@ function patch(mat, o, key) {
     if (o.vertex) v = rep(v, '#include <begin_vertex>', `#include <begin_vertex>\n${o.vertex}`);
     v = rep(v, '#include <project_vertex>', `#include <project_vertex>\n${VERT_WPOS}\n${o.vertexEnd || ''}`);
     f = rep(f, '#include <common>', `#include <common>\n${FRAG_PARS}\n${o.fragmentPars || ''}`);
+    if (mat.isMeshToonMaterial) f = rep(f, '#include <gradientmap_pars_fragment>', TOON_RAMP);
     if (o.albedo) f = rep(f, '#include <color_fragment>', `#include <color_fragment>\n${o.albedo}`);
     if (f.includes(LAMBERT_OUT)) {
       if (o.normal) f = rep(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.normal}`);
@@ -348,14 +361,18 @@ function patch(mat, o, key) {
 
 let autoKey = 0;
 
-/** Vertex-coloured Lambert surface. `flat` gives the faceted low-poly look; terrain turns it off. */
+/**
+ * Vertex-coloured lit surface. Models are cel shaded: the sun falls on them in bands.
+ * `toon: false` gives plain smooth shading instead (the ground, grass and masonry, which are
+ * large and gently curved, and would band in stripes). `flat: true` shades each face on its own.
+ */
 export function lit(o = {}) {
-  const mat = new THREE.MeshLambertMaterial({
+  const mat = new (o.toon === false ? THREE.MeshLambertMaterial : THREE.MeshToonMaterial)({
     vertexColors: o.vertexColors !== false,
-    flatShading: o.flat !== false,
     side: o.side || THREE.FrontSide,
     transparent: !!o.transparent,
   });
+  mat.flatShading = o.flat === true;
   if (o.color !== undefined) mat.color.set(o.color);
   if (o.depthWrite === false) mat.depthWrite = false;
   return patch(mat, o, o.key || 'lit' + autoKey++);
@@ -373,6 +390,68 @@ export function glow(o = {}) {
   if (o.color !== undefined) mat.color.set(o.color);
   const power = (o.power === undefined ? 2 : o.power).toFixed(3);
   return patch(mat, { ...o, post: `outgoingLight *= ${power};\n${o.post || ''}` }, o.key || 'glow' + autoKey++);
+}
+
+// ------------------------------------------------------------------ ink outlines
+
+/** Ink outlines are drawn on their own camera layer, so the lowest graphics level can leave them out. */
+export const INK_LAYER = 1;
+const INK = 0x16111c;
+
+/**
+ * The line around a model: its back faces, pushed out along their normals and drawn dark. The
+ * line keeps about the same width on screen, within limits, so near things are not swallowed by
+ * it and far things do not lose it. Needs smooth normals.
+ * o: width (1 = normal), tint (how much of the surface's own colour the line keeps; needs vertex
+ * colours), box (true for unit boxes scaled per instance: corners are pushed diagonally so the
+ * line is even on every side), plus the usual vertex and albedo hooks.
+ */
+export function ink(o = {}) {
+  const tint = o.tint === undefined ? 0.5 : o.tint;
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: tint > 0, side: THREE.BackSide, color: 0xffffff });
+  const w = (o.width === undefined ? 1 : o.width).toFixed(3);
+  // Instances may be stretched differently along each axis (trunks, boulders); the push is worked
+  // out so that it is the same distance in the world whichever way the surface faces.
+  const dir = o.box ? 'sign(position) / sqrt(s2_)' : '(in_ / s2_) / max(length(in_ / sqrt(s2_)), 1e-5)';
+  const push = /* glsl */ `
+{
+  vec4 iw_ = vec4(transformed, 1.0);
+  vec3 in_ = normalize(normal);
+  vec3 s2_ = vec3(1.0);
+  #ifdef USE_INSTANCING
+    iw_ = instanceMatrix * iw_;
+    s2_ = max(vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)), vec3(1e-8));
+  #endif
+  float id_ = length((modelMatrix * iw_).xyz - cameraPosition);
+  transformed += ${dir} * (clamp(id_ * 0.0042, 0.016, 0.11) * ${w} / max(length(modelMatrix[0].xyz), 1e-4));
+}
+`;
+  const c = new THREE.Color(o.color === undefined ? INK : o.color);
+  const dark = `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+  const albedo = (o.albedo || '') + (tint > 0 ? `diffuseColor.rgb = mix(${dark}, diffuseColor.rgb * 0.22, ${tint.toFixed(2)});\n` : `diffuseColor.rgb = ${dark};\n`);
+  return patch(mat, { uniforms: o.uniforms, vertexPars: o.vertexPars, vertex: (o.vertex || '') + push, fragmentPars: o.fragmentPars, albedo }, 'ink:' + (o.key || autoKey++));
+}
+
+/**
+ * Give a mesh its ink line: a second mesh of the same geometry (and, for instanced meshes, the
+ * same instances), parented to it so it follows, hides and leaves the scene with it. `hull` is a
+ * stand-in geometry for a faceted model, whose own normals would tear the line open at every edge.
+ */
+export function outline(mesh, mat, hull = null) {
+  let o;
+  const geo = hull || mesh.geometry;
+  if (mesh.isInstancedMesh) {
+    o = new THREE.InstancedMesh(geo, mat, 0);
+    o.instanceMatrix = mesh.instanceMatrix;
+    if (mesh.instanceColor) o.instanceColor = mesh.instanceColor;
+    Object.defineProperty(o, 'count', { get: () => mesh.count, set() {} });
+  } else o = new THREE.Mesh(geo, mat);
+  o.layers.set(INK_LAYER);
+  o.userData.ink = true;
+  o.frustumCulled = mesh.frustumCulled;
+  o.matrixAutoUpdate = false;
+  mesh.add(o);
+  return mesh;
 }
 
 // ------------------------------------------------------------------ reusable hook snippets

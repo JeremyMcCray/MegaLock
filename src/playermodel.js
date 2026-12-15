@@ -305,7 +305,8 @@ export class PlayerModel {
   constructor(scene) {
     this.scene = scene;
     this.group = new THREE.Group();
-    this.mat = lit({ key: 'hero', ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(0.5, 1.9), post: RIM(0.55, 2.6) + HEADLIGHT(1.2) }) });
+    // the hero keeps its faceted build: plain shading, each face lit on its own, no ink line
+    this.mat = lit({ key: 'hero', toon: false, flat: true, ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(0.5, 1.9), post: RIM(0.55, 2.6) + HEADLIGHT(1.2) }) });
     scene.add(this.group);
     this.yaw = 0;
     this.phase = 0;
@@ -326,7 +327,7 @@ export class PlayerModel {
       o.traverse((m) => m.geometry && m.geometry.dispose());
     }
     const mk = (parts) => {
-      const m = new THREE.Mesh(merge(parts), this.mat);
+      const m = new THREE.Mesh(merge(parts, { raw: true }), this.mat);
       m.castShadow = true;
       m.receiveShadow = true;
       return m;

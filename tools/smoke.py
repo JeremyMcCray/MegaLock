@@ -42,11 +42,17 @@ RUN = """
       break;
     }
     if (g.state === 'choice') {
-      // take the first card we can afford; if none (peddler with no gold), use the last footer button (Leave / Skip)
+      // the peddler: take the first card we can afford; if none, use the last footer button (Leave)
       const c = g.ui.choice, i = c.cards.findIndex(x => !x.disabled);
       if (i >= 0) g.ui.pick(i); else c.foot[c.foot.length - 1].onClick();
       if (++B.picks > 20000) break;
       continue;
+    }
+    // level-up, shrine and chest cards wait in the tray while play goes on: take the first, keep playing
+    if (g.ui.tray) {
+      const t = g.ui.tray;
+      if (t.cards.length) g.ui.trayPick(0); else t.foot[t.foot.length - 1].onClick();
+      if (++B.picks > 20000) break;
     }
     // optional scripted stage flow: summon the boss at __gateAt, take the portal 8 s after it dies,
     // repeat every __gateEvery seconds on the following stages
