@@ -626,7 +626,8 @@ export class Interactables {
     let what;
     if (o.type === 'chest') what = o.cost ? `Open chest (${this.chestCost()} gold)` : 'Open prize chest (free)';
     else if (o.type === 'gate') {
-      if (o.portal) what = `Enter the portal to ${g.nextStageName()}`;
+      if (o.portal && g.coop && g.versus.coop.inPortal) return 'Waiting for your partner at the portal';
+      else if (o.portal) what = `Enter the portal to ${g.nextStageName()}`;
       else if (g.enemies.boss) return null;
       else what = 'Summon the stage boss';
     } else if (o.type === 'greed' && o.uses >= 3) return null;

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { groundShade, sculpt, ell, cap, rbox, torus, tube, both } from './geo.js';
 import { lit, glow, ink, outline, hooks, GLOW_ATTR, RIM, SEE_THROUGH } from './gfx.js';
 import { SpatialHash, clamp, TAU, weightedPick } from './util.js';
-import { GAME } from './config.js';
+import { GAME, COOP } from './config.js';
 
 // Models face +Z. Feet at y = 0. Parts tagged `anim` are moved by the vertex shader (legs
 // swing, tails sway, heads bob), so a few hundred creatures animate with no per-frame CPU work.
@@ -277,6 +277,13 @@ const AFFIX_IDS = Object.keys(AFFIXES);
 const _hit = { nx: 0, nz: 0, box: null, depth: 0 };
 let NEXT_ID = 1;
 
+// Co-op: how one game describes its enemies to the other (snapshot / applySnapshot below).
+const TYPE_IDS = Object.keys(ENEMY_TYPES);
+const BOSS_STATES = ['intro', 'chase', 'slam', 'barrage', 'charge', 'leap', 'meteor'];
+const r1 = (v) => Math.round(v * 10) / 10;
+const r2 = (v) => Math.round(v * 100) / 100;
+const num = (v) => (Number.isFinite(+v) ? +v : 0);
+
 export class Enemies {
   constructor(game, scene) {
     this.g = game;
@@ -309,6 +316,9 @@ export class Enemies {
     this.boss = null;
     this.bossRig = null;
     this.scene = scene;
+    this.byId = new Map(); // every enemy in the list by id, for damage a co-op partner reports
+    this.remotes = new Map(); // a co-op partner's enemies shown here, by the id their game gave them
+    this.snapN = 0; // snapshots sent
     // reusable callback state for nearest()/forRadius()
     this._best = null;
     this._bestD = 0;
@@ -339,6 +349,8 @@ export class Enemies {
     this.list.length = 0;
     this.count = 0;
     this.hash.clear();
+    this.byId.clear();
+    this.remotes.clear();
     this.removeBoss();
   }
 
@@ -358,6 +370,9 @@ export class Enemies {
     const elite = !!opts.elite;
     e.type = t;
     e.id = NEXT_ID++;
+    e.remote = false; // true for a co-op partner's enemy: shown and hit here, moved by their game
+    e.rid = 0;
+    e.told = -2; // the last snapshot that carried it to the partner
     e.x = x;
     e.z = z;
     e.y = opts.y !== undefined ? opts.y : g.world.surfaceAt(x, z);
@@ -398,6 +413,7 @@ export class Enemies {
     e.cx = 0;
     e.cz = 0;
     this.list.push(e);
+    this.byId.set(e.id, e);
     return e;
   }
 
@@ -504,12 +520,19 @@ export class Enemies {
       const e = this.list[i];
       if (!e.alive) {
         this.list.splice(i, 1);
+        this.byId.delete(e.id);
+        if (e.remote && this.remotes.get(e.rid) === e) this.remotes.delete(e.rid);
         this.pool.push(e);
         continue;
       }
       if (g.cheats.freeze) {
         // dev toolkit: the horde stands where it is and does nothing, but can still be hit
         e.flash -= dt;
+        continue;
+      }
+      if (e.remote) {
+        if (e.boss) this.updateRemoteBoss(e, dt);
+        else this.updateRemote(e, dt);
         continue;
       }
       if (e.boss) {
@@ -689,22 +712,299 @@ export class Enemies {
         }
       }
 
-      // touch damage
-      if (e.atkCd <= 0 && d < e.r + 0.55 && pl.y < e.y + e.h + 0.3 && pl.y + g.pc.height > e.y - 0.2 && !t.bomb) {
-        e.atkCd = 1.0;
-        if (e.cs === 2) {
-          // run down by a charge: it hits harder, throws you, and ends the charge
-          g.hurtPlayer(e.dmg * 1.8, e);
-          g.pc.vel.x += e.cx * 9;
-          g.pc.vel.z += e.cz * 9;
-          g.pc.vel.y = Math.max(g.pc.vel.y, 5);
-          g.pc.onGround = false;
-          e.cs = 3;
-          e.ct = 1.2;
-        } else g.hurtPlayer(e.dmg, e);
-      }
+      this.touch(e, d);
     }
-    this.count = this.list.length;
+    this.count = this.list.length - this.remotes.size; // the director counts this game's own horde
+  }
+
+  /** Touch damage. `d` is the enemy's distance from the hero on the ground plane. */
+  touch(e, d) {
+    const g = this.g;
+    const pl = g.pc.pos;
+    if (e.atkCd > 0 || e.type.bomb || d >= e.r + 0.55 || pl.y >= e.y + e.h + 0.3 || pl.y + g.pc.height <= e.y - 0.2) return;
+    e.atkCd = 1.0;
+    if (e.cs === 2) {
+      // run down by a charge: it hits harder, throws you, and ends the charge
+      g.hurtPlayer(e.dmg * 1.8, e);
+      g.pc.vel.x += e.cx * 9;
+      g.pc.vel.z += e.cz * 9;
+      g.pc.vel.y = Math.max(g.pc.vel.y, 5);
+      g.pc.onGround = false;
+      e.cs = 3;
+      e.ct = 1.2;
+    } else g.hurtPlayer(e.dmg, e);
+  }
+
+  // ---------------------------------------------------------------- co-op: the partner's enemies
+  //
+  // Each game moves the enemies that hunt its own hero and tells the other where they are, ten
+  // times a second. The other game shows them as "remotes": in the list like any enemy, so weapons
+  // find and hit them, but placed by those reports instead of by update(). Damage done to a remote
+  // is sent back to the game that owns it (Game.hitEnemy, coop.js).
+
+  /**
+   * This game's own enemies within COOP.SEE of the partner at (px, pz), nearest first, as rows:
+   *   e: [id, x, y, z, yaw, hp, flags] (+ [cx, cz, ct] while a lancer shows its lane)
+   *   s: [id, type, scale, maxHp, dmg, xp, elite, affix] for the ones the last snapshot did not carry
+   *   b: the boss, if this game runs it
+   * flags: bits 0-1 the charger state, 4 slowed, 8 a bloat's fuse is lit.
+   */
+  snapshot(px, pz) {
+    const n = ++this.snapN;
+    const near = this._near || (this._near = []);
+    near.length = 0;
+    const R2 = COOP.SEE * COOP.SEE;
+    for (let i = 0; i < this.list.length; i++) {
+      const e = this.list[i];
+      if (!e.alive || e.remote || e.boss) continue;
+      const d = (e.x - px) * (e.x - px) + (e.z - pz) * (e.z - pz);
+      if (d > R2) continue;
+      e.pd = d;
+      near.push(e);
+    }
+    if (near.length > COOP.SHOWN) {
+      near.sort((a, b) => a.pd - b.pd);
+      near.length = COOP.SHOWN;
+    }
+    const rows = [];
+    const fresh = [];
+    for (const e of near) {
+      if (e.told !== n - 1) fresh.push([e.id, TYPE_IDS.indexOf(e.type.id), r2(e.scale), Math.ceil(e.maxHp), r1(e.dmg), e.xp, e.elite ? 1 : 0, e.affix ? AFFIX_IDS.indexOf(e.affix) + 1 : 0]);
+      e.told = n;
+      // health is rounded up, so the other game never thinks an enemy weaker than it is
+      const row = [e.id, r1(e.x), r1(e.y), r1(e.z), r2(e.yaw), Math.ceil(e.hp), e.cs | (e.slowT > 0 ? 4 : 0) | (e.fuse >= 0 ? 8 : 0)];
+      if (e.cs === 1) row.push(r2(e.cx), r2(e.cz), r2(e.ct));
+      rows.push(row);
+    }
+    const b = this.boss;
+    const boss = b && b.alive && !b.remote ? [b.id, r1(b.x), r1(b.y), r1(b.z), r2(b.yaw), Math.ceil(b.hp), BOSS_STATES.indexOf(b.state), b.sub || 0, r2(b.st), b.tier, Math.ceil(b.maxHp), r1(b.dmg)] : null;
+    // a leap crosses the stage in 1.25 s, too fast to follow from positions: send the jump itself
+    if (boss && b.state === 'leap') boss.push(r1(b.sx), r1(b.sz), r1(b.lx), r1(b.lz), r2(b.lt));
+    return { n, e: rows, s: fresh, b: boss };
+  }
+
+  /**
+   * Show what the partner's game sent: make remotes for enemies new to this game, move the known
+   * ones, pay out for the ones it says died (`d`), and drop without a word those it has stopped
+   * listing (they are out of range now).
+   */
+  applySnapshot(m) {
+    const g = this.g;
+    const n = num(m.n);
+    const fresh = new Map();
+    for (const s of Array.isArray(m.s) ? m.s : []) if (Array.isArray(s)) fresh.set(s[0], s);
+    for (const row of Array.isArray(m.e) ? m.e : []) {
+      if (!Array.isArray(row)) continue;
+      let e = this.remotes.get(row[0]);
+      if (!e) {
+        const s = fresh.get(row[0]);
+        e = s ? this.addRemote(s, row) : null;
+        if (!e) continue;
+      }
+      this.aimRemote(e, num(row[1]), num(row[2]), num(row[3]));
+      e.yaw = num(row[4]);
+      const hp = num(row[5]);
+      if (hp < e.hp) {
+        // health only ever goes down, so a report that lags behind this game's own hits is ignored
+        e.hp = hp;
+        e.flash = 0.09;
+      }
+      const f = row[6] | 0;
+      e.cs = f & 3;
+      if (f & 4 && e.slowT < 0.25) {
+        e.slowSeen += 0.25 - e.slowT;
+        e.slowT = 0.25;
+      }
+      e.fuse = f & 8 ? 0.3 : -1;
+      if (e.cs === 1) {
+        e.cx = num(row[7]);
+        e.cz = num(row[8]);
+        e.ct = num(row[9]);
+      } else if (e.cs === 2) {
+        e.cx = Math.sin(e.yaw);
+        e.cz = Math.cos(e.yaw);
+      }
+      e.seen = n;
+    }
+    for (const id of Array.isArray(m.d) ? m.d : []) {
+      const e = this.remotes.get(id);
+      if (e && e.alive && !e.boss) g.remoteDied(e);
+    }
+    for (const [rid, e] of this.remotes) {
+      if (e.boss || e.seen === n) continue;
+      e.alive = false;
+      this.remotes.delete(rid);
+    }
+
+    const b = Array.isArray(m.b) ? m.b : null;
+    let boss = this.boss && this.boss.remote ? this.boss : null;
+    if (b && !this.boss) {
+      boss = this.spawnBoss(num(b[1]), num(b[3]), clamp(b[9] | 0, 0, BOSSES.length - 1));
+      boss.remote = true;
+      boss.rid = b[0];
+      boss.maxHp = boss.hp = Math.max(1, num(b[10]));
+      boss.dmg = num(b[11]);
+      boss.y = num(b[2]);
+      this.startRemote(boss);
+      this.remotes.set(boss.rid, boss);
+      g.bossArrived(boss);
+    }
+    if (b && boss && boss.rid === b[0]) {
+      const flew = boss.state === 'leap';
+      this.aimRemote(boss, num(b[1]), num(b[2]), num(b[3]));
+      boss.yaw = num(b[4]);
+      const hp = Math.max(1, num(b[5]));
+      if (hp < boss.hp) {
+        boss.hp = hp;
+        boss.flash = 0.09;
+      }
+      boss.state = BOSS_STATES[b[6]] || 'chase';
+      boss.sub = b[7] | 0;
+      boss.st = num(b[8]);
+      boss.leaping = boss.state === 'leap' && b.length >= 17;
+      if (boss.leaping) {
+        boss.sx = num(b[12]);
+        boss.sz = num(b[13]);
+        boss.lx = num(b[14]);
+        boss.lz = num(b[15]);
+        boss.lt = Math.max(0, num(b[16]));
+      }
+      // it lands dead still: running it on at the speed of the jump would throw it past the landing
+      if (flew || boss.state === 'leap') boss.tvx = boss.tvy = boss.tvz = 0;
+      boss.cx = Math.sin(boss.yaw);
+      boss.cz = Math.cos(boss.yaw);
+    } else if (!b && boss) {
+      // their game no longer has it and did not say it was killed (that word comes by itself)
+      boss.alive = false;
+      this.remotes.delete(boss.rid);
+      this.removeBoss();
+    }
+  }
+
+  addRemote(s, row) {
+    const type = TYPE_IDS[s[1]];
+    if (!type) return null;
+    const e = this.spawn(type, num(row[1]), num(row[3]), { elite: !!s[6], affix: AFFIX_IDS[s[7] - 1] || false });
+    e.y = num(row[2]);
+    e.scale = clamp(num(s[2]) || 1, 0.2, 6);
+    e.r = e.type.r * e.scale;
+    e.h = e.type.h * e.scale;
+    e.maxHp = e.hp = Math.max(1, num(s[3]));
+    e.dmg = Math.max(0, num(s[4]));
+    e.xp = Math.max(0, num(s[5]));
+    e.remote = true;
+    e.rid = s[0];
+    e.atkCd = 0.6;
+    this.startRemote(e);
+    this.remotes.set(e.rid, e);
+    return e;
+  }
+
+  startRemote(e) {
+    e.tx = e.x;
+    e.ty = e.y;
+    e.tz = e.z;
+    e.tvx = e.tvy = e.tvz = 0;
+    e.age = 0;
+    e.seen = 0;
+    e.slowSeen = 0;
+  }
+
+  /** A new reported position: where to ease to, and how fast it is moving, to run it on between reports. */
+  aimRemote(e, x, y, z) {
+    if (Math.hypot(x - e.tx, z - e.tz) > 15) {
+      // put back in ahead of its player, or a boss's leap landing: no gliding across the map
+      e.x = x;
+      e.y = y;
+      e.z = z;
+      e.tvx = e.tvy = e.tvz = 0;
+    } else {
+      const k = 1 / Math.max(e.age, 0.05);
+      e.tvx = clamp((x - e.tx) * k, -120, 120);
+      e.tvy = clamp((y - e.ty) * k, -120, 120);
+      e.tvz = clamp((z - e.tz) * k, -120, 120);
+    }
+    e.tx = x;
+    e.ty = y;
+    e.tz = z;
+    e.age = 0;
+  }
+
+  easeRemote(e, dt) {
+    e.age += dt;
+    const lead = Math.min(e.age, 0.25);
+    const k = 1 - Math.exp(-24 * dt);
+    e.x += (e.tx + e.tvx * lead - e.x) * k;
+    e.y += (e.ty + e.tvy * lead - e.y) * k;
+    e.z += (e.tz + e.tvz * lead - e.z) * k;
+  }
+
+  /** A partner's enemy, between reports. It hunts the partner, but it is solid: walking into it still costs. */
+  updateRemote(e, dt) {
+    const g = this.g;
+    const pl = g.pc.pos;
+    if (e.age > 2.5) {
+      // their game has gone quiet about it
+      e.alive = false;
+      this.remotes.delete(e.rid);
+      return;
+    }
+    // a weapon here slowed it since the last frame: its own game has to hear, or it walks on at full speed
+    if (e.slowT > e.slowSeen + 0.02) g.versus.coop.slowed(e);
+    e.phase += dt * (3 + e.speed);
+    e.flash -= dt;
+    e.atkCd -= dt;
+    if (e.slowT > 0) e.slowT -= dt;
+    e.slowSeen = e.slowT;
+    if (e.affix === 'warded') e.wardT = e.hp > e.maxHp * 0.5 ? 1 : 0;
+    if (e.cs === 1) {
+      e.ct -= dt;
+      if (Math.sin(e.ct * 40) > 0) e.flash = 0.03;
+    }
+    if (e.fuse >= 0) e.flash = 0.05;
+    this.easeRemote(e, dt);
+    this.touch(e, Math.hypot(pl.x - e.x, pl.z - e.z));
+  }
+
+  updateRemoteBoss(e, dt) {
+    e.flash -= dt;
+    e.atkCd -= dt;
+    e.st -= dt;
+    e.phase += dt * 4;
+    if (e.slowT > 0) e.slowT -= dt;
+    if (e.state === 'leap' && e.leaping) {
+      // the same arc its own game is flying, from the same numbers
+      e.age += dt;
+      e.lt += dt;
+      const k = clamp(e.lt / 1.25, 0, 1);
+      e.x = e.sx + (e.lx - e.sx) * k;
+      e.z = e.sz + (e.lz - e.sz) * k;
+      e.jumpY = Math.sin(k * Math.PI) * 16;
+      e.y = this.g.world.heightAt(e.x, e.z) + e.jumpY;
+    } else {
+      e.jumpY = 0;
+      this.easeRemote(e, dt);
+    }
+    this.bossTouch(e);
+  }
+
+  /**
+   * Co-op has ended with the partner gone: their enemies go with them. A boss their game was
+   * running stays, and is this game's to run from here.
+   */
+  dropRemotes() {
+    for (const e of this.remotes.values()) {
+      if (e.boss) {
+        e.remote = false;
+        e.rid = 0;
+        e.state = 'chase';
+        e.sub = 0;
+        e.st = 0;
+        e.jumpY = 0;
+        e.nextAtk = 2;
+      } else e.alive = false;
+    }
+    this.remotes.clear();
   }
 
   detonate(e) {
@@ -715,6 +1015,7 @@ export class Enemies {
     g.fx.burst(e.x, e.y + 0.8, e.z, 0xffc04a, 24, 9, 0.5);
     g.audio.play('boom', 0.7);
     if (Math.hypot(pl.x - e.x, pl.z - e.z) < R && Math.abs(pl.y - e.y) < R) g.hurtPlayer(e.dmg, null);
+    if (g.coop) g.versus.coop.hazard('b', { x: e.x, y: e.y, z: e.z, r: R, damage: e.dmg }); // the partner may be standing in it
     // friendly fire: the blast hurts its neighbours too
     this.forRadius(e.x, e.z, R, (o, d) => {
       if (o === e) return;
@@ -807,7 +1108,7 @@ export class Enemies {
     e.r = 2.4;
     e.h = 6.2;
     e.mass = 60;
-    e.maxHp = e.hp = def.hp * (1 + g.stageTime / 600) * (1 + g.stats.curse) * (1 + g.loop * 2.5);
+    e.maxHp = e.hp = def.hp * (1 + g.stageTime / 600) * (1 + g.stats.curse) * (1 + g.loop * 2.5) * (g.coop ? COOP.BOSS_HP : 1);
     e.dmg = def.dmg * sc.dmg;
     e.speed = def.speed;
     e.xp = 120;
@@ -819,16 +1120,20 @@ export class Enemies {
     e.cz = 0;
     e.atkIndex = 0;
     this.boss = e;
-    this.bossRig = makeBossRig(def);
-    this.scene.add(this.bossRig.group);
+    if (this.scene) {
+      this.bossRig = makeBossRig(def);
+      this.scene.add(this.bossRig.group);
+    }
     return e;
   }
 
   updateBoss(e, dt) {
     const g = this.g;
     const world = g.world;
-    const pl = g.pc.pos;
-    const pv = g.pc.vel;
+    // who it is after: this game's hero, or in co-op each player in turn (Game.aimAt)
+    const aim = g.aimAt ? g.aimAt(e) : g.pc;
+    const pl = aim.pos;
+    const pv = aim.vel;
     const def = e.def;
     e.flash -= dt;
     e.atkCd -= dt;
@@ -948,14 +1253,6 @@ export class Enemies {
           e.z += e.cz * 31 * dt;
           e.yaw = Math.atan2(e.cx, e.cz);
           if (Math.random() < 0.5) g.fx.puff(e.x, gy + 0.3, e.z, 0xc9b79a, 0, 2, 0, 0.5);
-          if (d < e.r + 1.2 && pl.y < e.y + e.h && e.atkCd <= 0) {
-            e.atkCd = 0.8;
-            g.hurtPlayer(e.dmg * 1.5, e);
-            g.pc.vel.x += e.cx * 14;
-            g.pc.vel.z += e.cz * 14;
-            g.pc.vel.y = Math.max(g.pc.vel.y, 7);
-            g.pc.onGround = false;
-          }
         } else {
           e.yaw = Math.atan2(e.cx, e.cz);
         }
@@ -990,8 +1287,24 @@ export class Enemies {
       e.z *= PR / rr;
     }
     e.y = world.heightAt(e.x, e.z) + (e.jumpY || 0);
-    // body contact
-    if (e.atkCd <= 0 && d < e.r + 0.7 && pl.y < e.y + e.h && pl.y + 1.8 > e.y && e.state !== 'leap') {
+    this.bossTouch(e);
+  }
+
+  /** The boss against this game's own hero, whoever it is after: run down by its charge, or walked into. */
+  bossTouch(e) {
+    const g = this.g;
+    const pl = g.pc.pos;
+    if (e.atkCd > 0 || pl.y >= e.y + e.h) return;
+    const d = Math.hypot(pl.x - e.x, pl.z - e.z);
+    if (e.state === 'charge' && e.sub === 1 && e.st > 0) {
+      if (d >= e.r + 1.2) return;
+      e.atkCd = 0.8;
+      g.hurtPlayer(e.dmg * 1.5, e);
+      g.pc.vel.x += e.cx * 14;
+      g.pc.vel.z += e.cz * 14;
+      g.pc.vel.y = Math.max(g.pc.vel.y, 7);
+      g.pc.onGround = false;
+    } else if (e.state !== 'leap' && d < e.r + 0.7 && pl.y + 1.8 > e.y) {
       e.atkCd = 0.9;
       g.hurtPlayer(e.dmg, e);
     }
@@ -1218,7 +1531,7 @@ export class Director {
     const m = this.minutes();
     const curse = 1 + g.stats.curse + g.greed * 0.05;
     const fin = this.finalSwarm ? 1 + this.finalT / 25 : 1;
-    return { hp: (1 + m * 0.2 + m * m * 0.024) * curse * fin, dmg: (1 + m * 0.055) * (this.finalSwarm ? 1 + this.finalT / 90 : 1) };
+    return { hp: (1 + m * 0.2 + m * m * 0.024) * curse * fin * (g.coop ? COOP.HP : 1), dmg: (1 + m * 0.055) * (this.finalSwarm ? 1 + this.finalT / 90 : 1) };
   }
 
   /** A point on a ring around the player, biased toward where a fast player is going. */
@@ -1285,8 +1598,10 @@ export class Director {
       surge = 2.3;
     }
 
-    const rate = (2.2 + m * 0.9) * curse * surge * (this.finalSwarm ? 2.4 + this.finalT / 30 : 1);
-    const cap = Math.min(GAME.MAX_ENEMIES, (50 + m * 30) * curse * (surge > 1 ? 1.5 : 1) * (this.finalSwarm ? 2 : 1));
+    // in co-op each game raises a share of a horde around its own hero, and shows the partner's as well
+    const share = g.coop ? COOP.SPAWN : 1;
+    const rate = (2.2 + m * 0.9) * curse * surge * (this.finalSwarm ? 2.4 + this.finalT / 30 : 1) * share;
+    const cap = Math.min(GAME.MAX_ENEMIES, (50 + m * 30) * curse * (surge > 1 ? 1.5 : 1) * (this.finalSwarm ? 2 : 1)) * share;
     this.acc += rate * dt;
     let guard = 12;
     while (this.acc >= 1 && guard-- > 0) {
@@ -1302,7 +1617,7 @@ export class Director {
 
     this.eliteT -= dt;
     if (this.eliteT <= 0) {
-      this.eliteT = this.finalSwarm ? 25 : 55;
+      this.eliteT = (this.finalSwarm ? 25 : 55) / share;
       const sp = this.spawnPoint();
       const type = m > 4 && Math.random() < 0.4 ? 'brute' : m > 6 && Math.random() < 0.3 ? 'lancer' : m > 2 && Math.random() < 0.5 ? 'spitter' : 'grub';
       const e = en.spawn(type, sp.x, sp.z, { elite: true });

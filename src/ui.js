@@ -85,8 +85,9 @@ export class UI {
         <div id="vs">
           <div id="vs-head"></div>
           <div class="vrow"><b>YOU</b><span class="vpips" id="vs-mypips"></span><div class="vbar"><div id="vs-mybar"></div></div><small id="vs-mytxt"></small></div>
-          <div class="vrow foe"><b>RIVAL</b><span class="vpips" id="vs-foepips"></span><div class="vbar"><div id="vs-foebar"></div></div><small id="vs-foetxt"></small></div>
+          <div class="vrow foe"><b id="vs-foename">RIVAL</b><span class="vpips" id="vs-foepips"></span><div class="vbar"><div id="vs-foebar"></div></div><small id="vs-foetxt"></small></div>
           <div id="vs-war"><div class="vcharges"><i><b id="vs-c0"></b></i><i><b id="vs-c1"></b></i><i><b id="vs-c2"></b></i></div><em id="vs-mul"></em><div id="vs-next"></div></div>
+          <div id="vs-note"></div>
         </div>
         <div id="vs-count"></div>
         <div id="clickresume">CLICK TO RESUME</div>
@@ -103,7 +104,7 @@ export class UI {
               <button class="btn ghost" id="practicebtn" title="A movement course with no timer and no horde">${icon('target')}Practice</button>
             </div>
             <div class="row" style="margin-top:10px">
-              <button class="btn ghost" id="vsbtn" title="Race or fight another player, each in your own copy of the stage">${icon('kills')}1v1 Versus</button>
+              <button class="btn ghost" id="vsbtn" title="Play with another player on a second computer: co-op in one stage, or 1v1 in a stage each">${icon('kills')}Multiplayer</button>
               <button class="btn ghost" id="metabtn" title="Spend shards on permanent upgrades">${icon('gear')}Workshop<span class="chip" id="shardchip"></span></button>
               <button class="btn ghost" id="fsbtn">${icon('expand')}Fullscreen</button>
             </div>
@@ -133,7 +134,7 @@ export class UI {
         <div class="upgrades" id="upgrades"></div>
       </div></div>
       <div class="screen" id="versus"><div class="wrap" style="max-width:1040px">
-        <h2 class="bigtitle">1V1 VERSUS</h2>
+        <h2 class="bigtitle">MULTIPLAYER</h2>
         <div id="vs-body"></div>
       </div></div>
       <div class="screen" id="choice"><div class="wrap">
@@ -218,7 +219,7 @@ export class UI {
       if (game.practice) game.startPractice(game.run.character.id);
       else game.startRun(game.run.character.id);
     };
-    $('quitbtn').onclick = () => game.toTitle();
+    $('quitbtn').onclick = () => (game.coop ? game.coopQuit() : game.toTitle());
     $('morebtn').onclick = () => $('more').scrollIntoView({ behavior: 'smooth', block: 'start' });
     const fs = () => {
       if (document.fullscreenElement) document.exitFullscreen();
@@ -519,7 +520,8 @@ export class UI {
     const left = GAME.STAGE_TIME - g.stageTime;
     this.set('timer', g.practice ? fmtTime(g.runTime) : left >= 0 ? fmtTime(left) : '+' + fmtTime(-left));
     this.flag('timer', 'final', left < 0);
-    const vsName = g.vsMode === 'race' ? `Round ${g.versus.round + 1} · ${g.world.theme.name}` : g.vsMode ? `${MODES[g.vsMode].name} · ${g.world.theme.name}` : '';
+    // a co-op run names its stage like any run: the panel underneath says it is co-op
+    const vsName = g.vsMode === 'race' ? `Round ${g.versus.round + 1} · ${g.world.theme.name}` : g.vsMode === 'war' ? `${MODES[g.vsMode].name} · ${g.world.theme.name}` : '';
     this.set('stagename', vsName || (g.practice ? 'Practice course' : `Stage ${g.stage + 1}${g.loop ? ' · Loop ' + (g.loop + 1) : ''} · ${g.world.theme.name}`));
     this.vsHud();
 
@@ -759,7 +761,7 @@ export class UI {
       c.fillStyle = (isGate && o.portal ? '#f0c8ff' : MARKERS[o.type]) || '#fff';
       c.fill();
     }
-    // the rival, where they are on their own copy of this map
+    // the other player: a rival on their own copy of this map, or a co-op partner on this one (red while down)
     const gh = g.versus.ghost;
     if (g.vsMode && gh.show) {
       let [x, y] = tx(gh.x, gh.z);
@@ -779,7 +781,7 @@ export class UI {
       c.strokeStyle = 'rgba(0,0,0,.7)';
       c.lineWidth = 2.4;
       c.stroke();
-      c.fillStyle = '#35e0c8';
+      c.fillStyle = g.coop && g.versus.rival.down ? '#ff5a5a' : '#35e0c8';
       c.fill();
     }
     if (boss) {
@@ -1086,15 +1088,17 @@ export class UI {
     $('pause-evos').innerHTML = this.evoRows();
     $('restartbtn').textContent = this.g.practice ? 'Restart course' : 'Restart run';
     const vs = !!this.g.vsMode;
-    $('pause-title').textContent = vs ? 'MATCH MENU' : 'PAUSED';
+    const coop = this.g.coop;
+    $('pause-title').textContent = coop ? 'RUN MENU' : vs ? 'MATCH MENU' : 'PAUSED';
     $('pause-note').hidden = !vs;
+    $('pause-note').textContent = `The ${coop ? 'run is still going' : 'match is still running'} behind this menu. Your hero stands still until you go back.`;
     $('restartbtn').style.display = vs ? 'none' : '';
-    $('quitbtn').textContent = vs ? 'Forfeit match' : 'Quit to title';
+    $('quitbtn').textContent = coop ? 'Leave to lobby' : vs ? 'Forfeit match' : 'Quit to title';
     this.show('pause');
   }
 
-  /** `reward` is what finishRecords returned: { gain, total, unlocked: [heroes] }. */
-  openEnd(win, sub, foot, reward = null) {
+  /** `reward` is what finishRecords returned: { gain, total, unlocked: [heroes] }. `opts`: { title, rows: more [label, value] pairs }. */
+  openEnd(win, sub, foot, reward = null, opts = {}) {
     const g = this.g;
     const rw = $('end-reward');
     rw.innerHTML = '';
@@ -1106,7 +1110,7 @@ export class UI {
         reward.unlocked.map((ch) => `<div class="unlock">${icon('play')}<b>${esc(ch.name)}, ${esc(ch.title)}</b> unlocked: ${esc(ch.unlock.feat.toLowerCase())}.</div>`).join('');
     }
     const t = $('end-title');
-    t.textContent = win ? 'RUN COMPLETE' : 'YOU DIED';
+    t.textContent = opts.title || (win ? 'RUN COMPLETE' : 'YOU DIED');
     t.className = win ? 'win' : 'lose';
     $('end-sub').textContent = sub;
     const rows = [
@@ -1118,6 +1122,7 @@ export class UI {
       ['Bosses', g.run.bosses],
       ['Top speed', g.run.topSpeed.toFixed(1) + ' m/s'],
       ['Longest hop chain', g.run.bestHops],
+      ...(opts.rows || []),
     ];
     $('end-stats').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('');
     $('end-dmg').innerHTML = this.dmgRows();
@@ -1135,16 +1140,21 @@ export class UI {
 
   // ---------------------------------------------------------------- versus: in the match
 
-  /** The versus panel at the top left: both players' progress, and in a Horde War the attack meter. */
+  /** The two-player panel at the top left: both players' progress, in a Horde War the attack meter, in co-op the partner. */
   vsHud() {
     const g = this.g;
     const vs = g.versus;
     const mode = g.vsMode;
     this.flag('vs', 'on', !!mode);
     this.flag('vs', 'war', mode === 'war');
+    this.flag('vs', 'coop', mode === 'coop');
     this.set('vs-count', mode && vs.frozen ? String(Math.max(1, Math.ceil(vs.t))) : '');
     if (!mode) return;
     const r = vs.rival;
+    this.set('vs-foename', mode === 'coop' ? 'ALLY' : 'RIVAL');
+    this.flag('vs-mybar', 'down', g.downed);
+    this.flag('vs-foebar', 'down', mode === 'coop' && r.down);
+    this.set('vs-note', mode === 'coop' ? vs.coop.note() : '');
     const [a, b] = vs.score;
     this.set('vs-head', MODES[mode].name.toUpperCase() + (mode === 'race' ? ` · FIRST TO ${MODES.race.need}` : ''));
     if (mode === 'race') {
@@ -1162,6 +1172,17 @@ export class UI {
       this.flag('vs-foebar', 'idle', r.boss < 0);
       this.set('vs-mytxt', line(g.level, mine, dist));
       this.set('vs-foetxt', r.seen ? line(r.lv, r.boss, r.gate) : 'waiting…');
+    } else if (mode === 'coop') {
+      // the bars are each hero's health; a downed partner's bar is the revive filling up
+      const far = Math.round(Math.hypot(vs.ghost.x - g.pc.pos.x, vs.ghost.z - g.pc.pos.z));
+      this.set('vs-mypips', '');
+      this.set('vs-foepips', '');
+      this.width('vs-mybar', g.downed ? vs.coop.revive : clamp(g.hp / g.stats.maxHp, 0, 1));
+      this.width('vs-foebar', r.down ? r.rev : r.hp);
+      this.flag('vs-mybar', 'idle', false);
+      this.flag('vs-foebar', 'idle', false);
+      this.set('vs-mytxt', g.downed ? 'DOWN' : `LV ${g.level} · ${g.kills} kills`);
+      this.set('vs-foetxt', !r.seen ? 'waiting…' : r.down ? `DOWN · ${far} m away` : `LV ${r.lv} · ${r.kills} kills · ${far} m`);
     } else {
       // the bar is health, the pips are banked charges
       this.set('vs-mypips', '');
@@ -1209,7 +1230,7 @@ export class UI {
 
   // ---------------------------------------------------------------- versus: linking up and the lobby
 
-  /** The versus screen: the lobby if a rival is linked, the ways to link up otherwise. */
+  /** The multiplayer screen: the lobby if another player is linked, the ways to link up otherwise. */
   openVersus() {
     this.renderVersus();
     this.show('versus');
@@ -1274,11 +1295,11 @@ export class UI {
 
     let host;
     if (!rtcSupported()) host = '<div class="note">This browser cannot make direct connections.</div>';
-    else if (c.role !== 'host' || !c.link) host = `<p>Make an invite code and send it to your rival in any chat.</p><div class="row"><button class="btn small" id="vs-host">Create invite</button></div>${err('host')}`;
+    else if (c.role !== 'host' || !c.link) host = `<p>Make an invite code and send it to the other player in any chat.</p><div class="row"><button class="btn small" id="vs-host">Create invite</button></div>${err('host')}`;
     else if (c.busy && !c.invite) host = '<p>Making your invite code…</p>';
     else
       host =
-        `<p><b>1.</b> Send this invite code to your rival.</p>${code('vs-invite', c.invite)}` +
+        `<p><b>1.</b> Send this invite code to the other player.</p>${code('vs-invite', c.invite)}` +
         `<p><b>2.</b> Paste the reply code they send back.</p>${paste('vs-answer', 'answer', 'Reply code')}` +
         `<div class="row"><button class="btn small" id="vs-accept"${c.sent ? ' disabled' : ''}>${c.sent ? 'Connecting…' : 'Connect'}</button><button class="btn ghost small" data-cancel>Start over</button></div>${err('host')}`;
 
@@ -1297,7 +1318,7 @@ export class UI {
     else local = `<p>To try a match without a second computer: open MegaLock in a second window, come to this screen in both, and press the button in both.</p><div class="row"><button class="btn small" id="vs-local">Link windows</button></div>${err('local')}`;
 
     box.innerHTML =
-      `<p class="tag" style="max-width:none;margin-top:0">Two players, each in their own copy of the stage. The two games talk straight to each other, so there is no server: one player hosts, and you pass two short codes between you to link up.</p>` +
+      `<p class="tag" style="max-width:none;margin-top:0">Two players on two computers: side by side in one stage in Co-op, or each in their own copy of it in the two 1v1 modes. The two games talk straight to each other, so there is no server: one player hosts, and you pass two short codes between you to link up. The host picks the mode in the lobby.</p>` +
       (vs.note ? `<div class="note bad" style="margin:0 0 12px">${esc(vs.note)}</div>` : '') +
       `<div class="vmodes">${Object.values(MODES).map((m) => `<div class="vmode"><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></div>`).join('')}</div>` +
       `<div class="vlinks"><div class="panel"><h4>Host a match</h4>${host}</div><div class="panel"><h4>Join a match</h4>${join}</div><div class="panel"><h4>Two windows on this PC</h4>${local}</div></div>` +
@@ -1406,17 +1427,19 @@ export class UI {
       const ab = ABILITIES[ch.ability];
       return `<div class="vhero" style="--cc:${hex(ch.look.body)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3><p>${esc(w.name)}${ab ? ' · ' + esc(ab.name) : ''}</p></div></div><div class="note">${esc(ch.blurb)}${ab ? ' ' + esc(ab.name) + ': ' + esc(ab.desc) : ''}</div>`;
     };
-    const status = !vs.them.here ? 'Waiting for your rival’s game…' : vs.me.ready && vs.them.ready ? 'Starting…' : vs.me.ready ? 'Waiting for your rival to ready up.' : vs.them.ready ? 'Your rival is ready.' : 'Pick a hero, then ready up.';
+    const who = vs.other; // 'rival', or 'partner' in co-op
+    const status = !vs.them.here ? `Waiting for your ${who}’s game…` : vs.me.ready && vs.them.ready ? 'Starting…' : vs.me.ready ? `Waiting for your ${who} to ready up.` : vs.them.ready ? `Your ${who} is ready.` : 'Pick a hero, then ready up.';
+    const rules = vs.mode === 'coop' ? 'Every hero is open. Your Workshop upgrades count, and the run is recorded and pays shards like a run of your own.' : 'Every hero is open in a match, Workshop upgrades are off for both players, and a match is not recorded and pays no shards.';
     box.innerHTML =
       `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? ' sel' : ''}" data-mode="${m.id}"${vs.host ? '' : ' disabled'}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join('')}</div>` +
-      `<div class="note" style="margin-top:6px">${vs.host ? 'You are the host: you pick the mode.' : 'The host picks the mode.'} Every hero is open in a match, Workshop upgrades are off for both players, and a match is not recorded and pays no shards.</div>` +
+      `<div class="note" style="margin-top:6px">${vs.host ? 'You are the host: you pick the mode.' : 'The host picks the mode.'} ${rules}</div>` +
       `<div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` +
       CHARACTERS.map((ch) => {
         const w = WEAPON_BY_ID[ch.weapon];
         return `<button class="char${ch.id === me.id ? ' sel' : ''}" data-hero="${ch.id}" style="--cc:${hex(ch.look.body)}"${vs.me.ready ? ' disabled' : ''}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
       }).join('') +
       `</div><div class="note">${esc(me.blurb)}</div></div>` +
-      `<div class="panel"><h4>Your rival <span class="vchip${vs.them.ready ? ' ok' : ''}">${vs.them.ready ? 'Ready' : vs.them.here ? 'Choosing' : 'Linking'}</span></h4>${about(foe)}</div></div>` +
+      `<div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? ' ok' : ''}">${vs.them.ready ? 'Ready' : vs.them.here ? 'Choosing' : 'Linking'}</span></h4>${about(foe)}</div></div>` +
       `<div class="row"><button class="btn big${vs.me.ready ? ' ghost' : ''}" id="vs-ready">${vs.me.ready ? 'Not ready' : 'Ready'}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
     for (const b of box.querySelectorAll('[data-mode]')) b.onclick = () => vs.setMode(b.dataset.mode);
     for (const b of box.querySelectorAll('[data-hero]')) {

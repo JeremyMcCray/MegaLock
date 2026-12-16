@@ -115,3 +115,17 @@ export const GAME = {
   WEAPON_SLOTS: 4,
   TOME_SLOTS: 4,
 };
+
+// Co-op (src/coop.js): two players in one stage against one horde. All [TUNED], none of it by play.
+export const COOP = {
+  SPAWN: 0.7, // each player's own horde as a share of a solo one, so the pair faces 1.4 hordes
+  HP: 1.35, // enemy health, for two sets of weapons on the field
+  BOSS_HP: 1.9,
+  SEE: 85, // metres: a player's enemies this close to the partner are shown on the partner's screen
+  SHOWN: 150, // at most this many of them, nearest first
+  REVIVE_RADIUS: 3.5, // metres from a downed hero the partner has to stand within
+  REVIVE_TIME: 3, // seconds of standing there
+  REVIVE_HP: 0.4, // share of full health a revived hero gets up with
+  REVIVE_SAFE: 3, // seconds nothing can hurt them afterwards
+  PORTAL_WAIT: 8, // seconds between one player taking the portal and both leaving
+};

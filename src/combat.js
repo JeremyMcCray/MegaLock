@@ -58,6 +58,8 @@ export class Projectiles {
     p.hits.length = 0;
     p.dead = false;
     this.list.push(p);
+    // co-op: an enemy's shot can hit either player, so the partner's game is told of it (`echo`: it came from there)
+    if (p.hostile && !o.echo && this.g.coop) this.g.versus.coop.hazard('p', p);
     return p;
   }
 
@@ -219,6 +221,8 @@ export class Zones {
   spawn(o) {
     const z = { t: 0, tickT: 0, armed: false, r0: o.r, ...o };
     this.list.push(z);
+    // co-op: shockwaves and blast circles are there for both players
+    if ((z.type === 'shock' || (z.type === 'telegraph' && !z.friendly)) && !o.echo && this.g.coop) this.g.versus.coop.hazard('z', z);
     return z;
   }
 

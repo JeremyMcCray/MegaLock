@@ -21,7 +21,9 @@ fix where there is an obvious one. Ordered by how much it matters.
 | `tools/devflow.py`: the dev toolkit through the real panel, keys and pointer lock (51 checks) | **Written, never run.** | Everything it was written to tell |
 | `tests/versus.test.mjs` (fourth part of `npm test`): 112 checks of the 1v1 modes. Two stand-in games joined by an in-memory link play a full Seed Race (with a rematch) and a full Horde War; who takes a round when a kill and a death, or two kills, cross on the wire; both players rolled the same level-up, boon and prize cards and built the same maps; the meter's numbers; invite codes packed and unpacked; the two-window link over node's `BroadcastChannel`; a rival who leaves or goes quiet; no payout | All pass | Anything in a browser: see section 8. **The versus screens, the ghost and the real connection between two browsers have never been run** |
 | The versus screens (linking, lobby, match panel, countdown, match menu, result) | Their code was run once in node against a fake page that accepts any call, which catches a misspelt name or a thrown error and nothing else | How they look; whether a button does what it says |
-| `tools/versusflow.py`: two headless pages linked as two windows play a race and a war through the real screens (about 35 checks) | **Written, never run.** | Everything it was written to tell |
+| `tools/versusflow.py`: two headless pages linked as two windows play a race and a war through the real screens (about 35 checks) | **Written, never run.** It was not extended for co-op | Everything it was written to tell |
+| `tests/coop.test.mjs` (sixth part of `npm test`): 101 checks of co-op. Two stand-in games joined by an in-memory link, running the real `Game.step`, enemies, director, shots and zones: each game's enemies show on the other; hits, knockback, slows and kills cross over and both players are paid; a kill on both sides at once; hostile shots, warning circles, shockwaves and a bloat's blast reach both; the boss is summoned by either player, runs on the host, leaps, takes turns, dies once and pays both; down, revive, the count draining, both down; the portal with both in, with one in, with one down; a partner who leaves, goes quiet or goes back to the lobby; records and shards; the 1v1 modes still play | All pass | Anything in a browser, anything over a real connection, anything about how it feels: see section 9. **Co-op has never been run in a browser.** The in-memory link delivers every message, in order, within one frame; a real one does not |
+| The co-op screens (the lobby's third mode, the ALLY panel and its note, the downed pose, the revive ring, the red minimap diamond, the run menu, the BOTH DOWN screen) | The panel code is not reached by any test: the stand-in UI accepts any call. It builds | Everything: how they look, and whether they throw |
 | `tools/realflow.py`: real clicks, key events, pointer lock, pause/resume, level-up by key and click, in headless Chromium | Works | Other browsers; a real mouse |
 | `tools/bindflow.py`: key bindings through the real panel (add, replace, remove, take from another action, mouse button, wheel, Esc cancel, reload, reset), in headless Chromium | 34 checks pass | Fullscreen keyboard lock; side mouse buttons; other browsers |
 | Screenshots of title, play, level-up, pause, boss, final swarm, all three stages | Looked at, fixed what was wrong | Motion, animation, sound |
@@ -45,6 +47,9 @@ fix where there is an obvious one. Ordered by how much it matters.
   checks; nothing that needs a page has run. Above all the link between two computers
   (`RtcLink` in `src/net.js`) has never connected to anything: it was written from the WebRTC
   interface as documented, and node has no WebRTC to try it on. Section 8 lists the rest.
+- **Co-op has never been played or opened in a browser either**, and it leans on the same untried
+  link. It is the largest piece of unrun code here: every enemy on screen may be one the other
+  computer is describing ten times a second. Section 9 lists what to look for.
 - **One graphics card only.** The visual pass was checked on an RTX 3070 Ti, in still frames. Frame
   rate on integrated graphics, and on any card with 380 enemies on screen, is unknown. The game
   lowers the graphics level by itself when the title screen or the first seconds of a run are
@@ -343,7 +348,72 @@ weapons were balanced (loosely) for a solo run and some will be far better than 
 killing fast for the meter. With the Workshop off, heroes are weaker than a regular player is
 used to, and stage two and three of a race were never fought at base stats.
 
-## 9. Suggested order of work
+## 9. Co-op
+
+Two players in one stage (`src/coop.js`, the mirroring in `src/enemies.js`; the README says how
+it plays and how the two games share a horde). It uses the lobby and the link of section 8, so
+everything unverified there (the real connection, two windows from disk, pointer lock at the
+start, a hidden page) is unverified here too.
+
+**Unverified:**
+
+- **All of it in a browser.** Nothing has been seen: the partner drawn solid, a downed hero lying
+  flat (the whole model is tipped over, `lay` in `main.js`; it may sink into a slope or hang off
+  an edge), the revive ring, the panel, the banners.
+- **How mirrored enemies look in motion.** They are eased toward ten reports a second and run on
+  at their last speed between. In the node checks they sit within about 0.6 m of the truth with
+  no delay at all. With 50 to 150 ms of real delay they will trail, and may slide or snap; a
+  mirrored enemy is put straight in place if a report moves it more than 15 m.
+- **Being hit by what you cannot quite see.** A partner's enemy is solid and hurts to touch, and
+  its shots are sent across when fired, so they arrive late by the delay and start from where the
+  enemy was. Whether that reads as fair is unknown.
+- **Load.** With both players together each game draws its own horde and the partner's. The
+  director's cap is cut to 70% per player in co-op, so that is up to 140% of a solo horde on
+  screen, against a frame budget sized for one. Not measured. Each enemy type also has a fixed
+  number of draw slots (`cap` in `ENEMY_TYPES`, 60 for lancers); one over the limit is not drawn
+  but is still there and still hurts, and two hordes reach the limit sooner than one. A report is
+  at most 150 enemies of about 35 bytes, ten times a second: around 50 KB/s each way at worst,
+  as JSON over the data channel. Not measured either, and nothing shrinks it on a slow link.
+- **Messages lost or late.** The data channel is ordered and reliable, so in theory none are
+  lost. A stall still delivers a burst of old reports; the code takes the newest position and
+  never raises a mirrored enemy's health, and that is the whole defence.
+
+**Limits of the design:**
+
+- **An enemy belongs to one player for life.** It hunts whoever's game spawned it and never
+  changes its mind, however close the other player stands. A downed hero's enemies crowd the
+  body and stay there, which makes the revive harder than the number suggests; a boss is the
+  exception and takes turns.
+- **You do not see your partner fight.** Their shots, blades, orbs, zones and ability effects
+  are not sent. Enemies near them flash and fall over. Their hero is posed from its move state
+  as in section 8.
+- **Pulls and pushes are local guesses.** A hit's knockback is sent with the hit. A vortex or
+  anything else that drags enemies moves only your own; a partner's enemy stays where its owner
+  says it is.
+- **A kill out of your sight pays you nothing** (beyond about 85 m, or past the 150 nearest).
+  Splitting up is therefore worse for both players. On purpose, but untested as a rule.
+- **Kill counts are per player and approximate.** A kill goes to whoever's game saw the health
+  run out first; when both land the last hit in the same tenth of a second both may count it.
+  A boss killed by the joiner's shot is counted as the host's.
+- **Chests, shrines, the peddler, gold and cards are each player's own.** Both players can open
+  "the same" chest. Simple, and it doubles the loot on a map balanced for one.
+- **The boss belongs to the host's game.** If the host leaves, the joiner's game takes it over
+  where it stands, mid-attack or not, with the health it last heard. If the joiner's game never
+  saw the boss (out of range the whole fight), it still gets the portal and the reward.
+- **Each player's stage clock is their own.** The final swarm at ten minutes starts on each game
+  by its own count; a long pause-free hitch on one side would put them out of step.
+- **Nothing stops cheating**, as in section 8: each game reports its own hits and the other
+  believes them.
+- **Two players only, and no rejoining.** A dropped link turns the run into a solo run for each
+  player still there. It cannot be joined again.
+
+**Balance, all guesses** (`COOP` in `config.js`): each player's director spawns at 70% of the
+solo rate and cap, so 140% between two; enemies have 135% health and the boss 190%; a revive
+takes three seconds within 3.5 m and gives 40% health and three seconds of safety; the portal
+waits eight seconds. Two builds on one horde may flatten these at once, or a downed partner's
+crowd may make every revive a second down. Nobody has tried.
+
+## 10. Suggested order of work
 
 1. **Play it.** Ten minutes with a mouse will find more than everything above. Tune
    `src/config.js` first (air accel, dash exit speed, slide friction, jump height, camera
@@ -360,3 +430,6 @@ used to, and stage two and three of a race were never fought at base stats.
 7. Add music, give enemies real animation (section 6).
 8. Versus: run `python3 tools/versusflow.py`, then link two real computers and play both modes
    once. Fix what that shows before tuning any of its numbers (section 8).
+9. Co-op: after the link is known to work, play a stage together. Watch the partner's enemies
+   for sliding and snapping, try a revive inside a crowd, and count frames with both hordes on
+   screen. Only then touch `COOP` in `config.js` (section 9).

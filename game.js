@@ -1517,13 +1517,13 @@
       const theta1 = 2 * Math.PI * Math.random();
       const theta2 = 2 * Math.PI * Math.random();
       const x0 = Math.random();
-      const r1 = Math.sqrt(1 - x0);
-      const r22 = Math.sqrt(x0);
+      const r12 = Math.sqrt(1 - x0);
+      const r24 = Math.sqrt(x0);
       return this.set(
-        r1 * Math.sin(theta1),
-        r1 * Math.cos(theta1),
-        r22 * Math.sin(theta2),
-        r22 * Math.cos(theta2)
+        r12 * Math.sin(theta1),
+        r12 * Math.cos(theta1),
+        r24 * Math.sin(theta2),
+        r24 * Math.cos(theta2)
       );
     }
     /**
@@ -15947,8 +15947,8 @@
   function onSegment(p, q, r) {
     return q.x <= Math.max(p.x, r.x) && q.x >= Math.min(p.x, r.x) && q.y <= Math.max(p.y, r.y) && q.y >= Math.min(p.y, r.y);
   }
-  function sign(num) {
-    return num > 0 ? 1 : num < 0 ? -1 : 0;
+  function sign(num3) {
+    return num3 > 0 ? 1 : num3 < 0 ? -1 : 0;
   }
   function intersectsPolygon(a, b) {
     let p = a;
@@ -31669,6 +31669,27 @@ void main() {
     WEAPON_SLOTS: 4,
     TOME_SLOTS: 4
   };
+  var COOP = {
+    SPAWN: 0.7,
+    // each player's own horde as a share of a solo one, so the pair faces 1.4 hordes
+    HP: 1.35,
+    // enemy health, for two sets of weapons on the field
+    BOSS_HP: 1.9,
+    SEE: 85,
+    // metres: a player's enemies this close to the partner are shown on the partner's screen
+    SHOWN: 150,
+    // at most this many of them, nearest first
+    REVIVE_RADIUS: 3.5,
+    // metres from a downed hero the partner has to stand within
+    REVIVE_TIME: 3,
+    // seconds of standing there
+    REVIVE_HP: 0.4,
+    // share of full health a revived hero gets up with
+    REVIVE_SAFE: 3,
+    // seconds nothing can hurt them afterwards
+    PORTAL_WAIT: 8
+    // seconds between one player taking the portal and both leaving
+  };
 
   // src/util.js
   var clamp2 = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -33096,9 +33117,9 @@ void main() {
         const prevY = p.y;
         p.x += v.x * sdt;
         p.z += v.z * sdt;
-        const r22 = p.x * p.x + p.z * p.z;
-        if (r22 > PR * PR) {
-          const r = Math.sqrt(r22);
+        const r24 = p.x * p.x + p.z * p.z;
+        if (r24 > PR * PR) {
+          const r = Math.sqrt(r24);
           const nx = -p.x / r;
           const nz = -p.z / r;
           p.x = -nx * PR;
@@ -38034,8 +38055,8 @@ void main() {
       _c4.set(color);
       this.bolts.push({ pts, life: 0.16, max: 0.16, r: _c4.r, g: _c4.g, b: _c4.b, width });
     }
-    ring(x, y, z, r0, r1, life, color, kind = "zring") {
-      this.rings.push({ x, y, z, r0, r1, life, max: life, color, kind });
+    ring(x, y, z, r0, r12, life, color, kind = "zring") {
+      this.rings.push({ x, y, z, r0, r1: r12, life, max: life, color, kind });
     }
     slash(x, y, z, yaw, r, color = 16777215) {
       this.slashes.push({ x, y, z, yaw, r, life: 0.18, max: 0.18, color });
@@ -38267,6 +38288,7 @@ void main() {
       p.hits.length = 0;
       p.dead = false;
       this.list.push(p);
+      if (p.hostile && !o.echo && this.g.coop) this.g.versus.coop.hazard("p", p);
       return p;
     }
     update(dt) {
@@ -38416,6 +38438,7 @@ void main() {
     spawn(o) {
       const z = { t: 0, tickT: 0, armed: false, r0: o.r, ...o };
       this.list.push(z);
+      if ((z.type === "shock" || z.type === "telegraph" && !z.friendly) && !o.echo && this.g.coop) this.g.versus.coop.hazard("z", z);
       return z;
     }
     count(type) {
@@ -38825,6 +38848,11 @@ void main() {
   var AFFIX_IDS = Object.keys(AFFIXES);
   var _hit = { nx: 0, nz: 0, box: null, depth: 0 };
   var NEXT_ID = 1;
+  var TYPE_IDS = Object.keys(ENEMY_TYPES);
+  var BOSS_STATES = ["intro", "chase", "slam", "barrage", "charge", "leap", "meteor"];
+  var r1 = (v) => Math.round(v * 10) / 10;
+  var r2 = (v) => Math.round(v * 100) / 100;
+  var num = (v) => Number.isFinite(+v) ? +v : 0;
   var Enemies = class {
     constructor(game, scene) {
       this.g = game;
@@ -38855,6 +38883,9 @@ void main() {
       this.boss = null;
       this.bossRig = null;
       this.scene = scene;
+      this.byId = /* @__PURE__ */ new Map();
+      this.remotes = /* @__PURE__ */ new Map();
+      this.snapN = 0;
       this._best = null;
       this._bestD = 0;
     }
@@ -38882,6 +38913,8 @@ void main() {
       this.list.length = 0;
       this.count = 0;
       this.hash.clear();
+      this.byId.clear();
+      this.remotes.clear();
       this.removeBoss();
     }
     removeBoss() {
@@ -38899,6 +38932,9 @@ void main() {
       const elite = !!opts2.elite;
       e.type = t;
       e.id = NEXT_ID++;
+      e.remote = false;
+      e.rid = 0;
+      e.told = -2;
       e.x = x;
       e.z = z;
       e.y = opts2.y !== void 0 ? opts2.y : g.world.surfaceAt(x, z);
@@ -38937,6 +38973,7 @@ void main() {
       e.cx = 0;
       e.cz = 0;
       this.list.push(e);
+      this.byId.set(e.id, e);
       return e;
     }
     /** An ordinary enemy has just been killed: what its elite modifier does on the way out. */
@@ -39031,11 +39068,18 @@ void main() {
         const e = this.list[i];
         if (!e.alive) {
           this.list.splice(i, 1);
+          this.byId.delete(e.id);
+          if (e.remote && this.remotes.get(e.rid) === e) this.remotes.delete(e.rid);
           this.pool.push(e);
           continue;
         }
         if (g.cheats.freeze) {
           e.flash -= dt;
+          continue;
+        }
+        if (e.remote) {
+          if (e.boss) this.updateRemoteBoss(e, dt);
+          else this.updateRemote(e, dt);
           continue;
         }
         if (e.boss) {
@@ -39197,20 +39241,277 @@ void main() {
             }
           }
         }
-        if (e.atkCd <= 0 && d < e.r + 0.55 && pl.y < e.y + e.h + 0.3 && pl.y + g.pc.height > e.y - 0.2 && !t.bomb) {
-          e.atkCd = 1;
-          if (e.cs === 2) {
-            g.hurtPlayer(e.dmg * 1.8, e);
-            g.pc.vel.x += e.cx * 9;
-            g.pc.vel.z += e.cz * 9;
-            g.pc.vel.y = Math.max(g.pc.vel.y, 5);
-            g.pc.onGround = false;
-            e.cs = 3;
-            e.ct = 1.2;
-          } else g.hurtPlayer(e.dmg, e);
-        }
+        this.touch(e, d);
       }
-      this.count = this.list.length;
+      this.count = this.list.length - this.remotes.size;
+    }
+    /** Touch damage. `d` is the enemy's distance from the hero on the ground plane. */
+    touch(e, d) {
+      const g = this.g;
+      const pl = g.pc.pos;
+      if (e.atkCd > 0 || e.type.bomb || d >= e.r + 0.55 || pl.y >= e.y + e.h + 0.3 || pl.y + g.pc.height <= e.y - 0.2) return;
+      e.atkCd = 1;
+      if (e.cs === 2) {
+        g.hurtPlayer(e.dmg * 1.8, e);
+        g.pc.vel.x += e.cx * 9;
+        g.pc.vel.z += e.cz * 9;
+        g.pc.vel.y = Math.max(g.pc.vel.y, 5);
+        g.pc.onGround = false;
+        e.cs = 3;
+        e.ct = 1.2;
+      } else g.hurtPlayer(e.dmg, e);
+    }
+    // ---------------------------------------------------------------- co-op: the partner's enemies
+    //
+    // Each game moves the enemies that hunt its own hero and tells the other where they are, ten
+    // times a second. The other game shows them as "remotes": in the list like any enemy, so weapons
+    // find and hit them, but placed by those reports instead of by update(). Damage done to a remote
+    // is sent back to the game that owns it (Game.hitEnemy, coop.js).
+    /**
+     * This game's own enemies within COOP.SEE of the partner at (px, pz), nearest first, as rows:
+     *   e: [id, x, y, z, yaw, hp, flags] (+ [cx, cz, ct] while a lancer shows its lane)
+     *   s: [id, type, scale, maxHp, dmg, xp, elite, affix] for the ones the last snapshot did not carry
+     *   b: the boss, if this game runs it
+     * flags: bits 0-1 the charger state, 4 slowed, 8 a bloat's fuse is lit.
+     */
+    snapshot(px2, pz2) {
+      const n = ++this.snapN;
+      const near = this._near || (this._near = []);
+      near.length = 0;
+      const R2 = COOP.SEE * COOP.SEE;
+      for (let i = 0; i < this.list.length; i++) {
+        const e = this.list[i];
+        if (!e.alive || e.remote || e.boss) continue;
+        const d = (e.x - px2) * (e.x - px2) + (e.z - pz2) * (e.z - pz2);
+        if (d > R2) continue;
+        e.pd = d;
+        near.push(e);
+      }
+      if (near.length > COOP.SHOWN) {
+        near.sort((a, b2) => a.pd - b2.pd);
+        near.length = COOP.SHOWN;
+      }
+      const rows = [];
+      const fresh = [];
+      for (const e of near) {
+        if (e.told !== n - 1) fresh.push([e.id, TYPE_IDS.indexOf(e.type.id), r2(e.scale), Math.ceil(e.maxHp), r1(e.dmg), e.xp, e.elite ? 1 : 0, e.affix ? AFFIX_IDS.indexOf(e.affix) + 1 : 0]);
+        e.told = n;
+        const row = [e.id, r1(e.x), r1(e.y), r1(e.z), r2(e.yaw), Math.ceil(e.hp), e.cs | (e.slowT > 0 ? 4 : 0) | (e.fuse >= 0 ? 8 : 0)];
+        if (e.cs === 1) row.push(r2(e.cx), r2(e.cz), r2(e.ct));
+        rows.push(row);
+      }
+      const b = this.boss;
+      const boss = b && b.alive && !b.remote ? [b.id, r1(b.x), r1(b.y), r1(b.z), r2(b.yaw), Math.ceil(b.hp), BOSS_STATES.indexOf(b.state), b.sub || 0, r2(b.st), b.tier, Math.ceil(b.maxHp), r1(b.dmg)] : null;
+      if (boss && b.state === "leap") boss.push(r1(b.sx), r1(b.sz), r1(b.lx), r1(b.lz), r2(b.lt));
+      return { n, e: rows, s: fresh, b: boss };
+    }
+    /**
+     * Show what the partner's game sent: make remotes for enemies new to this game, move the known
+     * ones, pay out for the ones it says died (`d`), and drop without a word those it has stopped
+     * listing (they are out of range now).
+     */
+    applySnapshot(m) {
+      const g = this.g;
+      const n = num(m.n);
+      const fresh = /* @__PURE__ */ new Map();
+      for (const s2 of Array.isArray(m.s) ? m.s : []) if (Array.isArray(s2)) fresh.set(s2[0], s2);
+      for (const row of Array.isArray(m.e) ? m.e : []) {
+        if (!Array.isArray(row)) continue;
+        let e = this.remotes.get(row[0]);
+        if (!e) {
+          const s2 = fresh.get(row[0]);
+          e = s2 ? this.addRemote(s2, row) : null;
+          if (!e) continue;
+        }
+        this.aimRemote(e, num(row[1]), num(row[2]), num(row[3]));
+        e.yaw = num(row[4]);
+        const hp = num(row[5]);
+        if (hp < e.hp) {
+          e.hp = hp;
+          e.flash = 0.09;
+        }
+        const f2 = row[6] | 0;
+        e.cs = f2 & 3;
+        if (f2 & 4 && e.slowT < 0.25) {
+          e.slowSeen += 0.25 - e.slowT;
+          e.slowT = 0.25;
+        }
+        e.fuse = f2 & 8 ? 0.3 : -1;
+        if (e.cs === 1) {
+          e.cx = num(row[7]);
+          e.cz = num(row[8]);
+          e.ct = num(row[9]);
+        } else if (e.cs === 2) {
+          e.cx = Math.sin(e.yaw);
+          e.cz = Math.cos(e.yaw);
+        }
+        e.seen = n;
+      }
+      for (const id of Array.isArray(m.d) ? m.d : []) {
+        const e = this.remotes.get(id);
+        if (e && e.alive && !e.boss) g.remoteDied(e);
+      }
+      for (const [rid, e] of this.remotes) {
+        if (e.boss || e.seen === n) continue;
+        e.alive = false;
+        this.remotes.delete(rid);
+      }
+      const b = Array.isArray(m.b) ? m.b : null;
+      let boss = this.boss && this.boss.remote ? this.boss : null;
+      if (b && !this.boss) {
+        boss = this.spawnBoss(num(b[1]), num(b[3]), clamp2(b[9] | 0, 0, BOSSES.length - 1));
+        boss.remote = true;
+        boss.rid = b[0];
+        boss.maxHp = boss.hp = Math.max(1, num(b[10]));
+        boss.dmg = num(b[11]);
+        boss.y = num(b[2]);
+        this.startRemote(boss);
+        this.remotes.set(boss.rid, boss);
+        g.bossArrived(boss);
+      }
+      if (b && boss && boss.rid === b[0]) {
+        const flew = boss.state === "leap";
+        this.aimRemote(boss, num(b[1]), num(b[2]), num(b[3]));
+        boss.yaw = num(b[4]);
+        const hp = Math.max(1, num(b[5]));
+        if (hp < boss.hp) {
+          boss.hp = hp;
+          boss.flash = 0.09;
+        }
+        boss.state = BOSS_STATES[b[6]] || "chase";
+        boss.sub = b[7] | 0;
+        boss.st = num(b[8]);
+        boss.leaping = boss.state === "leap" && b.length >= 17;
+        if (boss.leaping) {
+          boss.sx = num(b[12]);
+          boss.sz = num(b[13]);
+          boss.lx = num(b[14]);
+          boss.lz = num(b[15]);
+          boss.lt = Math.max(0, num(b[16]));
+        }
+        if (flew || boss.state === "leap") boss.tvx = boss.tvy = boss.tvz = 0;
+        boss.cx = Math.sin(boss.yaw);
+        boss.cz = Math.cos(boss.yaw);
+      } else if (!b && boss) {
+        boss.alive = false;
+        this.remotes.delete(boss.rid);
+        this.removeBoss();
+      }
+    }
+    addRemote(s2, row) {
+      const type = TYPE_IDS[s2[1]];
+      if (!type) return null;
+      const e = this.spawn(type, num(row[1]), num(row[3]), { elite: !!s2[6], affix: AFFIX_IDS[s2[7] - 1] || false });
+      e.y = num(row[2]);
+      e.scale = clamp2(num(s2[2]) || 1, 0.2, 6);
+      e.r = e.type.r * e.scale;
+      e.h = e.type.h * e.scale;
+      e.maxHp = e.hp = Math.max(1, num(s2[3]));
+      e.dmg = Math.max(0, num(s2[4]));
+      e.xp = Math.max(0, num(s2[5]));
+      e.remote = true;
+      e.rid = s2[0];
+      e.atkCd = 0.6;
+      this.startRemote(e);
+      this.remotes.set(e.rid, e);
+      return e;
+    }
+    startRemote(e) {
+      e.tx = e.x;
+      e.ty = e.y;
+      e.tz = e.z;
+      e.tvx = e.tvy = e.tvz = 0;
+      e.age = 0;
+      e.seen = 0;
+      e.slowSeen = 0;
+    }
+    /** A new reported position: where to ease to, and how fast it is moving, to run it on between reports. */
+    aimRemote(e, x, y, z) {
+      if (Math.hypot(x - e.tx, z - e.tz) > 15) {
+        e.x = x;
+        e.y = y;
+        e.z = z;
+        e.tvx = e.tvy = e.tvz = 0;
+      } else {
+        const k = 1 / Math.max(e.age, 0.05);
+        e.tvx = clamp2((x - e.tx) * k, -120, 120);
+        e.tvy = clamp2((y - e.ty) * k, -120, 120);
+        e.tvz = clamp2((z - e.tz) * k, -120, 120);
+      }
+      e.tx = x;
+      e.ty = y;
+      e.tz = z;
+      e.age = 0;
+    }
+    easeRemote(e, dt) {
+      e.age += dt;
+      const lead = Math.min(e.age, 0.25);
+      const k = 1 - Math.exp(-24 * dt);
+      e.x += (e.tx + e.tvx * lead - e.x) * k;
+      e.y += (e.ty + e.tvy * lead - e.y) * k;
+      e.z += (e.tz + e.tvz * lead - e.z) * k;
+    }
+    /** A partner's enemy, between reports. It hunts the partner, but it is solid: walking into it still costs. */
+    updateRemote(e, dt) {
+      const g = this.g;
+      const pl = g.pc.pos;
+      if (e.age > 2.5) {
+        e.alive = false;
+        this.remotes.delete(e.rid);
+        return;
+      }
+      if (e.slowT > e.slowSeen + 0.02) g.versus.coop.slowed(e);
+      e.phase += dt * (3 + e.speed);
+      e.flash -= dt;
+      e.atkCd -= dt;
+      if (e.slowT > 0) e.slowT -= dt;
+      e.slowSeen = e.slowT;
+      if (e.affix === "warded") e.wardT = e.hp > e.maxHp * 0.5 ? 1 : 0;
+      if (e.cs === 1) {
+        e.ct -= dt;
+        if (Math.sin(e.ct * 40) > 0) e.flash = 0.03;
+      }
+      if (e.fuse >= 0) e.flash = 0.05;
+      this.easeRemote(e, dt);
+      this.touch(e, Math.hypot(pl.x - e.x, pl.z - e.z));
+    }
+    updateRemoteBoss(e, dt) {
+      e.flash -= dt;
+      e.atkCd -= dt;
+      e.st -= dt;
+      e.phase += dt * 4;
+      if (e.slowT > 0) e.slowT -= dt;
+      if (e.state === "leap" && e.leaping) {
+        e.age += dt;
+        e.lt += dt;
+        const k = clamp2(e.lt / 1.25, 0, 1);
+        e.x = e.sx + (e.lx - e.sx) * k;
+        e.z = e.sz + (e.lz - e.sz) * k;
+        e.jumpY = Math.sin(k * Math.PI) * 16;
+        e.y = this.g.world.heightAt(e.x, e.z) + e.jumpY;
+      } else {
+        e.jumpY = 0;
+        this.easeRemote(e, dt);
+      }
+      this.bossTouch(e);
+    }
+    /**
+     * Co-op has ended with the partner gone: their enemies go with them. A boss their game was
+     * running stays, and is this game's to run from here.
+     */
+    dropRemotes() {
+      for (const e of this.remotes.values()) {
+        if (e.boss) {
+          e.remote = false;
+          e.rid = 0;
+          e.state = "chase";
+          e.sub = 0;
+          e.st = 0;
+          e.jumpY = 0;
+          e.nextAtk = 2;
+        } else e.alive = false;
+      }
+      this.remotes.clear();
     }
     detonate(e) {
       const g = this.g;
@@ -39220,6 +39521,7 @@ void main() {
       g.fx.burst(e.x, e.y + 0.8, e.z, 16760906, 24, 9, 0.5);
       g.audio.play("boom", 0.7);
       if (Math.hypot(pl.x - e.x, pl.z - e.z) < R && Math.abs(pl.y - e.y) < R) g.hurtPlayer(e.dmg, null);
+      if (g.coop) g.versus.coop.hazard("b", { x: e.x, y: e.y, z: e.z, r: R, damage: e.dmg });
       this.forRadius(e.x, e.z, R, (o, d) => {
         if (o === e) return;
         const k = d > 0.01 ? 1 / d : 0;
@@ -39307,7 +39609,7 @@ void main() {
       e.r = 2.4;
       e.h = 6.2;
       e.mass = 60;
-      e.maxHp = e.hp = def.hp * (1 + g.stageTime / 600) * (1 + g.stats.curse) * (1 + g.loop * 2.5);
+      e.maxHp = e.hp = def.hp * (1 + g.stageTime / 600) * (1 + g.stats.curse) * (1 + g.loop * 2.5) * (g.coop ? COOP.BOSS_HP : 1);
       e.dmg = def.dmg * sc.dmg;
       e.speed = def.speed;
       e.xp = 120;
@@ -39319,15 +39621,18 @@ void main() {
       e.cz = 0;
       e.atkIndex = 0;
       this.boss = e;
-      this.bossRig = makeBossRig(def);
-      this.scene.add(this.bossRig.group);
+      if (this.scene) {
+        this.bossRig = makeBossRig(def);
+        this.scene.add(this.bossRig.group);
+      }
       return e;
     }
     updateBoss(e, dt) {
       const g = this.g;
       const world = g.world;
-      const pl = g.pc.pos;
-      const pv = g.pc.vel;
+      const aim2 = g.aimAt ? g.aimAt(e) : g.pc;
+      const pl = aim2.pos;
+      const pv = aim2.vel;
       const def = e.def;
       e.flash -= dt;
       e.atkCd -= dt;
@@ -39444,14 +39749,6 @@ void main() {
             e.z += e.cz * 31 * dt;
             e.yaw = Math.atan2(e.cx, e.cz);
             if (Math.random() < 0.5) g.fx.puff(e.x, gy + 0.3, e.z, 13219738, 0, 2, 0, 0.5);
-            if (d < e.r + 1.2 && pl.y < e.y + e.h && e.atkCd <= 0) {
-              e.atkCd = 0.8;
-              g.hurtPlayer(e.dmg * 1.5, e);
-              g.pc.vel.x += e.cx * 14;
-              g.pc.vel.z += e.cz * 14;
-              g.pc.vel.y = Math.max(g.pc.vel.y, 7);
-              g.pc.onGround = false;
-            }
           } else {
             e.yaw = Math.atan2(e.cx, e.cz);
           }
@@ -39486,7 +39783,23 @@ void main() {
         e.z *= PR / rr;
       }
       e.y = world.heightAt(e.x, e.z) + (e.jumpY || 0);
-      if (e.atkCd <= 0 && d < e.r + 0.7 && pl.y < e.y + e.h && pl.y + 1.8 > e.y && e.state !== "leap") {
+      this.bossTouch(e);
+    }
+    /** The boss against this game's own hero, whoever it is after: run down by its charge, or walked into. */
+    bossTouch(e) {
+      const g = this.g;
+      const pl = g.pc.pos;
+      if (e.atkCd > 0 || pl.y >= e.y + e.h) return;
+      const d = Math.hypot(pl.x - e.x, pl.z - e.z);
+      if (e.state === "charge" && e.sub === 1 && e.st > 0) {
+        if (d >= e.r + 1.2) return;
+        e.atkCd = 0.8;
+        g.hurtPlayer(e.dmg * 1.5, e);
+        g.pc.vel.x += e.cx * 14;
+        g.pc.vel.z += e.cz * 14;
+        g.pc.vel.y = Math.max(g.pc.vel.y, 7);
+        g.pc.onGround = false;
+      } else if (e.state !== "leap" && d < e.r + 0.7 && pl.y + 1.8 > e.y) {
         e.atkCd = 0.9;
         g.hurtPlayer(e.dmg, e);
       }
@@ -39700,7 +40013,7 @@ void main() {
       const m = this.minutes();
       const curse = 1 + g.stats.curse + g.greed * 0.05;
       const fin = this.finalSwarm ? 1 + this.finalT / 25 : 1;
-      return { hp: (1 + m * 0.2 + m * m * 0.024) * curse * fin, dmg: (1 + m * 0.055) * (this.finalSwarm ? 1 + this.finalT / 90 : 1) };
+      return { hp: (1 + m * 0.2 + m * m * 0.024) * curse * fin * (g.coop ? COOP.HP : 1), dmg: (1 + m * 0.055) * (this.finalSwarm ? 1 + this.finalT / 90 : 1) };
     }
     /** A point on a ring around the player, biased toward where a fast player is going. */
     spawnPoint() {
@@ -39760,8 +40073,9 @@ void main() {
         this.swarmLeft -= dt;
         surge = 2.3;
       }
-      const rate = (2.2 + m * 0.9) * curse * surge * (this.finalSwarm ? 2.4 + this.finalT / 30 : 1);
-      const cap2 = Math.min(GAME.MAX_ENEMIES, (50 + m * 30) * curse * (surge > 1 ? 1.5 : 1) * (this.finalSwarm ? 2 : 1));
+      const share = g.coop ? COOP.SPAWN : 1;
+      const rate = (2.2 + m * 0.9) * curse * surge * (this.finalSwarm ? 2.4 + this.finalT / 30 : 1) * share;
+      const cap2 = Math.min(GAME.MAX_ENEMIES, (50 + m * 30) * curse * (surge > 1 ? 1.5 : 1) * (this.finalSwarm ? 2 : 1)) * share;
       this.acc += rate * dt;
       let guard = 12;
       while (this.acc >= 1 && guard-- > 0) {
@@ -39776,7 +40090,7 @@ void main() {
       }
       this.eliteT -= dt;
       if (this.eliteT <= 0) {
-        this.eliteT = this.finalSwarm ? 25 : 55;
+        this.eliteT = (this.finalSwarm ? 25 : 55) / share;
         const sp = this.spawnPoint();
         const type = m > 4 && Math.random() < 0.4 ? "brute" : m > 6 && Math.random() < 0.3 ? "lancer" : m > 2 && Math.random() < 0.5 ? "spitter" : "grub";
         const e = en.spawn(type, sp.x, sp.z, { elite: true });
@@ -40083,9 +40397,9 @@ void main() {
     }
     /** Send every gem and coin within `r` of a point toward the player. */
     magnetNear(x, z, r) {
-      const r22 = r * r;
-      for (const g of this.gems) if ((g.x - x) ** 2 + (g.z - z) ** 2 < r22) g.home = true;
-      for (const c2 of this.coins) if ((c2.x - x) ** 2 + (c2.z - z) ** 2 < r22) c2.home = true;
+      const r24 = r * r;
+      for (const g of this.gems) if ((g.x - x) ** 2 + (g.z - z) ** 2 < r24) g.home = true;
+      for (const c2 of this.coins) if ((c2.x - x) ** 2 + (c2.z - z) ** 2 < r24) c2.home = true;
     }
     stepList(list, dt, range, onCollect) {
       const g = this.g;
@@ -40637,7 +40951,8 @@ void main() {
       let what;
       if (o.type === "chest") what = o.cost ? `Open chest (${this.chestCost()} gold)` : "Open prize chest (free)";
       else if (o.type === "gate") {
-        if (o.portal) what = `Enter the portal to ${g.nextStageName()}`;
+        if (o.portal && g.coop && g.versus.coop.inPortal) return "Waiting for your partner at the portal";
+        else if (o.portal) what = `Enter the portal to ${g.nextStageName()}`;
         else if (g.enemies.boss) return null;
         else what = "Summon the stage boss";
       } else if (o.type === "greed" && o.uses >= 3) return null;
@@ -41495,12 +41810,12 @@ void main() {
   function normalizeMeta(saved) {
     const m = defaultMeta();
     if (!saved || typeof saved !== "object") return m;
-    const num = (v) => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
-    m.shards = num(saved.shards);
-    m.earned = Math.max(num(saved.earned), m.shards);
+    const num3 = (v) => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+    m.shards = num3(saved.shards);
+    m.earned = Math.max(num3(saved.earned), m.shards);
     if (saved.up && typeof saved.up === "object") {
       for (const u of META_UPGRADES) {
-        const lv = Math.min(u.max, num(saved.up[u.id]));
+        const lv = Math.min(u.max, num3(saved.up[u.id]));
         if (lv) m.up[u.id] = lv;
       }
     }
@@ -42905,9 +43220,352 @@ void main() {
     return `<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;
   }
 
+  // src/coop.js
+  var HIT_EVERY = 0.05;
+  var DEAD_MAX = 600;
+  var r22 = (v) => Math.round(v * 100) / 100;
+  var up2 = (v) => Math.ceil(v * 100) / 100;
+  var num2 = (v, lo, hi) => clamp2(Number.isFinite(+v) ? +v : 0, lo, hi);
+  var Coop = class {
+    constructor(versus) {
+      this.v = versus;
+      this.g = versus.g;
+      this.aim = { pos: null, vel: null };
+      this.reset();
+    }
+    reset() {
+      this.down = false;
+      this.revive = 0;
+      this.leaveT = -1;
+      this.inPortal = false;
+      this.themPortal = false;
+      this.hits = /* @__PURE__ */ new Map();
+      this.hitT = 0;
+      this.dead = [];
+      this.downs = 0;
+      this.revived = 0;
+    }
+    send(msg) {
+      msg.r = this.v.round;
+      this.v.send(msg);
+    }
+    // ---------------------------------------------------------------- every frame of a stage
+    update(dt) {
+      const g = this.g;
+      const v = this.v;
+      this.hitT -= dt;
+      if (this.hitT <= 0 && this.hits.size) {
+        this.hitT = HIT_EVERY;
+        this.flush();
+      }
+      if (this.down) {
+        if (v.rival.down) {
+          this.wipe(true);
+          return;
+        }
+        const gh = v.ghost;
+        const p = g.pc.pos;
+        const near = gh.show && Math.hypot(gh.x - p.x, gh.z - p.z) < COOP.REVIVE_RADIUS && Math.abs(gh.y - p.y) < 4;
+        const before = this.revive;
+        this.revive = clamp2(this.revive + (near ? dt / COOP.REVIVE_TIME : -dt / (COOP.REVIVE_TIME * 2)), 0, 1);
+        if (this.revive >= 1) {
+          v.send({ t: "up" });
+          this.getUp("Your partner got you up.");
+        } else if (before === 0 !== (this.revive === 0)) v.sendState();
+      }
+      if (this.leaveT >= 0) {
+        this.leaveT -= dt;
+        if (this.leaveT <= 0) {
+          v.send({ t: "go", r: v.round + 1, now: 1 });
+          this.advance();
+        }
+      }
+    }
+    /** Sent with every position update: this game's enemies, as far as the partner can see them. */
+    sendHorde() {
+      const v = this.v;
+      const r = v.rival;
+      if (!r.seen) return;
+      const s2 = this.g.enemies.snapshot(r.x, r.z);
+      this.send({ t: "en", n: s2.n, e: s2.e, s: s2.s, b: s2.b, d: this.dead });
+      this.dead = [];
+    }
+    receive(m) {
+      const g = this.g;
+      const v = this.v;
+      if (m.t === "wipe") {
+        if (v.running) this.wipe(false);
+        return;
+      }
+      if (m.t === "quit") {
+        if (!v.running) return;
+        v.phase = "over";
+        v.ghost.show = false;
+        const wasDown = this.down;
+        this.down = false;
+        g.coopSolo("Your partner went back to the lobby.", wasDown);
+        v.changed();
+        return;
+      }
+      if (v.phase !== "play") return;
+      if (m.t === "go") {
+        this.partnerAtPortal(m);
+        return;
+      }
+      if (m.t === "up") {
+        this.revived++;
+        g.ui.toast("Partner revived", "#c8ff3e");
+        return;
+      }
+      if (m.r !== v.round) return;
+      switch (m.t) {
+        case "en":
+          g.enemies.applySnapshot(m);
+          break;
+        case "hit":
+          for (const h of Array.isArray(m.h) ? m.h : []) {
+            const e = Array.isArray(h) ? g.enemies.byId.get(h[0]) : null;
+            if (!e || !e.alive || e.remote) continue;
+            if (h.length > 4) {
+              e.slowT = Math.max(e.slowT, num2(h[4], 0, 10));
+              e.slowMul = num2(h[5], 0.05, 1);
+            }
+            g.partnerHit(e, num2(h[1], 0, 1e9), num2(h[2], -60, 60), num2(h[3], -60, 60));
+          }
+          break;
+        case "hz":
+          this.hazardHere(m);
+          break;
+        case "gate": {
+          const gate = g.objects.gate;
+          if (v.host && gate && !gate.portal && !g.enemies.boss) g.summonBoss(gate);
+          break;
+        }
+        case "bd":
+          if (!v.host) g.coopBossDead();
+          break;
+      }
+    }
+    // ---------------------------------------------------------------- hitting the partner's enemies
+    /** A weapon of this game hurt one of the partner's enemies: tell its own game, in the next report. */
+    hit(e, dmg, kx, kz) {
+      let h = this.hits.get(e.rid);
+      if (!h) this.hits.set(e.rid, h = { d: 0, x: 0, z: 0, slow: 0, mul: 1 });
+      h.d += dmg;
+      h.x += kx;
+      h.z += kz;
+    }
+    /** And one was slowed here (Frost Nova, the grove). */
+    slowed(e) {
+      this.hit(e, 0, 0, 0);
+      const h = this.hits.get(e.rid);
+      h.slow = Math.max(h.slow, e.slowT);
+      h.mul = e.slowMul;
+    }
+    flush() {
+      const out = [];
+      for (const [id, h] of this.hits) {
+        const row = [id, up2(h.d)];
+        if (h.x || h.z || h.slow > 0) row.push(r22(h.x), r22(h.z));
+        if (h.slow > 0) row.push(r22(h.slow), r22(h.mul));
+        out.push(row);
+      }
+      this.hits.clear();
+      this.send({ t: "hit", h: out });
+    }
+    /** One of this game's own enemies died: the partner's copy of it pays out too. */
+    died(e) {
+      if (this.dead.length < DEAD_MAX) this.dead.push(e.id);
+    }
+    // ---------------------------------------------------------------- things that hurt both players
+    /**
+     * Something this game's enemies made that can hurt whoever stands in the way. kind 'p': a shot,
+     * 'z': a blast circle or shockwave, 'b': a bloat going off. Not sent when the partner is far off.
+     */
+    hazard(kind, o) {
+      const v = this.v;
+      const r = v.rival;
+      if (v.phase !== "play" || !r.seen) return;
+      if (Math.hypot(o.x - r.x, o.z - r.z) > COOP.SEE + (o.maxR || 0)) return;
+      const m = { t: "hz", k: kind, x: r22(o.x), y: r22(o.y), z: r22(o.z), rad: r22(o.r), d: r22(o.damage) };
+      if (kind === "p") {
+        m.vel = [r22(o.vx), r22(o.vy), r22(o.vz)];
+        m.life = r22(o.life);
+        m.sc = o.scale;
+      } else if (kind === "z") {
+        m.ty = o.type;
+        m.life = r22(o.life);
+        if (o.type === "shock") {
+          m.sp = o.speed;
+          m.max = o.maxR;
+        }
+      }
+      this.send(m);
+    }
+    hazardHere(m) {
+      const g = this.g;
+      const x = num2(m.x, -400, 400);
+      const y = num2(m.y, -100, 400);
+      const z = num2(m.z, -400, 400);
+      const rad = num2(m.rad, 0.1, 60);
+      const damage = num2(m.d, 0, 1e6);
+      const life = num2(m.life, 0.05, 12);
+      if (m.k === "p") {
+        const vel = Array.isArray(m.vel) ? m.vel : [];
+        g.proj.spawn({ kind: "orb", hostile: true, echo: true, x, y, z, vx: num2(vel[0], -60, 60), vy: num2(vel[1], -60, 60), vz: num2(vel[2], -60, 60), r: rad, damage, life, scale: num2(m.sc, 0.3, 4) || 1 });
+      } else if (m.k === "z") {
+        if (m.ty === "shock") g.zones.spawn({ type: "shock", echo: true, x, y, z, r: rad, speed: num2(m.sp, 1, 60), maxR: num2(m.max, 1, 80), life, damage });
+        else g.zones.spawn({ type: "telegraph", echo: true, x, y, z, r: rad, life, damage });
+      } else if (m.k === "b") {
+        const pl = g.pc.pos;
+        g.fx.ring(x, y + 0.2, z, 0.5, rad, 0.35, 16756794, "zthick");
+        g.fx.burst(x, y + 0.8, z, 16760906, 24, 9, 0.5);
+        g.audio.play("boom", 0.7);
+        if (Math.hypot(pl.x - x, pl.z - z) < rad && Math.abs(pl.y - y) < rad) g.hurtPlayer(damage, null);
+      }
+    }
+    // ---------------------------------------------------------------- the boss
+    /** The gate was used. The host's game runs the boss, so the joiner asks for it. */
+    askBoss() {
+      this.send({ t: "gate" });
+    }
+    /** The host's boss fell: the joiner's game pays out and opens its portal too. */
+    bossDown() {
+      if (this.v.host) this.send({ t: "bd" });
+    }
+    /** Who the boss goes for: each player for two attacks at a time, and never one who is down. */
+    target(e) {
+      const v = this.v;
+      const gh = v.ghost;
+      let them = (Math.floor((e.atkIndex || 0) / 2) & 1) === 1;
+      if (!gh.show || v.rival.down) them = false;
+      else if (this.down) them = true;
+      if (!them) return this.g.pc;
+      this.aim.pos = gh;
+      this.aim.vel = gh.vel;
+      return this.aim;
+    }
+    // ---------------------------------------------------------------- down and up again
+    /** This player's health ran out. With the partner standing it is a wait; with the partner down too it is the end. */
+    goDown() {
+      const g = this.g;
+      const v = this.v;
+      if (this.down || v.phase !== "play") return;
+      if (v.rival.down) {
+        this.wipe(true);
+        return;
+      }
+      this.down = true;
+      this.revive = 0;
+      this.downs++;
+      g.hp = 0;
+      v.sendState();
+      g.ui.banner("YOU ARE DOWN", "Your partner can get you up by standing next to you.", "#ff5a5a");
+      g.audio.play("roar", 0.6, 0.7);
+    }
+    getUp(why) {
+      const g = this.g;
+      if (!this.down) return;
+      this.down = false;
+      this.revive = 0;
+      g.hp = g.stats.maxHp * COOP.REVIVE_HP;
+      g.invulnT = COOP.REVIVE_SAFE;
+      g.hurtCd = 0;
+      this.v.sendState();
+      g.ui.banner("BACK UP", why, "#c8ff3e");
+      g.audio.play("levelup", 0.8);
+    }
+    /** Both players are down. `tell`: this game found out first. */
+    wipe(tell) {
+      const v = this.v;
+      if (v.phase === "over" || v.phase === "off") return;
+      if (tell) v.send({ t: "wipe" });
+      v.phase = "over";
+      v.ghost.show = false;
+      this.g.hp = 0;
+      this.g.coopEnd();
+    }
+    // ---------------------------------------------------------------- the portal
+    /** This player stepped into the portal. Both go together: when the other steps in too, or when the wait runs out. */
+    portal() {
+      const g = this.g;
+      const v = this.v;
+      if (v.phase !== "play" || this.inPortal) return;
+      this.inPortal = true;
+      if (this.themPortal) {
+        v.send({ t: "go", r: v.round + 1, now: 1 });
+        this.advance();
+        return;
+      }
+      v.send({ t: "go", r: v.round + 1 });
+      if (this.leaveT < 0) this.leaveT = COOP.PORTAL_WAIT;
+      g.ui.banner("WAITING AT THE PORTAL", `You both leave in ${COOP.PORTAL_WAIT} seconds, or as soon as your partner steps in.`, "#b97aff");
+    }
+    partnerAtPortal(m) {
+      const v = this.v;
+      if (m.r !== v.round + 1) return;
+      this.themPortal = true;
+      if (m.now || this.inPortal) {
+        if (!m.now) v.send({ t: "go", r: m.r, now: 1 });
+        this.advance();
+        return;
+      }
+      if (this.leaveT < 0) this.leaveT = COOP.PORTAL_WAIT;
+      this.g.ui.banner("YOUR PARTNER IS AT THE PORTAL", `You both leave in ${COOP.PORTAL_WAIT} seconds. Step in to go now.`, "#b97aff");
+    }
+    /** On to the next stage, built from the match seed like the first. A downed player arrives standing. */
+    advance() {
+      const v = this.v;
+      this.leaveT = -1;
+      this.inPortal = this.themPortal = false;
+      this.hits.clear();
+      this.dead = [];
+      v.round++;
+      v.ghost.fresh = true;
+      this.g.coopStage(v.round, v.world(v.round));
+      this.getUp("A new stage.");
+    }
+    // ---------------------------------------------------------------- leaving
+    /** Back to the lobby with the link kept. The partner's run goes on alone. */
+    quit() {
+      const v = this.v;
+      if (!v.running) return;
+      v.send({ t: "quit" });
+      v.phase = "over";
+      v.ghost.show = false;
+      this.down = false;
+    }
+    // ---------------------------------------------------------------- for the screen
+    /** The line under the co-op panel: what needs doing right now, or nothing. */
+    note() {
+      const r = this.v.rival;
+      const pct3 = (f2) => `${Math.round(f2 * 100)}%`;
+      if (this.down) return this.revive > 0 ? `You are down. Your partner is getting you up: ${pct3(this.revive)}` : "You are down. Your partner has to stand next to you.";
+      if (r.down) return r.rev > 0 ? `Getting your partner up: ${pct3(r.rev)}` : "Your partner is down. Stand next to them.";
+      if (this.leaveT >= 0) return `Portal: leaving in ${Math.max(1, Math.ceil(this.leaveT))} s` + (this.inPortal ? "" : ". Step in to go now.");
+      return "";
+    }
+    /** Extra rows for the end screen. */
+    rows() {
+      const r = this.v.rival;
+      return [
+        ["Partner's level", r.seen ? r.lv : "?"],
+        ["Partner's kills", r.seen ? r.kills : "?"],
+        ["Times down", this.downs],
+        ["Revives given", this.revived]
+      ];
+    }
+  };
+
   // src/versus.js
-  var PROTO = 1;
+  var PROTO = 2;
   var MODES = {
+    coop: {
+      id: "coop",
+      name: "Co-op",
+      coop: true,
+      desc: "One stage, one horde, two heroes. Kills near you pay you both. A fallen hero gets up when the other stands next to them; the run ends when both are down. Find the gate, kill the boss, take the portal together."
+    },
     race: {
       id: "race",
       name: "Seed Race",
@@ -42984,7 +43642,7 @@ void main() {
   var SEND_EVERY = 0.1;
   var PING_EVERY = 1;
   var SILENCE = 12;
-  var r2 = (v) => Math.round(v * 100) / 100;
+  var r23 = (v) => Math.round(v * 100) / 100;
   var heroOk = (id) => CHARACTERS.some((c2) => c2.id === id);
   var Versus = class {
     constructor(game) {
@@ -43011,11 +43669,12 @@ void main() {
       this.sent = 0;
       this.taken = 0;
       this.sweep = null;
+      this.coop = new Coop(this);
       this.rival = this.freshRival();
       this.ghost = { show: false, x: 0, y: 0, z: 0, yaw: 0, state: "RUN", vel: { x: 0, y: 0, z: 0 }, mantle: null, wallNx: 0, wallNz: 0, groundN: { x: 0, y: 1, z: 0 }, slamming: false, fresh: true };
     }
     freshRival() {
-      return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: "RUN", age: 0, seen: false };
+      return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: "RUN", age: 0, seen: false, down: false, rev: 0 };
     }
     // ---------------------------------------------------------------- what the game asks
     /** A match is under way: the clock does not stop for a menu. */
@@ -43043,6 +43702,10 @@ void main() {
       const [a, b] = this.score;
       const need = MODES[this.mode].need;
       return a >= need || b >= need;
+    }
+    /** What to call the other player on screen. */
+    get other() {
+      return this.mode === "coop" ? "partner" : "rival";
     }
     /** Dice for the n-th card offer of a kind. Both players roll the same ones. */
     dice(kind) {
@@ -43131,13 +43794,17 @@ void main() {
         link.close();
       }
     }
-    /** The rival is gone: a match in progress is theirs to lose, a lobby just closes. */
+    /** The other player is gone: a match in progress is theirs to lose, a co-op run goes on alone, a lobby just closes. */
     lost(why) {
       if (this.phase === "off") return;
       const wasRunning = this.running;
       this.close();
       this.note = why;
-      if (wasRunning) {
+      if (wasRunning && this.mode === "coop") {
+        const wasDown = this.coop.down;
+        this.coop.down = false;
+        this.g.coopSolo("Your partner left.", wasDown);
+      } else if (wasRunning) {
         this.phase = "over";
         this.g.vsEnd(true, this.summary(true, "Your rival left the match."));
       } else this.changed();
@@ -43190,8 +43857,10 @@ void main() {
           this.warn(clamp2(Math.round(m.tier) || 1, 1, WAR.CHARGES));
           break;
         case "bye":
-          this.lost("Your rival left.");
+          this.lost(`Your ${this.other} left.`);
           break;
+        default:
+          if (this.mode === "coop") this.coop.receive(m);
       }
     }
     heard(m) {
@@ -43212,6 +43881,8 @@ void main() {
       r.boss = m.boss === void 0 ? -1 : +m.boss;
       r.gate = m.gate === void 0 ? -1 : +m.gate;
       r.charges = clamp2(Math.round(+m.ch) || 0, 0, WAR.CHARGES);
+      r.down = !!m.dn;
+      r.rev = clamp2(+m.rev || 0, 0, 1);
       r.time = +m.time || 0;
       r.age = 0;
       r.seen = true;
@@ -43228,6 +43899,7 @@ void main() {
       this.taken = 0;
       this.incoming.length = 0;
       this.sweep = null;
+      this.coop.reset();
       this.rival = this.freshRival();
       this.me.ready = false;
       this.them.ready = false;
@@ -43248,7 +43920,8 @@ void main() {
       this.rival.gate = -1;
       g.vsStage(round, this.world(round), first);
       const md = MODES[this.mode];
-      g.ui.banner(this.mode === "race" ? `ROUND ${round + 1}` : md.name.toUpperCase(), this.mode === "race" ? "Find the gate, kill the boss. First kill takes the round." : `Outlast your rival. ${g.input.label("send")} sends what you have banked.`, "#ffffff");
+      if (md.coop) g.ui.banner("CO-OP", "Stay close: kills near you pay you both, and a fallen hero gets up when the other stands by them.", "#ffffff");
+      else g.ui.banner(this.mode === "race" ? `ROUND ${round + 1}` : md.name.toUpperCase(), this.mode === "race" ? "Find the gate, kill the boss. First kill takes the round." : `Outlast your rival. ${g.input.label("send")} sends what you have banked.`, "#ffffff");
     }
     /** Called every frame, in every state, while there is a link. */
     update(dt) {
@@ -43266,7 +43939,7 @@ void main() {
         }
       }
       if (this.silent > SILENCE) {
-        this.lost("Lost contact with your rival.");
+        this.lost(`Lost contact with your ${this.other}.`);
         return;
       }
       if (!this.running) return;
@@ -43296,6 +43969,7 @@ void main() {
           this.incoming.splice(i, 1);
           this.spawnAttack(a.tier);
         }
+        if (this.mode === "coop") this.coop.update(dt);
       } else if (this.phase === "inter") {
         this.t -= dt;
         if (this.t <= 0) {
@@ -43309,20 +43983,24 @@ void main() {
       const pc = g.pc;
       const boss = g.enemies.boss;
       const gate = g.objects.gate;
+      const coop = this.mode === "coop";
       this.send({
         t: "st",
-        p: [r2(pc.pos.x), r2(pc.pos.y), r2(pc.pos.z)],
-        v: [r2(pc.vel.x), r2(pc.vel.y), r2(pc.vel.z)],
-        yaw: r2(g.cam.yaw),
+        dn: coop && this.coop.down ? 1 : 0,
+        rev: coop ? r23(this.coop.revive) : 0,
+        p: [r23(pc.pos.x), r23(pc.pos.y), r23(pc.pos.z)],
+        v: [r23(pc.vel.x), r23(pc.vel.y), r23(pc.vel.z)],
+        yaw: r23(g.cam.yaw),
         ms: pc.state,
-        hp: r2(clamp2(g.hp / g.stats.maxHp, 0, 1)),
+        hp: r23(clamp2(g.hp / g.stats.maxHp, 0, 1)),
         lv: g.level,
         k: g.kills,
-        boss: boss && boss.alive ? r2(clamp2(boss.hp / boss.maxHp, 0, 1)) : -1,
+        boss: boss && boss.alive ? r23(clamp2(boss.hp / boss.maxHp, 0, 1)) : -1,
         gate: gate ? Math.round(Math.hypot(gate.x - pc.pos.x, gate.z - pc.pos.z)) : -1,
         ch: this.charges,
-        time: r2(g.stageTime)
+        time: r23(g.stageTime)
       });
+      if (coop && this.phase === "play") this.coop.sendHorde();
     }
     /** The rival's figure follows what was last heard, run forward a little, and eased so it does not jump. */
     moveGhost(dt) {
@@ -43353,7 +44031,8 @@ void main() {
       if (this.mode === "race") this.outcome("claim");
     }
     onDeath() {
-      this.outcome("down");
+      if (this.mode === "coop") this.coop.goDown();
+      else this.outcome("down");
     }
     outcome(kind) {
       if (this.phase !== "play" || this.mine) return;
@@ -43736,8 +44415,9 @@ void main() {
         <div id="vs">
           <div id="vs-head"></div>
           <div class="vrow"><b>YOU</b><span class="vpips" id="vs-mypips"></span><div class="vbar"><div id="vs-mybar"></div></div><small id="vs-mytxt"></small></div>
-          <div class="vrow foe"><b>RIVAL</b><span class="vpips" id="vs-foepips"></span><div class="vbar"><div id="vs-foebar"></div></div><small id="vs-foetxt"></small></div>
+          <div class="vrow foe"><b id="vs-foename">RIVAL</b><span class="vpips" id="vs-foepips"></span><div class="vbar"><div id="vs-foebar"></div></div><small id="vs-foetxt"></small></div>
           <div id="vs-war"><div class="vcharges"><i><b id="vs-c0"></b></i><i><b id="vs-c1"></b></i><i><b id="vs-c2"></b></i></div><em id="vs-mul"></em><div id="vs-next"></div></div>
+          <div id="vs-note"></div>
         </div>
         <div id="vs-count"></div>
         <div id="clickresume">CLICK TO RESUME</div>
@@ -43754,7 +44434,7 @@ void main() {
               <button class="btn ghost" id="practicebtn" title="A movement course with no timer and no horde">${icon("target")}Practice</button>
             </div>
             <div class="row" style="margin-top:10px">
-              <button class="btn ghost" id="vsbtn" title="Race or fight another player, each in your own copy of the stage">${icon("kills")}1v1 Versus</button>
+              <button class="btn ghost" id="vsbtn" title="Play with another player on a second computer: co-op in one stage, or 1v1 in a stage each">${icon("kills")}Multiplayer</button>
               <button class="btn ghost" id="metabtn" title="Spend shards on permanent upgrades">${icon("gear")}Workshop<span class="chip" id="shardchip"></span></button>
               <button class="btn ghost" id="fsbtn">${icon("expand")}Fullscreen</button>
             </div>
@@ -43784,7 +44464,7 @@ void main() {
         <div class="upgrades" id="upgrades"></div>
       </div></div>
       <div class="screen" id="versus"><div class="wrap" style="max-width:1040px">
-        <h2 class="bigtitle">1V1 VERSUS</h2>
+        <h2 class="bigtitle">MULTIPLAYER</h2>
         <div id="vs-body"></div>
       </div></div>
       <div class="screen" id="choice"><div class="wrap">
@@ -43867,7 +44547,7 @@ void main() {
         if (game.practice) game.startPractice(game.run.character.id);
         else game.startRun(game.run.character.id);
       };
-      $("quitbtn").onclick = () => game.toTitle();
+      $("quitbtn").onclick = () => game.coop ? game.coopQuit() : game.toTitle();
       $("morebtn").onclick = () => $("more").scrollIntoView({ behavior: "smooth", block: "start" });
       const fs = () => {
         if (document.fullscreenElement) document.exitFullscreen();
@@ -44132,7 +44812,7 @@ void main() {
       const left = GAME.STAGE_TIME - g.stageTime;
       this.set("timer", g.practice ? fmtTime(g.runTime) : left >= 0 ? fmtTime(left) : "+" + fmtTime(-left));
       this.flag("timer", "final", left < 0);
-      const vsName = g.vsMode === "race" ? `Round ${g.versus.round + 1} \xB7 ${g.world.theme.name}` : g.vsMode ? `${MODES[g.vsMode].name} \xB7 ${g.world.theme.name}` : "";
+      const vsName = g.vsMode === "race" ? `Round ${g.versus.round + 1} \xB7 ${g.world.theme.name}` : g.vsMode === "war" ? `${MODES[g.vsMode].name} \xB7 ${g.world.theme.name}` : "";
       this.set("stagename", vsName || (g.practice ? "Practice course" : `Stage ${g.stage + 1}${g.loop ? " \xB7 Loop " + (g.loop + 1) : ""} \xB7 ${g.world.theme.name}`));
       this.vsHud();
       const ab = g.ability;
@@ -44370,7 +45050,7 @@ void main() {
         c2.strokeStyle = "rgba(0,0,0,.7)";
         c2.lineWidth = 2.4;
         c2.stroke();
-        c2.fillStyle = "#35e0c8";
+        c2.fillStyle = g.coop && g.versus.rival.down ? "#ff5a5a" : "#35e0c8";
         c2.fill();
       }
       if (boss) {
@@ -44650,14 +45330,16 @@ void main() {
       $("pause-evos").innerHTML = this.evoRows();
       $("restartbtn").textContent = this.g.practice ? "Restart course" : "Restart run";
       const vs = !!this.g.vsMode;
-      $("pause-title").textContent = vs ? "MATCH MENU" : "PAUSED";
+      const coop = this.g.coop;
+      $("pause-title").textContent = coop ? "RUN MENU" : vs ? "MATCH MENU" : "PAUSED";
       $("pause-note").hidden = !vs;
+      $("pause-note").textContent = `The ${coop ? "run is still going" : "match is still running"} behind this menu. Your hero stands still until you go back.`;
       $("restartbtn").style.display = vs ? "none" : "";
-      $("quitbtn").textContent = vs ? "Forfeit match" : "Quit to title";
+      $("quitbtn").textContent = coop ? "Leave to lobby" : vs ? "Forfeit match" : "Quit to title";
       this.show("pause");
     }
-    /** `reward` is what finishRecords returned: { gain, total, unlocked: [heroes] }. */
-    openEnd(win, sub, foot, reward = null) {
+    /** `reward` is what finishRecords returned: { gain, total, unlocked: [heroes] }. `opts`: { title, rows: more [label, value] pairs }. */
+    openEnd(win, sub, foot, reward = null, opts2 = {}) {
       const g = this.g;
       const rw = $("end-reward");
       rw.innerHTML = "";
@@ -44667,7 +45349,7 @@ void main() {
         rw.innerHTML = `<div class="shardbig">${icon("shard")}<b>+${reward.gain}</b> shards${reward.total > reward.gain ? ` <small>(${reward.total} this run)</small>` : ""} <small>\xB7 ${g.save.meta.shards} to spend in the Workshop</small></div>` + reward.unlocked.map((ch) => `<div class="unlock">${icon("play")}<b>${esc(ch.name)}, ${esc(ch.title)}</b> unlocked: ${esc(ch.unlock.feat.toLowerCase())}.</div>`).join("");
       }
       const t = $("end-title");
-      t.textContent = win ? "RUN COMPLETE" : "YOU DIED";
+      t.textContent = opts2.title || (win ? "RUN COMPLETE" : "YOU DIED");
       t.className = win ? "win" : "lose";
       $("end-sub").textContent = sub;
       const rows = [
@@ -44678,7 +45360,8 @@ void main() {
         ["Kills", g.kills],
         ["Bosses", g.run.bosses],
         ["Top speed", g.run.topSpeed.toFixed(1) + " m/s"],
-        ["Longest hop chain", g.run.bestHops]
+        ["Longest hop chain", g.run.bestHops],
+        ...opts2.rows || []
       ];
       $("end-stats").innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join("");
       $("end-dmg").innerHTML = this.dmgRows();
@@ -44694,16 +45377,21 @@ void main() {
       this.show("end");
     }
     // ---------------------------------------------------------------- versus: in the match
-    /** The versus panel at the top left: both players' progress, and in a Horde War the attack meter. */
+    /** The two-player panel at the top left: both players' progress, in a Horde War the attack meter, in co-op the partner. */
     vsHud() {
       const g = this.g;
       const vs = g.versus;
       const mode = g.vsMode;
       this.flag("vs", "on", !!mode);
       this.flag("vs", "war", mode === "war");
+      this.flag("vs", "coop", mode === "coop");
       this.set("vs-count", mode && vs.frozen ? String(Math.max(1, Math.ceil(vs.t))) : "");
       if (!mode) return;
       const r = vs.rival;
+      this.set("vs-foename", mode === "coop" ? "ALLY" : "RIVAL");
+      this.flag("vs-mybar", "down", g.downed);
+      this.flag("vs-foebar", "down", mode === "coop" && r.down);
+      this.set("vs-note", mode === "coop" ? vs.coop.note() : "");
       const [a, b] = vs.score;
       this.set("vs-head", MODES[mode].name.toUpperCase() + (mode === "race" ? ` \xB7 FIRST TO ${MODES.race.need}` : ""));
       if (mode === "race") {
@@ -44720,6 +45408,16 @@ void main() {
         this.flag("vs-foebar", "idle", r.boss < 0);
         this.set("vs-mytxt", line(g.level, mine, dist));
         this.set("vs-foetxt", r.seen ? line(r.lv, r.boss, r.gate) : "waiting\u2026");
+      } else if (mode === "coop") {
+        const far = Math.round(Math.hypot(vs.ghost.x - g.pc.pos.x, vs.ghost.z - g.pc.pos.z));
+        this.set("vs-mypips", "");
+        this.set("vs-foepips", "");
+        this.width("vs-mybar", g.downed ? vs.coop.revive : clamp2(g.hp / g.stats.maxHp, 0, 1));
+        this.width("vs-foebar", r.down ? r.rev : r.hp);
+        this.flag("vs-mybar", "idle", false);
+        this.flag("vs-foebar", "idle", false);
+        this.set("vs-mytxt", g.downed ? "DOWN" : `LV ${g.level} \xB7 ${g.kills} kills`);
+        this.set("vs-foetxt", !r.seen ? "waiting\u2026" : r.down ? `DOWN \xB7 ${far} m away` : `LV ${r.lv} \xB7 ${r.kills} kills \xB7 ${far} m`);
       } else {
         this.set("vs-mypips", "");
         this.set("vs-foepips", "\u25C6".repeat(r.charges) + "\u25C7".repeat(WAR.CHARGES - r.charges));
@@ -44763,7 +45461,7 @@ void main() {
       this.show("end");
     }
     // ---------------------------------------------------------------- versus: linking up and the lobby
-    /** The versus screen: the lobby if a rival is linked, the ways to link up otherwise. */
+    /** The multiplayer screen: the lobby if another player is linked, the ways to link up otherwise. */
     openVersus() {
       this.renderVersus();
       this.show("versus");
@@ -44822,10 +45520,10 @@ void main() {
       const paste = (id, key, hint) => `<textarea id="${id}" rows="4" spellcheck="false" placeholder="${esc(hint)}">${esc(this.vsText[key])}</textarea>`;
       let host;
       if (!rtcSupported()) host = '<div class="note">This browser cannot make direct connections.</div>';
-      else if (c2.role !== "host" || !c2.link) host = `<p>Make an invite code and send it to your rival in any chat.</p><div class="row"><button class="btn small" id="vs-host">Create invite</button></div>${err("host")}`;
+      else if (c2.role !== "host" || !c2.link) host = `<p>Make an invite code and send it to the other player in any chat.</p><div class="row"><button class="btn small" id="vs-host">Create invite</button></div>${err("host")}`;
       else if (c2.busy && !c2.invite) host = "<p>Making your invite code\u2026</p>";
       else
-        host = `<p><b>1.</b> Send this invite code to your rival.</p>${code("vs-invite", c2.invite)}<p><b>2.</b> Paste the reply code they send back.</p>${paste("vs-answer", "answer", "Reply code")}<div class="row"><button class="btn small" id="vs-accept"${c2.sent ? " disabled" : ""}>${c2.sent ? "Connecting\u2026" : "Connect"}</button><button class="btn ghost small" data-cancel>Start over</button></div>${err("host")}`;
+        host = `<p><b>1.</b> Send this invite code to the other player.</p>${code("vs-invite", c2.invite)}<p><b>2.</b> Paste the reply code they send back.</p>${paste("vs-answer", "answer", "Reply code")}<div class="row"><button class="btn small" id="vs-accept"${c2.sent ? " disabled" : ""}>${c2.sent ? "Connecting\u2026" : "Connect"}</button><button class="btn ghost small" data-cancel>Start over</button></div>${err("host")}`;
       let join;
       if (!rtcSupported()) join = '<div class="note">This browser cannot make direct connections.</div>';
       else if (c2.role === "join" && c2.reply)
@@ -44836,7 +45534,7 @@ void main() {
       if (!localSupported()) local = '<div class="note">This browser cannot link two windows.</div>';
       else if (c2.role === "local" && c2.link) local = '<p>Looking for the other window\u2026 press <b>Link windows</b> there too.</p><div class="row"><button class="btn ghost small" data-cancel>Stop</button></div>';
       else local = `<p>To try a match without a second computer: open MegaLock in a second window, come to this screen in both, and press the button in both.</p><div class="row"><button class="btn small" id="vs-local">Link windows</button></div>${err("local")}`;
-      box.innerHTML = `<p class="tag" style="max-width:none;margin-top:0">Two players, each in their own copy of the stage. The two games talk straight to each other, so there is no server: one player hosts, and you pass two short codes between you to link up.</p>` + (vs.note ? `<div class="note bad" style="margin:0 0 12px">${esc(vs.note)}</div>` : "") + `<div class="vmodes">${Object.values(MODES).map((m) => `<div class="vmode"><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></div>`).join("")}</div><div class="vlinks"><div class="panel"><h4>Host a match</h4>${host}</div><div class="panel"><h4>Join a match</h4>${join}</div><div class="panel"><h4>Two windows on this PC</h4>${local}</div></div><div class="row"><button class="btn ghost" id="vs-back">Back</button></div>`;
+      box.innerHTML = `<p class="tag" style="max-width:none;margin-top:0">Two players on two computers: side by side in one stage in Co-op, or each in their own copy of it in the two 1v1 modes. The two games talk straight to each other, so there is no server: one player hosts, and you pass two short codes between you to link up. The host picks the mode in the lobby.</p>` + (vs.note ? `<div class="note bad" style="margin:0 0 12px">${esc(vs.note)}</div>` : "") + `<div class="vmodes">${Object.values(MODES).map((m) => `<div class="vmode"><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></div>`).join("")}</div><div class="vlinks"><div class="panel"><h4>Host a match</h4>${host}</div><div class="panel"><h4>Join a match</h4>${join}</div><div class="panel"><h4>Two windows on this PC</h4>${local}</div></div><div class="row"><button class="btn ghost" id="vs-back">Back</button></div>`;
       const on = (id, fn) => {
         const el = $(id);
         if (el) el.onclick = fn;
@@ -44938,11 +45636,13 @@ void main() {
         const ab = ABILITIES[ch.ability];
         return `<div class="vhero" style="--cc:${hex(ch.look.body)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3><p>${esc(w.name)}${ab ? " \xB7 " + esc(ab.name) : ""}</p></div></div><div class="note">${esc(ch.blurb)}${ab ? " " + esc(ab.name) + ": " + esc(ab.desc) : ""}</div>`;
       };
-      const status = !vs.them.here ? "Waiting for your rival\u2019s game\u2026" : vs.me.ready && vs.them.ready ? "Starting\u2026" : vs.me.ready ? "Waiting for your rival to ready up." : vs.them.ready ? "Your rival is ready." : "Pick a hero, then ready up.";
-      box.innerHTML = `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? " sel" : ""}" data-mode="${m.id}"${vs.host ? "" : " disabled"}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join("")}</div><div class="note" style="margin-top:6px">${vs.host ? "You are the host: you pick the mode." : "The host picks the mode."} Every hero is open in a match, Workshop upgrades are off for both players, and a match is not recorded and pays no shards.</div><div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` + CHARACTERS.map((ch) => {
+      const who = vs.other;
+      const status = !vs.them.here ? `Waiting for your ${who}\u2019s game\u2026` : vs.me.ready && vs.them.ready ? "Starting\u2026" : vs.me.ready ? `Waiting for your ${who} to ready up.` : vs.them.ready ? `Your ${who} is ready.` : "Pick a hero, then ready up.";
+      const rules = vs.mode === "coop" ? "Every hero is open. Your Workshop upgrades count, and the run is recorded and pays shards like a run of your own." : "Every hero is open in a match, Workshop upgrades are off for both players, and a match is not recorded and pays no shards.";
+      box.innerHTML = `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? " sel" : ""}" data-mode="${m.id}"${vs.host ? "" : " disabled"}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join("")}</div><div class="note" style="margin-top:6px">${vs.host ? "You are the host: you pick the mode." : "The host picks the mode."} ${rules}</div><div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` + CHARACTERS.map((ch) => {
         const w = WEAPON_BY_ID[ch.weapon];
         return `<button class="char${ch.id === me.id ? " sel" : ""}" data-hero="${ch.id}" style="--cc:${hex(ch.look.body)}"${vs.me.ready ? " disabled" : ""}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
-      }).join("") + `</div><div class="note">${esc(me.blurb)}</div></div><div class="panel"><h4>Your rival <span class="vchip${vs.them.ready ? " ok" : ""}">${vs.them.ready ? "Ready" : vs.them.here ? "Choosing" : "Linking"}</span></h4>${about(foe)}</div></div><div class="row"><button class="btn big${vs.me.ready ? " ghost" : ""}" id="vs-ready">${vs.me.ready ? "Not ready" : "Ready"}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
+      }).join("") + `</div><div class="note">${esc(me.blurb)}</div></div><div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? " ok" : ""}">${vs.them.ready ? "Ready" : vs.them.here ? "Choosing" : "Linking"}</span></h4>${about(foe)}</div></div><div class="row"><button class="btn big${vs.me.ready ? " ghost" : ""}" id="vs-ready">${vs.me.ready ? "Not ready" : "Ready"}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
       for (const b of box.querySelectorAll("[data-mode]")) b.onclick = () => vs.setMode(b.dataset.mode);
       for (const b of box.querySelectorAll("[data-hero]")) {
         b.onclick = () => {
@@ -46400,7 +47100,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     /** A run left from the pause menu still pays out what it earned. */
     bankRun() {
-      if ((this.state === "pause" || this.state === "choice" || this.state === "wait" || this.state === "dev") && !this.practice && !this.vsMode && this.runTime > 1) this.finishRecords(false);
+      if ((this.state === "pause" || this.state === "choice" || this.state === "wait" || this.state === "dev") && !this.practice && !this.duel && this.runTime > 1) this.finishRecords(false);
     }
     startRun(charId) {
       let ch = CHARACTERS.find((c2) => c2.id === charId) || CHARACTERS[0];
@@ -46438,16 +47138,29 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.play();
       this.ui.banner("PRACTICE COURSE", "No timer and no horde. Walk up to a station to see what it trains. Pause to leave.", "#39b8ff");
     }
-    // ---------------------------------------------------------------- versus (the match itself is versus.js)
+    // ---------------------------------------------------------------- versus and co-op (the match itself is versus.js and coop.js)
+    /** A co-op run is on: two players in one stage, and a run like any other for the save. */
+    get coop() {
+      return this.vsMode === "coop";
+    }
+    /** A 1v1 match is on: the Workshop is off, the cards come from the match seed, nothing is recorded. */
+    get duel() {
+      return !!this.vsMode && this.vsMode !== "coop";
+    }
+    /** Co-op: this player's hero is down, waiting for the partner. */
+    get downed() {
+      return this.vsMode === "coop" && this.versus.coop.down;
+    }
     /**
-     * A versus match begins. Every hero is open, the Workshop is left out, and nothing is recorded
-     * or paid: both players start level. The stage is loaded by vsStage, round by round.
+     * A match begins. Every hero is open. In the 1v1 modes the Workshop is left out and nothing is
+     * recorded or paid: both players start level. A co-op run counts like a run of your own. The
+     * stage is loaded by vsStage, round by round.
      */
     startVersus(charId, mode) {
       const ch = CHARACTERS.find((c2) => c2.id === charId) || CHARACTERS[0];
       this.audio.unlock();
       this.bankRun();
-      this.resetRun(ch, true);
+      this.resetRun(ch, mode !== "coop");
       this.vsMode = mode;
       this.model.setCharacter(ch);
       this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
@@ -46459,7 +47172,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     /** A round's stage, built from the match seed (so both players get the same one). The build is kept; health is not. */
     vsStage(round, world) {
-      this.loadStage(this.vsMode === "race" ? round : 0, world);
+      this.loadStage(this.vsMode === "war" ? 0 : round % THEMES.length, world);
       this.applyStats();
       this.hp = this.stats.maxHp;
       this.shield = this.stats.shield;
@@ -46493,9 +47206,12 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
      * offer of each kind, so both players are rolled the same level-ups, boons and chests.
      */
     dice(kind) {
-      return this.vsMode ? this.versus.dice(kind) : this.rnd;
+      return this.duel ? this.versus.dice(kind) : this.rnd;
     }
-    /** The rival's figure: their hero, see-through, with no shadow. */
+    /**
+     * The other player's figure. A 1v1 rival is in another copy of the stage: see-through, with no
+     * shadow. A co-op partner is really here: solid.
+     */
     syncGhost(dt) {
       const gh = this.versus.ghost;
       const on = gh.show && !!this.vsMode && this.state !== "title";
@@ -46504,25 +47220,107 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         return;
       }
       let m = this.ghostModel;
-      if (!m) {
-        m = this.ghostModel = new PlayerModel(this.scene);
-        m.mat.transparent = true;
-        m.mat.opacity = 0.5;
-        m.mat.depthWrite = false;
-        m.mat.emissive.setRGB(0.04, 0.3, 0.42);
+      if (!m) m = this.ghostModel = new PlayerModel(this.scene);
+      const solid = this.coop;
+      if (m.solid !== solid) {
+        m.solid = solid;
+        m.mat.transparent = !solid;
+        m.mat.opacity = solid ? 1 : 0.5;
+        m.mat.depthWrite = solid;
+        m.mat.emissive.setRGB(solid ? 0 : 0.04, solid ? 0 : 0.3, solid ? 0 : 0.42);
         m.mat.needsUpdate = true;
+        this.ghostHero = null;
       }
       const hero = this.versus.them.hero;
       if (this.ghostHero !== hero) {
         this.ghostHero = hero;
         m.setCharacter(CHARACTERS.find((c2) => c2.id === hero) || CHARACTERS[0]);
         m.group.traverse((o) => {
-          o.castShadow = false;
-          o.receiveShadow = false;
+          o.castShadow = solid;
+          o.receiveShadow = solid;
         });
       }
       m.group.visible = true;
       m.update(dt, gh, gh.x, gh.y, gh.z, gh.yaw);
+      this.lay(m, solid && this.versus.rival.down);
+    }
+    /** A hero who is down lies flat. */
+    lay(model, on) {
+      model.group.rotation.x = on ? -Math.PI / 2 : 0;
+      if (on) model.group.position.y += 0.3;
+    }
+    // ---------------------------------------------------------------- co-op (coop.js says when; this is what happens)
+    /** Who the boss is after: this game's hero, or in co-op each player in turn. */
+    aimAt(e) {
+      return this.coop ? this.versus.coop.target(e) : this.pc;
+    }
+    /** Both players move on to stage n of the run. */
+    coopStage(n, world) {
+      if (this.state === "dead") {
+        this.ui.show(null);
+        this.play();
+      }
+      this.loop = Math.floor(n / THEMES.length);
+      this.run.stages++;
+      this.loadStage(n % THEMES.length, world);
+      this.heal(this.stats.maxHp * 0.35);
+      this.audio.play("pad", 0.8);
+    }
+    /** Both players are down: the run is over, and is recorded and paid like any other. */
+    coopEnd() {
+      this.state = "dead";
+      this.wantPlay = false;
+      this.input.unlock();
+      this.ui.setResumeHint(false);
+      const reward = this.finishRecords(false);
+      const linked = !!this.versus.link;
+      const foot = [{ label: "Title", ghost: linked, onClick: () => this.toTitle() }];
+      if (linked) foot.unshift({ label: "Back to lobby", onClick: () => this.vsLobby() });
+      this.ui.openEnd(false, `Both of you fell in ${this.world.theme.name} after ${Math.floor(this.runTime / 60)} min ${Math.floor(this.runTime % 60)} s.`, foot, reward, { title: "BOTH DOWN", rows: this.versus.coop.rows() });
+    }
+    /** The partner has gone: left, lost, or back in the lobby. From here the run is this player's own. */
+    coopSolo(why, wasDown) {
+      if (!this.coop) return;
+      this.vsMode = null;
+      this.enemies.dropRemotes();
+      this.ui.toast(why, "#ff8a8a", "The run goes on alone.");
+      if (wasDown) this.die();
+    }
+    /** Leave a co-op run for the lobby with the link kept. The run is banked; the partner plays on alone. */
+    coopQuit() {
+      this.versus.coop.quit();
+      this.vsLobby();
+    }
+    /** "Back to lobby" on an end screen, while a partner from an earlier co-op run is still linked. */
+    lobbyButton() {
+      return this.versus.phase === "over" && this.versus.link ? [{ label: "Back to lobby", ghost: true, onClick: () => this.vsLobby() }] : [];
+    }
+    /** The joiner's side: the host's game says the stage boss is dead. */
+    coopBossDead() {
+      const b = this.enemies.boss;
+      const gate = this.objects.gate;
+      if (b ? !b.remote : !gate || gate.portal) return;
+      const e = b || { x: gate.x, y: gate.y, z: gate.z, h: 6, def: BOSSES[this.stage % BOSSES.length], remote: true };
+      e.alive = false;
+      this.bossDead(e);
+    }
+    /** Damage a partner's weapons did to one of this game's enemies, and the push that came with it. */
+    partnerHit(e, dmg, kx, kz) {
+      if (!e.alive) return;
+      e.kx += kx;
+      e.kz += kz;
+      if (dmg <= 0) return;
+      e.hp -= dmg;
+      e.flash = 0.09;
+      if (e.hp <= 0) this.killEnemy(e, null, true);
+    }
+    /** The partner's game says one of its enemies, shown here, is dead. It pays out here as well. */
+    remoteDied(e) {
+      if (!e.alive) return;
+      e.alive = false;
+      this.enemies.remotes.delete(e.rid);
+      this.dropLoot(e);
+      this.fx.burst(e.x, e.y + e.h * 0.5, e.z, e.elite ? 16761402 : 14214856, e.elite ? 30 : 7, 5, 0.4);
     }
     practiceUpdate(dt) {
       const p = this.pc.pos;
@@ -46568,12 +47366,16 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.cam.yaw = 0;
       this.cam.pitch = -0.2;
       for (const w of this.run.weapons) w.lx = void 0;
-      if (!this.practice && !this.vsMode) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, "#ffffff");
+      if (!this.practice && !this.duel) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, "#ffffff");
     }
     nextStageName() {
       return THEMES[(this.stage + 1) % THEMES.length].name;
     }
     nextStage() {
+      if (this.coop) {
+        this.versus.coop.portal();
+        return;
+      }
       let next = this.stage + 1;
       if (next >= THEMES.length) {
         next = 0;
@@ -46744,8 +47546,11 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       if (w) w.dealt += Math.min(dmg, e.hp);
       e.hp -= dmg;
       e.flash = 0.09;
-      if (knock) {
-        const k = knock * s2.knockback / e.mass;
+      const k = knock ? knock * s2.knockback / e.mass : 0;
+      if (e.remote) {
+        this.versus.coop.hit(e, dmg, kx * k, kz * k);
+        if (e.boss && e.hp < 1) e.hp = 1;
+      } else if (k) {
         e.kx += kx * k;
         e.kz += kz * k;
       }
@@ -46754,45 +47559,59 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       if (e.hp <= 0) this.killEnemy(e, w);
       else this.audio.play(crits ? "crit" : "hit", 0.5);
     }
-    killEnemy(e, w) {
+    /** `partner`: a co-op partner's weapons did it, so the kill is theirs to count. */
+    killEnemy(e, w, partner = false) {
       if (!e.alive) return;
+      if (e.remote && e.boss) return;
       e.alive = false;
-      this.kills++;
-      if (w) w.kills++;
-      const y = e.y + 0.3;
+      if (!partner) {
+        this.kills++;
+        if (w) w.kills++;
+      }
       if (e.boss) {
         this.bossDead(e);
       } else if (!this.practice) {
-        this.enemies.died(e);
-        const bonus = 1 + Math.floor(this.director.minutes() / 6);
-        this.pickups.dropXp(e.x, y, e.z, e.xp * bonus);
-        if (this.vsMode) this.versus.onKill(e);
-        if (e.sent) {
-        } else if (e.elite) {
-          for (let i = 0; i < 8; i++) this.pickups.dropGold(e.x, y, e.z, 3 + this.stage * 2);
-          if (Math.random() < 0.35) this.pickups.dropPower(e.x, y, e.z, this.rnd.pick(["magnet", "blast", "tonic", "frenzy"]));
-        } else {
-          if (Math.random() < 0.13) this.pickups.dropGold(e.x, y, e.z, 1 + Math.floor(Math.random() * 3));
-          if (Math.random() < 4e-3) this.pickups.dropPower(e.x, y, e.z, this.rnd.pick(["magnet", "blast", "tonic", "frenzy"]));
-          else if (Math.random() < 0.012) this.pickups.dropPower(e.x, y, e.z, "heart");
+        if (e.remote) this.enemies.remotes.delete(e.rid);
+        else {
+          this.enemies.died(e);
+          if (this.coop) this.versus.coop.died(e);
         }
+        this.dropLoot(e);
+        if (this.vsMode) this.versus.onKill(e);
         if (e.tag) this.objects.taggedKill(e.tag);
       }
       this.fx.burst(e.x, e.y + e.h * 0.5, e.z, e.elite ? 16761402 : 14214856, e.elite || e.boss ? 30 : 7, 5, 0.4);
       this.audio.play("kill", 0.45);
     }
+    /** What an ordinary enemy leaves where it fell. In co-op each game drops its own, so both players get theirs. */
+    dropLoot(e) {
+      const y = e.y + 0.3;
+      const bonus = 1 + Math.floor(this.director.minutes() / 6);
+      this.pickups.dropXp(e.x, y, e.z, e.xp * bonus);
+      if (e.sent) return;
+      if (e.elite) {
+        for (let i = 0; i < 8; i++) this.pickups.dropGold(e.x, y, e.z, 3 + this.stage * 2);
+        if (Math.random() < 0.35) this.pickups.dropPower(e.x, y, e.z, this.rnd.pick(["magnet", "blast", "tonic", "frenzy"]));
+      } else {
+        if (Math.random() < 0.13) this.pickups.dropGold(e.x, y, e.z, 1 + Math.floor(Math.random() * 3));
+        if (Math.random() < 4e-3) this.pickups.dropPower(e.x, y, e.z, this.rnd.pick(["magnet", "blast", "tonic", "frenzy"]));
+        else if (Math.random() < 0.012) this.pickups.dropPower(e.x, y, e.z, "heart");
+      }
+    }
     bossDead(e) {
       this.run.bosses++;
+      if (this.coop && !e.remote) this.versus.coop.bossDown();
       this.enemies.removeBoss();
       this.camShake(0.9);
       this.audio.play("slam", 1);
       this.audio.play("levelup", 0.9);
       for (let i = 0; i < 40; i++) this.pickups.dropXp(e.x + (Math.random() - 0.5) * 8, e.y + 1, e.z + (Math.random() - 0.5) * 8, 4 + this.level);
       for (let i = 0; i < 20; i++) this.pickups.dropGold(e.x, e.y + 1, e.z, 6 + this.stage * 4);
-      if (this.vsMode) {
+      if (this.duel) {
         this.versus.onBossDead();
         return;
       }
+      if (this.coop) this.versus.coop.getUp("The boss is down.");
       this.objects.add("chest", e.x + 3, this.world.heightAt(e.x + 3, e.z), e.z, { free: true });
       this.objects.add("chest", e.x - 3, this.world.heightAt(e.x - 3, e.z), e.z, { free: true });
       this.enemies.clearing = true;
@@ -46804,14 +47623,20 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       if (last) this.endTimer = 3.5;
     }
     summonBoss(gate) {
+      if (this.coop && !this.versus.host) {
+        this.versus.coop.askBoss();
+        return;
+      }
       const a = Math.atan2(-gate.z, -gate.x);
-      const e = this.enemies.spawnBoss(gate.x + Math.cos(a) * 14, gate.z + Math.sin(a) * 14, this.stage);
+      this.bossArrived(this.enemies.spawnBoss(gate.x + Math.cos(a) * 14, gate.z + Math.sin(a) * 14, this.stage));
+    }
+    bossArrived(e) {
       this.ui.banner(e.def.name.toUpperCase(), "Jump the shockwaves. Stay out of the red circles.", "#c77dff");
       this.audio.play("roar", 1);
       this.camShake(0.6);
     }
     hurtPlayer(dmg, src) {
-      if (!this.simLive() || this.cheats.god || this.invulnT > 0 || this.hurtCd > 0) return;
+      if (!this.simLive() || this.cheats.god || this.invulnT > 0 || this.hurtCd > 0 || this.downed) return;
       if (this.vsMode && this.versus.safe) return;
       const s2 = this.stats;
       const pl = this.pc.pos;
@@ -46875,6 +47700,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         `Overrun in ${this.world.theme.name} after ${Math.floor(this.runTime / 60)} min ${Math.floor(this.runTime % 60)} s.`,
         [
           { label: "Try again", onClick: () => this.startRun(this.run.character.id) },
+          ...this.lobbyButton(),
           { label: "Title", ghost: true, onClick: () => this.toTitle() }
         ],
         reward
@@ -46896,9 +47722,11 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
               this.play();
             }
           },
+          ...this.coop ? [{ label: "Back to lobby", ghost: true, onClick: () => this.coopQuit() }] : this.lobbyButton(),
           { label: "Title", ghost: true, onClick: () => this.toTitle() }
         ],
-        reward
+        reward,
+        this.coop ? { rows: this.versus.coop.rows() } : void 0
       );
     }
     /**
@@ -46907,7 +47735,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
      * shards earned since the last call are paid. Returns { gain, total, unlocked: [heroes] }.
      */
     finishRecords(won) {
-      if (this.practice || this.vsMode) return { gain: 0, total: 0, unlocked: [] };
+      if (this.practice || this.duel) return { gain: 0, total: 0, unlocked: [] };
       if (this.dev.voids(this.run)) return { gain: 0, total: 0, unlocked: [], dev: true };
       const r = this.save.records;
       const run = this.run;
@@ -47295,7 +48123,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       const inp = this.input;
       const pc = this.pc;
       const ti = this._ti || (this._ti = {});
-      const on = this.state === "play";
+      const on = this.state === "play" && !this.downed;
       ti.mx = on ? (inp.down("right") ? 1 : 0) - (inp.down("left") ? 1 : 0) : 0;
       ti.mz = on ? (inp.down("forward") ? 1 : 0) - (inp.down("back") ? 1 : 0) : 0;
       ti.yaw = this.cam.yaw;
@@ -47413,7 +48241,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
           if (tip && this.save.records.runs < 3) this.ui.toast(tip[0], "#39b8ff", tip[1]);
         }
       }
-      if (inp.take("interact")) this.objects.interact();
+      const down = this.downed;
+      if (inp.take("interact") && !down) this.objects.interact();
       if (inp.take("send") && this.vsMode === "war" && !this.versus.sendAttack()) this.audio.play("denied", 0.4);
       if (inp.take("pause")) {
         this.pause();
@@ -47433,7 +48262,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       const ab = this.ability;
       ab.cd -= dt;
       if (this.cheats.cooldown && ab.cd > 0) ab.cd = 0;
-      if (inp.take("ability") && ab.def) {
+      if (inp.take("ability") && ab.def && !down) {
         if (ab.cd <= 0 && ab.def.use(this, ab) !== false) {
           ab.cd = ab.def.cd * s2.abilityCd;
           this.audio.play("power", 0.5, 0.8);
@@ -47449,9 +48278,9 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       pc.mods.speed = s2.moveSpeed * (od ? 1.3 : 1);
       pc.mods.staminaRegen = s2.staminaRegen * (od ? 4 : 1);
       if (this.practice) this.practiceUpdate(dt);
-      else if (!this.cheats.noSpawn && !(this.vsMode && this.versus.safe)) this.director.update(dt);
+      else if (!this.cheats.noSpawn && !(this.vsMode && this.versus.safe) && !down) this.director.update(dt);
       this.enemies.update(dt);
-      for (const w of this.run.weapons) w.def.update(w, this, dt);
+      if (!down) for (const w of this.run.weapons) w.def.update(w, this, dt);
       this.proj.update(dt);
       this.zones.update(dt);
       this.pickups.update(dt);
@@ -47591,6 +48420,13 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.camera.fov = this.cam.baseFov;
       this.camera.updateProjectionMatrix();
     }
+    /** Co-op: where a downed hero lies. The ring is where the partner has to stand, and it fills as they do. */
+    reviveMark(batch, x, y, z, f2) {
+      const R = COOP.REVIVE_RADIUS;
+      batch.add("zring", x, y + 0.15, z, R, 1, R, 0, 0, 0, 16734810);
+      if (f2 > 0) batch.add("zdisc", x, y + 0.17, z, R * f2, 1, R * f2, 0, 0, 0, 13172542);
+      batch.add("beam", x, y + 2, z, 1.2, 40, 1.2, 0, 0, 0, 16734810);
+    }
     /** Push simulation state into the scene (player model, camera, instanced batches, HUD). */
     sync(dt) {
       const pc = this.pc;
@@ -47603,6 +48439,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         this.model.update(dt, pc, px2, py2, pz2, this.cam.yaw);
         this.cam.update(dt, px2, py2, pz2, pc.crouching, pc.hspeed, this.world);
       }
+      this.lay(this.model, this.state !== "title" && this.downed);
       this.syncGhost(dt);
       this.camera.updateMatrixWorld();
       this.builder.update(this.camera, this.viewHeight || 720);
@@ -47611,7 +48448,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       const playing = this.state !== "title";
       fxp.speed = playing ? clamp2((pc.hspeed - 13) / 16, 0, 1) : 0;
       fxp.hurt = playing ? clamp2(this.hurtFlash * 2, 0, 1) : 0;
-      fxp.lowHp = playing && this.hp > 0 ? clamp2(1 - this.hp / (this.stats.maxHp * 0.3), 0, 1) : 0;
+      fxp.lowHp = playing && this.downed ? 1 : playing && this.hp > 0 ? clamp2(1 - this.hp / (this.stats.maxHp * 0.3), 0, 1) : 0;
       const batch = this.fx.batch;
       batch.begin();
       if (this.state !== "title") {
@@ -47620,7 +48457,13 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         this.pickups.draw(batch);
         this.objects.draw(batch, this.time);
         this.enemies.draw(batch);
-        if (this.vsMode && this.versus.ghost.show) batch.add("zring", this.versus.ghost.x, this.versus.ghost.y + 0.12, this.versus.ghost.z, 0.9, 1, 0.9, 0, this.time, 0, 3530952);
+        const gh = this.versus.ghost;
+        if (this.vsMode && gh.show) {
+          const fallen = this.coop && this.versus.rival.down;
+          batch.add("zring", gh.x, gh.y + 0.12, gh.z, 0.9, 1, 0.9, 0, this.time, 0, fallen ? 16734810 : 3530952);
+          if (fallen) this.reviveMark(batch, gh.x, gh.y, gh.z, this.versus.rival.rev);
+        }
+        if (this.downed) this.reviveMark(batch, px2, py2, pz2, this.versus.coop.revive);
         for (const w of this.run.weapons) if (w.def.draw) w.def.draw(w, this, batch);
         if (this.ability.def && this.ability.def.draw) this.ability.def.draw(this, this.ability, batch);
       }

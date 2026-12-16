@@ -1,22 +1,32 @@
-// 1v1 versus: the lobby, the match and its two modes. Each player simulates their own arena; the
-// two games only exchange small messages (a position ten times a second, "I killed the boss",
-// "here come six lancers"), so there is no horde to keep in step across the wire.
+// Two players on one link: the lobby, and the match and its modes. In the two 1v1 modes each player
+// simulates their own arena; the two games only exchange small messages (a position ten times a
+// second, "I killed the boss", "here come six lancers"), so there is no horde to keep in step
+// across the wire. Co-op puts both players in one arena; this file runs its lobby, its countdown
+// and its link, and coop.js the rest.
 //
 //   Seed Race  Both players get the same maps and the same card rolls. Killing the stage boss
 //              takes the round, dying gives it away. Best of three stages.
 //   Horde War  One stage, no boss gate. Kills bank charges, faster while fast or airborne, and
 //              the charges are spent on trouble for the other arena. Last one alive wins.
+//   Co-op      One stage and one horde for both, stage after stage, like a run of your own.
 //
 // Pure logic: no page and no three.js here. The link comes from net.js; the screens are in ui.js.
 
 import { mulberry32, clamp, TAU } from './util.js';
 import { CHARACTERS } from './data.js';
 import { World, THEMES } from './world.js';
+import { Coop } from './coop.js';
 
 /** Both sides must speak the same version of the messages below. */
-export const PROTO = 1;
+export const PROTO = 2;
 
 export const MODES = {
+  coop: {
+    id: 'coop',
+    name: 'Co-op',
+    coop: true,
+    desc: 'One stage, one horde, two heroes. Kills near you pay you both. A fallen hero gets up when the other stands next to them; the run ends when both are down. Find the gate, kill the boss, take the portal together.',
+  },
   race: {
     id: 'race',
     name: 'Seed Race',
@@ -144,13 +154,14 @@ export class Versus {
     this.sent = 0;
     this.taken = 0;
     this.sweep = null; // a round was just decided: the field is cleared at the top of the next frame
-    // the rival as last heard from, and the smoothed figure drawn in the world
+    this.coop = new Coop(this); // the co-op mode's own state (coop.js)
+    // the rival as last heard from, and the smoothed figure drawn in the world. In co-op the "rival" is the partner.
     this.rival = this.freshRival();
     this.ghost = { show: false, x: 0, y: 0, z: 0, yaw: 0, state: 'RUN', vel: { x: 0, y: 0, z: 0 }, mantle: null, wallNx: 0, wallNz: 0, groundN: { x: 0, y: 1, z: 0 }, slamming: false, fresh: true };
   }
 
   freshRival() {
-    return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: 'RUN', age: 0, seen: false };
+    return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: 'RUN', age: 0, seen: false, down: false, rev: 0 };
   }
 
   // ---------------------------------------------------------------- what the game asks
@@ -184,6 +195,11 @@ export class Versus {
     const [a, b] = this.score;
     const need = MODES[this.mode].need;
     return a >= need || b >= need;
+  }
+
+  /** What to call the other player on screen. */
+  get other() {
+    return this.mode === 'coop' ? 'partner' : 'rival';
   }
 
   /** Dice for the n-th card offer of a kind. Both players roll the same ones. */
@@ -287,13 +303,17 @@ export class Versus {
     }
   }
 
-  /** The rival is gone: a match in progress is theirs to lose, a lobby just closes. */
+  /** The other player is gone: a match in progress is theirs to lose, a co-op run goes on alone, a lobby just closes. */
   lost(why) {
     if (this.phase === 'off') return;
     const wasRunning = this.running;
     this.close();
     this.note = why;
-    if (wasRunning) {
+    if (wasRunning && this.mode === 'coop') {
+      const wasDown = this.coop.down;
+      this.coop.down = false;
+      this.g.coopSolo('Your partner left.', wasDown);
+    } else if (wasRunning) {
       this.phase = 'over';
       this.g.vsEnd(true, this.summary(true, 'Your rival left the match.'));
     } else this.changed();
@@ -349,8 +369,10 @@ export class Versus {
         this.warn(clamp(Math.round(m.tier) || 1, 1, WAR.CHARGES));
         break;
       case 'bye':
-        this.lost('Your rival left.');
+        this.lost(`Your ${this.other} left.`);
         break;
+      default:
+        if (this.mode === 'coop') this.coop.receive(m);
     }
   }
 
@@ -372,6 +394,8 @@ export class Versus {
     r.boss = m.boss === undefined ? -1 : +m.boss;
     r.gate = m.gate === undefined ? -1 : +m.gate;
     r.charges = clamp(Math.round(+m.ch) || 0, 0, WAR.CHARGES);
+    r.down = !!m.dn;
+    r.rev = clamp(+m.rev || 0, 0, 1);
     r.time = +m.time || 0;
     r.age = 0;
     r.seen = true;
@@ -390,6 +414,7 @@ export class Versus {
     this.taken = 0;
     this.incoming.length = 0;
     this.sweep = null;
+    this.coop.reset();
     this.rival = this.freshRival();
     this.me.ready = false;
     this.them.ready = false;
@@ -411,7 +436,8 @@ export class Versus {
     this.rival.gate = -1;
     g.vsStage(round, this.world(round), first);
     const md = MODES[this.mode];
-    g.ui.banner(this.mode === 'race' ? `ROUND ${round + 1}` : md.name.toUpperCase(), this.mode === 'race' ? 'Find the gate, kill the boss. First kill takes the round.' : `Outlast your rival. ${g.input.label('send')} sends what you have banked.`, '#ffffff');
+    if (md.coop) g.ui.banner('CO-OP', 'Stay close: kills near you pay you both, and a fallen hero gets up when the other stands by them.', '#ffffff');
+    else g.ui.banner(this.mode === 'race' ? `ROUND ${round + 1}` : md.name.toUpperCase(), this.mode === 'race' ? 'Find the gate, kill the boss. First kill takes the round.' : `Outlast your rival. ${g.input.label('send')} sends what you have banked.`, '#ffffff');
   }
 
   /** Called every frame, in every state, while there is a link. */
@@ -431,7 +457,7 @@ export class Versus {
       }
     }
     if (this.silent > SILENCE) {
-      this.lost('Lost contact with your rival.');
+      this.lost(`Lost contact with your ${this.other}.`);
       return;
     }
     if (!this.running) return;
@@ -463,6 +489,7 @@ export class Versus {
         this.incoming.splice(i, 1);
         this.spawnAttack(a.tier);
       }
+      if (this.mode === 'coop') this.coop.update(dt); // may end the run or load the next stage
     } else if (this.phase === 'inter') {
       this.t -= dt;
       if (this.t <= 0) {
@@ -477,8 +504,11 @@ export class Versus {
     const pc = g.pc;
     const boss = g.enemies.boss;
     const gate = g.objects.gate;
+    const coop = this.mode === 'coop';
     this.send({
       t: 'st',
+      dn: coop && this.coop.down ? 1 : 0,
+      rev: coop ? r2(this.coop.revive) : 0,
       p: [r2(pc.pos.x), r2(pc.pos.y), r2(pc.pos.z)],
       v: [r2(pc.vel.x), r2(pc.vel.y), r2(pc.vel.z)],
       yaw: r2(g.cam.yaw),
@@ -491,6 +521,7 @@ export class Versus {
       ch: this.charges,
       time: r2(g.stageTime),
     });
+    if (coop && this.phase === 'play') this.coop.sendHorde();
   }
 
   /** The rival's figure follows what was last heard, run forward a little, and eased so it does not jump. */
@@ -525,7 +556,8 @@ export class Versus {
   }
 
   onDeath() {
-    this.outcome('down');
+    if (this.mode === 'coop') this.coop.goDown();
+    else this.outcome('down');
   }
 
   outcome(kind) {

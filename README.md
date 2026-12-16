@@ -90,10 +90,11 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
   and a yard of training dummies. Each station says what it trains when you walk into it. Nothing
   done there is recorded or paid.
 
-### Versus (1v1)
+### Multiplayer (co-op and 1v1)
 
-Two players, each on their own computer, each fighting their own horde in their own copy of the
-stage. Press **1v1 Versus** on the title screen.
+Two players, each on their own computer: side by side in one stage in **Co-op**, or each fighting
+their own horde in their own copy of the stage in the two 1v1 modes. Press **Multiplayer** on the
+title screen.
 
 **Linking up.** There is no server, so the two games are joined by hand, once per session:
 
@@ -109,11 +110,39 @@ only time the game talks to anything but the other player. After that the two ga
 Some networks do not allow direct connections at all (some office, school and mobile networks);
 there the link never completes and there is no fallback.
 
-To try it alone, open the game in two windows of the same browser, open the Versus screen in both
-and press **Link windows** in both.
+To try it alone, open the game in two windows of the same browser, open the Multiplayer screen in
+both and press **Link windows** in both.
 
 **The lobby.** Each player picks a hero (all eight are open here) and presses Ready. The host, who
 made the invite, picks the mode. A match starts when both are ready, after a three second count.
+
+**Co-op.** One run for two: the same stage, the same horde, the same boss, the same portal. It is
+a real run. Your Workshop upgrades count, and it is recorded and pays shards like a run of your
+own.
+
+- **The horde.** Every enemy hunts one of the two players, and either of you can kill it. There
+  are more of them than in a solo run and they are tougher, and the boss has close to twice its
+  health.
+- **Loot is per player.** A kill near you drops XP and gold in your game whoever made it, and your
+  partner's game drops its own for them: nothing to race for. A kill far from you (about 85 m)
+  pays you nothing. Chests, shrines and the peddler are your own too; the level-up cards are not
+  shared.
+- **Down, not dead.** A hero whose health runs out goes down where they stand (after the
+  Workshop's revive, if you bought it). The partner gets them up by standing within 3.5 m for
+  three seconds; walking away drains the count. They rise with 40% health and three seconds of
+  safety. Killing the boss or changing stage gets a downed hero up as well. With both down the run
+  is over.
+- **The boss.** Either player can summon it at the gate. It goes for each of you in turn, and
+  never for a hero who is down.
+- **The portal.** The first player in starts an eight second count on both screens; you go when
+  the other steps in or the count runs out, together either way.
+- **Leaving.** "Leave to lobby" in the run menu ends your run there (it is recorded and paid), and
+  your partner plays on alone. So does a lost connection: twelve seconds of silence and the run
+  becomes a solo run for whoever is still there, pause key and all. A hero who was down when the
+  partner left is dead.
+
+Your partner is drawn solid in your stage, with a teal diamond on the minimap (red while they are
+down), and the panel at the top left shows their health, level, kills and distance.
 
 **Seed Race.** Best of three rounds, one per stage. Both players get the same map and are offered
 the same cards: the same level-up choices, the same shrine boons, the same chests and shop stock.
@@ -137,10 +166,11 @@ spend what you have banked on the other player:
 All of them grow with the match clock, and a charge costs more as the match goes on. A fourth
 charge sends the big one by itself. What a rival sends drops XP when killed, and nothing else.
 
-**Rules that differ from a normal run.** The clock never stops: the pause key opens a menu, and
-cards and the shop are dealt with while the horde keeps coming. Workshop upgrades are off for
-both players. A match is not recorded and pays no shards. Leaving, closing the page or losing
-the connection for 12 seconds gives the match to the other player.
+**Rules that differ from a normal run.** In every mode the clock never stops: the pause key opens
+a menu, and cards and the shop are dealt with while the horde keeps coming. In the two 1v1 modes
+Workshop upgrades are off for both players, a match is not recorded and pays no shards, and
+leaving, closing the page or losing the connection for 12 seconds gives the match to the other
+player.
 
 ## Develop
 
@@ -156,7 +186,10 @@ npm test           # 38 scripted movement checks, then 82 checks of upgrades, un
                    # round, shared cards and maps, invite codes, a rival who leaves or goes
                    # quiet), then 21 checks of the art: every model sculpts
                    # into sound geometry within its triangle budget, every material finds its
-                   # patch points in the three.js shaders (node, no browser)
+                   # patch points in the three.js shaders, then 101 checks of co-op (two
+                   # stand-in games share a horde and a boss, go down and get each other up,
+                   # take the portal together, wipe, and carry on alone when one leaves)
+                   # (node, no browser)
 node tests/fuzz.test.mjs 16 300     # random-input fuzz on 16 generated maps, 300 s each
 node tools/modelshots.mjs [heroes enemies bosses trees scatter props fx]
                    # contact sheets of the models, drawn in node (no browser, no graphics card)
@@ -203,7 +236,8 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `src/ui.js` + `index.html` | HUD, minimap, the card tray, menus. CSS lives in `index.html`. |
 | `src/audio.js` | WebAudio synthesised sound effects. |
 | `src/input.js` | Keys, mouse, pointer lock, key bindings. The actions and their default keys are the `ACTIONS` table at the top; the player's own bindings are saved in `localStorage`. |
-| `src/versus.js` | The 1v1 modes. Pure logic: the lobby, the countdown, rounds and who wins them (`decide`), the Horde War meter and attacks (`WAR`, `ATTACKS`), the rival's ghost, the shared dice (`Versus.dice`) and maps. The messages the two games exchange are listed at the top. The game calls into it from `main.js` (search for `versus.` and `vsMode`). |
+| `src/coop.js` | Co-op. Pure logic: hits on the partner's enemies, deaths, the boss's owner, down and revive, the portal count, leaving. The enemy mirroring itself (`snapshot`, `applySnapshot`, `updateRemote`) is in `enemies.js`. The messages are listed at the top. The game calls into it from `main.js` (search for `coop`). |
+| `src/versus.js` | The lobby and link handling for every two-player mode, and the 1v1 modes. Pure logic: the lobby, the countdown, rounds and who wins them (`decide`), the Horde War meter and attacks (`WAR`, `ATTACKS`), the rival's ghost, the shared dice (`Versus.dice`) and maps. The messages the two games exchange are listed at the top. The game calls into it from `main.js` (search for `versus.` and `vsMode`). |
 | `src/net.js` | The link between two games: `RtcLink` (a WebRTC data channel set up with two pasted codes), `LocalLink` (two windows of one browser) and `loopbackPair()` (in memory, for the tests). |
 | `src/dev.js` | The dev toolkit: cheats, the panel, the readout, hotkeys and the `MEGALOCK.dev` console commands. Off unless the page is opened with `?dev`. See Dev toolkit below. |
 | `src/main.js` | `Game`: run state, frame loop, hit/kill/hurt, level-ups and the queue of card offers (`offer`, `nextOffer`), shops, stage flow. The graphics levels are the `QUALITY` table at the top. |
@@ -219,6 +253,16 @@ In a versus match each player simulates only their own stage. Ten times a second
 the other a small message (position, health, level, kills, boss health), and single messages for
 an attack sent and for a round won or lost. `step` keeps the simulation running behind the pause
 menu and the shop (`Game.simLive`), and a timer steps it while the page is hidden.
+
+Co-op has no host simulation either. Each game runs the director and the AI for the enemies
+hunting its own hero, exactly as in a solo run, and ten times a second sends the other a list of
+those within 85 m of the partner (at most 150, nearest first). The other game shows them as
+"remotes": real entries in `enemies.list`, so every weapon finds and hits them, moved by
+`Enemies.updateRemote` and not by the AI. A hit on a remote is applied at once on the hitting
+side and sent to the owner, which has the last word; numbers are rounded so that the hitting side
+never thinks an enemy is weaker than it is. Hostile shots, warning circles and shockwaves are sent
+across as they are made so that both players can be hit by them. The boss belongs to the host's
+game.
 
 ### Dev toolkit
 

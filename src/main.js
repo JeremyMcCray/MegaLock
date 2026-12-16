@@ -2,7 +2,7 @@
 // the movement controller, enemies, weapons, pickups and UI together.
 
 import * as THREE from 'three';
-import { GAME } from './config.js';
+import { GAME, COOP } from './config.js';
 import { World, THEMES, makePracticeWorld } from './world.js';
 import { PlayerController } from './player.js';
 import { SceneBuilder, Lighting, ChaseCamera } from './scene.js';
@@ -126,8 +126,8 @@ class Game {
     // Switches the dev toolkit flips (dev.js). All off in normal play; the game only ever reads them.
     this.cheats = newCheats();
     this.timeScale = 1;
-    this.versus = new Versus(this); // the 1v1 lobby and match (versus.js); 'off' unless a rival is linked
-    this.ghostModel = null; // the rival's figure, built when a match first needs it
+    this.versus = new Versus(this); // the two-player lobby and match (versus.js, coop.js); 'off' unless another player is linked
+    this.ghostModel = null; // the other player's figure, built when a match first needs it
     this.ghostHero = null;
     this.resetRun(CHARACTERS[0]);
 
@@ -338,7 +338,7 @@ class Game {
       shards: 0, // already paid out for this run
     };
     this.practice = false;
-    this.vsMode = null; // 'race' or 'war' while the run is a versus match
+    this.vsMode = null; // 'race' or 'war' while the run is a versus match, 'coop' while it is a co-op run
     this.ability = makeAbility(character.ability);
     this.guardT = 0;
     this.overdriveT = 0;
@@ -384,7 +384,7 @@ class Game {
 
   /** A run left from the pause menu still pays out what it earned. */
   bankRun() {
-    if ((this.state === 'pause' || this.state === 'choice' || this.state === 'wait' || this.state === 'dev') && !this.practice && !this.vsMode && this.runTime > 1) this.finishRecords(false);
+    if ((this.state === 'pause' || this.state === 'choice' || this.state === 'wait' || this.state === 'dev') && !this.practice && !this.duel && this.runTime > 1) this.finishRecords(false);
   }
 
   startRun(charId) {
@@ -425,17 +425,33 @@ class Game {
     this.ui.banner('PRACTICE COURSE', 'No timer and no horde. Walk up to a station to see what it trains. Pause to leave.', '#39b8ff');
   }
 
-  // ---------------------------------------------------------------- versus (the match itself is versus.js)
+  // ---------------------------------------------------------------- versus and co-op (the match itself is versus.js and coop.js)
+
+  /** A co-op run is on: two players in one stage, and a run like any other for the save. */
+  get coop() {
+    return this.vsMode === 'coop';
+  }
+
+  /** A 1v1 match is on: the Workshop is off, the cards come from the match seed, nothing is recorded. */
+  get duel() {
+    return !!this.vsMode && this.vsMode !== 'coop';
+  }
+
+  /** Co-op: this player's hero is down, waiting for the partner. */
+  get downed() {
+    return this.vsMode === 'coop' && this.versus.coop.down;
+  }
 
   /**
-   * A versus match begins. Every hero is open, the Workshop is left out, and nothing is recorded
-   * or paid: both players start level. The stage is loaded by vsStage, round by round.
+   * A match begins. Every hero is open. In the 1v1 modes the Workshop is left out and nothing is
+   * recorded or paid: both players start level. A co-op run counts like a run of your own. The
+   * stage is loaded by vsStage, round by round.
    */
   startVersus(charId, mode) {
     const ch = CHARACTERS.find((c) => c.id === charId) || CHARACTERS[0];
     this.audio.unlock();
     this.bankRun();
-    this.resetRun(ch, true);
+    this.resetRun(ch, mode !== 'coop');
     this.vsMode = mode;
     this.model.setCharacter(ch);
     this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
@@ -448,7 +464,7 @@ class Game {
 
   /** A round's stage, built from the match seed (so both players get the same one). The build is kept; health is not. */
   vsStage(round, world) {
-    this.loadStage(this.vsMode === 'race' ? round : 0, world);
+    this.loadStage(this.vsMode === 'war' ? 0 : round % THEMES.length, world);
     this.applyStats();
     this.hp = this.stats.maxHp;
     this.shield = this.stats.shield;
@@ -486,10 +502,13 @@ class Game {
    * offer of each kind, so both players are rolled the same level-ups, boons and chests.
    */
   dice(kind) {
-    return this.vsMode ? this.versus.dice(kind) : this.rnd;
+    return this.duel ? this.versus.dice(kind) : this.rnd;
   }
 
-  /** The rival's figure: their hero, see-through, with no shadow. */
+  /**
+   * The other player's figure. A 1v1 rival is in another copy of the stage: see-through, with no
+   * shadow. A co-op partner is really here: solid.
+   */
   syncGhost(dt) {
     const gh = this.versus.ghost;
     const on = gh.show && !!this.vsMode && this.state !== 'title';
@@ -498,25 +517,120 @@ class Game {
       return;
     }
     let m = this.ghostModel;
-    if (!m) {
-      m = this.ghostModel = new PlayerModel(this.scene);
-      m.mat.transparent = true;
-      m.mat.opacity = 0.5;
-      m.mat.depthWrite = false;
-      m.mat.emissive.setRGB(0.04, 0.3, 0.42);
+    if (!m) m = this.ghostModel = new PlayerModel(this.scene);
+    const solid = this.coop;
+    if (m.solid !== solid) {
+      m.solid = solid;
+      m.mat.transparent = !solid;
+      m.mat.opacity = solid ? 1 : 0.5;
+      m.mat.depthWrite = solid;
+      m.mat.emissive.setRGB(solid ? 0 : 0.04, solid ? 0 : 0.3, solid ? 0 : 0.42);
       m.mat.needsUpdate = true;
+      this.ghostHero = null; // the shadows are set again below
     }
     const hero = this.versus.them.hero;
     if (this.ghostHero !== hero) {
       this.ghostHero = hero;
       m.setCharacter(CHARACTERS.find((c) => c.id === hero) || CHARACTERS[0]);
       m.group.traverse((o) => {
-        o.castShadow = false;
-        o.receiveShadow = false;
+        o.castShadow = solid;
+        o.receiveShadow = solid;
       });
     }
     m.group.visible = true;
     m.update(dt, gh, gh.x, gh.y, gh.z, gh.yaw);
+    this.lay(m, solid && this.versus.rival.down);
+  }
+
+  /** A hero who is down lies flat. */
+  lay(model, on) {
+    model.group.rotation.x = on ? -Math.PI / 2 : 0;
+    if (on) model.group.position.y += 0.3;
+  }
+
+  // ---------------------------------------------------------------- co-op (coop.js says when; this is what happens)
+
+  /** Who the boss is after: this game's hero, or in co-op each player in turn. */
+  aimAt(e) {
+    return this.coop ? this.versus.coop.target(e) : this.pc;
+  }
+
+  /** Both players move on to stage n of the run. */
+  coopStage(n, world) {
+    if (this.state === 'dead') {
+      // still on the win screen when the portal took both: the run goes on
+      this.ui.show(null);
+      this.play();
+    }
+    this.loop = Math.floor(n / THEMES.length);
+    this.run.stages++;
+    this.loadStage(n % THEMES.length, world);
+    this.heal(this.stats.maxHp * 0.35);
+    this.audio.play('pad', 0.8);
+  }
+
+  /** Both players are down: the run is over, and is recorded and paid like any other. */
+  coopEnd() {
+    this.state = 'dead';
+    this.wantPlay = false;
+    this.input.unlock();
+    this.ui.setResumeHint(false);
+    const reward = this.finishRecords(false);
+    const linked = !!this.versus.link;
+    const foot = [{ label: 'Title', ghost: linked, onClick: () => this.toTitle() }];
+    if (linked) foot.unshift({ label: 'Back to lobby', onClick: () => this.vsLobby() });
+    this.ui.openEnd(false, `Both of you fell in ${this.world.theme.name} after ${Math.floor(this.runTime / 60)} min ${Math.floor(this.runTime % 60)} s.`, foot, reward, { title: 'BOTH DOWN', rows: this.versus.coop.rows() });
+  }
+
+  /** The partner has gone: left, lost, or back in the lobby. From here the run is this player's own. */
+  coopSolo(why, wasDown) {
+    if (!this.coop) return;
+    this.vsMode = null;
+    this.enemies.dropRemotes();
+    this.ui.toast(why, '#ff8a8a', 'The run goes on alone.');
+    if (wasDown) this.die(); // nobody is left to help
+  }
+
+  /** Leave a co-op run for the lobby with the link kept. The run is banked; the partner plays on alone. */
+  coopQuit() {
+    this.versus.coop.quit();
+    this.vsLobby();
+  }
+
+  /** "Back to lobby" on an end screen, while a partner from an earlier co-op run is still linked. */
+  lobbyButton() {
+    return this.versus.phase === 'over' && this.versus.link ? [{ label: 'Back to lobby', ghost: true, onClick: () => this.vsLobby() }] : [];
+  }
+
+  /** The joiner's side: the host's game says the stage boss is dead. */
+  coopBossDead() {
+    const b = this.enemies.boss;
+    const gate = this.objects.gate;
+    if (b ? !b.remote : !gate || gate.portal) return;
+    // a boss this game never got to see still opens the portal
+    const e = b || { x: gate.x, y: gate.y, z: gate.z, h: 6, def: BOSSES[this.stage % BOSSES.length], remote: true };
+    e.alive = false;
+    this.bossDead(e);
+  }
+
+  /** Damage a partner's weapons did to one of this game's enemies, and the push that came with it. */
+  partnerHit(e, dmg, kx, kz) {
+    if (!e.alive) return;
+    e.kx += kx;
+    e.kz += kz;
+    if (dmg <= 0) return;
+    e.hp -= dmg;
+    e.flash = 0.09;
+    if (e.hp <= 0) this.killEnemy(e, null, true);
+  }
+
+  /** The partner's game says one of its enemies, shown here, is dead. It pays out here as well. */
+  remoteDied(e) {
+    if (!e.alive) return;
+    e.alive = false;
+    this.enemies.remotes.delete(e.rid);
+    this.dropLoot(e);
+    this.fx.burst(e.x, e.y + e.h * 0.5, e.z, e.elite ? 0xffc23a : 0xd8e6c8, e.elite ? 30 : 7, 5, 0.4);
   }
 
   practiceUpdate(dt) {
@@ -567,7 +681,7 @@ class Game {
     this.cam.yaw = 0;
     this.cam.pitch = -0.2;
     for (const w of this.run.weapons) w.lx = undefined;
-    if (!this.practice && !this.vsMode) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, '#ffffff');
+    if (!this.practice && !this.duel) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, '#ffffff');
   }
 
   nextStageName() {
@@ -575,6 +689,10 @@ class Game {
   }
 
   nextStage() {
+    if (this.coop) {
+      this.versus.coop.portal(); // both players go together
+      return;
+    }
     let next = this.stage + 1;
     if (next >= THEMES.length) {
       next = 0;
@@ -767,8 +885,12 @@ class Game {
     if (w) w.dealt += Math.min(dmg, e.hp);
     e.hp -= dmg;
     e.flash = 0.09;
-    if (knock) {
-      const k = (knock * s.knockback) / e.mass;
+    const k = knock ? (knock * s.knockback) / e.mass : 0;
+    if (e.remote) {
+      // a co-op partner's enemy: its own game moves it, and says when a boss is dead
+      this.versus.coop.hit(e, dmg, kx * k, kz * k);
+      if (e.boss && e.hp < 1) e.hp = 1;
+    } else if (k) {
       e.kx += kx * k;
       e.kz += kz * k;
     }
@@ -778,48 +900,63 @@ class Game {
     else this.audio.play(crits ? 'crit' : 'hit', 0.5);
   }
 
-  killEnemy(e, w) {
+  /** `partner`: a co-op partner's weapons did it, so the kill is theirs to count. */
+  killEnemy(e, w, partner = false) {
     if (!e.alive) return;
+    if (e.remote && e.boss) return; // the game that runs the boss says when it is dead
     e.alive = false;
-    this.kills++;
-    if (w) w.kills++;
-    const y = e.y + 0.3;
+    if (!partner) {
+      this.kills++;
+      if (w) w.kills++;
+    }
     if (e.boss) {
       this.bossDead(e);
     } else if (!this.practice) {
-      this.enemies.died(e);
-      const bonus = 1 + Math.floor(this.director.minutes() / 6);
-      this.pickups.dropXp(e.x, y, e.z, e.xp * bonus);
-      if (this.vsMode) this.versus.onKill(e);
-      if (e.sent) {
-        // trouble a rival sent pays its XP and nothing else
-      } else if (e.elite) {
-        for (let i = 0; i < 8; i++) this.pickups.dropGold(e.x, y, e.z, 3 + this.stage * 2);
-        if (Math.random() < 0.35) this.pickups.dropPower(e.x, y, e.z, this.rnd.pick(['magnet', 'blast', 'tonic', 'frenzy']));
-      } else {
-        if (Math.random() < 0.13) this.pickups.dropGold(e.x, y, e.z, 1 + Math.floor(Math.random() * 3));
-        if (Math.random() < 0.004) this.pickups.dropPower(e.x, y, e.z, this.rnd.pick(['magnet', 'blast', 'tonic', 'frenzy']));
-        else if (Math.random() < 0.012) this.pickups.dropPower(e.x, y, e.z, 'heart');
+      if (e.remote) this.enemies.remotes.delete(e.rid);
+      else {
+        this.enemies.died(e);
+        if (this.coop) this.versus.coop.died(e); // the partner's copy of it pays out there
       }
+      this.dropLoot(e);
+      if (this.vsMode) this.versus.onKill(e);
       if (e.tag) this.objects.taggedKill(e.tag);
     }
     this.fx.burst(e.x, e.y + e.h * 0.5, e.z, e.elite ? 0xffc23a : 0xd8e6c8, e.elite || e.boss ? 30 : 7, 5, 0.4);
     this.audio.play('kill', 0.45);
   }
 
+  /** What an ordinary enemy leaves where it fell. In co-op each game drops its own, so both players get theirs. */
+  dropLoot(e) {
+    const y = e.y + 0.3;
+    const bonus = 1 + Math.floor(this.director.minutes() / 6);
+    this.pickups.dropXp(e.x, y, e.z, e.xp * bonus);
+    if (e.sent) return; // trouble a rival sent pays its XP and nothing else
+    if (e.elite) {
+      for (let i = 0; i < 8; i++) this.pickups.dropGold(e.x, y, e.z, 3 + this.stage * 2);
+      if (Math.random() < 0.35) this.pickups.dropPower(e.x, y, e.z, this.rnd.pick(['magnet', 'blast', 'tonic', 'frenzy']));
+    } else {
+      if (Math.random() < 0.13) this.pickups.dropGold(e.x, y, e.z, 1 + Math.floor(Math.random() * 3));
+      if (Math.random() < 0.004) this.pickups.dropPower(e.x, y, e.z, this.rnd.pick(['magnet', 'blast', 'tonic', 'frenzy']));
+      else if (Math.random() < 0.012) this.pickups.dropPower(e.x, y, e.z, 'heart');
+    }
+  }
+
   bossDead(e) {
     this.run.bosses++;
+    // co-op: said first, so the partner's game has cleared its own field before this one's sweep is reported
+    if (this.coop && !e.remote) this.versus.coop.bossDown();
     this.enemies.removeBoss();
     this.camShake(0.9);
     this.audio.play('slam', 1);
     this.audio.play('levelup', 0.9);
     for (let i = 0; i < 40; i++) this.pickups.dropXp(e.x + (Math.random() - 0.5) * 8, e.y + 1, e.z + (Math.random() - 0.5) * 8, 4 + this.level);
     for (let i = 0; i < 20; i++) this.pickups.dropGold(e.x, e.y + 1, e.z, 6 + this.stage * 4);
-    if (this.vsMode) {
+    if (this.duel) {
       // the kill takes the round: no chests, no portal, the match moves both players on
       this.versus.onBossDead();
       return;
     }
+    if (this.coop) this.versus.coop.getUp('The boss is down.');
     this.objects.add('chest', e.x + 3, this.world.heightAt(e.x + 3, e.z), e.z, { free: true });
     this.objects.add('chest', e.x - 3, this.world.heightAt(e.x - 3, e.z), e.z, { free: true });
     // clear the field so the win has room to breathe
@@ -833,15 +970,22 @@ class Game {
   }
 
   summonBoss(gate) {
+    if (this.coop && !this.versus.host) {
+      this.versus.coop.askBoss(); // the host's game runs the boss for both
+      return;
+    }
     const a = Math.atan2(-gate.z, -gate.x);
-    const e = this.enemies.spawnBoss(gate.x + Math.cos(a) * 14, gate.z + Math.sin(a) * 14, this.stage);
+    this.bossArrived(this.enemies.spawnBoss(gate.x + Math.cos(a) * 14, gate.z + Math.sin(a) * 14, this.stage));
+  }
+
+  bossArrived(e) {
     this.ui.banner(e.def.name.toUpperCase(), 'Jump the shockwaves. Stay out of the red circles.', '#c77dff');
     this.audio.play('roar', 1);
     this.camShake(0.6);
   }
 
   hurtPlayer(dmg, src) {
-    if (!this.simLive() || this.cheats.god || this.invulnT > 0 || this.hurtCd > 0) return;
+    if (!this.simLive() || this.cheats.god || this.invulnT > 0 || this.hurtCd > 0 || this.downed) return;
     if (this.vsMode && this.versus.safe) return; // between rounds
     const s = this.stats;
     const pl = this.pc.pos;
@@ -909,6 +1053,7 @@ class Game {
       `Overrun in ${this.world.theme.name} after ${Math.floor(this.runTime / 60)} min ${Math.floor(this.runTime % 60)} s.`,
       [
         { label: 'Try again', onClick: () => this.startRun(this.run.character.id) },
+        ...this.lobbyButton(),
         { label: 'Title', ghost: true, onClick: () => this.toTitle() },
       ],
       reward,
@@ -931,9 +1076,11 @@ class Game {
             this.play();
           },
         },
+        ...(this.coop ? [{ label: 'Back to lobby', ghost: true, onClick: () => this.coopQuit() }] : this.lobbyButton()),
         { label: 'Title', ghost: true, onClick: () => this.toTitle() },
       ],
       reward,
+      this.coop ? { rows: this.versus.coop.rows() } : undefined,
     );
   }
 
@@ -943,7 +1090,7 @@ class Game {
    * shards earned since the last call are paid. Returns { gain, total, unlocked: [heroes] }.
    */
   finishRecords(won) {
-    if (this.practice || this.vsMode) return { gain: 0, total: 0, unlocked: [] };
+    if (this.practice || this.duel) return { gain: 0, total: 0, unlocked: [] };
     // a run the dev toolkit touched leaves the save alone (unless the toolkit is told otherwise)
     if (this.dev.voids(this.run)) return { gain: 0, total: 0, unlocked: [], dev: true };
     const r = this.save.records;
@@ -1350,8 +1497,8 @@ class Game {
     const inp = this.input;
     const pc = this.pc;
     const ti = this._ti || (this._ti = {});
-    // in a match the game runs on behind a menu, with the hero's hands off the controls
-    const on = this.state === 'play';
+    // in a match the game runs on behind a menu, with the hero's hands off the controls; a downed hero does not move either
+    const on = this.state === 'play' && !this.downed;
     ti.mx = on ? (inp.down('right') ? 1 : 0) - (inp.down('left') ? 1 : 0) : 0;
     ti.mz = on ? (inp.down('forward') ? 1 : 0) - (inp.down('back') ? 1 : 0) : 0;
     ti.yaw = this.cam.yaw;
@@ -1472,7 +1619,8 @@ class Game {
       }
     }
 
-    if (inp.take('interact')) this.objects.interact();
+    const down = this.downed; // co-op: out of the fight until the partner comes
+    if (inp.take('interact') && !down) this.objects.interact();
     if (inp.take('send') && this.vsMode === 'war' && !this.versus.sendAttack()) this.audio.play('denied', 0.4);
     if (inp.take('pause')) {
       this.pause();
@@ -1497,7 +1645,7 @@ class Game {
     const ab = this.ability;
     ab.cd -= dt;
     if (this.cheats.cooldown && ab.cd > 0) ab.cd = 0;
-    if (inp.take('ability') && ab.def) {
+    if (inp.take('ability') && ab.def && !down) {
       if (ab.cd <= 0 && ab.def.use(this, ab) !== false) {
         ab.cd = ab.def.cd * s.abilityCd;
         this.audio.play('power', 0.5, 0.8);
@@ -1514,9 +1662,9 @@ class Game {
     pc.mods.staminaRegen = s.staminaRegen * (od ? 4 : 1);
 
     if (this.practice) this.practiceUpdate(dt);
-    else if (!this.cheats.noSpawn && !(this.vsMode && this.versus.safe)) this.director.update(dt);
+    else if (!this.cheats.noSpawn && !(this.vsMode && this.versus.safe) && !down) this.director.update(dt);
     this.enemies.update(dt);
-    for (const w of this.run.weapons) w.def.update(w, this, dt);
+    if (!down) for (const w of this.run.weapons) w.def.update(w, this, dt);
     this.proj.update(dt);
     this.zones.update(dt);
     this.pickups.update(dt);
@@ -1668,6 +1816,14 @@ class Game {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Co-op: where a downed hero lies. The ring is where the partner has to stand, and it fills as they do. */
+  reviveMark(batch, x, y, z, f) {
+    const R = COOP.REVIVE_RADIUS;
+    batch.add('zring', x, y + 0.15, z, R, 1, R, 0, 0, 0, 0xff5a5a);
+    if (f > 0) batch.add('zdisc', x, y + 0.17, z, R * f, 1, R * f, 0, 0, 0, 0xc8ff3e);
+    batch.add('beam', x, y + 2, z, 1.2, 40, 1.2, 0, 0, 0, 0xff5a5a); // seen from across the stage
+  }
+
   /** Push simulation state into the scene (player model, camera, instanced batches, HUD). */
   sync(dt) {
     const pc = this.pc;
@@ -1680,6 +1836,7 @@ class Game {
       this.model.update(dt, pc, px, py, pz, this.cam.yaw);
       this.cam.update(dt, px, py, pz, pc.crouching, pc.hspeed, this.world);
     }
+    this.lay(this.model, this.state !== 'title' && this.downed);
     this.syncGhost(dt);
     this.camera.updateMatrixWorld();
     this.builder.update(this.camera, this.viewHeight || 720);
@@ -1688,7 +1845,7 @@ class Game {
     const playing = this.state !== 'title';
     fxp.speed = playing ? clamp((pc.hspeed - 13) / 16, 0, 1) : 0;
     fxp.hurt = playing ? clamp(this.hurtFlash * 2, 0, 1) : 0;
-    fxp.lowHp = playing && this.hp > 0 ? clamp(1 - this.hp / (this.stats.maxHp * 0.3), 0, 1) : 0;
+    fxp.lowHp = playing && this.downed ? 1 : playing && this.hp > 0 ? clamp(1 - this.hp / (this.stats.maxHp * 0.3), 0, 1) : 0;
 
     const batch = this.fx.batch;
     batch.begin();
@@ -1698,8 +1855,14 @@ class Game {
       this.pickups.draw(batch);
       this.objects.draw(batch, this.time);
       this.enemies.draw(batch);
-      // a ring on the ground under the rival's figure, so it can be picked out of a crowd
-      if (this.vsMode && this.versus.ghost.show) batch.add('zring', this.versus.ghost.x, this.versus.ghost.y + 0.12, this.versus.ghost.z, 0.9, 1, 0.9, 0, this.time, 0, 0x35e0c8);
+      // a ring on the ground under the other player's figure, so it can be picked out of a crowd
+      const gh = this.versus.ghost;
+      if (this.vsMode && gh.show) {
+        const fallen = this.coop && this.versus.rival.down;
+        batch.add('zring', gh.x, gh.y + 0.12, gh.z, 0.9, 1, 0.9, 0, this.time, 0, fallen ? 0xff5a5a : 0x35e0c8);
+        if (fallen) this.reviveMark(batch, gh.x, gh.y, gh.z, this.versus.rival.rev);
+      }
+      if (this.downed) this.reviveMark(batch, px, py, pz, this.versus.coop.revive);
       for (const w of this.run.weapons) if (w.def.draw) w.def.draw(w, this, batch);
       if (this.ability.def && this.ability.def.draw) this.ability.def.draw(this, this.ability, batch);
     }
