@@ -68,6 +68,7 @@ export const MOVE = {
   // --- slide ---
   SLIDE_MIN_SPEED: 350 * HU, // [DL] slide needs 350 hu/s (8.9 m/s) on flat ground
   SLIDE_SLOPE_NY: 0.995, // [DL] "on a ramp, any speed works" - ground normal.y below this counts as a ramp (~5.7 deg)
+  SLIDE_DRAG: 0.5, // [TUNED] scales every slide friction value below; 1 is the Deadlock numbers
   SLIDE_FRICTION: 0.1875, // [DL] base slide friction coefficient
   SLIDE_FRICTION_LATE: 1.6, // [TUNED] friction after the penalty delay
   SLIDE_FRICTION_LATE_DASH: 3.1875, // [DL] late friction after a grounded dash

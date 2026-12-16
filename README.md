@@ -127,6 +127,40 @@ Three things about the horde hold at every level:
   and a yard of training dummies. Each station says what it trains when you walk into it. Nothing
   done there is recorded or paid.
 
+### Seeded runs
+
+A run built from a seed you choose, with a score you can send to a friend to beat. Nothing goes
+over a network: the score travels as a short code, sent however you like (a message, a note, a
+file on a stick). Press **Seeded run** on the title screen.
+
+- **The seed** is any word of up to ten letters and digits; **New** gives one nobody has played.
+  The same seed gives the same maps, stage after stage, and the same cards: level-up choices,
+  shrine boons, chests and shop stock. (The cards stay the same for as long as the builds do;
+  pick differently and what is left in each pool differs too.) The horde is not fixed: what
+  spawns where follows your hero.
+- **Everybody starts level.** Every hero is open, Workshop upgrades are left out, and the threat
+  a run starts on stays for the whole run. A board is a seed, a hero and a threat together:
+  change one and it is another board with its own scores.
+- **The score** is 10 a kill, 250 a level, 5,000 a boss plus 20 for every second left on the
+  stage timer when it falls, and 10,000 for the third boss. It counts up in the panel at the top
+  left, with the next score on the board to get past under it. It never goes down, and it keeps
+  counting if you play on after the win.
+- **Sending it.** The end screen shows the score and a challenge code such as
+  `ML1-PIZZA-NYX-2-1176-N-1F4-2-KY-KEEMS-7QFA5`. **Copy challenge code** puts it on the
+  clipboard; **Save as file** writes a small text file with the code in it. The code always
+  carries your best on that board. The Seeded run screen shows the same code for any board you
+  have played, and for one you have not it passes on the seed, hero and threat with no score.
+- **Taking one on.** On the Seeded run screen, paste the code into the box (the whole message it
+  came in will do) or open the file. That sets the seed, hero and threat and puts the sender's
+  score on the board; **Start** plays it. The end screen says who you got past and who is still
+  ahead. Send your own code back.
+- Type a name on either screen and your codes carry it. Small letters, spaces and line breaks in
+  a pasted code are forgiven; a wrong character is caught and said.
+- A seeded run is recorded and pays shards like any other run. A run the dev toolkit touched has
+  no score. The save keeps the 40 boards used most recently, with the 8 best rival scores on each.
+- **A code is not proof.** Its last part is a check that catches a mistyped or half-copied code.
+  It does not stop somebody who reads the source from writing a code for a score they never made.
+
 ### Multiplayer (co-op and 1v1)
 
 Two players, each on their own computer: side by side in one stage in **Co-op**, or each fighting
@@ -239,7 +273,10 @@ npm test           # 38 scripted movement checks, then 82 checks of upgrades, un
                    # take the portal together, wipe, and carry on alone when one leaves),
                    # then 58 checks of how the horde scales (the threat levels, the
                    # director's clock and curves, a crowd wearing down the grace after a
-                   # blow, what a level pays)
+                   # blow, what a level pays), then 110 checks of seeded runs (the dice and
+                   # maps a seed fixes, the score, challenge codes made and read, the boards
+                   # in the save, and two stand-in games playing one seed and passing a code
+                   # from one to the other)
                    # (node, no browser)
 node tests/fuzz.test.mjs 16 300     # random-input fuzz on 16 generated maps, 300 s each
 node tools/modelshots.mjs [heroes enemies bosses trees scatter props fx]
@@ -279,6 +316,7 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `src/weapons.js` | The 13 auto-firing weapons, the weapon level-up roller and the evolutions (`EVOLUTIONS`: which tome, what changes; the behaviour sits in each weapon's `update` behind `w.evo`). |
 | `src/abilities.js` | The hero abilities, one per character: what each does when used and while it runs. |
 | `src/meta.js` | What outlives a run: shards, the Workshop upgrades (`META_UPGRADES`), hero unlocks. Pure logic. |
+| `src/seeded.js` | Seeded runs. Pure logic: seeds, the dice and maps a seed fixes (`seedDice`, `seedWorld`), the score (`SCORE`, `scoreOf`), challenge codes (`encodeChallenge`, `decodeChallenge`; the format is at the top) and the boards kept in the save. The game calls into it from `main.js` (search for `seeded`); the screen is in `ui.js` (`openSeeded`, `endSeeded`). |
 | `src/combat.js` | Projectiles (yours and theirs) and ground zones (flames, mines, vortices, groves, bomblets, boss shockwaves). |
 | `src/objects.js` | Gems, gold, power-ups, chests, shrines, idol, peddler, pots, the boss gate. |
 | `src/data.js` | Rarities, characters (with their ability and how they unlock), tomes, items, shrine boons, stat math, XP curve. |

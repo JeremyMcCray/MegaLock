@@ -358,12 +358,19 @@ export class PlayerController {
       this.airJumpsUsed++;
       v.y = M.AIR_JUMP_SPEED * this.mods.jump;
       if (hasInput) {
-        // redirect toward input; a hard turn keeps less speed than a slight one
-        const hs = Math.hypot(v.x, v.z);
-        const align = hs > 0.1 ? Math.max(0, (v.x * wx + v.z * wz) / hs) : 1;
-        const sp = Math.max(M.RUN_SPEED * this.mods.speed, hs * (0.55 + 0.45 * align));
-        v.x = wx * sp;
-        v.z = wz * sp;
+        // steer toward input without ever losing speed: raise the part of the velocity that lies
+        // along the input to run speed, then restore the speed carried into the jump. Already
+        // moving that way: untouched. Strafe key held: a small turn. Holding back: a reversal.
+        const run = M.RUN_SPEED * this.mods.speed;
+        const add = run - (v.x * wx + v.z * wz);
+        if (add > 0) {
+          const hs = Math.hypot(v.x, v.z);
+          v.x += add * wx;
+          v.z += add * wz;
+          const k = Math.max(hs, run) / Math.hypot(v.x, v.z);
+          v.x *= k;
+          v.z *= k;
+        }
       }
       this.jumpBuffer = 0;
       this.slamming = false;
@@ -587,7 +594,7 @@ export class PlayerController {
       // [DL] slopes keep resetting the friction penalty timer to 0.6 s
       this.slidePenaltyAt = Math.max(this.slidePenaltyAt, this.slideT + M.SLIDE_DELAY_RUN);
     }
-    const f = (this.slideT < this.slidePenaltyAt ? M.SLIDE_FRICTION : this.slideLate) * this.mods.slideFriction;
+    const f = (this.slideT < this.slidePenaltyAt ? M.SLIDE_FRICTION : this.slideLate) * M.SLIDE_DRAG * this.mods.slideFriction;
     const sp = Math.hypot(v.x, v.z);
     if (sp > 0.01) {
       const ns = Math.max(0, sp - sp * f * dt) / sp;

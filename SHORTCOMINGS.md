@@ -26,6 +26,8 @@ fix where there is an obvious one. Ordered by how much it matters.
 | The threat picker (title screen, pause menu, co-op lobby), the level next to the stage name, the Threat row on the end screen | The real `UI` class was run once in node against a stand-in page that records what is written to it: the three pickers are drawn with the right level selected, a click changes the level and redraws, the locked cases are greyed with their reason. That script was not kept | **Never seen in a browser.** How the row of five buttons looks and fits on the title screen, at any window size, is unknown |
 | `tests/coop.test.mjs` (sixth part of `npm test`): 114 checks of co-op (13 of them the threat level: the host's pick in the lobby, both games starting at it, a change in the middle of a run reaching the partner). Two stand-in games joined by an in-memory link, running the real `Game.step`, enemies, director, shots and zones: each game's enemies show on the other; hits, knockback, slows and kills cross over and both players are paid; a kill on both sides at once; hostile shots, warning circles, shockwaves and a bloat's blast reach both; the boss is summoned by either player, runs on the host, leaps, takes turns, dies once and pays both; down, revive, the count draining, both down; the portal with both in, with one in, with one down; a partner who leaves, goes quiet or goes back to the lobby; records and shards; the 1v1 modes still play | All pass | Anything in a browser, anything over a real connection, anything about how it feels: see section 9. **Co-op has never been run in a browser.** The in-memory link delivers every message, in order, within one frame; a real one does not |
 | The co-op screens (the lobby's third mode, the ALLY panel and its note, the downed pose, the revive ring, the red minimap diamond, the run menu, the BOTH DOWN screen) | The panel code is not reached by any test: the stand-in UI accepts any call. It builds | Everything: how they look, and whether they throw |
+| `tests/seeded.test.mjs` (eighth part of `npm test`): 110 checks of seeded runs. Seeds cleaned and made up; the same seed rolling the same dice and building the same maps, stage after stage and into a loop; the score and that it never falls; challenge codes written and read back for every hero and threat, found inside a message or a saved file, with every single wrong character caught; the boards in the save (a best, a worse run, rivals, a damaged save, old boards dropped). Then two stand-in games on the real `Game` methods play one seed: the Workshop left out, a locked hero open, the same level-up cards, boons and prize chest, the same next stage, the clock bonus, death and the board, a code carried from one to the other, the ladder of scores to pass, a restart, a run left from the pause menu, a dev run with no score, an ordinary run afterwards untouched | All pass | Anything in a browser: see section 10. Whether the score rewards the right things |
+| The seeded run screens (the title button, the Seeded run screen, the score panel in play, the score box on the end screen) | The real `UI` class and the real `Game` methods were run once in node against a page built by jsdom from the real `index.html`: 56 checks through real clicks, typing and key events. Typing a seed with the rest of the screen redrawing under it, the hero and threat pickers, a bad code and a good one, a challenge file opened, the panel's lines while behind and ahead, the pause menu's locked threat, the end screen's lines for a first score, a rival beaten and a worse run, Copy against a stand-in clipboard, Save as file as far as the text and the file name handed to the browser. That script was not kept | **Never seen in a browser.** jsdom lays nothing out: how any of it looks, at any window size, is unknown. The real clipboard and the real download from a page opened from disk (`file://`) were not tried |
 | `tools/realflow.py`: real clicks, key events, pointer lock, pause/resume, level-up by key and click, in headless Chromium | Works | Other browsers; a real mouse |
 | `tools/bindflow.py`: key bindings through the real panel (add, replace, remove, take from another action, mouse button, wheel, Esc cancel, reload, reset), in headless Chromium | 34 checks pass | Fullscreen keyboard lock; side mouse buttons; other browsers |
 | Screenshots of title, play, level-up, pause, boss, final swarm, all three stages | Looked at, fixed what was wrong | Motion, animation, sound |
@@ -183,7 +185,8 @@ hop, mantle, mantle glide. These are **not** there or are knowingly different:
 | Wall slide fall cap | Deadlock 600 hu/s (15.2 m/s). Here 7.5 m/s. | `WALL_SLIDE_FALL` |
 | Mantle height | Deadlock up to 4 m. Here 2.5 m. Boxes only, never terrain cliffs. Cannot be cancelled. Only triggers while airborne. | `tryMantle` |
 | Superglide | Present, but the 0.12 s window and speeds are invented. | `stepMantle` |
-| Air jump | Redirects velocity toward input, losing up to 45% on a hard turn. Not Deadlock behaviour as far as the sources say. | `handleJump` |
+| Air jump | Steers velocity toward input and never loses speed: the part along the input is raised to run speed, then the old speed is restored. Not Deadlock behaviour as far as the sources say. | `handleJump` |
+| Slide friction | Every slide friction value is halved (`SLIDE_DRAG` 0.5), so slides carry about twice as far as Deadlock's. | `slidePhysics` |
 | Air control | Deadlock has two regimes split at 450 hu/s with unpublished convar values. The 0.55 scale above that speed is a guess. | `airMove` |
 | Low-speed air assist | Not Source: below run speed you get extra steering so standing jumps are controllable. | `airMove` |
 | Soft speed cap | Not Source: quadratic drag above 14 m/s (`DRAG_START`, `DRAG_K`). Settles near 32 m/s on a 20° slope. | `step` |
@@ -476,7 +479,51 @@ takes three seconds within 3.5 m and gives 40% health and three seconds of safet
 waits eight seconds. Two builds on one horde may flatten these at once, or a downed partner's
 crowd may make every revive a second down. Nobody has tried.
 
-## 10. Suggested order of work
+## 10. Seeded runs
+
+A solo run from a seed, scored, with the score passed on as a code (`src/seeded.js`; the README
+says how it plays). It reuses what a Seed Race shares: maps and card dice.
+
+**Unverified:**
+
+- **Every screen.** The Seeded run screen, the score panel at the top left, the score box on the
+  end screen and the fourth button in the title screen's second row have never been drawn by a
+  browser. Their stylesheet was written blind. Things to look at first: whether the two rows of
+  buttons on the title screen still fit their column; whether the score panel and the card tray
+  collide in a short window (the versus panel sits in the same place and has the same doubt);
+  whether the end screen, now two columns wide for a seeded run, still shows its buttons without
+  scrolling at 1280 by 720.
+- **Copy and Save as file from `file://`.** Copy falls back to selecting the code when the
+  browser gives no clipboard, the way the match code does. Save as file uses a link with a
+  `download` attribute on a blob; what an app window opened by `play.cmd` does with that (a
+  prompt, a silent save to Downloads, nothing) was not tried.
+
+**Known limits:**
+
+- **The horde is not seeded.** Spawn places, enemy types, elite modifiers, gold and power-up
+  drops and crits all use `Math.random` and depend on where the hero is and on the frame rate.
+  Two players on one seed get the same maps and the same offers, not the same fight. Seeding the
+  director would not change that: it is called a different number of times at 60 and 144 frames
+  a second.
+- **The offers match only while the builds do**, as in a Seed Race. The n-th roll of each kind
+  uses the same dice, but the pool it picks from is what the run does not hold yet.
+- **The score is untuned** (`SCORE` in `seeded.js`). Nobody has played for it. A full stage clock
+  is worth 12,000, more than the boss itself, which may make rushing the gate the only way to
+  play; and a run that plays on after the win scores without limit, so the best score on a seed
+  belongs to whoever survives the loops longest.
+- **A code can be forged.** The check at its end is a hash anybody can compute from the source.
+  It is there for typing mistakes.
+- **A code does not say what version of the game made it.** After a balance change the same seed
+  is a different run, and old scores stay on the board beside new ones.
+- **The Workshop is off and nothing was rebalanced for that.** A seeded run is the game as a new
+  save plays it, which nobody has checked is winnable at the higher threat levels.
+- A run restarted or left from the pause menu goes on the board with the score it had. That is
+  how runs are banked everywhere else, but it means "Restart seed" counts as a run played.
+- Names are capital letters and digits, ten at most, and two friends with the same name share
+  one line on a board. There is no way to remove a rival's score or a board except by wiping the
+  save, and no way to export a whole board.
+
+## 11. Suggested order of work
 
 1. **Play it.** Ten minutes with a mouse will find more than everything above. Tune
    `src/config.js` first (air accel, dash exit speed, slide friction, jump height, camera
@@ -498,3 +545,6 @@ crowd may make every revive a second down. Nobody has tried.
 9. Co-op: after the link is known to work, play a stage together. Watch the partner's enemies
    for sliding and snapping, try a revive inside a crowd, and count frames with both hordes on
    screen. Only then touch `COOP` in `config.js` (section 9).
+10. Seeded runs: open the Seeded run screen in a browser and play one seed twice. Fix what the
+    screens look like first, then try Copy and Save as file from `play.cmd`, then decide from a
+    few real scores whether `SCORE` rewards the right play (section 10).

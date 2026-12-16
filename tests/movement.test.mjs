@@ -242,7 +242,9 @@ function run(pc, inp, sec, each) {
   const sLate = flat.pc.hspeed;
   check('dash slide carries dash speed', sliding && s0 > 14, `slide starts at ${s0.toFixed(2)} m/s`);
   check('slide friction is low before the penalty', sEarly > s0 * 0.8, `${s0.toFixed(1)} -> ${sEarly.toFixed(1)} m/s after 0.9 s`);
-  check('late friction ends a flat slide', sLate < 3, `${sLate.toFixed(2)} m/s after 1.9 s`);
+  check('late friction bites after the penalty delay', sLate < sEarly * 0.4, `${sEarly.toFixed(1)} -> ${sLate.toFixed(2)} m/s after 1.9 s`);
+  run(flat.pc, flat.inp, 1.0);
+  check('late friction ends a flat slide', !flat.pc.sliding, `${flat.pc.hspeed.toFixed(2)} m/s after 2.9 s`);
 
   const hill = make(45, 60);
   hill.inp.crouch = true;
@@ -297,6 +299,33 @@ function run(pc, inp, sec, each) {
   check('only one air jump per airtime', pc.airJumpsUsed === 1, `airJumpsUsed ${pc.airJumpsUsed}`);
   run(pc, inp, M.STAMINA_REGEN + 0.1);
   check('stamina refills at one bar per STAMINA_REGEN', pc.stamina > 2.95, `stamina ${pc.stamina.toFixed(2)}`);
+}
+
+// 13b. air jump keeps momentum -----------------------------------------------------------
+{
+  // flying at 18 m/s along +X, then air jump with a given input held
+  const airJump = (mx, mz) => {
+    const { pc, inp } = make(-150, 60);
+    pc.pos.y += 6;
+    pc.onGround = false;
+    pc.jumped = true;
+    pc.vel.x = 18;
+    inp.mx = mx;
+    inp.mz = mz;
+    inp.jumpPressed = true;
+    run(pc, inp, DT);
+    return pc;
+  };
+  const fwd = airJump(0, 1);
+  check('air jump holding forward keeps speed and heading', fwd.hspeed > 17.7 && fwd.vel.x > 17.7, `${fwd.hspeed.toFixed(2)} m/s, vx ${fwd.vel.x.toFixed(2)}`);
+  const strafe = airJump(1, 0);
+  const turn = (Math.atan2(Math.abs(strafe.vel.z), strafe.vel.x) * 180) / Math.PI;
+  check('air jump holding a strafe key keeps speed', strafe.hspeed > 17.7 && strafe.airJumpsUsed === 1, `${strafe.hspeed.toFixed(2)} m/s`);
+  check('air jump holding a strafe key only steers a little', turn > 5 && turn < 35, `heading changed ${turn.toFixed(0)} deg`);
+  const back = airJump(0, -1);
+  check('air jump holding back reverses at full speed', back.hspeed > 17.7 && back.vel.x < -17.7, `vx ${back.vel.x.toFixed(2)}`);
+  const none = airJump(0, 0);
+  check('air jump with no input keeps speed', none.hspeed > 17.7 && none.vel.x > 17.7, `${none.hspeed.toFixed(2)} m/s`);
 }
 
 // 14. jump pad ---------------------------------------------------------------------------

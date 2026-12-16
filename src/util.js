@@ -22,6 +22,21 @@ export function mulberry32(seed) {
   return f;
 }
 
+/** A 32-bit seed from a seed and a label, so every use of one seed (a match's, a seeded run's) gets its own stream. */
+export function mixSeed(seed, key) {
+  let h = (seed ^ 0x811c9dc5) >>> 0;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d) >>> 0;
+  h ^= h >>> 12;
+  h = Math.imul(h, 0x297a2d39) >>> 0;
+  h ^= h >>> 15;
+  return h >>> 0;
+}
+
 /** Seeded 2D value noise + fbm, used for the terrain heightfield. */
 export function makeNoise(seed) {
   const rnd = mulberry32(seed);

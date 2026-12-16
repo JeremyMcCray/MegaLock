@@ -23,6 +23,7 @@ import { UI } from './ui.js';
 import { icon } from './icons.js';
 import { DevTools, newCheats, noclipStep } from './dev.js';
 import { Versus } from './versus.js';
+import { normalizeSeeded, makeSeedRun, seedDice, seedWorld, clockBonus, scoreOf, recordResult, boardFor, ladderOf } from './seeded.js';
 import { mulberry32, clamp, lerp, weightedPick, TAU } from './util.js';
 
 const SAVE_KEY = 'megalock.v1';
@@ -165,7 +166,7 @@ class Game {
   // ---------------------------------------------------------------- save / settings
 
   loadSave() {
-    this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: 'rook', binds: normalizeBinds(null), meta: defaultMeta() };
+    this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: 'rook', binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (raw) {
@@ -177,6 +178,7 @@ class Game {
         if (d.character) this.save.character = d.character;
         this.save.binds = normalizeBinds(d.binds);
         this.save.meta = normalizeMeta(d.meta);
+        this.save.seeded = normalizeSeeded(d.seeded);
       }
     } catch (e) {
       /* storage can be unavailable (private mode, file:// policies); play without saving */
@@ -344,6 +346,7 @@ class Game {
     this.threat = bare ? THREAT_DEFAULT : threatIndex(this.settings ? this.settings.threat : undefined);
     this.practice = false;
     this.vsMode = null; // 'race' or 'war' while the run is a versus match, 'coop' while it is a co-op run
+    this.seeded = null; // the seed, dice and score of a seeded run (seeded.js); null in any other
     this.ability = makeAbility(character.ability);
     this.guardT = 0;
     this.overdriveT = 0;
@@ -408,6 +411,74 @@ class Game {
     this.ui.show(null);
     this.play();
     this.ui.toast('Find the boss gate', '#c77dff', 'It is the purple marker on the rim of the minimap.');
+  }
+
+  /**
+   * A seeded run: the maps and the card dice come from `cfg.seed`, and the run is scored for its
+   * board (seeded.js). It is played level so that two players' scores can be compared: every hero
+   * is open, the Workshop is left out and the threat stays where it starts. `cfg` is
+   * { seed, hero, threat }; a seeded run that is on can be passed back in to start it again.
+   */
+  startSeeded(cfg) {
+    this.audio.unlock();
+    this.bankRun();
+    const sr = makeSeedRun(cfg);
+    const ch = CHARACTERS.find((c) => c.id === sr.hero) || CHARACTERS[0];
+    this.resetRun(ch, true);
+    this.seeded = sr;
+    this.threat = sr.threat;
+    const store = this.save.seeded;
+    sr.ladder = ladderOf(boardFor(store, sr));
+    store.last = { seed: sr.seed, hero: sr.hero, threat: sr.threat };
+    this.persist();
+    this.model.setCharacter(ch);
+    this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
+    this.applyStats(true);
+    this.leaveTitleShot();
+    this.loadStage(0);
+    this.ui.buildBar();
+    this.ui.show(null);
+    this.play();
+    const top = sr.ladder[sr.ladder.length - 1];
+    this.ui.toast(`Seed ${sr.seed}`, '#35e0c8', top ? `Score to beat: ${top.score.toLocaleString('en-US')} (${top.me ? 'your best' : top.name}). Workshop upgrades are off.` : 'No score on this seed yet. Workshop upgrades are off.');
+  }
+
+  /** Start the run that is on over again: the same course, the same seed, or a new run of the ordinary kind. */
+  restart() {
+    const id = this.run.character.id;
+    if (this.practice) this.startPractice(id);
+    else if (this.seeded) this.startSeeded(this.seeded);
+    else this.startRun(id);
+  }
+
+  /** A seeded run's score so far. */
+  seedScore() {
+    return this.seeded ? scoreOf({ kills: this.kills, level: this.level, bosses: this.run.bosses, bonus: this.seeded.bonus }) : 0;
+  }
+
+  /**
+   * Put a seeded run's result on its board, and make the code that passes it on. Returns what the
+   * end screen shows: { result, best, before, beaten, ahead, challenge }, where `beaten` are the
+   * rivals this run got past, `ahead` is the lowest of their scores still above it and `challenge`
+   * is what encodeChallenge takes: the player's best on the board, which may be an earlier run's.
+   * A run the dev toolkit touched has no score: { dev: true }.
+   */
+  recordSeeded() {
+    const sr = this.seeded;
+    if (this.run.dev) return { dev: true, seed: sr.seed };
+    const store = this.save.seeded;
+    const result = { score: this.seedScore(), level: this.level, kills: this.kills, bosses: this.run.bosses, secs: Math.floor(this.runTime) };
+    const { best, before } = recordResult(store, sr, result, Date.now());
+    const rivals = sr.ladder.filter((r) => !r.me);
+    return {
+      seed: sr.seed,
+      result,
+      best,
+      before,
+      beaten: rivals.filter((r) => result.score > r.score),
+      ahead: rivals.find((r) => result.score <= r.score) || null,
+      challenge: { seed: sr.seed, hero: sr.hero, threat: sr.threat, ...boardFor(store, sr).mine, name: store.name },
+    };
   }
 
   /** The movement practice course: no timer, no horde, no rewards. Training dummies stand in the yard. */
@@ -508,10 +579,11 @@ class Game {
 
   /**
    * The dice for card offers. In a match they come from the match seed, a fresh set for the n-th
-   * offer of each kind, so both players are rolled the same level-ups, boons and chests.
+   * offer of each kind, so both players are rolled the same level-ups, boons and chests. A seeded
+   * run draws its own the same way from its seed.
    */
   dice(kind) {
-    return this.duel ? this.versus.dice(kind) : this.rnd;
+    return this.duel ? this.versus.dice(kind) : this.seeded ? seedDice(this.seeded, kind) : this.rnd;
   }
 
   /**
@@ -671,7 +743,8 @@ class Game {
   loadStage(index, world = null) {
     this.stage = index;
     const seed = 1 + Math.floor(this.rnd() * 1e6);
-    this.world = world || new World(seed, index % THEMES.length).generate();
+    // a seeded run's stages come from its seed: the three of the first pass, then those of each loop
+    this.world = world || (this.seeded ? seedWorld(this.seeded, this.loop * THEMES.length + index) : new World(seed, index % THEMES.length).generate());
     this.buildScene();
     this.pc.world = this.world;
     const keepStamina = this.pc.mods.staminaMax;
@@ -769,6 +842,7 @@ class Game {
     this.bankRun();
     this.practice = false;
     this.vsMode = null;
+    this.seeded = null;
     this.threat = threatIndex(this.settings.threat);
     this.state = 'title';
     this.wantPlay = false;
@@ -789,6 +863,7 @@ class Game {
   threatLock() {
     if (this.state === 'title') return '';
     if (this.practice) return 'The practice course has no horde.';
+    if (this.seeded) return 'A seeded run keeps the threat it started on, so that scores on its board can be compared.';
     if (this.duel) return 'A 1v1 match is always played on Standard.';
     if (this.coop && !this.versus.host) return 'The host sets the threat.';
     return '';
@@ -996,6 +1071,12 @@ class Game {
 
   bossDead(e) {
     this.run.bosses++;
+    if (this.seeded) {
+      // a seeded run is scored for what was left on the stage timer
+      const bonus = clockBonus(this.stageTime);
+      this.seeded.bonus += bonus;
+      if (bonus > 0) this.ui.toast(`+${bonus.toLocaleString('en-US')} score`, '#35e0c8', 'For the time left on the stage timer.');
+    }
     // co-op: said first, so the partner's game has cleared its own field before this one's sweep is reported
     if (this.coop && !e.remote) this.versus.coop.bossDown();
     this.enemies.removeBoss();
@@ -1112,12 +1193,28 @@ class Game {
       false,
       `Overrun in ${this.world.theme.name} after ${Math.floor(this.runTime / 60)} min ${Math.floor(this.runTime % 60)} s.`,
       [
-        { label: 'Try again', onClick: () => this.startRun(this.run.character.id) },
+        { label: 'Try again', onClick: () => this.restart() },
         ...this.lobbyButton(),
+        ...this.seededButton(),
         { label: 'Title', ghost: true, onClick: () => this.toTitle() },
       ],
       reward,
     );
+  }
+
+  /** "Seeded runs" on the end screen of a seeded run: back to the screen with its board. */
+  seededButton() {
+    if (!this.seeded) return [];
+    return [
+      {
+        label: 'Seeded runs',
+        ghost: true,
+        onClick: () => {
+          this.toTitle();
+          this.ui.openSeeded();
+        },
+      },
+    ];
   }
 
   win() {
@@ -1137,6 +1234,7 @@ class Game {
           },
         },
         ...(this.coop ? [{ label: 'Back to lobby', ghost: true, onClick: () => this.coopQuit() }] : this.lobbyButton()),
+        ...this.seededButton(),
         { label: 'Title', ghost: true, onClick: () => this.toTitle() },
       ],
       reward,
@@ -1147,12 +1245,14 @@ class Game {
   /**
    * Write the run into the saved records and pay out its shards. Can run more than once in a run
    * (the win screen, then a later death after "Keep going"): the run is counted once and only the
-   * shards earned since the last call are paid. Returns { gain, total, unlocked: [heroes] }.
+   * shards earned since the last call are paid. Returns { gain, total, unlocked: [heroes] }, and
+   * for a seeded run `seeded`: what recordSeeded returned.
    */
   finishRecords(won) {
     if (this.practice || this.duel) return { gain: 0, total: 0, unlocked: [] };
+    const seeded = this.seeded ? this.recordSeeded() : null; // a score goes on its board whatever the run pays
     // a run the dev toolkit touched leaves the save alone (unless the toolkit is told otherwise)
-    if (this.dev.voids(this.run)) return { gain: 0, total: 0, unlocked: [], dev: true };
+    if (this.dev.voids(this.run)) return { gain: 0, total: 0, unlocked: [], dev: true, seeded };
     const r = this.save.records;
     const run = this.run;
     if (!run.recorded) r.runs++;
@@ -1173,7 +1273,7 @@ class Game {
     meta.earned += gain;
     const unlocked = unlockByFeats(meta, r);
     this.persist();
-    return { gain, total: run.shards, unlocked };
+    return { gain, total: run.shards, unlocked, seeded };
   }
 
   camShake(v) {

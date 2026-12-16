@@ -11,10 +11,12 @@ import { ACTIONS, ACTION_BY_ID, keyName } from './input.js';
 import { icon } from './icons.js';
 import { MODES, ATTACKS, WAR, styleMul } from './versus.js';
 import { RtcLink, LocalLink, rtcSupported, localSupported, readCode, CODE_LENGTH } from './net.js';
+import { SEED_MAX, NAME_MAX, cleanSeed, cleanName, randomSeed, scoreText, encodeChallenge, decodeChallenge, challengeFile, challengeFileName, resultText, boardFor, addRival, boardRows, nextRung, recentBoards } from './seeded.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+const num = (v) => Math.round(v).toLocaleString('en-US');
 
 const BIND_HELP = 'Click a key to change it, + to add another, × to remove it. Esc always pauses and cannot be changed.';
 const MAP_SIZE = 184; // CSS pixels; the canvas itself is drawn at device resolution
@@ -102,6 +104,7 @@ export class UI {
           <div id="vs-note"></div>
         </div>
         <div id="vs-count"></div>
+        <div id="sdh"><div id="sdh-seed"></div><div id="sdh-score"></div><div id="sdh-next"></div></div>
         <div id="clickresume">CLICK TO RESUME</div>
       </div>
       <div class="screen" id="title">
@@ -118,6 +121,7 @@ export class UI {
             </div>
             <div class="row" style="margin-top:10px">
               <button class="btn ghost" id="vsbtn" title="Play with another player on a second computer: co-op in one stage, or 1v1 in a stage each">${icon('kills')}Multiplayer</button>
+              <button class="btn ghost" id="seedbtn" title="Play a run from a seed, and send your score to a friend as a code for them to beat">${icon('die')}Seeded run</button>
               <button class="btn ghost" id="metabtn" title="Spend shards on permanent upgrades">${icon('gear')}Workshop<span class="chip" id="shardchip"></span></button>
               <button class="btn ghost" id="fsbtn">${icon('expand')}Fullscreen</button>
             </div>
@@ -150,6 +154,43 @@ export class UI {
         <h2 class="bigtitle">MULTIPLAYER</h2>
         <div id="vs-body"></div>
       </div></div>
+      <div class="screen" id="seeded"><div class="wrap" style="max-width:1040px">
+        <h2 class="bigtitle">SEEDED RUN</h2>
+        <p class="tag" style="max-width:none;margin-top:0">A seed fixes a run: the same seed gives the same maps and the same cards, shrine boons, chests and shop stock. The horde is not fixed. Every hero is open, Workshop upgrades are left out and the threat stays where it starts, so everybody who plays a seed starts level. Play one, then send your score to a friend as a code. No connection is needed.</p>
+        <div class="cols" style="margin-top:0">
+          <div>
+            <div class="panel">
+              <h4>The run</h4>
+              <div class="sd-field"><label for="sd-seed">Seed</label><input class="sd-in" id="sd-seed" type="text" maxlength="${SEED_MAX}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="ANY WORD"><button class="btn ghost small" id="sd-new" title="A seed nobody has played">${icon('die')}New</button></div>
+              <div class="chars" id="sd-heroes"></div>
+              <div id="sd-threat" style="margin-top:12px"></div>
+              <div class="row"><button class="btn big" id="sd-start">${icon('play')}Start</button><button class="btn ghost" id="sd-back">Back</button></div>
+            </div>
+            <div class="panel" style="margin-top:16px">
+              <h4>A code from a friend</h4>
+              <p>Paste a challenge code here. It sets the seed, hero and threat above and puts their score on the board.</p>
+              <input class="sd-in" id="sd-code" type="text" spellcheck="false" autocomplete="off" placeholder="ML1-…">
+              <div class="row"><button class="btn small" id="sd-load">Load code</button><button class="btn ghost small" id="sd-open">Open a file</button><input type="file" id="sd-file" accept=".txt,text/plain" hidden></div>
+              <div class="note" id="sd-msg" hidden></div>
+            </div>
+          </div>
+          <div>
+            <div class="panel">
+              <h4 id="sd-boardname">Scores</h4>
+              <div id="sd-board"></div>
+              <div class="note">${esc('The score: ' + scoreText())}</div>
+            </div>
+            <div class="panel" style="margin-top:16px">
+              <h4>Challenge a friend</h4>
+              <div class="sd-field"><label for="sd-name">Your name</label><input class="sd-in" id="sd-name" type="text" maxlength="${NAME_MAX}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="PLAYER"></div>
+              <div class="sd-code" id="sd-mycode"></div>
+              <div class="row"><button class="btn small" id="sd-copy">Copy code</button><button class="btn ghost small" id="sd-save">Save as file</button></div>
+              <div class="note" id="sd-codenote"></div>
+            </div>
+            <div class="panel" style="margin-top:16px"><h4>Seeds you have played</h4><div id="sd-list"></div></div>
+          </div>
+        </div>
+      </div></div>
       <div class="screen" id="choice"><div class="wrap">
         <h2 id="choice-title"></h2><div class="sub" id="choice-sub"></div>
         <div class="cards" id="cards"></div>
@@ -177,10 +218,13 @@ export class UI {
           </div>
         </div>
       </div></div>
-      <div class="screen" id="end"><div class="wrap" style="max-width:720px">
+      <div class="screen" id="end"><div class="wrap">
         <h2 id="end-title"></h2><p class="tag" id="end-sub"></p>
         <div class="reward" id="end-reward"></div>
-        <div class="panel"><h4>Run</h4><div class="stats" id="end-stats"></div><table class="dmg" id="end-dmg"></table></div>
+        <div id="end-cols">
+          <div id="end-seed"></div>
+          <div class="panel"><h4>Run</h4><div class="stats" id="end-stats"></div><table class="dmg" id="end-dmg"></table></div>
+        </div>
         <div class="row" id="end-foot"></div>
       </div></div>`;
 
@@ -200,6 +244,7 @@ export class UI {
     this.banishing = false; // the level-up cards in the tray are being picked to banish, not to take
     this.vsConn = null; // a versus link that is still being made: { role, link, code, busy, error }
     this.vsCode = ''; // what has been typed into the join box
+    this.seedPick = null; // the seed, hero and threat chosen on the seeded run screen
     this.buildTitle();
     this.buildSettings('settings-title');
     this.buildSettings('settings-pause');
@@ -218,6 +263,8 @@ export class UI {
     $('startbtn').onclick = () => game.startRun(this.selected);
     $('practicebtn').onclick = () => game.startPractice(this.selected);
     $('vsbtn').onclick = () => this.openVersus();
+    $('seedbtn').onclick = () => this.openSeeded();
+    this.wireSeeded();
     $('metabtn').onclick = () => {
       this.buildMeta();
       this.show('meta');
@@ -239,8 +286,7 @@ export class UI {
     $('resumebtn').onclick = () => game.resume();
     $('restartbtn').onclick = () => {
       if (game.vsMode) return; // a match cannot be started over by one player
-      if (game.practice) game.startPractice(game.run.character.id);
-      else game.startRun(game.run.character.id);
+      game.restart();
     };
     $('quitbtn').onclick = () => (game.coop ? game.coopQuit() : game.toTitle());
     $('morebtn').onclick = () => $('more').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -484,8 +530,8 @@ export class UI {
   show(id) {
     this.g.input.cancelCapture(); // a half-made binding does not survive a screen change
     this.current = id;
-    for (const s of ['title', 'meta', 'versus', 'choice', 'pause', 'end']) $(s).classList.toggle('on', s === id);
-    $('hud').classList.toggle('on', id !== 'title' && id !== 'meta' && id !== 'versus');
+    for (const s of ['title', 'meta', 'versus', 'seeded', 'choice', 'pause', 'end']) $(s).classList.toggle('on', s === id);
+    $('hud').classList.toggle('on', id !== 'title' && id !== 'meta' && id !== 'versus' && id !== 'seeded');
     $('hud').classList.toggle('dim', !!id); // a menu is open: hide the banner, toasts and card tray behind it
   }
 
@@ -559,6 +605,17 @@ export class UI {
     const thName = th.id !== 'standard' ? ' · ' + th.name : '';
     this.set('stagename', vsName || (g.practice ? 'Practice course' : `Stage ${g.stage + 1}${g.loop ? ' · Loop ' + (g.loop + 1) : ''} · ${g.world.theme.name}${thName}`));
     this.vsHud();
+    // a seeded run: the score, and the next score on its board to get past
+    const sr = g.seeded;
+    this.flag('sdh', 'on', !!sr);
+    if (sr) {
+      const sc = g.seedScore();
+      const next = nextRung(sr.ladder, sc);
+      this.set('sdh-seed', `SEED ${sr.seed}`);
+      this.set('sdh-score', num(sc));
+      this.set('sdh-next', next ? `${next.name} ${num(next.score)} · ${num(next.score - sc)} behind` : sr.ladder.length ? 'Top of the board' : 'First score on this seed');
+      this.flag('sdh', 'top', !next && sr.ladder.length > 0);
+    }
 
     // hero ability: the slot fills from the bottom as it recharges
     const ab = g.ability;
@@ -1089,6 +1146,7 @@ export class UI {
       const sc = g.director.scale();
       rows.push(['Threat', threatOf(g).name], ['Enemy health', '×' + sc.hp.toFixed(2)], ['Enemy damage', '×' + sc.dmg.toFixed(2)]);
     }
+    if (g.seeded) rows.push(['Seed', g.seeded.seed], ['Score', num(g.seedScore())]);
     return rows.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   }
 
@@ -1125,7 +1183,7 @@ export class UI {
     $('pause-stats').innerHTML = this.statRows();
     $('pause-dmg').innerHTML = this.dmgRows();
     $('pause-evos').innerHTML = this.evoRows();
-    $('restartbtn').textContent = this.g.practice ? 'Restart course' : 'Restart run';
+    $('restartbtn').textContent = this.g.practice ? 'Restart course' : this.g.seeded ? 'Restart seed' : 'Restart run';
     const vs = !!this.g.vsMode;
     const coop = this.g.coop;
     $('pause-title').textContent = coop ? 'RUN MENU' : vs ? 'MATCH MENU' : 'PAUSED';
@@ -1149,12 +1207,14 @@ export class UI {
         `<div class="shardbig">${icon('shard')}<b>+${reward.gain}</b> shards${reward.total > reward.gain ? ` <small>(${reward.total} this run)</small>` : ''} <small>· ${g.save.meta.shards} to spend in the Workshop</small></div>` +
         reward.unlocked.map((ch) => `<div class="unlock">${icon('play')}<b>${esc(ch.name)}, ${esc(ch.title)}</b> unlocked: ${esc(ch.unlock.feat.toLowerCase())}.</div>`).join('');
     }
+    this.endSeeded(reward && reward.seeded);
     const t = $('end-title');
     t.textContent = opts.title || (win ? 'RUN COMPLETE' : 'YOU DIED');
     t.className = win ? 'win' : 'lose';
     $('end-sub').textContent = sub;
     const rows = [
       ['Character', g.run.character.name],
+      ...(g.seeded ? [['Seed', g.seeded.seed], ...(g.run.dev ? [] : [['Score', num(g.seedScore())]])] : []),
       ['Stage reached', g.stage + 1 + (g.loop ? ` (loop ${g.loop + 1})` : '')],
       ['Threat', `${threatOf(g).name} · shards ×${Math.round(g.threatPay() * 100) / 100}`],
       ['Time', fmtTime(g.runTime)],
@@ -1177,6 +1237,248 @@ export class UI {
       box.appendChild(b);
     }
     this.show('end');
+  }
+
+  // ---------------------------------------------------------------- seeded runs (the logic is seeded.js)
+
+  /**
+   * A seeded run's score on the end screen, with the code that passes it on. `sd` is what
+   * Game.recordSeeded returned, or nothing for any other run.
+   */
+  endSeeded(sd) {
+    const box = $('end-seed');
+    box.innerHTML = '';
+    $('end').classList.toggle('seeded', !!sd && !sd.dev); // the score stands beside the run sheet, not above it
+    if (!sd) return;
+    if (sd.dev) {
+      box.innerHTML = '<div class="note" style="margin:0 0 16px">Dev tools were used in this run, so it has no score.</div>';
+      return;
+    }
+    const g = this.g;
+    const store = g.save.seeded;
+    const c = sd.challenge;
+    const hero = CHARACTERS.find((h) => h.id === c.hero) || CHARACTERS[0];
+    const sc = sd.result.score;
+    const lines = [];
+    for (const r of sd.beaten.slice().reverse()) lines.push(`<div class="ok">Beat ${esc(r.name)} (${num(r.score)}) by ${num(sc - r.score)}.</div>`);
+    if (sd.ahead) lines.push(`<div>${sd.ahead.score === sc ? 'Level with' : num(sd.ahead.score - sc) + ' short of'} ${esc(sd.ahead.name)} (${num(sd.ahead.score)}).</div>`);
+    if (sd.before !== null) lines.push(sd.best ? `<div>Your best here was ${num(sd.before)}.</div>` : `<div>Your best here is still ${num(c.score)}.</div>`);
+    box.innerHTML =
+      `<div class="panel scorebox"><h4>Seed ${esc(c.seed)} · ${esc(hero.name)} · ${esc(THREAT[threatIndex(c.threat)].name)}</h4>` +
+      `<div class="sc-top"><b>${num(sc)}</b>${sd.best ? `<span>${sd.before === null ? 'First score on this seed' : 'New best'}</span>` : ''}</div>` +
+      `<div class="sc-lines">${lines.join('')}</div>` +
+      `<div class="sd-field"><label for="end-name">Your name</label><input class="sd-in" id="end-name" type="text" maxlength="${NAME_MAX}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="PLAYER" value="${esc(store.name)}"></div>` +
+      `<div class="sd-code" id="end-code"></div>` +
+      `<div class="row"><button class="btn small" id="end-copy">Copy challenge code</button><button class="btn ghost small" id="end-save">Save as file</button></div>` +
+      `<div class="note">${sd.best ? 'The code carries this score.' : `The code carries your best on this seed, ${num(c.score)}.`} Send it to a friend: they paste it under Seeded run on the title screen and get the same seed, hero and threat, with your score to beat.</div></div>`;
+    const show = () => ($('end-code').textContent = encodeChallenge({ ...c, name: store.name }));
+    show();
+    this.nameField($('end-name'), show);
+    $('end-copy').onclick = () => this.copyText(encodeChallenge({ ...c, name: store.name }), $('end-copy'), $('end-code'));
+    $('end-save').onclick = () => this.saveChallenge({ ...c, name: store.name });
+  }
+
+  /** A box the player's name is typed into. It is saved as it is typed; `then` runs after each change. */
+  nameField(el, then) {
+    const g = this.g;
+    el.oninput = () => {
+      const at = el.selectionStart;
+      el.value = g.save.seeded.name = cleanName(el.value);
+      el.setSelectionRange(at, at);
+      g.persist();
+      then();
+    };
+  }
+
+  /** Put text on the clipboard and say so on the button. Where there is no clipboard, `el` (which shows the text) is left selected for Ctrl+C. */
+  copyText(text, btn, el) {
+    const label = btn.dataset.label || (btn.dataset.label = btn.textContent);
+    const done = () => {
+      btn.textContent = 'Copied';
+      setTimeout(() => (btn.textContent = label), 1500);
+    };
+    const select = () => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      const s = window.getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+      try {
+        if (document.execCommand('copy')) done();
+      } catch (e) {
+        /* still selected */
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, select);
+    else select();
+  }
+
+  /** Save a challenge as a small text file, through the browser's own download. */
+  saveChallenge(c) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([challengeFile(c)], { type: 'text/plain' }));
+    a.download = challengeFileName(c);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  /** The seeded run screen: pick a seed, a hero and a threat, see the scores on that board, load and hand out codes. */
+  openSeeded() {
+    const g = this.g;
+    const store = g.save.seeded;
+    if (!this.seedPick) this.seedPick = store.last ? { ...store.last } : { seed: randomSeed(), hero: CHARACTERS.some((c) => c.id === this.selected) ? this.selected : CHARACTERS[0].id, threat: threatIndex(g.settings.threat) };
+    $('sd-code').value = '';
+    this.seedMsg('');
+    this.renderSeeded();
+    this.show('seeded');
+  }
+
+  /** A line under the code box: what a loaded code held, or what was wrong with it. */
+  seedMsg(text, bad = false) {
+    const m = $('sd-msg');
+    m.textContent = text;
+    m.hidden = !text;
+    m.classList.toggle('bad', bad);
+  }
+
+  /** Take a challenge code (or a file's text with one in it): its score goes on its board and the screen turns to it. */
+  seedLoad(text) {
+    const g = this.g;
+    let c;
+    try {
+      c = decodeChallenge(text);
+    } catch (e) {
+      this.seedMsg(e.message, true);
+      g.audio.play('denied', 0.5);
+      return false;
+    }
+    addRival(g.save.seeded, c, Date.now());
+    g.persist();
+    this.seedPick = { seed: c.seed, hero: c.hero, threat: c.threat };
+    const hero = CHARACTERS.find((h) => h.id === c.hero);
+    const what = `seed ${c.seed} as ${hero.name}, threat ${THREAT[c.threat].name}`;
+    this.seedMsg(c.score > 0 ? `Loaded. ${c.name} scored ${num(c.score)} on ${what} (${resultText(c)}). Press Start to take it on.` : `Loaded. ${c.name} sends ${what}, with no score yet. Press Start to set one.`);
+    $('sd-code').value = '';
+    g.audio.play('shrine', 0.6);
+    this.renderSeeded();
+    return true;
+  }
+
+  /** The handlers of the seeded run screen. Its boxes are built once, so typing in one survives a redraw of the rest. */
+  wireSeeded() {
+    const g = this.g;
+    const pick = (change) => {
+      Object.assign(this.seedPick, change);
+      g.audio.unlock();
+      g.audio.play('ui', 0.5);
+      this.renderSeeded();
+    };
+    const seed = $('sd-seed');
+    seed.oninput = () => {
+      const at = seed.selectionStart;
+      seed.value = this.seedPick.seed = cleanSeed(seed.value);
+      seed.setSelectionRange(at, at);
+      this.renderSeeded();
+    };
+    const start = () => {
+      g.startSeeded(this.seedPick);
+      this.seedPick = { seed: g.seeded.seed, hero: g.seeded.hero, threat: g.seeded.threat }; // an empty box was given a seed
+    };
+    seed.onkeydown = (e) => {
+      if (e.key === 'Enter') start();
+    };
+    $('sd-new').onclick = () => pick({ seed: randomSeed() });
+    $('sd-start').onclick = start;
+    $('sd-back').onclick = () => {
+      this.buildTitle();
+      this.show('title');
+    };
+    $('sd-heroes').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-hero]');
+      if (b) pick({ hero: b.dataset.hero });
+    });
+    $('sd-threat').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-sthreat]');
+      if (b) pick({ threat: +b.dataset.sthreat });
+    });
+    $('sd-list').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-seed]');
+      if (b) pick({ seed: b.dataset.seed, hero: b.dataset.hero, threat: +b.dataset.threat });
+    });
+    const code = $('sd-code');
+    const load = () => (code.value.trim() ? this.seedLoad(code.value) : this.seedMsg('Paste a code into the box first.', true));
+    $('sd-load').onclick = load;
+    code.onkeydown = (e) => {
+      if (e.key === 'Enter') load();
+    };
+    const file = $('sd-file');
+    $('sd-open').onclick = () => file.click();
+    file.onchange = () => {
+      const f = file.files && file.files[0];
+      file.value = ''; // so the same file can be opened twice
+      if (!f) return;
+      if (f.size > 100000) this.seedMsg('That file is too big to be a challenge.', true);
+      else f.text().then((t) => this.seedLoad(t), () => this.seedMsg('That file could not be read.', true));
+    };
+    this.nameField($('sd-name'), () => this.renderSeeded());
+    $('sd-copy').onclick = () => this.copyText($('sd-mycode').textContent, $('sd-copy'), $('sd-mycode'));
+    $('sd-save').onclick = () => this.saveChallenge(this.seedChallenge());
+  }
+
+  /** What the seeded run screen hands out for the board on show: the player's best there, or the seed alone. */
+  seedChallenge() {
+    const store = this.g.save.seeded;
+    const p = this.seedPick;
+    const b = boardFor(store, p);
+    return { ...p, score: 0, level: 1, kills: 0, bosses: 0, secs: 0, ...(b && b.mine), name: store.name };
+  }
+
+  /** Redraw the parts of the seeded run screen that follow the pick: heroes, threat, the board, the code, the list. */
+  renderSeeded() {
+    const store = this.g.save.seeded;
+    const p = this.seedPick;
+    const hero = CHARACTERS.find((c) => c.id === p.hero) || CHARACTERS[0];
+    const seed = $('sd-seed');
+    if (seed.value !== p.seed) seed.value = p.seed;
+    const name = $('sd-name');
+    if (name.value !== store.name) name.value = store.name;
+    $('sd-heroes').innerHTML = CHARACTERS.map((ch) => {
+      const w = WEAPON_BY_ID[ch.weapon];
+      return `<button class="char${ch.id === p.hero ? ' sel' : ''}" data-hero="${ch.id}" style="--cc:${hex(ch.look.body)}" title="${esc(ch.name)}: ${esc(w.name)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
+    }).join('');
+    $('sd-threat').innerHTML = threatHtml(p.threat, false, 'data-sthreat', 'It cannot be changed during a seeded run.');
+
+    const where = p.seed ? `${p.seed} · ${hero.name} · ${THREAT[p.threat].name}` : '';
+    $('sd-boardname').textContent = p.seed ? `Scores on ${where}` : 'Scores';
+    const board = p.seed ? boardFor(store, p) : null;
+    const rows = boardRows(board, store.name);
+    $('sd-board').innerHTML = rows.length
+      ? '<table class="board">' + rows.map((r, i) => `<tr${r.me ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(r.name)}${r.me && r.name !== 'YOU' ? ' <small>you</small>' : ''}</td><td>${num(r.score)}</td><td>${esc(resultText(r))}</td></tr>`).join('') + '</table>'
+      : `<div class="note" style="margin:0">${p.seed ? 'Nobody has a score here yet. A score counts for the seed, the hero and the threat together: change one and it is another board.' : 'Type a seed, or leave it empty to be given one when the run starts.'}</div>`;
+
+    const mine = board && board.mine;
+    const c = this.seedChallenge();
+    $('sd-mycode').textContent = p.seed ? encodeChallenge(c) : '';
+    $('sd-copy').disabled = $('sd-save').disabled = !p.seed;
+    $('sd-codenote').textContent = !p.seed
+      ? 'Type a seed first.'
+      : mine
+        ? `This code carries your best on this board, ${num(mine.score)}. A friend pastes it into the box on this screen in their game and plays the same seed, hero and threat with your score to beat.`
+        : 'You have no score on this board yet, so this code passes on the seed, hero and threat alone. Play it first to send a score to beat.';
+
+    const list = recentBoards(store);
+    $('sd-list').innerHTML = list.length
+      ? list
+          .map((b) => {
+            const h = CHARACTERS.find((ch) => ch.id === b.hero) || CHARACTERS[0];
+            const on = b.seed === p.seed && b.hero === p.hero && b.threat === p.threat;
+            const top = b.rivals[0];
+            return `<button class="sd-row${on ? ' sel' : ''}" data-seed="${b.seed}" data-hero="${b.hero}" data-threat="${b.threat}"><b>${esc(b.seed)}</b><span>${esc(h.name)} · ${esc(THREAT[b.threat].name)}</span><em>${b.mine ? 'best ' + num(b.mine.score) : 'not played'}${top ? ` · ${esc(top.name)} ${num(top.score)}` : ''}</em></button>`;
+          })
+          .join('')
+      : '<div class="note" style="margin:0">None yet.</div>';
   }
 
   // ---------------------------------------------------------------- versus: in the match
@@ -1249,6 +1551,7 @@ export class UI {
   openVsEnd(won, info) {
     const g = this.g;
     $('end-reward').innerHTML = '<div class="note" style="margin:0">Versus matches are not recorded and pay no shards.</div>';
+    this.endSeeded(null);
     const t = $('end-title');
     t.textContent = won ? 'VICTORY' : 'DEFEAT';
     t.className = won ? 'win' : 'lose';

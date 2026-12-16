@@ -13,7 +13,7 @@
 //
 // Pure logic: no page and no three.js here. The link comes from net.js; the screens are in ui.js.
 
-import { mulberry32, clamp, TAU } from './util.js';
+import { mulberry32, mixSeed, clamp, TAU } from './util.js';
 import { CHARACTERS } from './data.js';
 import { THREAT_DEFAULT, threatIndex } from './config.js';
 import { World, THEMES } from './world.js';
@@ -83,20 +83,8 @@ export function attackWave(tier, minutes) {
 
 // ---------------------------------------------------------------- shared dice
 
-/** A 32-bit seed from the match seed and a label, so every use of the match seed gets its own stream. */
-export function mixSeed(seed, key) {
-  let h = (seed ^ 0x811c9dc5) >>> 0;
-  for (let i = 0; i < key.length; i++) {
-    h ^= key.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  h ^= h >>> 15;
-  h = Math.imul(h, 0x2c1b3c6d) >>> 0;
-  h ^= h >>> 12;
-  h = Math.imul(h, 0x297a2d39) >>> 0;
-  h ^= h >>> 15;
-  return h >>> 0;
-}
+// mixSeed (util.js) turns the match seed and a label into a stream of its own for every use.
+export { mixSeed };
 
 // ---------------------------------------------------------------- who takes a round
 

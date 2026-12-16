@@ -15947,8 +15947,8 @@
   function onSegment(p, q, r) {
     return q.x <= Math.max(p.x, r.x) && q.x >= Math.min(p.x, r.x) && q.y <= Math.max(p.y, r.y) && q.y >= Math.min(p.y, r.y);
   }
-  function sign(num3) {
-    return num3 > 0 ? 1 : num3 < 0 ? -1 : 0;
+  function sign(num4) {
+    return num4 > 0 ? 1 : num4 < 0 ? -1 : 0;
   }
   function intersectsPolygon(a, b) {
     let p = a;
@@ -31602,6 +31602,8 @@ void main() {
     // [DL] slide needs 350 hu/s (8.9 m/s) on flat ground
     SLIDE_SLOPE_NY: 0.995,
     // [DL] "on a ramp, any speed works" - ground normal.y below this counts as a ramp (~5.7 deg)
+    SLIDE_DRAG: 0.5,
+    // [TUNED] scales every slide friction value below; 1 is the Deadlock numbers
     SLIDE_FRICTION: 0.1875,
     // [DL] base slide friction coefficient
     SLIDE_FRICTION_LATE: 1.6,
@@ -31747,6 +31749,19 @@ void main() {
     f2.pick = (arr) => arr[Math.floor(f2() * arr.length)];
     f2.chance = (p) => f2() < p;
     return f2;
+  }
+  function mixSeed(seed, key) {
+    let h = (seed ^ 2166136261) >>> 0;
+    for (let i = 0; i < key.length; i++) {
+      h ^= key.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    h ^= h >>> 15;
+    h = Math.imul(h, 739982445) >>> 0;
+    h ^= h >>> 12;
+    h = Math.imul(h, 695872825) >>> 0;
+    h ^= h >>> 15;
+    return h >>> 0;
   }
   function makeNoise(seed) {
     const rnd = mulberry32(seed);
@@ -32786,11 +32801,16 @@ void main() {
         this.airJumpsUsed++;
         v.y = MOVE.AIR_JUMP_SPEED * this.mods.jump;
         if (hasInput) {
-          const hs = Math.hypot(v.x, v.z);
-          const align = hs > 0.1 ? Math.max(0, (v.x * wx + v.z * wz) / hs) : 1;
-          const sp = Math.max(MOVE.RUN_SPEED * this.mods.speed, hs * (0.55 + 0.45 * align));
-          v.x = wx * sp;
-          v.z = wz * sp;
+          const run = MOVE.RUN_SPEED * this.mods.speed;
+          const add = run - (v.x * wx + v.z * wz);
+          if (add > 0) {
+            const hs = Math.hypot(v.x, v.z);
+            v.x += add * wx;
+            v.z += add * wz;
+            const k = Math.max(hs, run) / Math.hypot(v.x, v.z);
+            v.x *= k;
+            v.z *= k;
+          }
         }
         this.jumpBuffer = 0;
         this.slamming = false;
@@ -32991,7 +33011,7 @@ void main() {
         v.z += MOVE.GRAVITY * n.y * n.z * dt;
         this.slidePenaltyAt = Math.max(this.slidePenaltyAt, this.slideT + MOVE.SLIDE_DELAY_RUN);
       }
-      const f2 = (this.slideT < this.slidePenaltyAt ? MOVE.SLIDE_FRICTION : this.slideLate) * this.mods.slideFriction;
+      const f2 = (this.slideT < this.slidePenaltyAt ? MOVE.SLIDE_FRICTION : this.slideLate) * MOVE.SLIDE_DRAG * this.mods.slideFriction;
       const sp = Math.hypot(v.x, v.z);
       if (sp > 0.01) {
         const ns = Math.max(0, sp - sp * f2 * dt) / sp;
@@ -41860,12 +41880,12 @@ void main() {
   function normalizeMeta(saved) {
     const m = defaultMeta();
     if (!saved || typeof saved !== "object") return m;
-    const num3 = (v) => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
-    m.shards = num3(saved.shards);
-    m.earned = Math.max(num3(saved.earned), m.shards);
+    const num4 = (v) => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+    m.shards = num4(saved.shards);
+    m.earned = Math.max(num4(saved.earned), m.shards);
     if (saved.up && typeof saved.up === "object") {
       for (const u of META_UPGRADES) {
-        const lv = Math.min(u.max, num3(saved.up[u.id]));
+        const lv = Math.min(u.max, num4(saved.up[u.id]));
         if (lv) m.up[u.id] = lv;
       }
     }
@@ -43663,19 +43683,6 @@ void main() {
     if (tier === 2) return { type: "lancer", n: Math.min(3, 1 + Math.floor(m / 4)), opts: { elite: true, affix: "warded" } };
     return { type: "lancer", n: Math.min(8, 3 + Math.floor(m / 2)), opts: {} };
   }
-  function mixSeed(seed, key) {
-    let h = (seed ^ 2166136261) >>> 0;
-    for (let i = 0; i < key.length; i++) {
-      h ^= key.charCodeAt(i);
-      h = Math.imul(h, 16777619) >>> 0;
-    }
-    h ^= h >>> 15;
-    h = Math.imul(h, 739982445) >>> 0;
-    h ^= h >>> 12;
-    h = Math.imul(h, 695872825) >>> 0;
-    h ^= h >>> 15;
-    return h >>> 0;
-  }
   function decide(mine, theirs, host) {
     if (!mine && !theirs) return null;
     if (!theirs) return mine.kind === "claim" ? "me" : "them";
@@ -44333,18 +44340,18 @@ void main() {
         let len = 0;
         let mul = 1;
         let i = 1;
-        let whole = false;
+        let whole2 = false;
         while (i < b.length && i <= 4) {
           const d = b[i++];
           len += (d & 127) * mul;
           mul *= 128;
           if (!(d & 128)) {
-            whole = true;
+            whole2 = true;
             break;
           }
         }
-        if (!whole && i > 4) return this.end();
-        if (!whole || b.length < i + len) break;
+        if (!whole2 && i > 4) return this.end();
+        if (!whole2 || b.length < i + len) break;
         this.packet(b[0] >> 4, b.subarray(i, i + len));
         b = b.subarray(i + len);
       }
@@ -44774,10 +44781,200 @@ void main() {
     }
   };
 
+  // src/seeded.js
+  var SEED_MAX = 10;
+  var NAME_MAX = 10;
+  var SEED_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var BOARDS_KEPT = 40;
+  var RIVALS_KEPT = 8;
+  var NO_NAME = "PLAYER";
+  var PREFIX = "ML1";
+  var SCORE = {
+    KILL: 10,
+    LEVEL: 250,
+    // per level gained
+    BOSS: 5e3,
+    CLOCK: 20,
+    // per second left on the stage timer when its boss falls
+    WIN: 1e4
+    // once, for the third boss
+  };
+  var heroById = (id) => CHARACTERS.find((c2) => c2.id === id);
+  var whole = (v) => Number.isFinite(+v) && +v > 0 ? Math.floor(+v) : 0;
+  function cleanSeed(text) {
+    return String(text == null ? "" : text).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, SEED_MAX);
+  }
+  function cleanName(text) {
+    return String(text == null ? "" : text).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, NAME_MAX);
+  }
+  function randomSeed(rnd = Math.random) {
+    let s2 = "";
+    for (let i = 0; i < 6; i++) s2 += SEED_LETTERS[Math.floor(rnd() * SEED_LETTERS.length) % SEED_LETTERS.length];
+    return s2;
+  }
+  function seedNumber(seed) {
+    return mixSeed(24301, cleanSeed(seed));
+  }
+  function makeSeedRun(cfg) {
+    const seed = cleanSeed(cfg && cfg.seed) || randomSeed();
+    const hero = cfg && heroById(cfg.hero) ? cfg.hero : CHARACTERS[0].id;
+    return { seed, n: seedNumber(seed), hero, threat: threatIndex(cfg ? cfg.threat : void 0), draws: {}, bonus: 0, counted: false, ladder: [] };
+  }
+  function seedDice(sr, kind) {
+    const n = sr.draws[kind] = (sr.draws[kind] || 0) + 1;
+    return mulberry32(mixSeed(sr.n, `${kind}:${n}`));
+  }
+  function seedWorld(sr, n) {
+    return new World(1 + mixSeed(sr.n, "stage:" + n) % 999983, n % THEMES.length).generate();
+  }
+  function clockBonus(stageTime) {
+    return Math.max(0, Math.ceil(GAME.STAGE_TIME - stageTime)) * SCORE.CLOCK;
+  }
+  function scoreOf(r) {
+    const bosses = whole(r.bosses);
+    return whole(r.kills) * SCORE.KILL + Math.max(0, whole(r.level) - 1) * SCORE.LEVEL + bosses * SCORE.BOSS + whole(r.bonus) + (bosses >= THEMES.length ? SCORE.WIN : 0);
+  }
+  function scoreText() {
+    const n = (v) => v.toLocaleString("en-US");
+    return `${SCORE.KILL} a kill, ${SCORE.LEVEL} a level, ${n(SCORE.BOSS)} a boss plus ${SCORE.CLOCK} for every second left on the stage timer when it falls, and ${n(SCORE.WIN)} for the third boss.`;
+  }
+  var b36 = (v) => whole(v).toString(36).toUpperCase();
+  var checkOf = (body) => (mixSeed(5065777, body) % 60466176).toString(36).toUpperCase().padStart(5, "0");
+  var CODE_RE = /ML1-([A-Z0-9]{1,10})-([A-Z]{1,12})-([0-9])-([A-Z0-9]{1,9})-([A-Z0-9]{1,6})-([A-Z0-9]{1,7})-([A-Z0-9]{1,4})-([A-Z0-9]{1,6})-([A-Z0-9]{1,10})-([A-Z0-9]{5})/;
+  function encodeChallenge(c2) {
+    const body = [PREFIX, cleanSeed(c2.seed), String(c2.hero).toUpperCase(), threatIndex(c2.threat), b36(c2.score), b36(c2.level), b36(c2.kills), b36(c2.bosses), b36(c2.secs), cleanName(c2.name) || NO_NAME].join("-");
+    return `${body}-${checkOf(body)}`;
+  }
+  function decodeChallenge(text) {
+    const up = String(text == null ? "" : text).toUpperCase().replace(/[‐-―−]/g, "-");
+    let found = false;
+    for (const s2 of [up, up.replace(/\s+/g, "")]) {
+      const m = CODE_RE.exec(s2);
+      if (!m) continue;
+      found = true;
+      if (checkOf(m[0].slice(0, -6)) !== m[10]) continue;
+      const hero = heroById(m[2].toLowerCase());
+      if (!hero) throw new Error(`That code is for a hero this version of the game does not have (${m[2]}).`);
+      if (+m[3] >= THREAT.length) throw new Error("That code names a threat level this version of the game does not have.");
+      const num4 = (i) => parseInt(m[i], 36);
+      return { seed: m[1], hero: hero.id, threat: +m[3], score: num4(4), level: num4(5), kills: num4(6), bosses: num4(7), secs: num4(8), name: m[9] };
+    }
+    if (found) throw new Error("That code has a mistake in it: at least one character is wrong or missing. Check it against the one you were sent.");
+    throw new Error(`That is not a challenge code. One starts with ${PREFIX}- and has eleven parts.`);
+  }
+  function resultText(r) {
+    return `level ${r.level} \xB7 ${r.kills.toLocaleString("en-US")} kill${r.kills === 1 ? "" : "s"} \xB7 ${r.bosses} boss${r.bosses === 1 ? "" : "es"} \xB7 ${fmtTime(r.secs)}`;
+  }
+  function challengeFile(c2) {
+    const hero = heroById(c2.hero) || CHARACTERS[0];
+    const name = cleanName(c2.name) || NO_NAME;
+    const what = `seed ${cleanSeed(c2.seed)} as ${hero.name}, threat ${THREAT[threatIndex(c2.threat)].name}`;
+    return [
+      "MegaLock challenge",
+      "",
+      c2.score > 0 ? `${name} scored ${whole(c2.score).toLocaleString("en-US")} on ${what}` : `${name} sends ${what}`,
+      ...c2.score > 0 ? [`(${resultText(c2)})`] : [],
+      "",
+      encodeChallenge(c2),
+      "",
+      "To take it on: start MegaLock, press Seeded run on the title screen, and paste the line above into the box there (or open this file from it).",
+      ""
+    ].join("\r\n");
+  }
+  function challengeFileName(c2) {
+    return `megalock-${cleanSeed(c2.seed)}-${cleanName(c2.name) || NO_NAME}${c2.score > 0 ? "-" + whole(c2.score) : ""}.txt`.toLowerCase();
+  }
+  var boardKey = (seed, hero, threat) => `${seed}.${hero}.${threat}`;
+  function defaultSeeded() {
+    return { name: "", last: null, boards: {} };
+  }
+  var cleanResult = (r) => r && typeof r === "object" ? { score: whole(r.score), level: Math.max(1, whole(r.level)), kills: whole(r.kills), bosses: whole(r.bosses), secs: whole(r.secs) } : null;
+  function cleanPick(p) {
+    if (!p || typeof p !== "object") return null;
+    const seed = cleanSeed(p.seed);
+    if (!seed || !heroById(p.hero)) return null;
+    return { seed, hero: p.hero, threat: threatIndex(p.threat) };
+  }
+  function normalizeSeeded(saved) {
+    const out = defaultSeeded();
+    if (!saved || typeof saved !== "object") return out;
+    out.name = cleanName(saved.name);
+    out.last = cleanPick(saved.last);
+    if (saved.boards && typeof saved.boards === "object") {
+      for (const b of Object.values(saved.boards)) {
+        const pick = cleanPick(b);
+        if (!pick) continue;
+        const rivals = (Array.isArray(b.rivals) ? b.rivals : []).map((r) => ({ name: cleanName(r && r.name), ...cleanResult(r) })).filter((r) => r.name && r.score !== void 0);
+        rivals.sort((x, y) => y.score - x.score);
+        out.boards[boardKey(pick.seed, pick.hero, pick.threat)] = { ...pick, at: whole(b.at), runs: whole(b.runs), mine: cleanResult(b.mine), rivals: rivals.slice(0, RIVALS_KEPT) };
+      }
+    }
+    prune(out);
+    return out;
+  }
+  function boardFor(store, pick, make = false) {
+    const key = boardKey(pick.seed, pick.hero, pick.threat);
+    let b = store.boards[key];
+    if (!b && make) b = store.boards[key] = { seed: pick.seed, hero: pick.hero, threat: pick.threat, at: 0, runs: 0, mine: null, rivals: [] };
+    return b || null;
+  }
+  function prune(store) {
+    const keys = Object.keys(store.boards);
+    if (keys.length <= BOARDS_KEPT) return;
+    keys.sort((a, b) => store.boards[b].at - store.boards[a].at);
+    for (const k of keys.slice(BOARDS_KEPT)) delete store.boards[k];
+  }
+  function recordResult(store, sr, result, now = 0) {
+    const b = boardFor(store, sr, true);
+    b.at = now;
+    if (!sr.counted) {
+      sr.counted = true;
+      b.runs++;
+    }
+    if (sr.before === void 0) sr.before = b.mine ? b.mine.score : null;
+    const best = !b.mine || result.score > b.mine.score;
+    if (best) b.mine = cleanResult(result);
+    store.last = { seed: sr.seed, hero: sr.hero, threat: sr.threat };
+    prune(store);
+    return { best: sr.before === null || result.score > sr.before, before: sr.before };
+  }
+  function addRival(store, c2, now = 0) {
+    const b = boardFor(store, c2, true);
+    b.at = now;
+    const name = cleanName(c2.name) || NO_NAME;
+    if (c2.score > 0) {
+      const have = b.rivals.find((r) => r.name === name);
+      if (!have) b.rivals.push({ name, ...cleanResult(c2) });
+      else if (c2.score > have.score) Object.assign(have, cleanResult(c2));
+      b.rivals.sort((x, y) => y.score - x.score);
+      b.rivals.length = Math.min(b.rivals.length, RIVALS_KEPT);
+    }
+    prune(store);
+    return b;
+  }
+  function boardRows(board, myName = "") {
+    if (!board) return [];
+    const rows = board.rivals.map((r) => ({ ...r, me: false }));
+    if (board.mine) rows.push({ name: cleanName(myName) || "YOU", ...board.mine, me: true });
+    return rows.sort((a, b) => b.score - a.score || (a.me ? -1 : 1));
+  }
+  function ladderOf(board) {
+    const rows = boardRows(board).filter((r) => r.score > 0);
+    return rows.map((r) => ({ name: r.me ? "YOUR BEST" : r.name, score: r.score, me: r.me })).reverse();
+  }
+  function nextRung(ladder, score) {
+    for (const r of ladder) if (r.score >= score) return r;
+    return null;
+  }
+  function recentBoards(store) {
+    return Object.values(store.boards).sort((a, b) => b.at - a.at);
+  }
+
   // src/ui.js
   var $ = (id) => document.getElementById(id);
   var esc = (s2) => String(s2).replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
   var hex = (n) => "#" + n.toString(16).padStart(6, "0");
+  var num3 = (v) => Math.round(v).toLocaleString("en-US");
   var BIND_HELP = "Click a key to change it, + to add another, \xD7 to remove it. Esc always pauses and cannot be changed.";
   var MAP_SIZE = 184;
   var MAP_RANGE = 95;
@@ -44852,6 +45049,7 @@ void main() {
           <div id="vs-note"></div>
         </div>
         <div id="vs-count"></div>
+        <div id="sdh"><div id="sdh-seed"></div><div id="sdh-score"></div><div id="sdh-next"></div></div>
         <div id="clickresume">CLICK TO RESUME</div>
       </div>
       <div class="screen" id="title">
@@ -44868,6 +45066,7 @@ void main() {
             </div>
             <div class="row" style="margin-top:10px">
               <button class="btn ghost" id="vsbtn" title="Play with another player on a second computer: co-op in one stage, or 1v1 in a stage each">${icon("kills")}Multiplayer</button>
+              <button class="btn ghost" id="seedbtn" title="Play a run from a seed, and send your score to a friend as a code for them to beat">${icon("die")}Seeded run</button>
               <button class="btn ghost" id="metabtn" title="Spend shards on permanent upgrades">${icon("gear")}Workshop<span class="chip" id="shardchip"></span></button>
               <button class="btn ghost" id="fsbtn">${icon("expand")}Fullscreen</button>
             </div>
@@ -44900,6 +45099,43 @@ void main() {
         <h2 class="bigtitle">MULTIPLAYER</h2>
         <div id="vs-body"></div>
       </div></div>
+      <div class="screen" id="seeded"><div class="wrap" style="max-width:1040px">
+        <h2 class="bigtitle">SEEDED RUN</h2>
+        <p class="tag" style="max-width:none;margin-top:0">A seed fixes a run: the same seed gives the same maps and the same cards, shrine boons, chests and shop stock. The horde is not fixed. Every hero is open, Workshop upgrades are left out and the threat stays where it starts, so everybody who plays a seed starts level. Play one, then send your score to a friend as a code. No connection is needed.</p>
+        <div class="cols" style="margin-top:0">
+          <div>
+            <div class="panel">
+              <h4>The run</h4>
+              <div class="sd-field"><label for="sd-seed">Seed</label><input class="sd-in" id="sd-seed" type="text" maxlength="${SEED_MAX}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="ANY WORD"><button class="btn ghost small" id="sd-new" title="A seed nobody has played">${icon("die")}New</button></div>
+              <div class="chars" id="sd-heroes"></div>
+              <div id="sd-threat" style="margin-top:12px"></div>
+              <div class="row"><button class="btn big" id="sd-start">${icon("play")}Start</button><button class="btn ghost" id="sd-back">Back</button></div>
+            </div>
+            <div class="panel" style="margin-top:16px">
+              <h4>A code from a friend</h4>
+              <p>Paste a challenge code here. It sets the seed, hero and threat above and puts their score on the board.</p>
+              <input class="sd-in" id="sd-code" type="text" spellcheck="false" autocomplete="off" placeholder="ML1-\u2026">
+              <div class="row"><button class="btn small" id="sd-load">Load code</button><button class="btn ghost small" id="sd-open">Open a file</button><input type="file" id="sd-file" accept=".txt,text/plain" hidden></div>
+              <div class="note" id="sd-msg" hidden></div>
+            </div>
+          </div>
+          <div>
+            <div class="panel">
+              <h4 id="sd-boardname">Scores</h4>
+              <div id="sd-board"></div>
+              <div class="note">${esc("The score: " + scoreText())}</div>
+            </div>
+            <div class="panel" style="margin-top:16px">
+              <h4>Challenge a friend</h4>
+              <div class="sd-field"><label for="sd-name">Your name</label><input class="sd-in" id="sd-name" type="text" maxlength="${NAME_MAX}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="PLAYER"></div>
+              <div class="sd-code" id="sd-mycode"></div>
+              <div class="row"><button class="btn small" id="sd-copy">Copy code</button><button class="btn ghost small" id="sd-save">Save as file</button></div>
+              <div class="note" id="sd-codenote"></div>
+            </div>
+            <div class="panel" style="margin-top:16px"><h4>Seeds you have played</h4><div id="sd-list"></div></div>
+          </div>
+        </div>
+      </div></div>
       <div class="screen" id="choice"><div class="wrap">
         <h2 id="choice-title"></h2><div class="sub" id="choice-sub"></div>
         <div class="cards" id="cards"></div>
@@ -44927,10 +45163,13 @@ void main() {
           </div>
         </div>
       </div></div>
-      <div class="screen" id="end"><div class="wrap" style="max-width:720px">
+      <div class="screen" id="end"><div class="wrap">
         <h2 id="end-title"></h2><p class="tag" id="end-sub"></p>
         <div class="reward" id="end-reward"></div>
-        <div class="panel"><h4>Run</h4><div class="stats" id="end-stats"></div><table class="dmg" id="end-dmg"></table></div>
+        <div id="end-cols">
+          <div id="end-seed"></div>
+          <div class="panel"><h4>Run</h4><div class="stats" id="end-stats"></div><table class="dmg" id="end-dmg"></table></div>
+        </div>
         <div class="row" id="end-foot"></div>
       </div></div>`;
       this.mapCanvas = $("minimap");
@@ -44949,6 +45188,7 @@ void main() {
       this.banishing = false;
       this.vsConn = null;
       this.vsCode = "";
+      this.seedPick = null;
       this.buildTitle();
       this.buildSettings("settings-title");
       this.buildSettings("settings-pause");
@@ -44966,6 +45206,8 @@ void main() {
       $("startbtn").onclick = () => game.startRun(this.selected);
       $("practicebtn").onclick = () => game.startPractice(this.selected);
       $("vsbtn").onclick = () => this.openVersus();
+      $("seedbtn").onclick = () => this.openSeeded();
+      this.wireSeeded();
       $("metabtn").onclick = () => {
         this.buildMeta();
         this.show("meta");
@@ -44987,8 +45229,7 @@ void main() {
       $("resumebtn").onclick = () => game.resume();
       $("restartbtn").onclick = () => {
         if (game.vsMode) return;
-        if (game.practice) game.startPractice(game.run.character.id);
-        else game.startRun(game.run.character.id);
+        game.restart();
       };
       $("quitbtn").onclick = () => game.coop ? game.coopQuit() : game.toTitle();
       $("morebtn").onclick = () => $("more").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -45202,8 +45443,8 @@ void main() {
     show(id) {
       this.g.input.cancelCapture();
       this.current = id;
-      for (const s2 of ["title", "meta", "versus", "choice", "pause", "end"]) $(s2).classList.toggle("on", s2 === id);
-      $("hud").classList.toggle("on", id !== "title" && id !== "meta" && id !== "versus");
+      for (const s2 of ["title", "meta", "versus", "seeded", "choice", "pause", "end"]) $(s2).classList.toggle("on", s2 === id);
+      $("hud").classList.toggle("on", id !== "title" && id !== "meta" && id !== "versus" && id !== "seeded");
       $("hud").classList.toggle("dim", !!id);
     }
     // ---------------------------------------------------------------- HUD
@@ -45269,6 +45510,16 @@ void main() {
       const thName = th.id !== "standard" ? " \xB7 " + th.name : "";
       this.set("stagename", vsName || (g.practice ? "Practice course" : `Stage ${g.stage + 1}${g.loop ? " \xB7 Loop " + (g.loop + 1) : ""} \xB7 ${g.world.theme.name}${thName}`));
       this.vsHud();
+      const sr = g.seeded;
+      this.flag("sdh", "on", !!sr);
+      if (sr) {
+        const sc = g.seedScore();
+        const next = nextRung(sr.ladder, sc);
+        this.set("sdh-seed", `SEED ${sr.seed}`);
+        this.set("sdh-score", num3(sc));
+        this.set("sdh-next", next ? `${next.name} ${num3(next.score)} \xB7 ${num3(next.score - sc)} behind` : sr.ladder.length ? "Top of the board" : "First score on this seed");
+        this.flag("sdh", "top", !next && sr.ladder.length > 0);
+      }
       const ab = g.ability;
       if (ab.def) {
         const total = ab.def.cd * st.abilityCd;
@@ -45756,6 +46007,7 @@ void main() {
         const sc = g.director.scale();
         rows.push(["Threat", threatOf(g).name], ["Enemy health", "\xD7" + sc.hp.toFixed(2)], ["Enemy damage", "\xD7" + sc.dmg.toFixed(2)]);
       }
+      if (g.seeded) rows.push(["Seed", g.seeded.seed], ["Score", num3(g.seedScore())]);
       return rows.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join("");
     }
     dmgRows() {
@@ -45785,7 +46037,7 @@ void main() {
       $("pause-stats").innerHTML = this.statRows();
       $("pause-dmg").innerHTML = this.dmgRows();
       $("pause-evos").innerHTML = this.evoRows();
-      $("restartbtn").textContent = this.g.practice ? "Restart course" : "Restart run";
+      $("restartbtn").textContent = this.g.practice ? "Restart course" : this.g.seeded ? "Restart seed" : "Restart run";
       const vs = !!this.g.vsMode;
       const coop = this.g.coop;
       $("pause-title").textContent = coop ? "RUN MENU" : vs ? "MATCH MENU" : "PAUSED";
@@ -45806,12 +46058,14 @@ void main() {
       } else if (reward) {
         rw.innerHTML = `<div class="shardbig">${icon("shard")}<b>+${reward.gain}</b> shards${reward.total > reward.gain ? ` <small>(${reward.total} this run)</small>` : ""} <small>\xB7 ${g.save.meta.shards} to spend in the Workshop</small></div>` + reward.unlocked.map((ch) => `<div class="unlock">${icon("play")}<b>${esc(ch.name)}, ${esc(ch.title)}</b> unlocked: ${esc(ch.unlock.feat.toLowerCase())}.</div>`).join("");
       }
+      this.endSeeded(reward && reward.seeded);
       const t = $("end-title");
       t.textContent = opts2.title || (win ? "RUN COMPLETE" : "YOU DIED");
       t.className = win ? "win" : "lose";
       $("end-sub").textContent = sub;
       const rows = [
         ["Character", g.run.character.name],
+        ...g.seeded ? [["Seed", g.seeded.seed], ...g.run.dev ? [] : [["Score", num3(g.seedScore())]]] : [],
         ["Stage reached", g.stage + 1 + (g.loop ? ` (loop ${g.loop + 1})` : "")],
         ["Threat", `${threatOf(g).name} \xB7 shards \xD7${Math.round(g.threatPay() * 100) / 100}`],
         ["Time", fmtTime(g.runTime)],
@@ -45834,6 +46088,216 @@ void main() {
         box.appendChild(b);
       }
       this.show("end");
+    }
+    // ---------------------------------------------------------------- seeded runs (the logic is seeded.js)
+    /**
+     * A seeded run's score on the end screen, with the code that passes it on. `sd` is what
+     * Game.recordSeeded returned, or nothing for any other run.
+     */
+    endSeeded(sd) {
+      const box = $("end-seed");
+      box.innerHTML = "";
+      $("end").classList.toggle("seeded", !!sd && !sd.dev);
+      if (!sd) return;
+      if (sd.dev) {
+        box.innerHTML = '<div class="note" style="margin:0 0 16px">Dev tools were used in this run, so it has no score.</div>';
+        return;
+      }
+      const g = this.g;
+      const store = g.save.seeded;
+      const c2 = sd.challenge;
+      const hero = CHARACTERS.find((h) => h.id === c2.hero) || CHARACTERS[0];
+      const sc = sd.result.score;
+      const lines = [];
+      for (const r of sd.beaten.slice().reverse()) lines.push(`<div class="ok">Beat ${esc(r.name)} (${num3(r.score)}) by ${num3(sc - r.score)}.</div>`);
+      if (sd.ahead) lines.push(`<div>${sd.ahead.score === sc ? "Level with" : num3(sd.ahead.score - sc) + " short of"} ${esc(sd.ahead.name)} (${num3(sd.ahead.score)}).</div>`);
+      if (sd.before !== null) lines.push(sd.best ? `<div>Your best here was ${num3(sd.before)}.</div>` : `<div>Your best here is still ${num3(c2.score)}.</div>`);
+      box.innerHTML = `<div class="panel scorebox"><h4>Seed ${esc(c2.seed)} \xB7 ${esc(hero.name)} \xB7 ${esc(THREAT[threatIndex(c2.threat)].name)}</h4><div class="sc-top"><b>${num3(sc)}</b>${sd.best ? `<span>${sd.before === null ? "First score on this seed" : "New best"}</span>` : ""}</div><div class="sc-lines">${lines.join("")}</div><div class="sd-field"><label for="end-name">Your name</label><input class="sd-in" id="end-name" type="text" maxlength="${NAME_MAX}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="PLAYER" value="${esc(store.name)}"></div><div class="sd-code" id="end-code"></div><div class="row"><button class="btn small" id="end-copy">Copy challenge code</button><button class="btn ghost small" id="end-save">Save as file</button></div><div class="note">${sd.best ? "The code carries this score." : `The code carries your best on this seed, ${num3(c2.score)}.`} Send it to a friend: they paste it under Seeded run on the title screen and get the same seed, hero and threat, with your score to beat.</div></div>`;
+      const show = () => $("end-code").textContent = encodeChallenge({ ...c2, name: store.name });
+      show();
+      this.nameField($("end-name"), show);
+      $("end-copy").onclick = () => this.copyText(encodeChallenge({ ...c2, name: store.name }), $("end-copy"), $("end-code"));
+      $("end-save").onclick = () => this.saveChallenge({ ...c2, name: store.name });
+    }
+    /** A box the player's name is typed into. It is saved as it is typed; `then` runs after each change. */
+    nameField(el, then) {
+      const g = this.g;
+      el.oninput = () => {
+        const at = el.selectionStart;
+        el.value = g.save.seeded.name = cleanName(el.value);
+        el.setSelectionRange(at, at);
+        g.persist();
+        then();
+      };
+    }
+    /** Put text on the clipboard and say so on the button. Where there is no clipboard, `el` (which shows the text) is left selected for Ctrl+C. */
+    copyText(text, btn, el) {
+      const label = btn.dataset.label || (btn.dataset.label = btn.textContent);
+      const done = () => {
+        btn.textContent = "Copied";
+        setTimeout(() => btn.textContent = label, 1500);
+      };
+      const select = () => {
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        const s2 = window.getSelection();
+        s2.removeAllRanges();
+        s2.addRange(r);
+        try {
+          if (document.execCommand("copy")) done();
+        } catch (e) {
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, select);
+      else select();
+    }
+    /** Save a challenge as a small text file, through the browser's own download. */
+    saveChallenge(c2) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([challengeFile(c2)], { type: "text/plain" }));
+      a.download = challengeFileName(c2);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2e3);
+    }
+    /** The seeded run screen: pick a seed, a hero and a threat, see the scores on that board, load and hand out codes. */
+    openSeeded() {
+      const g = this.g;
+      const store = g.save.seeded;
+      if (!this.seedPick) this.seedPick = store.last ? { ...store.last } : { seed: randomSeed(), hero: CHARACTERS.some((c2) => c2.id === this.selected) ? this.selected : CHARACTERS[0].id, threat: threatIndex(g.settings.threat) };
+      $("sd-code").value = "";
+      this.seedMsg("");
+      this.renderSeeded();
+      this.show("seeded");
+    }
+    /** A line under the code box: what a loaded code held, or what was wrong with it. */
+    seedMsg(text, bad = false) {
+      const m = $("sd-msg");
+      m.textContent = text;
+      m.hidden = !text;
+      m.classList.toggle("bad", bad);
+    }
+    /** Take a challenge code (or a file's text with one in it): its score goes on its board and the screen turns to it. */
+    seedLoad(text) {
+      const g = this.g;
+      let c2;
+      try {
+        c2 = decodeChallenge(text);
+      } catch (e) {
+        this.seedMsg(e.message, true);
+        g.audio.play("denied", 0.5);
+        return false;
+      }
+      addRival(g.save.seeded, c2, Date.now());
+      g.persist();
+      this.seedPick = { seed: c2.seed, hero: c2.hero, threat: c2.threat };
+      const hero = CHARACTERS.find((h) => h.id === c2.hero);
+      const what = `seed ${c2.seed} as ${hero.name}, threat ${THREAT[c2.threat].name}`;
+      this.seedMsg(c2.score > 0 ? `Loaded. ${c2.name} scored ${num3(c2.score)} on ${what} (${resultText(c2)}). Press Start to take it on.` : `Loaded. ${c2.name} sends ${what}, with no score yet. Press Start to set one.`);
+      $("sd-code").value = "";
+      g.audio.play("shrine", 0.6);
+      this.renderSeeded();
+      return true;
+    }
+    /** The handlers of the seeded run screen. Its boxes are built once, so typing in one survives a redraw of the rest. */
+    wireSeeded() {
+      const g = this.g;
+      const pick = (change) => {
+        Object.assign(this.seedPick, change);
+        g.audio.unlock();
+        g.audio.play("ui", 0.5);
+        this.renderSeeded();
+      };
+      const seed = $("sd-seed");
+      seed.oninput = () => {
+        const at = seed.selectionStart;
+        seed.value = this.seedPick.seed = cleanSeed(seed.value);
+        seed.setSelectionRange(at, at);
+        this.renderSeeded();
+      };
+      const start = () => {
+        g.startSeeded(this.seedPick);
+        this.seedPick = { seed: g.seeded.seed, hero: g.seeded.hero, threat: g.seeded.threat };
+      };
+      seed.onkeydown = (e) => {
+        if (e.key === "Enter") start();
+      };
+      $("sd-new").onclick = () => pick({ seed: randomSeed() });
+      $("sd-start").onclick = start;
+      $("sd-back").onclick = () => {
+        this.buildTitle();
+        this.show("title");
+      };
+      $("sd-heroes").addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-hero]");
+        if (b) pick({ hero: b.dataset.hero });
+      });
+      $("sd-threat").addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-sthreat]");
+        if (b) pick({ threat: +b.dataset.sthreat });
+      });
+      $("sd-list").addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-seed]");
+        if (b) pick({ seed: b.dataset.seed, hero: b.dataset.hero, threat: +b.dataset.threat });
+      });
+      const code = $("sd-code");
+      const load = () => code.value.trim() ? this.seedLoad(code.value) : this.seedMsg("Paste a code into the box first.", true);
+      $("sd-load").onclick = load;
+      code.onkeydown = (e) => {
+        if (e.key === "Enter") load();
+      };
+      const file = $("sd-file");
+      $("sd-open").onclick = () => file.click();
+      file.onchange = () => {
+        const f2 = file.files && file.files[0];
+        file.value = "";
+        if (!f2) return;
+        if (f2.size > 1e5) this.seedMsg("That file is too big to be a challenge.", true);
+        else f2.text().then((t) => this.seedLoad(t), () => this.seedMsg("That file could not be read.", true));
+      };
+      this.nameField($("sd-name"), () => this.renderSeeded());
+      $("sd-copy").onclick = () => this.copyText($("sd-mycode").textContent, $("sd-copy"), $("sd-mycode"));
+      $("sd-save").onclick = () => this.saveChallenge(this.seedChallenge());
+    }
+    /** What the seeded run screen hands out for the board on show: the player's best there, or the seed alone. */
+    seedChallenge() {
+      const store = this.g.save.seeded;
+      const p = this.seedPick;
+      const b = boardFor(store, p);
+      return { ...p, score: 0, level: 1, kills: 0, bosses: 0, secs: 0, ...b && b.mine, name: store.name };
+    }
+    /** Redraw the parts of the seeded run screen that follow the pick: heroes, threat, the board, the code, the list. */
+    renderSeeded() {
+      const store = this.g.save.seeded;
+      const p = this.seedPick;
+      const hero = CHARACTERS.find((c3) => c3.id === p.hero) || CHARACTERS[0];
+      const seed = $("sd-seed");
+      if (seed.value !== p.seed) seed.value = p.seed;
+      const name = $("sd-name");
+      if (name.value !== store.name) name.value = store.name;
+      $("sd-heroes").innerHTML = CHARACTERS.map((ch) => {
+        const w = WEAPON_BY_ID[ch.weapon];
+        return `<button class="char${ch.id === p.hero ? " sel" : ""}" data-hero="${ch.id}" style="--cc:${hex(ch.look.body)}" title="${esc(ch.name)}: ${esc(w.name)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
+      }).join("");
+      $("sd-threat").innerHTML = threatHtml(p.threat, false, "data-sthreat", "It cannot be changed during a seeded run.");
+      const where = p.seed ? `${p.seed} \xB7 ${hero.name} \xB7 ${THREAT[p.threat].name}` : "";
+      $("sd-boardname").textContent = p.seed ? `Scores on ${where}` : "Scores";
+      const board = p.seed ? boardFor(store, p) : null;
+      const rows = boardRows(board, store.name);
+      $("sd-board").innerHTML = rows.length ? '<table class="board">' + rows.map((r, i) => `<tr${r.me ? ' class="me"' : ""}><td>${i + 1}</td><td>${esc(r.name)}${r.me && r.name !== "YOU" ? " <small>you</small>" : ""}</td><td>${num3(r.score)}</td><td>${esc(resultText(r))}</td></tr>`).join("") + "</table>" : `<div class="note" style="margin:0">${p.seed ? "Nobody has a score here yet. A score counts for the seed, the hero and the threat together: change one and it is another board." : "Type a seed, or leave it empty to be given one when the run starts."}</div>`;
+      const mine = board && board.mine;
+      const c2 = this.seedChallenge();
+      $("sd-mycode").textContent = p.seed ? encodeChallenge(c2) : "";
+      $("sd-copy").disabled = $("sd-save").disabled = !p.seed;
+      $("sd-codenote").textContent = !p.seed ? "Type a seed first." : mine ? `This code carries your best on this board, ${num3(mine.score)}. A friend pastes it into the box on this screen in their game and plays the same seed, hero and threat with your score to beat.` : "You have no score on this board yet, so this code passes on the seed, hero and threat alone. Play it first to send a score to beat.";
+      const list = recentBoards(store);
+      $("sd-list").innerHTML = list.length ? list.map((b) => {
+        const h = CHARACTERS.find((ch) => ch.id === b.hero) || CHARACTERS[0];
+        const on = b.seed === p.seed && b.hero === p.hero && b.threat === p.threat;
+        const top = b.rivals[0];
+        return `<button class="sd-row${on ? " sel" : ""}" data-seed="${b.seed}" data-hero="${b.hero}" data-threat="${b.threat}"><b>${esc(b.seed)}</b><span>${esc(h.name)} \xB7 ${esc(THREAT[b.threat].name)}</span><em>${b.mine ? "best " + num3(b.mine.score) : "not played"}${top ? ` \xB7 ${esc(top.name)} ${num3(top.score)}` : ""}</em></button>`;
+      }).join("") : '<div class="note" style="margin:0">None yet.</div>';
     }
     // ---------------------------------------------------------------- versus: in the match
     /** The two-player panel at the top left: both players' progress, in a Horde War the attack meter, in co-op the partner. */
@@ -45900,6 +46364,7 @@ void main() {
     openVsEnd(won, info) {
       const g = this.g;
       $("end-reward").innerHTML = '<div class="note" style="margin:0">Versus matches are not recorded and pay no shards.</div>';
+      this.endSeeded(null);
       const t = $("end-title");
       t.textContent = won ? "VICTORY" : "DEFEAT";
       t.className = won ? "win" : "lose";
@@ -47357,7 +47822,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     // ---------------------------------------------------------------- save / settings
     loadSave() {
-      this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: "rook", binds: normalizeBinds(null), meta: defaultMeta() };
+      this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: "rook", binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
       try {
         const raw = localStorage.getItem(SAVE_KEY);
         if (raw) {
@@ -47369,6 +47834,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
           if (d.character) this.save.character = d.character;
           this.save.binds = normalizeBinds(d.binds);
           this.save.meta = normalizeMeta(d.meta);
+          this.save.seeded = normalizeSeeded(d.seeded);
         }
       } catch (e) {
       }
@@ -47521,6 +47987,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.threat = bare ? THREAT_DEFAULT : threatIndex(this.settings ? this.settings.threat : void 0);
       this.practice = false;
       this.vsMode = null;
+      this.seeded = null;
       this.ability = makeAbility(character.ability);
       this.guardT = 0;
       this.overdriveT = 0;
@@ -47582,6 +48049,70 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.ui.show(null);
       this.play();
       this.ui.toast("Find the boss gate", "#c77dff", "It is the purple marker on the rim of the minimap.");
+    }
+    /**
+     * A seeded run: the maps and the card dice come from `cfg.seed`, and the run is scored for its
+     * board (seeded.js). It is played level so that two players' scores can be compared: every hero
+     * is open, the Workshop is left out and the threat stays where it starts. `cfg` is
+     * { seed, hero, threat }; a seeded run that is on can be passed back in to start it again.
+     */
+    startSeeded(cfg) {
+      this.audio.unlock();
+      this.bankRun();
+      const sr = makeSeedRun(cfg);
+      const ch = CHARACTERS.find((c2) => c2.id === sr.hero) || CHARACTERS[0];
+      this.resetRun(ch, true);
+      this.seeded = sr;
+      this.threat = sr.threat;
+      const store = this.save.seeded;
+      sr.ladder = ladderOf(boardFor(store, sr));
+      store.last = { seed: sr.seed, hero: sr.hero, threat: sr.threat };
+      this.persist();
+      this.model.setCharacter(ch);
+      this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
+      this.applyStats(true);
+      this.leaveTitleShot();
+      this.loadStage(0);
+      this.ui.buildBar();
+      this.ui.show(null);
+      this.play();
+      const top = sr.ladder[sr.ladder.length - 1];
+      this.ui.toast(`Seed ${sr.seed}`, "#35e0c8", top ? `Score to beat: ${top.score.toLocaleString("en-US")} (${top.me ? "your best" : top.name}). Workshop upgrades are off.` : "No score on this seed yet. Workshop upgrades are off.");
+    }
+    /** Start the run that is on over again: the same course, the same seed, or a new run of the ordinary kind. */
+    restart() {
+      const id = this.run.character.id;
+      if (this.practice) this.startPractice(id);
+      else if (this.seeded) this.startSeeded(this.seeded);
+      else this.startRun(id);
+    }
+    /** A seeded run's score so far. */
+    seedScore() {
+      return this.seeded ? scoreOf({ kills: this.kills, level: this.level, bosses: this.run.bosses, bonus: this.seeded.bonus }) : 0;
+    }
+    /**
+     * Put a seeded run's result on its board, and make the code that passes it on. Returns what the
+     * end screen shows: { result, best, before, beaten, ahead, challenge }, where `beaten` are the
+     * rivals this run got past, `ahead` is the lowest of their scores still above it and `challenge`
+     * is what encodeChallenge takes: the player's best on the board, which may be an earlier run's.
+     * A run the dev toolkit touched has no score: { dev: true }.
+     */
+    recordSeeded() {
+      const sr = this.seeded;
+      if (this.run.dev) return { dev: true, seed: sr.seed };
+      const store = this.save.seeded;
+      const result = { score: this.seedScore(), level: this.level, kills: this.kills, bosses: this.run.bosses, secs: Math.floor(this.runTime) };
+      const { best, before } = recordResult(store, sr, result, Date.now());
+      const rivals = sr.ladder.filter((r) => !r.me);
+      return {
+        seed: sr.seed,
+        result,
+        best,
+        before,
+        beaten: rivals.filter((r) => result.score > r.score),
+        ahead: rivals.find((r) => result.score <= r.score) || null,
+        challenge: { seed: sr.seed, hero: sr.hero, threat: sr.threat, ...boardFor(store, sr).mine, name: store.name }
+      };
     }
     /** The movement practice course: no timer, no horde, no rewards. Training dummies stand in the yard. */
     startPractice(charId) {
@@ -47670,10 +48201,11 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     /**
      * The dice for card offers. In a match they come from the match seed, a fresh set for the n-th
-     * offer of each kind, so both players are rolled the same level-ups, boons and chests.
+     * offer of each kind, so both players are rolled the same level-ups, boons and chests. A seeded
+     * run draws its own the same way from its seed.
      */
     dice(kind) {
-      return this.duel ? this.versus.dice(kind) : this.rnd;
+      return this.duel ? this.versus.dice(kind) : this.seeded ? seedDice(this.seeded, kind) : this.rnd;
     }
     /**
      * The other player's figure. A 1v1 rival is in another copy of the stage: see-through, with no
@@ -47814,7 +48346,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     loadStage(index, world = null) {
       this.stage = index;
       const seed = 1 + Math.floor(this.rnd() * 1e6);
-      this.world = world || new World(seed, index % THEMES.length).generate();
+      this.world = world || (this.seeded ? seedWorld(this.seeded, this.loop * THEMES.length + index) : new World(seed, index % THEMES.length).generate());
       this.buildScene();
       this.pc.world = this.world;
       const keepStamina = this.pc.mods.staminaMax;
@@ -47903,6 +48435,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.bankRun();
       this.practice = false;
       this.vsMode = null;
+      this.seeded = null;
       this.threat = threatIndex(this.settings.threat);
       this.state = "title";
       this.wantPlay = false;
@@ -47921,6 +48454,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     threatLock() {
       if (this.state === "title") return "";
       if (this.practice) return "The practice course has no horde.";
+      if (this.seeded) return "A seeded run keeps the threat it started on, so that scores on its board can be compared.";
       if (this.duel) return "A 1v1 match is always played on Standard.";
       if (this.coop && !this.versus.host) return "The host sets the threat.";
       return "";
@@ -48106,6 +48640,11 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     bossDead(e) {
       this.run.bosses++;
+      if (this.seeded) {
+        const bonus = clockBonus(this.stageTime);
+        this.seeded.bonus += bonus;
+        if (bonus > 0) this.ui.toast(`+${bonus.toLocaleString("en-US")} score`, "#35e0c8", "For the time left on the stage timer.");
+      }
       if (this.coop && !e.remote) this.versus.coop.bossDown();
       this.enemies.removeBoss();
       this.camShake(0.9);
@@ -48210,12 +48749,27 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         false,
         `Overrun in ${this.world.theme.name} after ${Math.floor(this.runTime / 60)} min ${Math.floor(this.runTime % 60)} s.`,
         [
-          { label: "Try again", onClick: () => this.startRun(this.run.character.id) },
+          { label: "Try again", onClick: () => this.restart() },
           ...this.lobbyButton(),
+          ...this.seededButton(),
           { label: "Title", ghost: true, onClick: () => this.toTitle() }
         ],
         reward
       );
+    }
+    /** "Seeded runs" on the end screen of a seeded run: back to the screen with its board. */
+    seededButton() {
+      if (!this.seeded) return [];
+      return [
+        {
+          label: "Seeded runs",
+          ghost: true,
+          onClick: () => {
+            this.toTitle();
+            this.ui.openSeeded();
+          }
+        }
+      ];
     }
     win() {
       this.state = "dead";
@@ -48234,6 +48788,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
             }
           },
           ...this.coop ? [{ label: "Back to lobby", ghost: true, onClick: () => this.coopQuit() }] : this.lobbyButton(),
+          ...this.seededButton(),
           { label: "Title", ghost: true, onClick: () => this.toTitle() }
         ],
         reward,
@@ -48243,11 +48798,13 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     /**
      * Write the run into the saved records and pay out its shards. Can run more than once in a run
      * (the win screen, then a later death after "Keep going"): the run is counted once and only the
-     * shards earned since the last call are paid. Returns { gain, total, unlocked: [heroes] }.
+     * shards earned since the last call are paid. Returns { gain, total, unlocked: [heroes] }, and
+     * for a seeded run `seeded`: what recordSeeded returned.
      */
     finishRecords(won) {
       if (this.practice || this.duel) return { gain: 0, total: 0, unlocked: [] };
-      if (this.dev.voids(this.run)) return { gain: 0, total: 0, unlocked: [], dev: true };
+      const seeded = this.seeded ? this.recordSeeded() : null;
+      if (this.dev.voids(this.run)) return { gain: 0, total: 0, unlocked: [], dev: true, seeded };
       const r = this.save.records;
       const run = this.run;
       if (!run.recorded) r.runs++;
@@ -48268,7 +48825,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       meta.earned += gain;
       const unlocked = unlockByFeats(meta, r);
       this.persist();
-      return { gain, total: run.shards, unlocked };
+      return { gain, total: run.shards, unlocked, seeded };
     }
     camShake(v) {
       this.cam.shake = Math.max(this.cam.shake, v);
