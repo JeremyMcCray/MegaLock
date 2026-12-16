@@ -22,6 +22,7 @@ import { Input, normalizeBinds } from './input.js';
 import { UI } from './ui.js';
 import { icon } from './icons.js';
 import { DevTools, newCheats, noclipStep } from './dev.js';
+import { Versus } from './versus.js';
 import { mulberry32, clamp, lerp, weightedPick, TAU } from './util.js';
 
 const SAVE_KEY = 'megalock.v1';
@@ -125,6 +126,9 @@ class Game {
     // Switches the dev toolkit flips (dev.js). All off in normal play; the game only ever reads them.
     this.cheats = newCheats();
     this.timeScale = 1;
+    this.versus = new Versus(this); // the 1v1 lobby and match (versus.js); 'off' unless a rival is linked
+    this.ghostModel = null; // the rival's figure, built when a match first needs it
+    this.ghostHero = null;
     this.resetRun(CHARACTERS[0]);
 
     this.ui = new UI(this);
@@ -153,6 +157,8 @@ class Game {
     });
     this.frame = this.frame.bind(this);
     requestAnimationFrame(this.frame);
+    // a browser stops drawing frames for a hidden window, and a match must not stop with them
+    setInterval(() => this.backgroundStep(), 250);
   }
 
   // ---------------------------------------------------------------- save / settings
@@ -308,8 +314,10 @@ class Game {
 
   // ---------------------------------------------------------------- run setup
 
-  resetRun(character) {
-    const perks = metaPerks(this.save.meta);
+  /** `bare` leaves the Workshop out of it: a versus match starts both players level. */
+  resetRun(character, bare = false) {
+    const meta = bare ? defaultMeta() : this.save.meta;
+    const perks = metaPerks(meta);
     this.run = {
       character,
       weapons: [],
@@ -324,12 +332,13 @@ class Game {
       banishes: 1 + perks.banishes,
       banished: new Set(), // 'w:<weapon id>' and 't:<tome id>' that level-ups no longer offer
       flags: {}, // set by weapon evolutions
-      meta: metaStats(this.save.meta),
+      meta: metaStats(meta),
       revives: perks.revives,
       reviveUsed: false,
       shards: 0, // already paid out for this run
     };
     this.practice = false;
+    this.vsMode = null; // 'race' or 'war' while the run is a versus match
     this.ability = makeAbility(character.ability);
     this.guardT = 0;
     this.overdriveT = 0;
@@ -375,7 +384,7 @@ class Game {
 
   /** A run left from the pause menu still pays out what it earned. */
   bankRun() {
-    if ((this.state === 'pause' || this.state === 'choice' || this.state === 'wait' || this.state === 'dev') && !this.practice && this.runTime > 1) this.finishRecords(false);
+    if ((this.state === 'pause' || this.state === 'choice' || this.state === 'wait' || this.state === 'dev') && !this.practice && !this.vsMode && this.runTime > 1) this.finishRecords(false);
   }
 
   startRun(charId) {
@@ -414,6 +423,100 @@ class Game {
     this.ui.show(null);
     this.play();
     this.ui.banner('PRACTICE COURSE', 'No timer and no horde. Walk up to a station to see what it trains. Pause to leave.', '#39b8ff');
+  }
+
+  // ---------------------------------------------------------------- versus (the match itself is versus.js)
+
+  /**
+   * A versus match begins. Every hero is open, the Workshop is left out, and nothing is recorded
+   * or paid: both players start level. The stage is loaded by vsStage, round by round.
+   */
+  startVersus(charId, mode) {
+    const ch = CHARACTERS.find((c) => c.id === charId) || CHARACTERS[0];
+    this.audio.unlock();
+    this.bankRun();
+    this.resetRun(ch, true);
+    this.vsMode = mode;
+    this.model.setCharacter(ch);
+    this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
+    this.applyStats(true);
+    this.leaveTitleShot();
+    this.ui.buildBar();
+    this.ui.show(null);
+    this.play();
+  }
+
+  /** A round's stage, built from the match seed (so both players get the same one). The build is kept; health is not. */
+  vsStage(round, world) {
+    this.loadStage(this.vsMode === 'race' ? round : 0, world);
+    this.applyStats();
+    this.hp = this.stats.maxHp;
+    this.shield = this.stats.shield;
+    this.invulnT = 0;
+    this.hurtCd = 0;
+  }
+
+  /** A round is decided: the field empties. Whoever killed the boss gets what it dropped. */
+  vsRoundOver(loot) {
+    this.enemies.clear();
+    this.proj.clear();
+    this.zones.clear();
+    if (loot) this.pickups.magnetAll();
+  }
+
+  /** The match is over. `info` is Versus.summary(): { sub, rows, linked }. */
+  vsEnd(won, info) {
+    this.state = 'dead';
+    this.wantPlay = false;
+    this.input.unlock();
+    this.ui.setResumeHint(false);
+    this.ui.openVsEnd(won, info);
+  }
+
+  /** From the result screen back to the lobby, the link kept. */
+  vsLobby() {
+    this.toTitle(true);
+    if (!this.versus.again()) this.versus.leave(); // the rival has gone: back to the linking screen
+    else this.previewCharacter(this.versus.me.hero);
+    this.ui.openVersus();
+  }
+
+  /**
+   * The dice for card offers. In a match they come from the match seed, a fresh set for the n-th
+   * offer of each kind, so both players are rolled the same level-ups, boons and chests.
+   */
+  dice(kind) {
+    return this.vsMode ? this.versus.dice(kind) : this.rnd;
+  }
+
+  /** The rival's figure: their hero, see-through, with no shadow. */
+  syncGhost(dt) {
+    const gh = this.versus.ghost;
+    const on = gh.show && !!this.vsMode && this.state !== 'title';
+    if (!on) {
+      if (this.ghostModel) this.ghostModel.group.visible = false;
+      return;
+    }
+    let m = this.ghostModel;
+    if (!m) {
+      m = this.ghostModel = new PlayerModel(this.scene);
+      m.mat.transparent = true;
+      m.mat.opacity = 0.5;
+      m.mat.depthWrite = false;
+      m.mat.emissive.setRGB(0.04, 0.3, 0.42);
+      m.mat.needsUpdate = true;
+    }
+    const hero = this.versus.them.hero;
+    if (this.ghostHero !== hero) {
+      this.ghostHero = hero;
+      m.setCharacter(CHARACTERS.find((c) => c.id === hero) || CHARACTERS[0]);
+      m.group.traverse((o) => {
+        o.castShadow = false;
+        o.receiveShadow = false;
+      });
+    }
+    m.group.visible = true;
+    m.update(dt, gh, gh.x, gh.y, gh.z, gh.yaw);
   }
 
   practiceUpdate(dt) {
@@ -464,7 +567,7 @@ class Game {
     this.cam.yaw = 0;
     this.cam.pitch = -0.2;
     for (const w of this.run.weapons) w.lx = undefined;
-    if (!this.practice) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, '#ffffff');
+    if (!this.practice && !this.vsMode) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, '#ffffff');
   }
 
   nextStageName() {
@@ -533,9 +636,12 @@ class Game {
     this.play();
   }
 
-  toTitle() {
+  /** `keepLink` is for going back to the versus lobby; any other way to the title leaves the match and the lobby. */
+  toTitle(keepLink = false) {
+    if (!keepLink) this.versus.leave();
     this.bankRun();
     this.practice = false;
+    this.vsMode = null;
     this.state = 'title';
     this.wantPlay = false;
     this.input.unlock();
@@ -684,7 +790,10 @@ class Game {
       this.enemies.died(e);
       const bonus = 1 + Math.floor(this.director.minutes() / 6);
       this.pickups.dropXp(e.x, y, e.z, e.xp * bonus);
-      if (e.elite) {
+      if (this.vsMode) this.versus.onKill(e);
+      if (e.sent) {
+        // trouble a rival sent pays its XP and nothing else
+      } else if (e.elite) {
         for (let i = 0; i < 8; i++) this.pickups.dropGold(e.x, y, e.z, 3 + this.stage * 2);
         if (Math.random() < 0.35) this.pickups.dropPower(e.x, y, e.z, this.rnd.pick(['magnet', 'blast', 'tonic', 'frenzy']));
       } else {
@@ -706,6 +815,11 @@ class Game {
     this.audio.play('levelup', 0.9);
     for (let i = 0; i < 40; i++) this.pickups.dropXp(e.x + (Math.random() - 0.5) * 8, e.y + 1, e.z + (Math.random() - 0.5) * 8, 4 + this.level);
     for (let i = 0; i < 20; i++) this.pickups.dropGold(e.x, e.y + 1, e.z, 6 + this.stage * 4);
+    if (this.vsMode) {
+      // the kill takes the round: no chests, no portal, the match moves both players on
+      this.versus.onBossDead();
+      return;
+    }
     this.objects.add('chest', e.x + 3, this.world.heightAt(e.x + 3, e.z), e.z, { free: true });
     this.objects.add('chest', e.x - 3, this.world.heightAt(e.x - 3, e.z), e.z, { free: true });
     // clear the field so the win has room to breathe
@@ -727,7 +841,8 @@ class Game {
   }
 
   hurtPlayer(dmg, src) {
-    if (this.state !== 'play' || this.cheats.god || this.invulnT > 0 || this.hurtCd > 0) return;
+    if (!this.simLive() || this.cheats.god || this.invulnT > 0 || this.hurtCd > 0) return;
+    if (this.vsMode && this.versus.safe) return; // between rounds
     const s = this.stats;
     const pl = this.pc.pos;
     if (s.evasion > 0 && Math.random() < s.evasion / (1 + s.evasion)) {
@@ -781,6 +896,10 @@ class Game {
 
   die() {
     this.hp = 0;
+    if (this.vsMode) {
+      this.versus.onDeath(); // the match decides what a death costs
+      return;
+    }
     this.state = 'dead';
     this.wantPlay = false;
     this.input.unlock();
@@ -824,7 +943,7 @@ class Game {
    * shards earned since the last call are paid. Returns { gain, total, unlocked: [heroes] }.
    */
   finishRecords(won) {
-    if (this.practice) return { gain: 0, total: 0, unlocked: [] };
+    if (this.practice || this.vsMode) return { gain: 0, total: 0, unlocked: [] };
     // a run the dev toolkit touched leaves the save alone (unless the toolkit is told otherwise)
     if (this.dev.voids(this.run)) return { gain: 0, total: 0, unlocked: [], dev: true };
     const r = this.save.records;
@@ -912,7 +1031,7 @@ class Game {
   /** Build three level-up offers from the weapons and tomes the run can still take or improve. */
   makeOffers() {
     const run = this.run;
-    const rnd = this.rnd;
+    const rnd = this.dice('level' + (this.level - this.pendingLevels + 1));
     const luck = this.stats.luck;
     const pool = [];
     const ownW = new Set(run.weapons.map((w) => w.def.id));
@@ -1068,7 +1187,7 @@ class Game {
   }
 
   offerBoons() {
-    const boons = rollBoons(this.rnd, this.stats.luck);
+    const boons = rollBoons(this.dice('boon'), this.stats.luck);
     this.offer({
       title: 'SHRINE CHARGED',
       sub: 'A permanent boon. It uses no tome slot.',
@@ -1083,8 +1202,9 @@ class Game {
 
   offerItems(title, n, minRarity) {
     const items = [];
+    const rnd = this.dice('prize');
     for (let tries = 0; items.length < n && tries < 40; tries++) {
-      const it = rollItem(this.rnd, this.stats.luck, minRarity);
+      const it = rollItem(rnd, this.stats.luck, minRarity);
       if (!items.includes(it)) items.push(it);
     }
     this.offer({
@@ -1101,8 +1221,9 @@ class Game {
   openShop(o) {
     if (!o.stock) {
       o.stock = [];
+      const rnd = this.dice('shop');
       for (let tries = 0; o.stock.length < 3 && tries < 40; tries++) {
-        const it = rollItem(this.rnd, this.stats.luck + 0.15, 0);
+        const it = rollItem(rnd, this.stats.luck + 0.15, 0);
         if (!o.stock.includes(it)) o.stock.push(it);
       }
     }
@@ -1173,41 +1294,72 @@ class Game {
     this.post.render(this.scene, this.camera, this.gfxTime);
   }
 
+  /**
+   * Is the simulation running? In play, and in a versus match also behind the menu, the shop and a
+   * lost mouse: a match has two clocks to keep together, so neither stops.
+   */
+  simLive() {
+    const st = this.state;
+    return st === 'play' || (!!this.vsMode && this.versus.running && (st === 'pause' || st === 'wait' || st === 'choice'));
+  }
+
   /** One frame of simulation + scene sync, without the final draw call (tests call this directly). */
   step(dt) {
     const inp = this.input;
     this.gfxTime += dt; // wind, clouds and glows keep moving in menus
-    if (this.state === 'play') {
-      const s = this.settings;
-      this.cam.look(inp.mdx, inp.mdy * (s.invertY ? -1 : 1), s.sens * 0.0022);
-      inp.mdx = inp.mdy = 0;
-      this.acc += dt;
-      let n = 0;
-      while (this.acc >= GAME.TICK && n < 8) {
-        this.tick(GAME.TICK);
-        this.acc -= GAME.TICK;
-        n++;
+    this.versus.update(dt); // keep-alives, countdowns and round changes; may load a stage or end the match
+    if (this.simLive()) {
+      if (this.state === 'play') {
+        const s = this.settings;
+        this.cam.look(inp.mdx, inp.mdy * (s.invertY ? -1 : 1), s.sens * 0.0022);
+        inp.mdx = inp.mdy = 0;
+      } else inp.clearEdges(); // a key pressed in a menu is not a jump saved up for later
+      if (this.vsMode && this.versus.frozen) {
+        inp.clearEdges(); // the 3-2-1 before a round: look around, nothing else
+      } else {
+        this.acc += dt;
+        let n = 0;
+        while (this.acc >= GAME.TICK && n < 8) {
+          this.tick(GAME.TICK);
+          this.acc -= GAME.TICK;
+          n++;
+        }
+        if (n === 8) this.acc = 0;
+        this.update(dt);
       }
-      if (n === 8) this.acc = 0;
-      this.update(dt);
     } else if (this.state === 'title') {
       inp.clearEdges();
     }
-    this.sync(this.state === 'play' || this.state === 'title' ? dt : 0);
+    this.sync(this.simLive() || this.state === 'title' ? dt : 0);
+  }
+
+  /** While the window is hidden and a rival is linked, run the frames the browser is not asking for. */
+  backgroundStep() {
+    if (!document.hidden || this.versus.phase === 'off') return;
+    const now = performance.now();
+    let left = Math.min(2, (now - this.last) / 1000);
+    this.last = now;
+    while (left > 0.001) {
+      const dt = Math.min(0.05, left);
+      this.step(dt);
+      left -= dt;
+    }
   }
 
   tick(dt) {
     const inp = this.input;
     const pc = this.pc;
     const ti = this._ti || (this._ti = {});
-    ti.mx = (inp.down('right') ? 1 : 0) - (inp.down('left') ? 1 : 0);
-    ti.mz = (inp.down('forward') ? 1 : 0) - (inp.down('back') ? 1 : 0);
+    // in a match the game runs on behind a menu, with the hero's hands off the controls
+    const on = this.state === 'play';
+    ti.mx = on ? (inp.down('right') ? 1 : 0) - (inp.down('left') ? 1 : 0) : 0;
+    ti.mz = on ? (inp.down('forward') ? 1 : 0) - (inp.down('back') ? 1 : 0) : 0;
     ti.yaw = this.cam.yaw;
-    ti.jump = inp.down('jump');
-    ti.jumpPressed = inp.take('jump');
-    ti.crouch = inp.down('crouch');
-    ti.crouchPressed = inp.take('crouch');
-    ti.dashPressed = inp.take('dash');
+    ti.jump = on && inp.down('jump');
+    ti.jumpPressed = inp.take('jump') && on;
+    ti.crouch = on && inp.down('crouch');
+    ti.crouchPressed = inp.take('crouch') && on;
+    ti.dashPressed = inp.take('dash') && on;
     ti.autoHop = this.settings.autoHop;
     if (this.cheats.stamina) pc.stamina = pc.mods.staminaMax;
     if (this.cheats.noclip) {
@@ -1314,13 +1466,14 @@ class Game {
     this.runTime += dt;
     if (!this.practice) {
       this.stageTime += dt;
-      if (this.tipIndex < TIPS.length && this.runTime >= TIPS[this.tipIndex][0]) {
+      if (!this.vsMode && this.tipIndex < TIPS.length && this.runTime >= TIPS[this.tipIndex][0]) {
         const tip = TIPS[this.tipIndex++][1]((a) => inp.label(a), this);
         if (tip && this.save.records.runs < 3) this.ui.toast(tip[0], '#39b8ff', tip[1]);
       }
     }
 
     if (inp.take('interact')) this.objects.interact();
+    if (inp.take('send') && this.vsMode === 'war' && !this.versus.sendAttack()) this.audio.play('denied', 0.4);
     if (inp.take('pause')) {
       this.pause();
       return;
@@ -1361,7 +1514,7 @@ class Game {
     pc.mods.staminaRegen = s.staminaRegen * (od ? 4 : 1);
 
     if (this.practice) this.practiceUpdate(dt);
-    else if (!this.cheats.noSpawn) this.director.update(dt);
+    else if (!this.cheats.noSpawn && !(this.vsMode && this.versus.safe)) this.director.update(dt);
     this.enemies.update(dt);
     for (const w of this.run.weapons) w.def.update(w, this, dt);
     this.proj.update(dt);
@@ -1518,7 +1671,7 @@ class Game {
   /** Push simulation state into the scene (player model, camera, instanced batches, HUD). */
   sync(dt) {
     const pc = this.pc;
-    const a = this.state === 'play' ? clamp(this.acc / GAME.TICK, 0, 1) : 1;
+    const a = this.simLive() ? clamp(this.acc / GAME.TICK, 0, 1) : 1;
     const px = lerp(pc.prevPos.x, pc.pos.x, a);
     const py = lerp(pc.prevPos.y, pc.pos.y, a);
     const pz = lerp(pc.prevPos.z, pc.pos.z, a);
@@ -1527,6 +1680,7 @@ class Game {
       this.model.update(dt, pc, px, py, pz, this.cam.yaw);
       this.cam.update(dt, px, py, pz, pc.crouching, pc.hspeed, this.world);
     }
+    this.syncGhost(dt);
     this.camera.updateMatrixWorld();
     this.builder.update(this.camera, this.viewHeight || 720);
     SHARED.uPlayer.value.set(px, py, pz);
@@ -1544,6 +1698,8 @@ class Game {
       this.pickups.draw(batch);
       this.objects.draw(batch, this.time);
       this.enemies.draw(batch);
+      // a ring on the ground under the rival's figure, so it can be picked out of a crowd
+      if (this.vsMode && this.versus.ghost.show) batch.add('zring', this.versus.ghost.x, this.versus.ghost.y + 0.12, this.versus.ghost.z, 0.9, 1, 0.9, 0, this.time, 0, 0x35e0c8);
       for (const w of this.run.weapons) if (w.def.draw) w.def.draw(w, this, batch);
       if (this.ability.def && this.ability.def.draw) this.ability.def.draw(this, this.ability, batch);
     }

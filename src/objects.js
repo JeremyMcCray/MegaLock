@@ -562,6 +562,7 @@ export class Interactables {
     const potSites = [];
     for (const s of world.sites) {
       if (s.type === 'pad') continue;
+      if (s.type === 'gate' && this.g.vsMode === 'war') continue; // a Horde War has no boss to summon
       if (s.type === 'pot') {
         potSites.push(s);
         continue;
@@ -709,7 +710,7 @@ export class Interactables {
         g.fx.burst(o.x, o.y + 0.8, o.z, 0xffd54a, 26, 7, 0.7);
         g.audio.play('chest', 0.8);
         // bought chests hand over one item on the spot; prize chests let you choose
-        if (o.cost) g.giveItem(rollItem(g.rnd, g.stats.luck, 0));
+        if (o.cost) g.giveItem(rollItem(g.dice('chest'), g.stats.luck, 0));
         else g.offerItems('Prize chest', 3, 1);
         break;
       }

@@ -7,7 +7,7 @@
   "scripts": {
     "build": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=game.js",
     "watch": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=game.js --watch",
-    "test": "node tests/movement.test.mjs && node tests/systems.test.mjs && node tests/dev.test.mjs && node tests/art.test.mjs"
+    "test": "node tests/movement.test.mjs && node tests/systems.test.mjs && node tests/dev.test.mjs && node tests/versus.test.mjs && node tests/art.test.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

@@ -1518,12 +1518,12 @@
       const theta2 = 2 * Math.PI * Math.random();
       const x0 = Math.random();
       const r1 = Math.sqrt(1 - x0);
-      const r2 = Math.sqrt(x0);
+      const r22 = Math.sqrt(x0);
       return this.set(
         r1 * Math.sin(theta1),
         r1 * Math.cos(theta1),
-        r2 * Math.sin(theta2),
-        r2 * Math.cos(theta2)
+        r22 * Math.sin(theta2),
+        r22 * Math.cos(theta2)
       );
     }
     /**
@@ -33096,9 +33096,9 @@ void main() {
         const prevY = p.y;
         p.x += v.x * sdt;
         p.z += v.z * sdt;
-        const r2 = p.x * p.x + p.z * p.z;
-        if (r2 > PR * PR) {
-          const r = Math.sqrt(r2);
+        const r22 = p.x * p.x + p.z * p.z;
+        if (r22 > PR * PR) {
+          const r = Math.sqrt(r22);
           const nx = -p.x / r;
           const nz = -p.z / r;
           p.x = -nx * PR;
@@ -38918,6 +38918,7 @@ void main() {
       e.elite = elite;
       e.boss = false;
       e.tag = opts2.tag || null;
+      e.sent = !!opts2.sent;
       e.alive = true;
       e.flash = 0;
       e.slowT = 0;
@@ -40082,9 +40083,9 @@ void main() {
     }
     /** Send every gem and coin within `r` of a point toward the player. */
     magnetNear(x, z, r) {
-      const r2 = r * r;
-      for (const g of this.gems) if ((g.x - x) ** 2 + (g.z - z) ** 2 < r2) g.home = true;
-      for (const c2 of this.coins) if ((c2.x - x) ** 2 + (c2.z - z) ** 2 < r2) c2.home = true;
+      const r22 = r * r;
+      for (const g of this.gems) if ((g.x - x) ** 2 + (g.z - z) ** 2 < r22) g.home = true;
+      for (const c2 of this.coins) if ((c2.x - x) ** 2 + (c2.z - z) ** 2 < r22) c2.home = true;
     }
     stepList(list, dt, range, onCollect) {
       const g = this.g;
@@ -40577,6 +40578,7 @@ void main() {
       const potSites = [];
       for (const s2 of world.sites) {
         if (s2.type === "pad") continue;
+        if (s2.type === "gate" && this.g.vsMode === "war") continue;
         if (s2.type === "pot") {
           potSites.push(s2);
           continue;
@@ -40711,7 +40713,7 @@ void main() {
           this.group.remove(o.mesh);
           g.fx.burst(o.x, o.y + 0.8, o.z, 16766282, 26, 7, 0.7);
           g.audio.play("chest", 0.8);
-          if (o.cost) g.giveItem(rollItem(g.rnd, g.stats.luck, 0));
+          if (o.cost) g.giveItem(rollItem(g.dice("chest"), g.stats.luck, 0));
           else g.offerItems("Prize chest", 3, 1);
           break;
         }
@@ -42451,6 +42453,8 @@ void main() {
     { id: "interact", label: "Interact", group: "game", keys: ["KeyF", "KeyE"] },
     { id: "ability", label: "Hero ability", group: "game", keys: ["KeyQ", "Mouse2"] },
     { id: "pause", label: "Pause", group: "game", keys: ["KeyP", "Tab"] },
+    // versus, Horde War: spend the banked charges on an attack
+    { id: "send", label: "Send attack (versus)", group: "game", keys: ["KeyG"] },
     { id: "pick1", label: "Pick card 1", group: "menu", live: true, keys: ["Digit1"] },
     { id: "pick2", label: "Pick card 2", group: "menu", live: true, keys: ["Digit2"] },
     { id: "pick3", label: "Pick card 3", group: "menu", live: true, keys: ["Digit3"] },
@@ -42551,7 +42555,7 @@ void main() {
       this.canvas = canvas;
       this.binds = binds || defaultBinds();
       this.keys = /* @__PURE__ */ new Set();
-      this.edges = { jump: false, crouch: false, dash: false, interact: false, ability: false, pause: false };
+      this.edges = { jump: false, crouch: false, dash: false, interact: false, ability: false, pause: false, send: false };
       this.mdx = 0;
       this.mdy = 0;
       this.locked = false;
@@ -42901,6 +42905,767 @@ void main() {
     return `<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;
   }
 
+  // src/versus.js
+  var PROTO = 1;
+  var MODES = {
+    race: {
+      id: "race",
+      name: "Seed Race",
+      need: 2,
+      // rounds to win the match
+      desc: "Same maps, same card rolls. Kill the stage boss before your rival does to take the round; dying gives it away. Best of three stages, and your build carries over."
+    },
+    war: {
+      id: "war",
+      name: "Horde War",
+      need: 1,
+      desc: "One stage each, no boss gate. Kills bank attack charges, faster while you are fast or in the air. Spend them to send lancers, a warded elite or a volatile pack to your rival. Last one alive wins."
+    }
+  };
+  var WAR = {
+    CHARGES: 3,
+    // most that can be banked
+    COST: 60,
+    // points for one charge at the start of the match...
+    COST_PER_MIN: 40,
+    // ...and how much dearer it gets each minute, as kills come faster
+    KILL_CAP: 25,
+    // most points one kill is worth (an elite brute would otherwise be a charge by itself)
+    WARN: 2.5,
+    // seconds between "incoming" and the spawn
+    FAST: 12,
+    // m/s: kills at this speed fill the meter half again as fast
+    BLAZE: 18,
+    // m/s: twice as fast
+    AIR: 1.5
+    // and half again on top while off the ground
+  };
+  var ATTACKS = [
+    null,
+    { id: "lancers", name: "Lancer pack", desc: "A pack of lancers charges in." },
+    { id: "warded", name: "Warded elite", desc: "An elite lancer that shrugs off damage until it is half dead." },
+    { id: "volatile", name: "Volatile pack", desc: "Elite skitters that explode where they die." }
+  ];
+  var styleMul = (hspeed, airborne) => (hspeed >= WAR.BLAZE ? 2 : hspeed >= WAR.FAST ? 1.5 : 1) * (airborne ? WAR.AIR : 1);
+  var chargeCost = (minutes) => WAR.COST + WAR.COST_PER_MIN * Math.max(0, minutes);
+  var killPoints = (e) => Math.min(WAR.KILL_CAP, e.xp || 1);
+  function attackWave(tier, minutes) {
+    const m = Math.max(0, minutes);
+    if (tier >= 3) return { type: "skitter", n: Math.min(8, 4 + Math.floor(m / 2)), opts: { elite: true, affix: "volatile" } };
+    if (tier === 2) return { type: "lancer", n: Math.min(3, 1 + Math.floor(m / 4)), opts: { elite: true, affix: "warded" } };
+    return { type: "lancer", n: Math.min(8, 3 + Math.floor(m / 2)), opts: {} };
+  }
+  function mixSeed(seed, key) {
+    let h = (seed ^ 2166136261) >>> 0;
+    for (let i = 0; i < key.length; i++) {
+      h ^= key.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    h ^= h >>> 15;
+    h = Math.imul(h, 739982445) >>> 0;
+    h ^= h >>> 12;
+    h = Math.imul(h, 695872825) >>> 0;
+    h ^= h >>> 15;
+    return h >>> 0;
+  }
+  function decide(mine, theirs, host) {
+    if (!mine && !theirs) return null;
+    if (!theirs) return mine.kind === "claim" ? "me" : "them";
+    if (!mine) return theirs.kind === "claim" ? "them" : "me";
+    if (mine.kind !== theirs.kind) return mine.kind === "claim" ? "me" : "them";
+    if (mine.time === theirs.time) return host ? "me" : "them";
+    const earlier = mine.time < theirs.time ? "me" : "them";
+    if (mine.kind === "claim") return earlier;
+    return earlier === "me" ? "them" : "me";
+  }
+  var COUNTDOWN = 3;
+  var BREAK = 6;
+  var LAST_BREAK = 3;
+  var SEND_EVERY = 0.1;
+  var PING_EVERY = 1;
+  var SILENCE = 12;
+  var r2 = (v) => Math.round(v * 100) / 100;
+  var heroOk = (id) => CHARACTERS.some((c2) => c2.id === id);
+  var Versus = class {
+    constructor(game) {
+      this.g = game;
+      this.link = null;
+      this.phase = "off";
+      this.host = false;
+      this.mode = "race";
+      this.me = { hero: "rook", ready: false };
+      this.them = { hero: "rook", ready: false, here: false };
+      this.seed = 0;
+      this.round = 0;
+      this.results = [];
+      this.mine = null;
+      this.theirs = null;
+      this.t = 0;
+      this.sendT = 0;
+      this.silent = 0;
+      this.draws = {};
+      this.note = "";
+      this.meter = 0;
+      this.charges = 0;
+      this.incoming = [];
+      this.sent = 0;
+      this.taken = 0;
+      this.sweep = null;
+      this.rival = this.freshRival();
+      this.ghost = { show: false, x: 0, y: 0, z: 0, yaw: 0, state: "RUN", vel: { x: 0, y: 0, z: 0 }, mantle: null, wallNx: 0, wallNz: 0, groundN: { x: 0, y: 1, z: 0 }, slamming: false, fresh: true };
+    }
+    freshRival() {
+      return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: "RUN", age: 0, seen: false };
+    }
+    // ---------------------------------------------------------------- what the game asks
+    /** A match is under way: the clock does not stop for a menu. */
+    get running() {
+      return this.phase === "count" || this.phase === "play" || this.phase === "inter";
+    }
+    /** The 3-2-1 before a round: nothing moves. */
+    get frozen() {
+      return this.phase === "count";
+    }
+    /** Between rounds: nothing spawns and nothing hurts. */
+    get safe() {
+      return this.phase !== "play";
+    }
+    get score() {
+      let a = 0;
+      let b = 0;
+      for (const r of this.results) {
+        if (r === "me") a++;
+        else if (r === "them") b++;
+      }
+      return [a, b];
+    }
+    get decided() {
+      const [a, b] = this.score;
+      const need = MODES[this.mode].need;
+      return a >= need || b >= need;
+    }
+    /** Dice for the n-th card offer of a kind. Both players roll the same ones. */
+    dice(kind) {
+      const n = this.draws[kind] = (this.draws[kind] || 0) + 1;
+      return mulberry32(mixSeed(this.seed, `${kind}:${n}`));
+    }
+    /** The map of a round, built from the match seed. */
+    world(round) {
+      const seed = 1 + mixSeed(this.seed, "stage:" + round) % 999983;
+      const theme = this.mode === "war" ? mixSeed(this.seed, "theme") % THEMES.length : round % THEMES.length;
+      return new World(seed, theme).generate();
+    }
+    // ---------------------------------------------------------------- lobby
+    /** Take a link that has just opened. `host` made the invite. */
+    open(link, host) {
+      this.close();
+      this.link = link;
+      this.host = host;
+      this.phase = "lobby";
+      this.note = "";
+      this.me.ready = false;
+      this.me.hero = heroOk(this.g.save && this.g.save.character) ? this.g.save.character : this.me.hero;
+      this.them = { hero: "rook", ready: false, here: false };
+      this.silent = 0;
+      this.sendT = 0;
+      link.onMessage = (m) => this.receive(m);
+      link.onClose = () => this.lost("The connection closed.");
+      this.send({ t: "hello", v: PROTO });
+      this.sendLobby();
+      this.changed();
+    }
+    send(msg) {
+      if (this.link) this.link.send(msg);
+    }
+    /** `ask` wants the other side's lobby state back: for a player who has just come in from the result screen. */
+    sendLobby(ask = false) {
+      this.send({ t: "lobby", hero: this.me.hero, ready: this.me.ready, mode: this.mode, ask });
+    }
+    /** The lobby screen redraws itself from this object whenever something in it moves. */
+    changed() {
+      if (this.g.ui && this.g.ui.vsChanged) this.g.ui.vsChanged();
+    }
+    setHero(id) {
+      if (this.phase !== "lobby" || !heroOk(id) || this.me.ready) return;
+      this.me.hero = id;
+      this.sendLobby();
+      this.changed();
+    }
+    /** Only the host picks the mode; changing it takes both players' "ready" back. */
+    setMode(id) {
+      if (this.phase !== "lobby" || !this.host || !MODES[id] || this.mode === id) return;
+      this.mode = id;
+      this.me.ready = false;
+      this.them.ready = false;
+      this.sendLobby();
+      this.changed();
+    }
+    setReady(on) {
+      if (this.phase !== "lobby") return;
+      this.me.ready = !!on;
+      this.sendLobby();
+      this.changed();
+      this.maybeStart();
+    }
+    maybeStart() {
+      if (!this.host || this.phase !== "lobby" || !this.me.ready || !this.them.ready || !this.them.here) return;
+      const seed = Math.floor(Math.random() * 2147483647) + 1 >>> 0;
+      this.send({ t: "start", mode: this.mode, seed });
+      this.begin(this.mode, seed);
+    }
+    /** Leave the lobby or the match and drop the link. */
+    leave() {
+      if (this.phase === "off") return;
+      this.send({ t: "bye" });
+      this.close();
+      this.changed();
+    }
+    close() {
+      const link = this.link;
+      this.link = null;
+      this.phase = "off";
+      this.ghost.show = false;
+      this.incoming.length = 0;
+      if (link) {
+        link.onMessage = link.onClose = null;
+        link.close();
+      }
+    }
+    /** The rival is gone: a match in progress is theirs to lose, a lobby just closes. */
+    lost(why) {
+      if (this.phase === "off") return;
+      const wasRunning = this.running;
+      this.close();
+      this.note = why;
+      if (wasRunning) {
+        this.phase = "over";
+        this.g.vsEnd(true, this.summary(true, "Your rival left the match."));
+      } else this.changed();
+    }
+    // ---------------------------------------------------------------- messages
+    receive(m) {
+      if (!m || typeof m !== "object") return;
+      this.silent = 0;
+      switch (m.t) {
+        case "hello":
+          if (m.v !== PROTO) {
+            this.send({ t: "bye" });
+            this.lost("The two games are different versions. Rebuild both and try again.");
+            return;
+          }
+          this.them.here = true;
+          this.sendLobby();
+          this.changed();
+          break;
+        case "lobby":
+          if (this.phase !== "lobby" && this.phase !== "over") break;
+          this.them.here = true;
+          if (heroOk(m.hero)) this.them.hero = m.hero;
+          this.them.ready = !!m.ready;
+          if (this.phase !== "lobby") break;
+          if (m.ask) this.sendLobby();
+          if (!this.host && MODES[m.mode] && m.mode !== this.mode) {
+            this.mode = m.mode;
+            this.me.ready = false;
+            this.sendLobby();
+          }
+          this.changed();
+          this.maybeStart();
+          break;
+        case "start":
+          if (this.host || this.phase !== "lobby" || !MODES[m.mode]) break;
+          this.begin(m.mode, m.seed >>> 0);
+          break;
+        case "st":
+          this.heard(m);
+          break;
+        case "out":
+          if (m.r !== this.round || this.phase !== "play" && this.phase !== "inter") break;
+          if (m.kind !== "claim" && m.kind !== "down") break;
+          this.theirs = { kind: m.kind, time: +m.time || 0 };
+          this.resolve();
+          break;
+        case "atk":
+          if (this.mode !== "war" || this.phase !== "play") break;
+          this.warn(clamp2(Math.round(m.tier) || 1, 1, WAR.CHARGES));
+          break;
+        case "bye":
+          this.lost("Your rival left.");
+          break;
+      }
+    }
+    heard(m) {
+      const r = this.rival;
+      const p = m.p || [];
+      const v = m.v || [];
+      r.x = +p[0] || 0;
+      r.y = +p[1] || 0;
+      r.z = +p[2] || 0;
+      r.vx = +v[0] || 0;
+      r.vy = +v[1] || 0;
+      r.vz = +v[2] || 0;
+      r.yaw = +m.yaw || 0;
+      r.state = typeof m.ms === "string" ? m.ms : "RUN";
+      r.hp = clamp2(+m.hp || 0, 0, 1);
+      r.lv = Math.max(1, Math.round(+m.lv) || 1);
+      r.kills = Math.max(0, Math.round(+m.k) || 0);
+      r.boss = m.boss === void 0 ? -1 : +m.boss;
+      r.gate = m.gate === void 0 ? -1 : +m.gate;
+      r.charges = clamp2(Math.round(+m.ch) || 0, 0, WAR.CHARGES);
+      r.time = +m.time || 0;
+      r.age = 0;
+      r.seen = true;
+    }
+    // ---------------------------------------------------------------- match flow
+    begin(mode, seed) {
+      this.mode = mode;
+      this.seed = seed >>> 0;
+      this.results = [];
+      this.draws = {};
+      this.meter = 0;
+      this.charges = 0;
+      this.sent = 0;
+      this.taken = 0;
+      this.incoming.length = 0;
+      this.sweep = null;
+      this.rival = this.freshRival();
+      this.me.ready = false;
+      this.them.ready = false;
+      this.phase = "count";
+      this.g.startVersus(this.me.hero, mode);
+      this.startRound(0, true);
+    }
+    startRound(round, first = false) {
+      const g = this.g;
+      this.round = round;
+      this.mine = null;
+      this.theirs = null;
+      this.phase = "count";
+      this.t = COUNTDOWN;
+      this.shown = 0;
+      this.ghost.fresh = true;
+      this.rival.boss = -1;
+      this.rival.gate = -1;
+      g.vsStage(round, this.world(round), first);
+      const md = MODES[this.mode];
+      g.ui.banner(this.mode === "race" ? `ROUND ${round + 1}` : md.name.toUpperCase(), this.mode === "race" ? "Find the gate, kill the boss. First kill takes the round." : `Outlast your rival. ${g.input.label("send")} sends what you have banked.`, "#ffffff");
+    }
+    /** Called every frame, in every state, while there is a link. */
+    update(dt) {
+      if (this.phase === "off" || !this.link) return;
+      const g = this.g;
+      this.silent += dt;
+      this.sendT -= dt;
+      if (this.sendT <= 0) {
+        if (this.running) {
+          this.sendT = SEND_EVERY;
+          this.sendState();
+        } else {
+          this.sendT = PING_EVERY;
+          this.send({ t: "ping" });
+        }
+      }
+      if (this.silent > SILENCE) {
+        this.lost("Lost contact with your rival.");
+        return;
+      }
+      if (!this.running) return;
+      if (this.sweep) {
+        const loot = this.sweep.loot;
+        this.sweep = null;
+        g.vsRoundOver(loot);
+      }
+      this.moveGhost(dt);
+      if (this.phase === "count") {
+        this.t -= dt;
+        const n = Math.ceil(this.t);
+        if (n !== this.shown && n > 0) {
+          this.shown = n;
+          g.audio.play("ui", 0.8, 0.8);
+        }
+        if (this.t <= 0) {
+          this.phase = "play";
+          g.ui.banner("GO", "", "#c8ff3e");
+          g.audio.play("levelup", 0.7);
+        }
+      } else if (this.phase === "play") {
+        for (let i = this.incoming.length - 1; i >= 0; i--) {
+          const a = this.incoming[i];
+          a.t -= dt;
+          if (a.t > 0) continue;
+          this.incoming.splice(i, 1);
+          this.spawnAttack(a.tier);
+        }
+      } else if (this.phase === "inter") {
+        this.t -= dt;
+        if (this.t <= 0) {
+          if (this.decided) this.finish();
+          else this.startRound(this.round + 1);
+        }
+      }
+    }
+    sendState() {
+      const g = this.g;
+      const pc = g.pc;
+      const boss = g.enemies.boss;
+      const gate = g.objects.gate;
+      this.send({
+        t: "st",
+        p: [r2(pc.pos.x), r2(pc.pos.y), r2(pc.pos.z)],
+        v: [r2(pc.vel.x), r2(pc.vel.y), r2(pc.vel.z)],
+        yaw: r2(g.cam.yaw),
+        ms: pc.state,
+        hp: r2(clamp2(g.hp / g.stats.maxHp, 0, 1)),
+        lv: g.level,
+        k: g.kills,
+        boss: boss && boss.alive ? r2(clamp2(boss.hp / boss.maxHp, 0, 1)) : -1,
+        gate: gate ? Math.round(Math.hypot(gate.x - pc.pos.x, gate.z - pc.pos.z)) : -1,
+        ch: this.charges,
+        time: r2(g.stageTime)
+      });
+    }
+    /** The rival's figure follows what was last heard, run forward a little, and eased so it does not jump. */
+    moveGhost(dt) {
+      const r = this.rival;
+      const gh = this.ghost;
+      r.age += dt;
+      gh.show = r.seen && r.age < 3;
+      if (!gh.show) return;
+      const lead = Math.min(r.age, 0.25);
+      const tx = r.x + r.vx * lead;
+      const ty = r.y + r.vy * lead;
+      const tz = r.z + r.vz * lead;
+      const far = Math.hypot(tx - gh.x, ty - gh.y, tz - gh.z) > 30;
+      const k = gh.fresh || far ? 1 : 1 - Math.exp(-14 * dt);
+      gh.fresh = false;
+      gh.x += (tx - gh.x) * k;
+      gh.y += (ty - gh.y) * k;
+      gh.z += (tz - gh.z) * k;
+      gh.yaw = r.yaw;
+      gh.state = r.state;
+      gh.vel.x = r.vx;
+      gh.vel.y = r.vy;
+      gh.vel.z = r.vz;
+    }
+    // ---------------------------------------------------------------- how a round ends
+    /** The game's hooks: the stage boss fell, or the hero did. */
+    onBossDead() {
+      if (this.mode === "race") this.outcome("claim");
+    }
+    onDeath() {
+      this.outcome("down");
+    }
+    outcome(kind) {
+      if (this.phase !== "play" || this.mine) return;
+      this.mine = { kind, time: this.g.stageTime };
+      this.send({ t: "out", r: this.round, kind, time: this.mine.time });
+      this.resolve();
+    }
+    /**
+     * Work out who has the round from what is known. Runs when either side's outcome arrives; in the
+     * rare case both happen within the wire's delay it runs twice and the second run has the last word.
+     */
+    resolve() {
+      const who = decide(this.mine, this.theirs, this.host);
+      if (!who) return;
+      const g = this.g;
+      this.results[this.round] = who;
+      const won = who === "me";
+      if (this.phase === "play") {
+        this.phase = "inter";
+        this.incoming.length = 0;
+        this.sweep = { loot: won && !!this.mine && this.mine.kind === "claim" };
+      }
+      this.t = this.decided ? LAST_BREAK : BREAK;
+      const [a, b] = this.score;
+      const how = won ? this.mine && this.mine.kind === "claim" ? "The boss is down." : "Your rival fell." : this.theirs && this.theirs.kind === "claim" ? "Your rival killed the boss first." : "You fell.";
+      if (this.mode === "race") g.ui.banner(won ? "ROUND WON" : "ROUND LOST", `${how}  ${a} : ${b}`, won ? "#c8ff3e" : "#ff5a5a");
+      else g.ui.banner(won ? "RIVAL DOWN" : "OVERRUN", how, won ? "#c8ff3e" : "#ff5a5a");
+      g.audio.play(won ? "levelup" : "roar", 0.8);
+    }
+    finish() {
+      const [a, b] = this.score;
+      const won = a > b;
+      this.phase = "over";
+      this.ghost.show = false;
+      this.g.vsEnd(won, this.summary(won, ""));
+    }
+    /** What the result screen shows. */
+    summary(won, why) {
+      const g = this.g;
+      const r = this.rival;
+      const [a, b] = this.score;
+      const md = MODES[this.mode];
+      const rows = [["Mode", md.name]];
+      if (this.mode === "race") rows.push(["Rounds", `${a} : ${b}`]);
+      rows.push(["Your level", g.level], ["Rival's level", r.seen ? r.lv : "?"], ["Your kills", g.kills], ["Rival's kills", r.seen ? r.kills : "?"]);
+      if (this.mode === "war") rows.push(["Attacks sent", this.sent], ["Attacks taken", this.taken]);
+      let sub = why;
+      if (!sub) {
+        if (this.mode === "race") sub = won ? `You took the race ${a} to ${b}.` : `Your rival took the race ${b} to ${a}.`;
+        else sub = won ? "Your rival was overrun first." : "The horde got to you first.";
+      }
+      return { sub, rows, linked: !!this.link };
+    }
+    /** From the result screen back to the lobby, for another match on the same link. */
+    again() {
+      if (this.phase !== "over" || !this.link) return false;
+      this.phase = "lobby";
+      this.me.ready = false;
+      this.sendLobby(true);
+      this.changed();
+      return true;
+    }
+    // ---------------------------------------------------------------- Horde War
+    /** A kill fills the meter; a full meter is a charge; a fourth charge sends the first three on their way. */
+    onKill(e) {
+      if (this.mode !== "war" || this.phase !== "play") return;
+      const g = this.g;
+      this.meter += killPoints(e) * styleMul(g.pc.hspeed, !g.pc.onGround);
+      const cost = chargeCost(g.stageTime / 60);
+      let guard = 8;
+      while (this.meter >= cost && guard-- > 0) {
+        this.meter -= cost;
+        if (this.charges >= WAR.CHARGES) this.sendAttack(true);
+        this.charges++;
+        g.audio.play("power", 0.5, 1 + this.charges * 0.15);
+      }
+    }
+    /** How full the meter is toward the next charge, 0..1. */
+    meterFrac() {
+      return clamp2(this.meter / chargeCost(this.g.stageTime / 60), 0, 1);
+    }
+    /** Spend every banked charge on the attack that many buys. */
+    sendAttack(auto = false) {
+      if (this.mode !== "war" || this.phase !== "play" || this.charges <= 0) return false;
+      const tier = Math.min(this.charges, WAR.CHARGES);
+      this.charges = 0;
+      this.sent++;
+      this.send({ t: "atk", tier });
+      const g = this.g;
+      g.ui.toast(`Sent: ${ATTACKS[tier].name}`, "#35e0c8", auto ? "Your charges were full, so it went by itself." : "");
+      g.audio.play("dash", 0.7, 1.3);
+      return true;
+    }
+    /** An attack is on its way here. */
+    warn(tier) {
+      const g = this.g;
+      this.incoming.push({ tier, t: WAR.WARN });
+      this.taken++;
+      g.ui.banner("INCOMING", `${ATTACKS[tier].name}: ${ATTACKS[tier].desc}`, "#ff5a5a");
+      g.audio.play("roar", 0.7, 1.2);
+    }
+    spawnAttack(tier) {
+      const g = this.g;
+      const wave = attackWave(tier, g.stageTime / 60);
+      const sp = g.director.spawnPoint();
+      const x = sp.x;
+      const z = sp.z;
+      for (let i = 0; i < wave.n; i++) {
+        const a = i / wave.n * TAU;
+        const d = wave.n > 1 ? 2.2 : 0;
+        g.enemies.spawn(wave.type, x + Math.cos(a) * d, z + Math.sin(a) * d, { ...wave.opts, sent: true });
+      }
+      g.fx.burst(x, g.world.surfaceAt(x, z) + 1, z, 16734810, 24, 8, 0.6);
+    }
+  };
+
+  // src/net.js
+  var ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+  var ICE_WAIT = 3e3;
+  var CODE = "ML1.";
+  var CODE_PLAIN = "ML0.";
+  var toB64 = (bytes) => {
+    let s2 = "";
+    for (let i = 0; i < bytes.length; i++) s2 += String.fromCharCode(bytes[i]);
+    return btoa(s2).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  };
+  var fromB64 = (text) => {
+    const s2 = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+    const out = new Uint8Array(s2.length);
+    for (let i = 0; i < s2.length; i++) out[i] = s2.charCodeAt(i);
+    return out;
+  };
+  var squeeze = async (bytes, Stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new Stream("deflate-raw"))).arrayBuffer());
+  async function encodeSignal(desc) {
+    const bytes = new TextEncoder().encode(JSON.stringify({ t: desc.type, s: desc.sdp }));
+    if (typeof CompressionStream === "undefined") return CODE_PLAIN + toB64(bytes);
+    return CODE + toB64(await squeeze(bytes, CompressionStream));
+  }
+  async function decodeSignal(text) {
+    const code = String(text || "").replace(/\s+/g, "");
+    const bad = new Error("That is not a MegaLock code. Copy the whole code and paste it again.");
+    try {
+      let bytes;
+      if (code.startsWith(CODE)) bytes = await squeeze(fromB64(code.slice(CODE.length)), DecompressionStream);
+      else if (code.startsWith(CODE_PLAIN)) bytes = fromB64(code.slice(CODE_PLAIN.length));
+      else throw bad;
+      const d = JSON.parse(new TextDecoder().decode(bytes));
+      if (d.t !== "offer" && d.t !== "answer" || typeof d.s !== "string") throw bad;
+      return { type: d.t, sdp: d.s };
+    } catch (e) {
+      throw bad;
+    }
+  }
+  var Link = class {
+    constructor() {
+      this.open = false;
+      this.closed = false;
+      this.onOpen = null;
+      this.onMessage = null;
+      this.onClose = null;
+    }
+    opened() {
+      if (this.open || this.closed) return;
+      this.open = true;
+      if (this.onOpen) this.onOpen();
+    }
+    got(text) {
+      if (this.closed || !this.onMessage) return;
+      let m;
+      try {
+        m = typeof text === "string" ? JSON.parse(text) : text;
+      } catch (e) {
+        return;
+      }
+      this.onMessage(m);
+    }
+    /** The link is finished, from either end. */
+    ended() {
+      if (this.closed) return;
+      this.closed = true;
+      this.open = false;
+      this.shut();
+      if (this.onClose) this.onClose();
+    }
+    close() {
+      if (this.closed) return;
+      this.closed = true;
+      this.open = false;
+      this.shut();
+    }
+    shut() {
+    }
+  };
+  var rtcSupported = () => typeof RTCPeerConnection !== "undefined";
+  var RtcLink = class extends Link {
+    constructor() {
+      super();
+      this.pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+      this.dc = null;
+      this.pc.onconnectionstatechange = () => {
+        const s2 = this.pc.connectionState;
+        if (s2 === "failed" || s2 === "closed") this.ended();
+      };
+    }
+    wire(dc) {
+      this.dc = dc;
+      dc.onopen = () => this.opened();
+      dc.onmessage = (e) => this.got(e.data);
+      dc.onclose = () => this.ended();
+    }
+    /** The browser's description of itself, once it has listed the addresses it can be reached at. */
+    async described() {
+      const pc = this.pc;
+      if (pc.iceGatheringState !== "complete") {
+        await new Promise((done) => {
+          const t = setTimeout(done, ICE_WAIT);
+          pc.addEventListener("icegatheringstatechange", () => {
+            if (pc.iceGatheringState !== "complete") return;
+            clearTimeout(t);
+            done();
+          });
+        });
+      }
+      return encodeSignal(pc.localDescription);
+    }
+    /** Host, step 1: the invite code to give to the other player. */
+    async invite() {
+      this.wire(this.pc.createDataChannel("megalock", { ordered: true }));
+      await this.pc.setLocalDescription(await this.pc.createOffer());
+      return this.described();
+    }
+    /** Host, step 2: the reply code that came back. The link opens shortly after. */
+    async accept(code) {
+      const d = await decodeSignal(code);
+      if (d.type !== "answer") throw new Error("That is an invite code. Paste the reply code your rival sent back.");
+      await this.pc.setRemoteDescription(d);
+    }
+    /** Joiner: take the host's invite and return the reply code to send back. */
+    async reply(code) {
+      const d = await decodeSignal(code);
+      if (d.type !== "offer") throw new Error("That is a reply code. Paste the invite code the host sent you.");
+      this.pc.ondatachannel = (e) => this.wire(e.channel);
+      await this.pc.setRemoteDescription(d);
+      await this.pc.setLocalDescription(await this.pc.createAnswer());
+      return this.described();
+    }
+    send(obj) {
+      if (this.dc && this.dc.readyState === "open") this.dc.send(JSON.stringify(obj));
+    }
+    shut() {
+      try {
+        if (this.dc) this.dc.close();
+        this.pc.close();
+      } catch (e) {
+      }
+    }
+  };
+  var localSupported = () => typeof BroadcastChannel !== "undefined";
+  var LocalLink = class extends Link {
+    constructor(name = "megalock-versus") {
+      super();
+      this.id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      this.peer = null;
+      this.host = false;
+      this.ch = new BroadcastChannel(name);
+      this.ch.onmessage = (e) => this.heard(e.data);
+      this.seek = setInterval(() => this.call(), 700);
+      this.call();
+      this.bye = () => this.close();
+      if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("pagehide", this.bye);
+    }
+    call() {
+      if (!this.peer && !this.closed) this.ch.postMessage({ k: "seek", id: this.id });
+    }
+    pair(id) {
+      this.peer = id;
+      this.host = this.id < id;
+      clearInterval(this.seek);
+      this.opened();
+    }
+    heard(d) {
+      if (!d || this.closed || d.id === this.id) return;
+      if (d.k === "seek") {
+        if (this.peer) return;
+        this.ch.postMessage({ k: "pair", id: this.id, to: d.id });
+        this.pair(d.id);
+      } else if (d.to !== this.id) {
+        return;
+      } else if (d.k === "pair") {
+        if (!this.peer) this.pair(d.id);
+      } else if (d.id !== this.peer) {
+        return;
+      } else if (d.k === "msg") {
+        this.got(d.m);
+      } else if (d.k === "end") {
+        this.ended();
+      }
+    }
+    send(obj) {
+      if (this.open) this.ch.postMessage({ k: "msg", id: this.id, to: this.peer, m: obj });
+    }
+    shut() {
+      clearInterval(this.seek);
+      try {
+        if (this.peer) this.ch.postMessage({ k: "end", id: this.id, to: this.peer });
+        this.ch.close();
+      } catch (e) {
+      }
+      if (typeof window !== "undefined" && window.removeEventListener) window.removeEventListener("pagehide", this.bye);
+    }
+  };
+
   // src/ui.js
   var $ = (id) => document.getElementById(id);
   var esc = (s2) => String(s2).replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
@@ -42925,6 +43690,7 @@ void main() {
     <kbd>${k("forward")} + ledge</kbd><span>Push into a ledge while airborne to mantle. Hold ${k("crouch")} to glide off the top; tap ${k("jump")} at the top to superglide.</span>
     <kbd>${kk("ability")}</kbd><span>Hero ability (each hero has one; it recharges on its own)</span>
     <kbd>${kk("interact")}</kbd><span>Interact: chests, shrines, the boss gate</span>
+    <kbd>${kk("send")}</kbd><span>In a versus Horde War: send the attack you have banked to your rival</span>
     <kbd>${esc(["Esc", ...inp.binds.pause.slice(0, 1).map(keyName)].join(" / "))}</kbd><span>Pause</span>
   </div>
   <div class="note">${ctrl ? "Ctrl is bound, and in a browser tab Ctrl+W closes the tab. Use another key with W, or go fullscreen first (Fullscreen button) where Ctrl is safe. " : ""}Every key can be changed under Key bindings.</div>`;
@@ -42967,6 +43733,13 @@ void main() {
           <div id="tray-cards"></div>
           <div id="tray-foot"></div>
         </div>
+        <div id="vs">
+          <div id="vs-head"></div>
+          <div class="vrow"><b>YOU</b><span class="vpips" id="vs-mypips"></span><div class="vbar"><div id="vs-mybar"></div></div><small id="vs-mytxt"></small></div>
+          <div class="vrow foe"><b>RIVAL</b><span class="vpips" id="vs-foepips"></span><div class="vbar"><div id="vs-foebar"></div></div><small id="vs-foetxt"></small></div>
+          <div id="vs-war"><div class="vcharges"><i><b id="vs-c0"></b></i><i><b id="vs-c1"></b></i><i><b id="vs-c2"></b></i></div><em id="vs-mul"></em><div id="vs-next"></div></div>
+        </div>
+        <div id="vs-count"></div>
         <div id="clickresume">CLICK TO RESUME</div>
       </div>
       <div class="screen" id="title">
@@ -42981,6 +43754,7 @@ void main() {
               <button class="btn ghost" id="practicebtn" title="A movement course with no timer and no horde">${icon("target")}Practice</button>
             </div>
             <div class="row" style="margin-top:10px">
+              <button class="btn ghost" id="vsbtn" title="Race or fight another player, each in your own copy of the stage">${icon("kills")}1v1 Versus</button>
               <button class="btn ghost" id="metabtn" title="Spend shards on permanent upgrades">${icon("gear")}Workshop<span class="chip" id="shardchip"></span></button>
               <button class="btn ghost" id="fsbtn">${icon("expand")}Fullscreen</button>
             </div>
@@ -43009,13 +43783,18 @@ void main() {
         </div>
         <div class="upgrades" id="upgrades"></div>
       </div></div>
+      <div class="screen" id="versus"><div class="wrap" style="max-width:1040px">
+        <h2 class="bigtitle">1V1 VERSUS</h2>
+        <div id="vs-body"></div>
+      </div></div>
       <div class="screen" id="choice"><div class="wrap">
         <h2 id="choice-title"></h2><div class="sub" id="choice-sub"></div>
         <div class="cards" id="cards"></div>
         <div class="row" style="justify-content:center" id="choice-foot"></div>
       </div></div>
       <div class="screen" id="pause"><div class="wrap">
-        <h2 class="bigtitle">PAUSED</h2>
+        <h2 class="bigtitle" id="pause-title">PAUSED</h2>
+        <div class="note" id="pause-note" hidden>The match is still running behind this menu. Your hero stands still until you go back.</div>
         <div class="row" style="margin-top:0">
           <button class="btn" id="resumebtn">${icon("play")}Resume</button>
           <button class="btn ghost" id="restartbtn">Restart run</button>
@@ -43054,6 +43833,8 @@ void main() {
       this.bindMsg = "";
       this.current = null;
       this.banishing = false;
+      this.vsConn = null;
+      this.vsText = { answer: "", offer: "" };
       this.buildTitle();
       this.buildSettings("settings-title");
       this.buildSettings("settings-pause");
@@ -43061,6 +43842,7 @@ void main() {
       this.refreshKeys();
       $("startbtn").onclick = () => game.startRun(this.selected);
       $("practicebtn").onclick = () => game.startPractice(this.selected);
+      $("vsbtn").onclick = () => this.openVersus();
       $("metabtn").onclick = () => {
         this.buildMeta();
         this.show("meta");
@@ -43080,7 +43862,11 @@ void main() {
         this.buildMeta();
       });
       $("resumebtn").onclick = () => game.resume();
-      $("restartbtn").onclick = () => game.practice ? game.startPractice(game.run.character.id) : game.startRun(game.run.character.id);
+      $("restartbtn").onclick = () => {
+        if (game.vsMode) return;
+        if (game.practice) game.startPractice(game.run.character.id);
+        else game.startRun(game.run.character.id);
+      };
       $("quitbtn").onclick = () => game.toTitle();
       $("morebtn").onclick = () => $("more").scrollIntoView({ behavior: "smooth", block: "start" });
       const fs = () => {
@@ -43284,8 +44070,8 @@ void main() {
     show(id) {
       this.g.input.cancelCapture();
       this.current = id;
-      for (const s2 of ["title", "meta", "choice", "pause", "end"]) $(s2).classList.toggle("on", s2 === id);
-      $("hud").classList.toggle("on", id !== "title" && id !== "meta");
+      for (const s2 of ["title", "meta", "versus", "choice", "pause", "end"]) $(s2).classList.toggle("on", s2 === id);
+      $("hud").classList.toggle("on", id !== "title" && id !== "meta" && id !== "versus");
       $("hud").classList.toggle("dim", !!id);
     }
     // ---------------------------------------------------------------- HUD
@@ -43346,7 +44132,9 @@ void main() {
       const left = GAME.STAGE_TIME - g.stageTime;
       this.set("timer", g.practice ? fmtTime(g.runTime) : left >= 0 ? fmtTime(left) : "+" + fmtTime(-left));
       this.flag("timer", "final", left < 0);
-      this.set("stagename", g.practice ? "Practice course" : `Stage ${g.stage + 1}${g.loop ? " \xB7 Loop " + (g.loop + 1) : ""} \xB7 ${g.world.theme.name}`);
+      const vsName = g.vsMode === "race" ? `Round ${g.versus.round + 1} \xB7 ${g.world.theme.name}` : g.vsMode ? `${MODES[g.vsMode].name} \xB7 ${g.world.theme.name}` : "";
+      this.set("stagename", vsName || (g.practice ? "Practice course" : `Stage ${g.stage + 1}${g.loop ? " \xB7 Loop " + (g.loop + 1) : ""} \xB7 ${g.world.theme.name}`));
+      this.vsHud();
       const ab = g.ability;
       if (ab.def) {
         const total = ab.def.cd * st.abilityCd;
@@ -43561,6 +44349,28 @@ void main() {
         c2.lineWidth = 2.4;
         c2.stroke();
         c2.fillStyle = (isGate && o.portal ? "#f0c8ff" : MARKERS[o.type]) || "#fff";
+        c2.fill();
+      }
+      const gh = g.versus.ghost;
+      if (g.vsMode && gh.show) {
+        let [x, y] = tx(gh.x, gh.z);
+        const dx = x - R;
+        const dy = y - R;
+        const d = Math.hypot(dx, dy);
+        if (d > R - 9) {
+          x = R + dx / d * (R - 11);
+          y = R + dy / d * (R - 11);
+        }
+        c2.beginPath();
+        c2.moveTo(x, y - 6);
+        c2.lineTo(x + 5, y);
+        c2.lineTo(x, y + 6);
+        c2.lineTo(x - 5, y);
+        c2.closePath();
+        c2.strokeStyle = "rgba(0,0,0,.7)";
+        c2.lineWidth = 2.4;
+        c2.stroke();
+        c2.fillStyle = "#35e0c8";
         c2.fill();
       }
       if (boss) {
@@ -43839,6 +44649,11 @@ void main() {
       $("pause-dmg").innerHTML = this.dmgRows();
       $("pause-evos").innerHTML = this.evoRows();
       $("restartbtn").textContent = this.g.practice ? "Restart course" : "Restart run";
+      const vs = !!this.g.vsMode;
+      $("pause-title").textContent = vs ? "MATCH MENU" : "PAUSED";
+      $("pause-note").hidden = !vs;
+      $("restartbtn").style.display = vs ? "none" : "";
+      $("quitbtn").textContent = vs ? "Forfeit match" : "Quit to title";
       this.show("pause");
     }
     /** `reward` is what finishRecords returned: { gain, total, unlocked: [heroes] }. */
@@ -43877,6 +44692,272 @@ void main() {
         box.appendChild(b);
       }
       this.show("end");
+    }
+    // ---------------------------------------------------------------- versus: in the match
+    /** The versus panel at the top left: both players' progress, and in a Horde War the attack meter. */
+    vsHud() {
+      const g = this.g;
+      const vs = g.versus;
+      const mode = g.vsMode;
+      this.flag("vs", "on", !!mode);
+      this.flag("vs", "war", mode === "war");
+      this.set("vs-count", mode && vs.frozen ? String(Math.max(1, Math.ceil(vs.t))) : "");
+      if (!mode) return;
+      const r = vs.rival;
+      const [a, b] = vs.score;
+      this.set("vs-head", MODES[mode].name.toUpperCase() + (mode === "race" ? ` \xB7 FIRST TO ${MODES.race.need}` : ""));
+      if (mode === "race") {
+        const boss = g.enemies.boss;
+        const mine = boss && boss.alive ? boss.hp / boss.maxHp : -1;
+        const gate = g.objects.gate;
+        const dist = gate ? Math.round(Math.hypot(gate.x - g.pc.pos.x, gate.z - g.pc.pos.z)) : -1;
+        const line = (lv, frac, d) => `LV ${lv} \xB7 ` + (frac >= 0 ? `boss ${Math.round(frac * 100)}%` : d >= 0 ? `gate ${d} m` : "no gate");
+        this.set("vs-mypips", "\u25CF".repeat(a) + "\u25CB".repeat(Math.max(0, MODES.race.need - a)));
+        this.set("vs-foepips", "\u25CF".repeat(b) + "\u25CB".repeat(Math.max(0, MODES.race.need - b)));
+        this.width("vs-mybar", mine >= 0 ? mine : 1);
+        this.width("vs-foebar", r.boss >= 0 ? r.boss : 1);
+        this.flag("vs-mybar", "idle", mine < 0);
+        this.flag("vs-foebar", "idle", r.boss < 0);
+        this.set("vs-mytxt", line(g.level, mine, dist));
+        this.set("vs-foetxt", r.seen ? line(r.lv, r.boss, r.gate) : "waiting\u2026");
+      } else {
+        this.set("vs-mypips", "");
+        this.set("vs-foepips", "\u25C6".repeat(r.charges) + "\u25C7".repeat(WAR.CHARGES - r.charges));
+        this.width("vs-mybar", g.hp / g.stats.maxHp);
+        this.width("vs-foebar", r.hp);
+        this.flag("vs-mybar", "idle", false);
+        this.flag("vs-foebar", "idle", false);
+        this.set("vs-mytxt", `LV ${g.level} \xB7 ${g.kills} kills`);
+        this.set("vs-foetxt", r.seen ? `LV ${r.lv} \xB7 ${r.kills} kills` : "waiting\u2026");
+        const part2 = vs.meterFrac();
+        for (let i = 0; i < WAR.CHARGES; i++) this.width("vs-c" + i, i < vs.charges ? 1 : i === vs.charges ? part2 : 0);
+        const mul = styleMul(g.pc.hspeed, !g.pc.onGround);
+        this.set("vs-mul", "\xD7" + (mul % 1 ? mul.toFixed(mul * 10 % 1 ? 2 : 1) : mul));
+        this.flag("vs-mul", "hot", mul > 1);
+        this.flag("vs-war", "ready", vs.charges > 0);
+        const key = g.input.label("send");
+        this.set("vs-next", vs.charges > 0 ? `${key}  send ${ATTACKS[vs.charges].name}` : `Kill to charge. ${ATTACKS[1].name} at 1, ${ATTACKS[2].name} at 2, ${ATTACKS[3].name} at 3.`);
+      }
+    }
+    /** The result of a match, on the end screen. `info` is Versus.summary(): { sub, rows, linked }. */
+    openVsEnd(won, info) {
+      const g = this.g;
+      $("end-reward").innerHTML = '<div class="note" style="margin:0">Versus matches are not recorded and pay no shards.</div>';
+      const t = $("end-title");
+      t.textContent = won ? "VICTORY" : "DEFEAT";
+      t.className = won ? "win" : "lose";
+      $("end-sub").textContent = info.sub;
+      $("end-stats").innerHTML = info.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
+      $("end-dmg").innerHTML = this.dmgRows();
+      const box = $("end-foot");
+      box.innerHTML = "";
+      const foot = [{ label: "Title", ghost: info.linked, onClick: () => g.toTitle() }];
+      if (info.linked) foot.unshift({ label: "Back to lobby", onClick: () => g.vsLobby() });
+      for (const f2 of foot) {
+        const b = document.createElement("button");
+        b.className = "btn" + (f2.ghost ? " ghost" : "");
+        b.textContent = f2.label;
+        b.onclick = f2.onClick;
+        box.appendChild(b);
+      }
+      this.show("end");
+    }
+    // ---------------------------------------------------------------- versus: linking up and the lobby
+    /** The versus screen: the lobby if a rival is linked, the ways to link up otherwise. */
+    openVersus() {
+      this.renderVersus();
+      this.show("versus");
+    }
+    /** Something in the lobby changed (versus.js calls this). */
+    vsChanged() {
+      if (this.current === "versus") this.renderVersus();
+    }
+    renderVersus() {
+      const box = $("vs-body");
+      if (this.g.versus.phase === "lobby") this.renderLobby(box);
+      else this.renderConnect(box);
+    }
+    /** Drop a link that was still being made. */
+    vsCancel() {
+      const c2 = this.vsConn;
+      this.vsConn = null;
+      if (c2 && c2.link) {
+        c2.link.onOpen = c2.link.onClose = null;
+        c2.link.close();
+      }
+    }
+    /** Start making a link. `make` returns it; when it opens it goes to the match. */
+    vsConnect(role, make) {
+      this.vsCancel();
+      const g = this.g;
+      const c2 = this.vsConn = { role, link: null, invite: "", reply: "", busy: false, sent: false, error: "" };
+      try {
+        c2.link = make();
+      } catch (e) {
+        c2.error = "This browser cannot make that kind of link.";
+        return c2;
+      }
+      c2.link.onOpen = () => {
+        if (this.vsConn !== c2) return;
+        this.vsConn = null;
+        this.vsText = { answer: "", offer: "" };
+        g.versus.open(c2.link, role === "local" ? c2.link.host : role === "host");
+        g.audio.play("shrine", 0.6);
+      };
+      c2.link.onClose = () => {
+        if (this.vsConn !== c2) return;
+        c2.error = "The link could not be made. Start again with fresh codes; if it keeps failing, one of the two networks is blocking direct connections.";
+        c2.link = null;
+        c2.busy = false;
+        this.vsChanged();
+      };
+      return c2;
+    }
+    renderConnect(box) {
+      const g = this.g;
+      const vs = g.versus;
+      const c2 = this.vsConn || { role: "" };
+      const err = (role) => c2.role === role && c2.error ? `<div class="note bad">${esc(c2.error)}</div>` : "";
+      const code = (id, text) => `<textarea readonly id="${id}" rows="4" spellcheck="false">${esc(text)}</textarea><div class="row"><button class="btn small" data-copy="${id}">Copy code</button></div>`;
+      const paste = (id, key, hint) => `<textarea id="${id}" rows="4" spellcheck="false" placeholder="${esc(hint)}">${esc(this.vsText[key])}</textarea>`;
+      let host;
+      if (!rtcSupported()) host = '<div class="note">This browser cannot make direct connections.</div>';
+      else if (c2.role !== "host" || !c2.link) host = `<p>Make an invite code and send it to your rival in any chat.</p><div class="row"><button class="btn small" id="vs-host">Create invite</button></div>${err("host")}`;
+      else if (c2.busy && !c2.invite) host = "<p>Making your invite code\u2026</p>";
+      else
+        host = `<p><b>1.</b> Send this invite code to your rival.</p>${code("vs-invite", c2.invite)}<p><b>2.</b> Paste the reply code they send back.</p>${paste("vs-answer", "answer", "Reply code")}<div class="row"><button class="btn small" id="vs-accept"${c2.sent ? " disabled" : ""}>${c2.sent ? "Connecting\u2026" : "Connect"}</button><button class="btn ghost small" data-cancel>Start over</button></div>${err("host")}`;
+      let join;
+      if (!rtcSupported()) join = '<div class="note">This browser cannot make direct connections.</div>';
+      else if (c2.role === "join" && c2.reply)
+        join = `<p><b>2.</b> Send this reply code back to the host. The lobby opens here when they paste it in.</p>${code("vs-reply", c2.reply)}<div class="row"><button class="btn ghost small" data-cancel>Start over</button></div>${err("join")}`;
+      else
+        join = `<p><b>1.</b> Paste the invite code the host sent you.</p>${paste("vs-offer", "offer", "Invite code")}<div class="row"><button class="btn small" id="vs-join"${c2.role === "join" && c2.busy ? " disabled" : ""}>${c2.role === "join" && c2.busy ? "Working\u2026" : "Make reply code"}</button></div>${err("join")}`;
+      let local;
+      if (!localSupported()) local = '<div class="note">This browser cannot link two windows.</div>';
+      else if (c2.role === "local" && c2.link) local = '<p>Looking for the other window\u2026 press <b>Link windows</b> there too.</p><div class="row"><button class="btn ghost small" data-cancel>Stop</button></div>';
+      else local = `<p>To try a match without a second computer: open MegaLock in a second window, come to this screen in both, and press the button in both.</p><div class="row"><button class="btn small" id="vs-local">Link windows</button></div>${err("local")}`;
+      box.innerHTML = `<p class="tag" style="max-width:none;margin-top:0">Two players, each in their own copy of the stage. The two games talk straight to each other, so there is no server: one player hosts, and you pass two short codes between you to link up.</p>` + (vs.note ? `<div class="note bad" style="margin:0 0 12px">${esc(vs.note)}</div>` : "") + `<div class="vmodes">${Object.values(MODES).map((m) => `<div class="vmode"><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></div>`).join("")}</div><div class="vlinks"><div class="panel"><h4>Host a match</h4>${host}</div><div class="panel"><h4>Join a match</h4>${join}</div><div class="panel"><h4>Two windows on this PC</h4>${local}</div></div><div class="row"><button class="btn ghost" id="vs-back">Back</button></div>`;
+      const on = (id, fn) => {
+        const el = $(id);
+        if (el) el.onclick = fn;
+      };
+      for (const [id, key] of [["vs-answer", "answer"], ["vs-offer", "offer"]]) {
+        const el = $(id);
+        if (el) el.oninput = () => this.vsText[key] = el.value;
+      }
+      const fail = (conn, e) => {
+        if (this.vsConn !== conn) return;
+        conn.error = e && e.message || "That did not work.";
+        conn.busy = false;
+        conn.sent = false;
+        this.vsChanged();
+      };
+      on("vs-host", () => {
+        const conn = this.vsConnect("host", () => new RtcLink());
+        if (conn.link) {
+          conn.busy = true;
+          conn.link.invite().then((text) => {
+            if (this.vsConn !== conn) return;
+            conn.invite = text;
+            conn.busy = false;
+            this.vsChanged();
+          }, (e) => fail(conn, e));
+        }
+        this.vsChanged();
+      });
+      on("vs-accept", () => {
+        const conn = this.vsConn;
+        if (!conn || !conn.link) return;
+        conn.error = "";
+        conn.sent = true;
+        conn.link.accept(this.vsText.answer).catch((e) => fail(conn, e));
+        this.vsChanged();
+      });
+      on("vs-join", () => {
+        const conn = this.vsConnect("join", () => new RtcLink());
+        if (conn.link) {
+          conn.busy = true;
+          conn.link.reply(this.vsText.offer).then((text) => {
+            if (this.vsConn !== conn) return;
+            conn.reply = text;
+            conn.busy = false;
+            this.vsChanged();
+          }, (e) => {
+            const link = conn.link;
+            fail(conn, e);
+            conn.link = null;
+            if (link) link.close();
+          });
+        }
+        this.vsChanged();
+      });
+      on("vs-local", () => {
+        this.vsConnect("local", () => new LocalLink());
+        this.vsChanged();
+      });
+      on("vs-back", () => {
+        this.vsCancel();
+        g.versus.leave();
+        g.versus.note = "";
+        this.buildTitle();
+        this.show("title");
+      });
+      for (const b of box.querySelectorAll("[data-cancel]")) {
+        b.onclick = () => {
+          this.vsCancel();
+          this.vsChanged();
+        };
+      }
+      for (const b of box.querySelectorAll("[data-copy]")) {
+        b.onclick = () => {
+          const ta = $(b.dataset.copy);
+          const done = () => {
+            b.textContent = "Copied";
+            setTimeout(() => b.textContent = "Copy code", 1500);
+          };
+          const select = () => {
+            ta.focus();
+            ta.select();
+            try {
+              if (document.execCommand("copy")) done();
+            } catch (e) {
+            }
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, select);
+          else select();
+        };
+      }
+    }
+    renderLobby(box) {
+      const g = this.g;
+      const vs = g.versus;
+      const me = CHARACTERS.find((c2) => c2.id === vs.me.hero) || CHARACTERS[0];
+      const foe = CHARACTERS.find((c2) => c2.id === vs.them.hero) || CHARACTERS[0];
+      const about = (ch) => {
+        const w = WEAPON_BY_ID[ch.weapon];
+        const ab = ABILITIES[ch.ability];
+        return `<div class="vhero" style="--cc:${hex(ch.look.body)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3><p>${esc(w.name)}${ab ? " \xB7 " + esc(ab.name) : ""}</p></div></div><div class="note">${esc(ch.blurb)}${ab ? " " + esc(ab.name) + ": " + esc(ab.desc) : ""}</div>`;
+      };
+      const status = !vs.them.here ? "Waiting for your rival\u2019s game\u2026" : vs.me.ready && vs.them.ready ? "Starting\u2026" : vs.me.ready ? "Waiting for your rival to ready up." : vs.them.ready ? "Your rival is ready." : "Pick a hero, then ready up.";
+      box.innerHTML = `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? " sel" : ""}" data-mode="${m.id}"${vs.host ? "" : " disabled"}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join("")}</div><div class="note" style="margin-top:6px">${vs.host ? "You are the host: you pick the mode." : "The host picks the mode."} Every hero is open in a match, Workshop upgrades are off for both players, and a match is not recorded and pays no shards.</div><div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` + CHARACTERS.map((ch) => {
+        const w = WEAPON_BY_ID[ch.weapon];
+        return `<button class="char${ch.id === me.id ? " sel" : ""}" data-hero="${ch.id}" style="--cc:${hex(ch.look.body)}"${vs.me.ready ? " disabled" : ""}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
+      }).join("") + `</div><div class="note">${esc(me.blurb)}</div></div><div class="panel"><h4>Your rival <span class="vchip${vs.them.ready ? " ok" : ""}">${vs.them.ready ? "Ready" : vs.them.here ? "Choosing" : "Linking"}</span></h4>${about(foe)}</div></div><div class="row"><button class="btn big${vs.me.ready ? " ghost" : ""}" id="vs-ready">${vs.me.ready ? "Not ready" : "Ready"}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
+      for (const b of box.querySelectorAll("[data-mode]")) b.onclick = () => vs.setMode(b.dataset.mode);
+      for (const b of box.querySelectorAll("[data-hero]")) {
+        b.onclick = () => {
+          vs.setHero(b.dataset.hero);
+          g.previewCharacter(vs.me.hero);
+        };
+      }
+      $("vs-ready").onclick = () => {
+        g.audio.unlock();
+        vs.setReady(!vs.me.ready);
+      };
+      $("vs-leave").onclick = () => {
+        vs.leave();
+        vs.note = "";
+      };
     }
   };
 
@@ -45084,6 +46165,9 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.stats = baseStats();
       this.cheats = newCheats();
       this.timeScale = 1;
+      this.versus = new Versus(this);
+      this.ghostModel = null;
+      this.ghostHero = null;
       this.resetRun(CHARACTERS[0]);
       this.ui = new UI(this);
       this.dev = new DevTools(this, SAVE_KEY);
@@ -45109,6 +46193,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       });
       this.frame = this.frame.bind(this);
       requestAnimationFrame(this.frame);
+      setInterval(() => this.backgroundStep(), 250);
     }
     // ---------------------------------------------------------------- save / settings
     loadSave() {
@@ -45243,8 +46328,10 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.overlay.height = Math.round(h * odpr);
     }
     // ---------------------------------------------------------------- run setup
-    resetRun(character) {
-      const perks = metaPerks(this.save.meta);
+    /** `bare` leaves the Workshop out of it: a versus match starts both players level. */
+    resetRun(character, bare = false) {
+      const meta = bare ? defaultMeta() : this.save.meta;
+      const perks = metaPerks(meta);
       this.run = {
         character,
         weapons: [],
@@ -45262,13 +46349,14 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         // 'w:<weapon id>' and 't:<tome id>' that level-ups no longer offer
         flags: {},
         // set by weapon evolutions
-        meta: metaStats(this.save.meta),
+        meta: metaStats(meta),
         revives: perks.revives,
         reviveUsed: false,
         shards: 0
         // already paid out for this run
       };
       this.practice = false;
+      this.vsMode = null;
       this.ability = makeAbility(character.ability);
       this.guardT = 0;
       this.overdriveT = 0;
@@ -45312,7 +46400,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     /** A run left from the pause menu still pays out what it earned. */
     bankRun() {
-      if ((this.state === "pause" || this.state === "choice" || this.state === "wait" || this.state === "dev") && !this.practice && this.runTime > 1) this.finishRecords(false);
+      if ((this.state === "pause" || this.state === "choice" || this.state === "wait" || this.state === "dev") && !this.practice && !this.vsMode && this.runTime > 1) this.finishRecords(false);
     }
     startRun(charId) {
       let ch = CHARACTERS.find((c2) => c2.id === charId) || CHARACTERS[0];
@@ -45349,6 +46437,92 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.ui.show(null);
       this.play();
       this.ui.banner("PRACTICE COURSE", "No timer and no horde. Walk up to a station to see what it trains. Pause to leave.", "#39b8ff");
+    }
+    // ---------------------------------------------------------------- versus (the match itself is versus.js)
+    /**
+     * A versus match begins. Every hero is open, the Workshop is left out, and nothing is recorded
+     * or paid: both players start level. The stage is loaded by vsStage, round by round.
+     */
+    startVersus(charId, mode) {
+      const ch = CHARACTERS.find((c2) => c2.id === charId) || CHARACTERS[0];
+      this.audio.unlock();
+      this.bankRun();
+      this.resetRun(ch, true);
+      this.vsMode = mode;
+      this.model.setCharacter(ch);
+      this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
+      this.applyStats(true);
+      this.leaveTitleShot();
+      this.ui.buildBar();
+      this.ui.show(null);
+      this.play();
+    }
+    /** A round's stage, built from the match seed (so both players get the same one). The build is kept; health is not. */
+    vsStage(round, world) {
+      this.loadStage(this.vsMode === "race" ? round : 0, world);
+      this.applyStats();
+      this.hp = this.stats.maxHp;
+      this.shield = this.stats.shield;
+      this.invulnT = 0;
+      this.hurtCd = 0;
+    }
+    /** A round is decided: the field empties. Whoever killed the boss gets what it dropped. */
+    vsRoundOver(loot) {
+      this.enemies.clear();
+      this.proj.clear();
+      this.zones.clear();
+      if (loot) this.pickups.magnetAll();
+    }
+    /** The match is over. `info` is Versus.summary(): { sub, rows, linked }. */
+    vsEnd(won, info) {
+      this.state = "dead";
+      this.wantPlay = false;
+      this.input.unlock();
+      this.ui.setResumeHint(false);
+      this.ui.openVsEnd(won, info);
+    }
+    /** From the result screen back to the lobby, the link kept. */
+    vsLobby() {
+      this.toTitle(true);
+      if (!this.versus.again()) this.versus.leave();
+      else this.previewCharacter(this.versus.me.hero);
+      this.ui.openVersus();
+    }
+    /**
+     * The dice for card offers. In a match they come from the match seed, a fresh set for the n-th
+     * offer of each kind, so both players are rolled the same level-ups, boons and chests.
+     */
+    dice(kind) {
+      return this.vsMode ? this.versus.dice(kind) : this.rnd;
+    }
+    /** The rival's figure: their hero, see-through, with no shadow. */
+    syncGhost(dt) {
+      const gh = this.versus.ghost;
+      const on = gh.show && !!this.vsMode && this.state !== "title";
+      if (!on) {
+        if (this.ghostModel) this.ghostModel.group.visible = false;
+        return;
+      }
+      let m = this.ghostModel;
+      if (!m) {
+        m = this.ghostModel = new PlayerModel(this.scene);
+        m.mat.transparent = true;
+        m.mat.opacity = 0.5;
+        m.mat.depthWrite = false;
+        m.mat.emissive.setRGB(0.04, 0.3, 0.42);
+        m.mat.needsUpdate = true;
+      }
+      const hero = this.versus.them.hero;
+      if (this.ghostHero !== hero) {
+        this.ghostHero = hero;
+        m.setCharacter(CHARACTERS.find((c2) => c2.id === hero) || CHARACTERS[0]);
+        m.group.traverse((o) => {
+          o.castShadow = false;
+          o.receiveShadow = false;
+        });
+      }
+      m.group.visible = true;
+      m.update(dt, gh, gh.x, gh.y, gh.z, gh.yaw);
     }
     practiceUpdate(dt) {
       const p = this.pc.pos;
@@ -45394,7 +46568,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.cam.yaw = 0;
       this.cam.pitch = -0.2;
       for (const w of this.run.weapons) w.lx = void 0;
-      if (!this.practice) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, "#ffffff");
+      if (!this.practice && !this.vsMode) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, "#ffffff");
     }
     nextStageName() {
       return THEMES[(this.stage + 1) % THEMES.length].name;
@@ -45454,9 +46628,12 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.ui.show(null);
       this.play();
     }
-    toTitle() {
+    /** `keepLink` is for going back to the versus lobby; any other way to the title leaves the match and the lobby. */
+    toTitle(keepLink = false) {
+      if (!keepLink) this.versus.leave();
       this.bankRun();
       this.practice = false;
+      this.vsMode = null;
       this.state = "title";
       this.wantPlay = false;
       this.input.unlock();
@@ -45589,7 +46766,9 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         this.enemies.died(e);
         const bonus = 1 + Math.floor(this.director.minutes() / 6);
         this.pickups.dropXp(e.x, y, e.z, e.xp * bonus);
-        if (e.elite) {
+        if (this.vsMode) this.versus.onKill(e);
+        if (e.sent) {
+        } else if (e.elite) {
           for (let i = 0; i < 8; i++) this.pickups.dropGold(e.x, y, e.z, 3 + this.stage * 2);
           if (Math.random() < 0.35) this.pickups.dropPower(e.x, y, e.z, this.rnd.pick(["magnet", "blast", "tonic", "frenzy"]));
         } else {
@@ -45610,6 +46789,10 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.audio.play("levelup", 0.9);
       for (let i = 0; i < 40; i++) this.pickups.dropXp(e.x + (Math.random() - 0.5) * 8, e.y + 1, e.z + (Math.random() - 0.5) * 8, 4 + this.level);
       for (let i = 0; i < 20; i++) this.pickups.dropGold(e.x, e.y + 1, e.z, 6 + this.stage * 4);
+      if (this.vsMode) {
+        this.versus.onBossDead();
+        return;
+      }
       this.objects.add("chest", e.x + 3, this.world.heightAt(e.x + 3, e.z), e.z, { free: true });
       this.objects.add("chest", e.x - 3, this.world.heightAt(e.x - 3, e.z), e.z, { free: true });
       this.enemies.clearing = true;
@@ -45628,7 +46811,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.camShake(0.6);
     }
     hurtPlayer(dmg, src) {
-      if (this.state !== "play" || this.cheats.god || this.invulnT > 0 || this.hurtCd > 0) return;
+      if (!this.simLive() || this.cheats.god || this.invulnT > 0 || this.hurtCd > 0) return;
+      if (this.vsMode && this.versus.safe) return;
       const s2 = this.stats;
       const pl = this.pc.pos;
       if (s2.evasion > 0 && Math.random() < s2.evasion / (1 + s2.evasion)) {
@@ -45678,6 +46862,10 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     die() {
       this.hp = 0;
+      if (this.vsMode) {
+        this.versus.onDeath();
+        return;
+      }
       this.state = "dead";
       this.wantPlay = false;
       this.input.unlock();
@@ -45719,7 +46907,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
      * shards earned since the last call are paid. Returns { gain, total, unlocked: [heroes] }.
      */
     finishRecords(won) {
-      if (this.practice) return { gain: 0, total: 0, unlocked: [] };
+      if (this.practice || this.vsMode) return { gain: 0, total: 0, unlocked: [] };
       if (this.dev.voids(this.run)) return { gain: 0, total: 0, unlocked: [], dev: true };
       const r = this.save.records;
       const run = this.run;
@@ -45799,7 +46987,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     /** Build three level-up offers from the weapons and tomes the run can still take or improve. */
     makeOffers() {
       const run = this.run;
-      const rnd = this.rnd;
+      const rnd = this.dice("level" + (this.level - this.pendingLevels + 1));
       const luck = this.stats.luck;
       const pool = [];
       const ownW = new Set(run.weapons.map((w) => w.def.id));
@@ -45954,7 +47142,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       };
     }
     offerBoons() {
-      const boons = rollBoons(this.rnd, this.stats.luck);
+      const boons = rollBoons(this.dice("boon"), this.stats.luck);
       this.offer({
         title: "SHRINE CHARGED",
         sub: "A permanent boon. It uses no tome slot.",
@@ -45968,8 +47156,9 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     offerItems(title, n, minRarity) {
       const items = [];
+      const rnd = this.dice("prize");
       for (let tries = 0; items.length < n && tries < 40; tries++) {
-        const it = rollItem(this.rnd, this.stats.luck, minRarity);
+        const it = rollItem(rnd, this.stats.luck, minRarity);
         if (!items.includes(it)) items.push(it);
       }
       this.offer({
@@ -45985,8 +47174,9 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     openShop(o) {
       if (!o.stock) {
         o.stock = [];
+        const rnd = this.dice("shop");
         for (let tries = 0; o.stock.length < 3 && tries < 40; tries++) {
-          const it = rollItem(this.rnd, this.stats.luck + 0.15, 0);
+          const it = rollItem(rnd, this.stats.luck + 0.15, 0);
           if (!o.stock.includes(it)) o.stock.push(it);
         }
       }
@@ -46052,40 +47242,68 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       SHARED.uTime.value = this.gfxTime;
       this.post.render(this.scene, this.camera, this.gfxTime);
     }
+    /**
+     * Is the simulation running? In play, and in a versus match also behind the menu, the shop and a
+     * lost mouse: a match has two clocks to keep together, so neither stops.
+     */
+    simLive() {
+      const st = this.state;
+      return st === "play" || !!this.vsMode && this.versus.running && (st === "pause" || st === "wait" || st === "choice");
+    }
     /** One frame of simulation + scene sync, without the final draw call (tests call this directly). */
     step(dt) {
       const inp = this.input;
       this.gfxTime += dt;
-      if (this.state === "play") {
-        const s2 = this.settings;
-        this.cam.look(inp.mdx, inp.mdy * (s2.invertY ? -1 : 1), s2.sens * 22e-4);
-        inp.mdx = inp.mdy = 0;
-        this.acc += dt;
-        let n = 0;
-        while (this.acc >= GAME.TICK && n < 8) {
-          this.tick(GAME.TICK);
-          this.acc -= GAME.TICK;
-          n++;
+      this.versus.update(dt);
+      if (this.simLive()) {
+        if (this.state === "play") {
+          const s2 = this.settings;
+          this.cam.look(inp.mdx, inp.mdy * (s2.invertY ? -1 : 1), s2.sens * 22e-4);
+          inp.mdx = inp.mdy = 0;
+        } else inp.clearEdges();
+        if (this.vsMode && this.versus.frozen) {
+          inp.clearEdges();
+        } else {
+          this.acc += dt;
+          let n = 0;
+          while (this.acc >= GAME.TICK && n < 8) {
+            this.tick(GAME.TICK);
+            this.acc -= GAME.TICK;
+            n++;
+          }
+          if (n === 8) this.acc = 0;
+          this.update(dt);
         }
-        if (n === 8) this.acc = 0;
-        this.update(dt);
       } else if (this.state === "title") {
         inp.clearEdges();
       }
-      this.sync(this.state === "play" || this.state === "title" ? dt : 0);
+      this.sync(this.simLive() || this.state === "title" ? dt : 0);
+    }
+    /** While the window is hidden and a rival is linked, run the frames the browser is not asking for. */
+    backgroundStep() {
+      if (!document.hidden || this.versus.phase === "off") return;
+      const now = performance.now();
+      let left = Math.min(2, (now - this.last) / 1e3);
+      this.last = now;
+      while (left > 1e-3) {
+        const dt = Math.min(0.05, left);
+        this.step(dt);
+        left -= dt;
+      }
     }
     tick(dt) {
       const inp = this.input;
       const pc = this.pc;
       const ti = this._ti || (this._ti = {});
-      ti.mx = (inp.down("right") ? 1 : 0) - (inp.down("left") ? 1 : 0);
-      ti.mz = (inp.down("forward") ? 1 : 0) - (inp.down("back") ? 1 : 0);
+      const on = this.state === "play";
+      ti.mx = on ? (inp.down("right") ? 1 : 0) - (inp.down("left") ? 1 : 0) : 0;
+      ti.mz = on ? (inp.down("forward") ? 1 : 0) - (inp.down("back") ? 1 : 0) : 0;
       ti.yaw = this.cam.yaw;
-      ti.jump = inp.down("jump");
-      ti.jumpPressed = inp.take("jump");
-      ti.crouch = inp.down("crouch");
-      ti.crouchPressed = inp.take("crouch");
-      ti.dashPressed = inp.take("dash");
+      ti.jump = on && inp.down("jump");
+      ti.jumpPressed = inp.take("jump") && on;
+      ti.crouch = on && inp.down("crouch");
+      ti.crouchPressed = inp.take("crouch") && on;
+      ti.dashPressed = inp.take("dash") && on;
       ti.autoHop = this.settings.autoHop;
       if (this.cheats.stamina) pc.stamina = pc.mods.staminaMax;
       if (this.cheats.noclip) {
@@ -46190,12 +47408,13 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.runTime += dt;
       if (!this.practice) {
         this.stageTime += dt;
-        if (this.tipIndex < TIPS.length && this.runTime >= TIPS[this.tipIndex][0]) {
+        if (!this.vsMode && this.tipIndex < TIPS.length && this.runTime >= TIPS[this.tipIndex][0]) {
           const tip = TIPS[this.tipIndex++][1]((a) => inp.label(a), this);
           if (tip && this.save.records.runs < 3) this.ui.toast(tip[0], "#39b8ff", tip[1]);
         }
       }
       if (inp.take("interact")) this.objects.interact();
+      if (inp.take("send") && this.vsMode === "war" && !this.versus.sendAttack()) this.audio.play("denied", 0.4);
       if (inp.take("pause")) {
         this.pause();
         return;
@@ -46230,7 +47449,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       pc.mods.speed = s2.moveSpeed * (od ? 1.3 : 1);
       pc.mods.staminaRegen = s2.staminaRegen * (od ? 4 : 1);
       if (this.practice) this.practiceUpdate(dt);
-      else if (!this.cheats.noSpawn) this.director.update(dt);
+      else if (!this.cheats.noSpawn && !(this.vsMode && this.versus.safe)) this.director.update(dt);
       this.enemies.update(dt);
       for (const w of this.run.weapons) w.def.update(w, this, dt);
       this.proj.update(dt);
@@ -46375,7 +47594,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     /** Push simulation state into the scene (player model, camera, instanced batches, HUD). */
     sync(dt) {
       const pc = this.pc;
-      const a = this.state === "play" ? clamp2(this.acc / GAME.TICK, 0, 1) : 1;
+      const a = this.simLive() ? clamp2(this.acc / GAME.TICK, 0, 1) : 1;
       const px2 = lerp2(pc.prevPos.x, pc.pos.x, a);
       const py2 = lerp2(pc.prevPos.y, pc.pos.y, a);
       const pz2 = lerp2(pc.prevPos.z, pc.pos.z, a);
@@ -46384,6 +47603,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         this.model.update(dt, pc, px2, py2, pz2, this.cam.yaw);
         this.cam.update(dt, px2, py2, pz2, pc.crouching, pc.hspeed, this.world);
       }
+      this.syncGhost(dt);
       this.camera.updateMatrixWorld();
       this.builder.update(this.camera, this.viewHeight || 720);
       SHARED.uPlayer.value.set(px2, py2, pz2);
@@ -46400,6 +47620,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         this.pickups.draw(batch);
         this.objects.draw(batch, this.time);
         this.enemies.draw(batch);
+        if (this.vsMode && this.versus.ghost.show) batch.add("zring", this.versus.ghost.x, this.versus.ghost.y + 0.12, this.versus.ghost.z, 0.9, 1, 0.9, 0, this.time, 0, 3530952);
         for (const w of this.run.weapons) if (w.def.draw) w.def.draw(w, this, batch);
         if (this.ability.def && this.ability.def.draw) this.ability.def.draw(this, this.ability, batch);
       }

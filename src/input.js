@@ -22,6 +22,8 @@ export const ACTIONS = [
   { id: 'interact', label: 'Interact', group: 'game', keys: ['KeyF', 'KeyE'] },
   { id: 'ability', label: 'Hero ability', group: 'game', keys: ['KeyQ', 'Mouse2'] },
   { id: 'pause', label: 'Pause', group: 'game', keys: ['KeyP', 'Tab'] },
+  // versus, Horde War: spend the banked charges on an attack
+  { id: 'send', label: 'Send attack (versus)', group: 'game', keys: ['KeyG'] },
   { id: 'pick1', label: 'Pick card 1', group: 'menu', live: true, keys: ['Digit1'] },
   { id: 'pick2', label: 'Pick card 2', group: 'menu', live: true, keys: ['Digit2'] },
   { id: 'pick3', label: 'Pick card 3', group: 'menu', live: true, keys: ['Digit3'] },
@@ -137,7 +139,7 @@ export class Input {
     this.canvas = canvas;
     this.binds = binds || defaultBinds();
     this.keys = new Set();
-    this.edges = { jump: false, crouch: false, dash: false, interact: false, ability: false, pause: false };
+    this.edges = { jump: false, crouch: false, dash: false, interact: false, ability: false, pause: false, send: false };
     this.mdx = 0;
     this.mdy = 0;
     this.locked = false;

@@ -9,7 +9,7 @@ fix where there is an obvious one. Ordered by how much it matters.
 | Check | Result | What it does not tell you |
 |---|---|---|
 | `npm test`: 38 scripted movement checks on a hand-built test world | All pass | Whether the numbers feel right |
-| `npm test`, second half (`tests/systems.test.mjs`): 80 checks of the Workshop maths, a damaged save, hero unlocks, the evolution table, the stat sheet, default key clashes, card keys against game keys, 90 s of mashed input on the practice course, keys held through a card screen, and the card tray's queue (level-ups, reroll, banish, skip, shrine and chest cards in order) run on the real `Game` methods with a stand-in UI | All pass | Anything that needs the game running |
+| `npm test`, second half (`tests/systems.test.mjs`): 82 checks of the Workshop maths, a damaged save, hero unlocks, the evolution table, the stat sheet, default key clashes, card keys against game keys, 90 s of mashed input on the practice course, keys held through a card screen, and the card tray's queue (level-ups, reroll, banish, skip, shrine and chest cards in order) run on the real `Game` methods with a stand-in UI | All pass | Anything that needs the game running |
 | The card tray (level-up, shrine and chest cards offered during play instead of on a screen that stops it) | Its queue passes the node checks above. Its look was checked on static pages built from the real stylesheet and real cards at 960, 1280, 1600 and 1920 wide: it clears the health blade and the build rows. **It has not been run in the game in a browser**, and `features.py`, `bindflow.py`, `realflow.py`, `devflow.py`, `smoke.py` and `shots.py` were edited for it and **not run since**: the results in the rows below are from before the change | Whether the keys, the 250 ms guard on a new set and the tray's place on screen feel right in a fight; whether level-ups with no pause make the run too hard (the old screens were also a breather, and nothing was rebalanced) |
 | `tools/features.py`: 41 checks in headless Chromium. Workshop and hero purchase through the real buttons, banish, prize chest, peddler restock, all 13 evolutions taken through level-up offers and then fought with for 45 s each, all 8 abilities used by the bot over 75 s, lancers charging, the four elite modifiers, death payout, the Workshop revive, the practice course | All pass, no console errors | Whether any of it is fun, fair or readable. "Deals damage" is the bar the evolutions and abilities were held to |
 | Soak with the new systems: 600 s, three bosses, win screen, on into the second loop | No errors; a weapon evolved through the bot's own picks; 296 shards paid (with heavily boosted health and damage) | |
@@ -19,6 +19,9 @@ fix where there is an obvious one. Ordered by how much it matters.
 | Soak: 700 s cycling boss → portal → next stage through three full loops | No errors; win screen and "Keep going" work | |
 | `tests/dev.test.mjs` (third part of `npm test`): 60 checks of the dev toolkit's commands against a stand-in game: cheat switches, which runs are kept out of the save, build edits and their slot limits, spawn caps, teleport, noclip flight | All pass | Anything in the panel itself, the hotkeys, or how a cheat behaves in a live run |
 | `tools/devflow.py`: the dev toolkit through the real panel, keys and pointer lock (51 checks) | **Written, never run.** | Everything it was written to tell |
+| `tests/versus.test.mjs` (fourth part of `npm test`): 112 checks of the 1v1 modes. Two stand-in games joined by an in-memory link play a full Seed Race (with a rematch) and a full Horde War; who takes a round when a kill and a death, or two kills, cross on the wire; both players rolled the same level-up, boon and prize cards and built the same maps; the meter's numbers; invite codes packed and unpacked; the two-window link over node's `BroadcastChannel`; a rival who leaves or goes quiet; no payout | All pass | Anything in a browser: see section 8. **The versus screens, the ghost and the real connection between two browsers have never been run** |
+| The versus screens (linking, lobby, match panel, countdown, match menu, result) | Their code was run once in node against a fake page that accepts any call, which catches a misspelt name or a thrown error and nothing else | How they look; whether a button does what it says |
+| `tools/versusflow.py`: two headless pages linked as two windows play a race and a war through the real screens (about 35 checks) | **Written, never run.** | Everything it was written to tell |
 | `tools/realflow.py`: real clicks, key events, pointer lock, pause/resume, level-up by key and click, in headless Chromium | Works | Other browsers; a real mouse |
 | `tools/bindflow.py`: key bindings through the real panel (add, replace, remove, take from another action, mouse button, wheel, Esc cancel, reload, reset), in headless Chromium | 34 checks pass | Fullscreen keyboard lock; side mouse buttons; other browsers |
 | Screenshots of title, play, level-up, pause, boss, final swarm, all three stages | Looked at, fixed what was wrong | Motion, animation, sound |
@@ -38,6 +41,10 @@ fix where there is an obvious one. Ordered by how much it matters.
   panel's markup and styles, the hotkeys, the readout, the collision outlines, noclip and time
   scale in a live run, and the save import have only been read, not run. Run
   `python3 tools/devflow.py` (about half a minute, on the graphics card) before trusting it.
+- **Versus has never been played, or even opened in a browser.** The match logic passes its node
+  checks; nothing that needs a page has run. Above all the link between two computers
+  (`RtcLink` in `src/net.js`) has never connected to anything: it was written from the WebRTC
+  interface as documented, and node has no WebRTC to try it on. Section 8 lists the rest.
 - **One graphics card only.** The visual pass was checked on an RTX 3070 Ti, in still frames. Frame
   rate on integrated graphics, and on any card with 380 enemies on screen, is unknown. The game
   lowers the graphics level by itself when the title screen or the first seconds of a run are
@@ -276,7 +283,67 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
   Chromium. They draw on the graphics card; `MEGALOCK_GL=software` switches them to Chromium's
   software renderer, which pegs every processor core for as long as the game is on screen.
 
-## 8. Suggested order of work
+## 8. Versus (1v1)
+
+Two modes, Seed Race and Horde War (`src/versus.js`, `src/net.js`, the README says how they
+play). Each player simulates their own stage and the two games exchange small messages.
+
+**Unverified:**
+
+- **The real connection.** `RtcLink` joins two browsers with a WebRTC data channel, set up by
+  pasting an invite code one way and a reply code back. None of it has run: making the codes in a
+  browser, the three second wait for addresses (`ICE_WAIT`), the channel opening, what happens
+  when it drops. Try it between two computers before anything else here.
+- **Two windows on one PC** (`LocalLink`, a `BroadcastChannel`). It passes in node. In Chrome the
+  game is usually opened from disk (`file://`), and whether two such pages share a channel there
+  is believed but not checked. `tools/versusflow.py` would show it.
+- **Every screen and the ghost.** The linking screen, the lobby, the match panel under the stage
+  name, the countdown, the result screen, the rival's see-through figure and its minimap diamond
+  have not been seen. The panel may sit on top of something at some window size. The ghost is the
+  hero model with its materials made half transparent (`Game.syncGhost`); whether it sorts
+  properly against the ink outlines and the screen-door fade is unknown.
+- **Pointer lock when a match starts.** The match starts from a network message, not from a
+  click, on at least one side, so the browser may refuse to lock the mouse there. The game should
+  then show its "click to resume" overlay with the countdown already running. Not seen.
+- **A hidden page.** The clock does not stop in a match, so a timer steps the game four times a
+  second while the page is hidden (`Game.backgroundStep`). Browsers slow timers in hidden pages,
+  some to once a second, some further. Twelve seconds of silence forfeits (`SILENCE` in
+  `versus.js`); a page hidden for long may hit that.
+
+**Limits of the design:**
+
+- **No server and no relay.** One public address server is used to find each player's address
+  (`stun:stun.l.google.com:19302`, in `net.js`); it is somebody else's and could go away. There
+  is no relay (TURN), so two players behind strict networks cannot connect at all, and the game
+  can only say that the link did not complete.
+- **Passing two codes by hand** is clumsy, and each is several hundred characters. A small
+  signalling server would make it one short room code; that needs hosting.
+- **Nothing stops cheating.** Each game reports its own boss kill, its own death and its own
+  attacks, and the other believes it. Fine between friends, useless for strangers or a ladder.
+- **"The same cards" only holds while the two builds match.** Offers are rolled from the match
+  seed, a fresh set of dice for the n-th offer of each kind, so both players get the same rolls.
+  What a roll turns into depends on what is still in the pool: after different picks, or a banish
+  or a reroll on one side, the offers part ways. The maps and the boss are always the same. Enemy
+  spawns are not shared at all (they follow each player's position and use `Math.random`).
+- **The ghost is a rough guide.** Ten updates a second, eased between, posed from the move state
+  the other game reports (running, sliding, in the air). It has no weapons, shots or enemies
+  around it, and the mantle and wall poses are approximations.
+- **A race round can be won by stalling.** Dying gives the round away, so the safe play may be to
+  hang back and let the rival take the risk at the boss. Only the final swarm at ten minutes
+  forces the matter. Not seen in play; a shorter round clock would close it.
+- **A two player match only.** No spectators, no reconnecting to a match after the link drops.
+- Opening the match menu leaves your hero standing in the horde, since the clock cannot stop for
+  one player. On purpose; it may still annoy.
+
+**Balance, all guesses** (`WAR` and `attackWave` in `versus.js`): a charge costs 60 points plus
+40 per minute and a kill is worth the enemy's XP (25 at most); speed and air multipliers of 1.5
+and 2; packs of 3 to 8 lancers, 1 to 3 warded elites, 4 to 8 volatile elites; 2.5 seconds of
+warning. Whether a Horde War ends in three minutes or thirty is unknown. Hero abilities and
+weapons were balanced (loosely) for a solo run and some will be far better than others at
+killing fast for the meter. With the Workshop off, heroes are weaker than a regular player is
+used to, and stage two and three of a race were never fought at base stats.
+
+## 9. Suggested order of work
 
 1. **Play it.** Ten minutes with a mouse will find more than everything above. Tune
    `src/config.js` first (air accel, dash exit speed, slide friction, jump height, camera
@@ -291,3 +358,5 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
    (section 3), then heavy melee and ziplines if Deadlock parity matters (section 2).
 6. More content: weapon and item unlocks, quests, stage hazards (section 4).
 7. Add music, give enemies real animation (section 6).
+8. Versus: run `python3 tools/versusflow.py`, then link two real computers and play both modes
+   once. Fix what that shows before tuning any of its numbers (section 8).

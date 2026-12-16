@@ -31,6 +31,7 @@ below). Nothing to install, no server needed.
 | Q (or right mouse button) | Hero ability. Each hero has one, on a cooldown shown in the slot at the bottom centre. |
 | 1 / 2 / 3 | Take a card from the tray on the left: level-ups, shrine boons, prize chests. The game does not stop for them. |
 | R / B / X with level-up cards up | Reroll the three cards / banish one for the rest of the run / skip for gold |
+| G | In a Horde War match: send the attack you have charged to the other player |
 | Esc / P | Pause, settings, build stats, key bindings |
 
 These are the defaults. Every key can be changed in the Key bindings panel on the title and pause
@@ -89,16 +90,71 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
   and a yard of training dummies. Each station says what it trains when you walk into it. Nothing
   done there is recorded or paid.
 
+### Versus (1v1)
+
+Two players, each on their own computer, each fighting their own horde in their own copy of the
+stage. Press **1v1 Versus** on the title screen.
+
+**Linking up.** There is no server, so the two games are joined by hand, once per session:
+
+1. One player presses **Create invite** and sends the code it makes to the other (chat, email,
+   anything that carries text).
+2. The other pastes it under **Join a match**, presses **Make reply code**, and sends back the
+   reply code.
+3. The first player pastes the reply and presses **Connect**. Both land in the lobby.
+
+The codes only say where the two browsers can reach each other. To find that out, each browser asks
+a public address server (`stun.l.google.com`) what its address looks like from outside; this is the
+only time the game talks to anything but the other player. After that the two games talk directly.
+Some networks do not allow direct connections at all (some office, school and mobile networks);
+there the link never completes and there is no fallback.
+
+To try it alone, open the game in two windows of the same browser, open the Versus screen in both
+and press **Link windows** in both.
+
+**The lobby.** Each player picks a hero (all eight are open here) and presses Ready. The host, who
+made the invite, picks the mode. A match starts when both are ready, after a three second count.
+
+**Seed Race.** Best of three rounds, one per stage. Both players get the same map and are offered
+the same cards: the same level-up choices, the same shrine boons, the same chests and shop stock.
+(The offers stay the same for as long as the two builds do; once you pick differently, what is
+left in each pool differs too.) The first to kill the stage boss takes the round. Dying gives the
+round away. Your build carries from round to round; your health is refilled. The other player
+shows as a see-through figure in your stage and as a teal diamond on the minimap, and the panel
+at the top of the screen shows their level and how far along their boss fight is.
+
+**Horde War.** One round on one map, no boss, last one alive wins. Kills fill a meter, and a full
+meter banks a charge, up to three. Kills made while moving fast (12 m/s, and more again at
+18 m/s) or in the air fill it faster: up to three times as fast for both at once. Press G to
+spend what you have banked on the other player:
+
+| Charges | What arrives on their side, 2.5 seconds after a warning |
+|---|---|
+| 1 | A pack of lancers |
+| 2 | A warded elite lancer |
+| 3 | A pack of volatile elites |
+
+All of them grow with the match clock, and a charge costs more as the match goes on. A fourth
+charge sends the big one by itself. What a rival sends drops XP when killed, and nothing else.
+
+**Rules that differ from a normal run.** The clock never stops: the pause key opens a menu, and
+cards and the shop are dealt with while the horde keeps coming. Workshop upgrades are off for
+both players. A match is not recorded and pays no shards. Leaving, closing the page or losing
+the connection for 12 seconds gives the match to the other player.
+
 ## Develop
 
 ```
 npm install        # three + esbuild
 npm run build      # bundles src/main.js -> game.js (what index.html loads)
 npm run watch      # rebuild on change
-npm test           # 38 scripted movement checks, then 80 checks of upgrades, unlocks, evolutions,
+npm test           # 38 scripted movement checks, then 82 checks of upgrades, unlocks, evolutions,
                    # stats, key bindings, held keys, the practice course and the card tray's
                    # queue, then 60 checks of
-                   # the dev toolkit's commands, then 21 checks of the art: every model sculpts
+                   # the dev toolkit's commands, then 112 checks of versus (two stand-in games
+                   # linked in memory play a full Seed Race and a full Horde War; who wins a
+                   # round, shared cards and maps, invite codes, a rival who leaves or goes
+                   # quiet), then 21 checks of the art: every model sculpts
                    # into sound geometry within its triangle budget, every material finds its
                    # patch points in the three.js shaders (node, no browser)
 node tests/fuzz.test.mjs 16 300     # random-input fuzz on 16 generated maps, 300 s each
@@ -111,6 +167,7 @@ python3 tools/realflow.py                               # real clicks/keys/point
 python3 tools/bindflow.py                               # key binding checks: rebind, conflicts, mouse, save
 python3 tools/features.py                               # Workshop, unlocks, banish, every evolution and ability, lancers, practice
 python3 tools/devflow.py                                # dev toolkit: panel, hotkeys, cheats, time scale, noclip, save tools
+python3 tools/versusflow.py                             # versus: two pages linked as two windows play a race and a war
 ```
 
 The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run them without one
@@ -146,6 +203,8 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `src/ui.js` + `index.html` | HUD, minimap, the card tray, menus. CSS lives in `index.html`. |
 | `src/audio.js` | WebAudio synthesised sound effects. |
 | `src/input.js` | Keys, mouse, pointer lock, key bindings. The actions and their default keys are the `ACTIONS` table at the top; the player's own bindings are saved in `localStorage`. |
+| `src/versus.js` | The 1v1 modes. Pure logic: the lobby, the countdown, rounds and who wins them (`decide`), the Horde War meter and attacks (`WAR`, `ATTACKS`), the rival's ghost, the shared dice (`Versus.dice`) and maps. The messages the two games exchange are listed at the top. The game calls into it from `main.js` (search for `versus.` and `vsMode`). |
+| `src/net.js` | The link between two games: `RtcLink` (a WebRTC data channel set up with two pasted codes), `LocalLink` (two windows of one browser) and `loopbackPair()` (in memory, for the tests). |
 | `src/dev.js` | The dev toolkit: cheats, the panel, the readout, hotkeys and the `MEGALOCK.dev` console commands. Off unless the page is opened with `?dev`. See Dev toolkit below. |
 | `src/main.js` | `Game`: run state, frame loop, hit/kill/hurt, level-ups and the queue of card offers (`offer`, `nextOffer`), shops, stage flow. The graphics levels are the `QUALITY` table at the top. |
 
@@ -155,6 +214,11 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 120 Hz (`GAME.TICK`; air-strafe gain depends on tick rate, so it is never variable), then
 `update(dt)` for everything else at frame rate, then `sync(dt)` pushes state into the scene.
 Tests call `step` directly with the rAF loop stopped.
+
+In a versus match each player simulates only their own stage. Ten times a second each game sends
+the other a small message (position, health, level, kills, boss health), and single messages for
+an attack sent and for a round won or lost. `step` keeps the simulation running behind the pause
+menu and the shop (`Game.simLive`), and a timer steps it while the page is hidden.
 
 ### Dev toolkit
 

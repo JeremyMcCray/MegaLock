@@ -378,6 +378,7 @@ export class Enemies {
     e.elite = elite;
     e.boss = false;
     e.tag = opts.tag || null;
+    e.sent = !!opts.sent; // sent by a versus rival: it drops no gold and no power-ups
     e.alive = true;
     e.flash = 0;
     e.slowT = 0;
