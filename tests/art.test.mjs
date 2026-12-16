@@ -150,6 +150,21 @@ const scene = new THREE.Scene();
   }
   check('every hero builds in its faceted style, without sculpting or ink', !bad.length, bad.join('; '));
   check('no hero costs more than 3,000 triangles', most <= 3000, `heaviest ${most}`);
+
+  // Shank carries his jacket over his left shoulder and keeps that hand on it, whatever the rest of him does
+  const posed = (id, state) => {
+    const pm = new PlayerModel(new THREE.Group());
+    pm.setCharacter(CHARACTERS.find((c) => c.id === id));
+    const built = pm.rig.foreL.rotation.x;
+    const pc = { vel: { x: 0, y: 0, z: -7 }, state, mantle: null, slamming: false };
+    for (let i = 0; i < 90; i++) pm.update(1 / 60, pc, 0, 0, 0, 0);
+    return { built, left: pm.rig.foreL.rotation.x, right: pm.rig.foreR.rotation.x, up: pm.rig.armL.rotation.x };
+  };
+  const run = posed('shank', 'RUN');
+  const dash = posed('shank', 'DASH');
+  const rook = posed('rook', 'RUN');
+  check('Shank is built with his left hand up on his jacket, and it stays there on the run and in a dash', run.built < -2.5 && run.left < -2.5 && dash.left < -2.5 && Math.abs(run.up - dash.up) < 0.01 && run.right > -2, `${run.built.toFixed(2)} built, ${run.left.toFixed(2)} running, ${dash.left.toFixed(2)} dashing`);
+  check('the other heroes swing both arms', rook.built === 0 && rook.left > -2);
 }
 
 {

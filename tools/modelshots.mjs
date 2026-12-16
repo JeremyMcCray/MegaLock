@@ -311,7 +311,7 @@ for (const grp of groups) {
     const { Batch } = await import('../src/fx.js');
     const b = await timed('batch', () => new Batch(new THREE.Group()));
     const tiles = [];
-    for (const k of ['gem', 'coin', 'power', 'bullet', 'fire', 'axe', 'arrow', 'disc', 'mine', 'stone', 'seed', 'orb', 'boulder']) {
+    for (const k of ['gem', 'coin', 'power', 'bullet', 'fire', 'axe', 'arrow', 'shank', 'shade', 'disc', 'mine', 'stone', 'seed', 'orb', 'boulder']) {
       const m = b.kinds[k].mesh;
       tiles.push({ name: k, items: [{ geometry: m.geometry, glow: m.material.isMeshBasicMaterial ? 1 : 0 }] });
     }

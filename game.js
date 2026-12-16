@@ -37778,6 +37778,47 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
         false,
         line
       );
+      this.def(
+        "shank",
+        merge(
+          [
+            part(GEO.cone4, 15659767, 0, 0, -0.3, 0.13, 0.62, 0.035, -Math.PI / 2, 0, 0, { glow: 0.55 }),
+            part(GEO.box, 13214282, 0, 0, 0.02, 0.2, 0.045, 0.04),
+            part(GEO.box, 3811870, 0, 0, 0.16, 0.055, 0.04, 0.26)
+          ],
+          { raw: true }
+        ),
+        solid,
+        120
+      );
+      const dusk = 1709606;
+      const dusk2 = 2761792;
+      const violet = 11041023;
+      this.def(
+        "shade",
+        merge(
+          [
+            part(taperBox(0.15, 0.19, 0.17, 0.21), dusk, 0.13, 0.42, 0, 1, 0.84, 1),
+            part(taperBox(0.15, 0.19, 0.17, 0.21), dusk, -0.13, 0.42, 0, 1, 0.84, 1),
+            part(taperBox(0.38, 0.62, 0.25, 0.32), dusk2, 0, 1.13, 0, 1, 0.6, 1, 0, 0, 0, { shade: [0.7, 1.1] }),
+            part(GEO.box, dusk2, 0.38, 1.4, 0, 0.27, 0.17, 0.32, 0, 0, 0.25),
+            part(GEO.box, dusk2, -0.38, 1.4, 0, 0.27, 0.17, 0.32, 0, 0, -0.25),
+            part(taperBox(0.11, 0.14), dusk, 0.41, 1.03, -0.03, 1, 0.6, 1),
+            part(taperBox(0.11, 0.14), dusk, -0.41, 1.03, -0.12, 1, 0.6, 1, 0.5, 0, 0),
+            part(taperBox(0.27, 0.31, 0.27, 0.31), dusk, 0, 1.62, 0, 1, 0.31, 1),
+            part(GEO.cone4, dusk2, 0.14, 1.88, 0.02, 0.09, 0.3, 0.09, 0, 0, -0.3),
+            part(GEO.cone4, dusk2, -0.14, 1.88, 0.02, 0.09, 0.3, 0.09, 0, 0, 0.3),
+            part(GEO.box, violet, 0, 1.64, -0.158, 0.21, 0.045, 0.02, 0, 0, 0, { glow: 3 }),
+            part(GEO.oct, violet, 0, 1.2, -0.16, 0.13, 0.17, 0.05, 0, 0, 0, { glow: 2 }),
+            part(GEO.box, violet, -0.42, 0.86, -0.56, 0.035, 0.075, 0.82, 0, 0, 0, { glow: 1.4 }),
+            part(taperBox(0.56, 0.42, 0.03, 0.05), dusk, 0, 0.93, 0.19, 1, 0.92, 1, -0.1, 0, 0, { shade: [0.6, 1] })
+          ],
+          { raw: true }
+        ),
+        solid,
+        40,
+        true
+      );
       const ice = 10479871;
       const hub = 2912138;
       this.def(
@@ -37847,7 +37888,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       this.def("zfill", lane(), decal("zfill", false, 0.7), 64);
       this.def("zlane", lane(), decal("zlane", true, 1), 64);
       this.def("dome", dome2, decal("dome", true, 1, true), 12);
-      this.def("slash", new RingGeometry(0.55, 1, 24, 1, -1.2, 2.4).rotateX(-Math.PI / 2), decal("slash", true, 1.3, true), 24);
+      this.def("slash", new RingGeometry(0.55, 1, 24, 1, -1.2, 2.4).rotateX(-Math.PI / 2), decal("slash", true, 1.3, true), 48);
       this.def("beam", beam, decal("beam", true, 1, true), 64);
     }
     /** `line`: an ink material, for solid things; `hull` is the geometry the line is drawn from if not `geo`. */
@@ -38115,8 +38156,9 @@ void main() {
     ring(x, y, z, r0, r12, life, color, kind = "zring") {
       this.rings.push({ x, y, z, r0, r1: r12, life, max: life, color, kind });
     }
-    slash(x, y, z, yaw, r, color = 16777215) {
-      this.slashes.push({ x, y, z, yaw, r, life: 0.18, max: 0.18, color });
+    /** `tilt` leans the crescent over about the way it faces: two with opposite tilts make a cross. */
+    slash(x, y, z, yaw, r, color = 16777215, tilt = 0) {
+      this.slashes.push({ x, y, z, yaw, r, life: 0.18, max: 0.18, color, tilt });
     }
     number(x, y, z, value, crit = 0, color = null) {
       if (!this.showNumbers) return;
@@ -38248,7 +38290,8 @@ void main() {
         const t = 1 - s2.life / s2.max;
         _c4.set(s2.color).multiplyScalar((1 - t) * (1 - t) * 1.2 + 0.1);
         const rad = s2.r * (0.7 + 0.3 * t);
-        this.batch.add("slash", s2.x, s2.y, s2.z, rad, 1, rad, 0, s2.yaw + Math.PI / 2 + (t - 0.5) * 1.3, 0, _c4);
+        if (s2.tilt) this.batch.add("slash", s2.x, s2.y, s2.z, rad, 1, rad, s2.tilt, s2.yaw + Math.PI / 2, 0, _c4);
+        else this.batch.add("slash", s2.x, s2.y, s2.z, rad, 1, rad, 0, s2.yaw + Math.PI / 2 + (t - 0.5) * 1.3, 0, _c4);
       }
       this.drawNumbers(dt, camera);
     }
@@ -38472,7 +38515,7 @@ void main() {
         const p = this.list[i];
         const yaw = Math.atan2(-p.vx, -p.vz);
         const sp = Math.hypot(p.vx, p.vz);
-        const pitch = p.kind === "arrow" || p.kind === "bullet" ? Math.atan2(p.vy, sp) : 0;
+        const pitch = p.kind === "arrow" || p.kind === "bullet" || p.kind === "shank" ? Math.atan2(p.vy, sp) : 0;
         if (p.kind === "axe") batch.add("axe", p.x, p.y, p.z, p.scale, p.scale, p.scale, p.rot, yaw, 0, p.color);
         else if (p.kind === "disc") batch.add("disc", p.x, p.y, p.z, p.scale, p.scale, p.scale, 0, p.rot, 0, p.color);
         else batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, pitch, yaw, p.rot, p.color);
@@ -40371,6 +40414,31 @@ void main() {
       perLevel: { maxHp: 2, regen: 0.04 },
       look: { body: 8228682, trim: 12165242, skin: 14272936, head: "hat", legs: 6971976, boots: 9071176, hair: 15262936 }
     },
+    // `look.body` is Shank's jacket and Jinwoo's coat. `shirt` is what is worn under an open jacket,
+    // `slung` keeps the left hand up on a jacket carried over that shoulder, and `card` is the colour
+    // of the hero's card in the menus where the body colour would not read.
+    {
+      id: "shank",
+      name: "Shank",
+      title: "Greaser",
+      weapon: "shotgun",
+      ability: "stickem",
+      blurb: "Does his best work at arm\u2019s length. Sturdy, and hits 0.8% harder every level.",
+      base: { maxHp: 120 },
+      perLevel: { damage: 8e-3 },
+      look: { body: 7029800, trim: 1842210, skin: 14723202, head: "pomp", legs: 13120046, boots: 1842210, accent: 15326400, hair: 1447452, metal: 9345453, shirt: 15921126, card: 13120046, slung: true }
+    },
+    {
+      id: "jinwoo",
+      name: "Jinwoo",
+      title: "Nightblade",
+      weapon: "daggers",
+      ability: "arise",
+      blurb: "Fast, sharp and thin-skinned. Starts with 10% crit chance; +2% crit damage every level.",
+      base: { maxHp: 85, crit: 0.1 },
+      perLevel: { critDmg: 0.02 },
+      look: { body: 2368047, trim: 4866662, skin: 15125944, head: "fringe", legs: 1512989, boots: 986900, accent: 10116351, hair: 855314, metal: 13225952, card: 3878008, wisp: 6963152 }
+    },
     // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
     // them for free (`test` reads the saved records).
     {
@@ -41781,6 +41849,127 @@ void main() {
         }
         g.audio.play("swing", 0.3);
       }
+    },
+    // ------------------------------------------------------------------ Heavy Blast
+    {
+      id: "shotgun",
+      name: "Heavy Blast",
+      icon: "\u22D9",
+      desc: "A shotgun blast in an arc toward the nearest enemy. Hits hardest up close. Extra projectiles fire again.",
+      base: { damage: 28, cooldown: 1.4, count: 1, size: 1, knock: 7 },
+      ups: [U.dmg(6), U.cd(), U.size(0.1), U.count(0.35), U.knock(1.5)],
+      update(w, g, dt) {
+        if (w.queue > 0) {
+          w.qt -= dt;
+          if (w.qt <= 0) {
+            this.blast(w, g);
+            w.queue--;
+            w.qt = 0.17;
+          }
+        }
+        w.t -= dt;
+        if (w.t > 0) return;
+        if (!aim(g, this.reach(w, g), _aim).e) {
+          w.t = 0.12;
+          return;
+        }
+        w.t = cdOf(w, g);
+        w.queue = countOf(w, g);
+        w.qt = 0;
+      },
+      reach: (w, g) => 8 * sizeOf(w, g),
+      blast(w, g) {
+        const p = g.pc.pos;
+        const R = this.reach(w, g);
+        aim(g, R, _aim);
+        const dx = _aim.x;
+        const dz = _aim.z;
+        const dmg = dmgOf(w, g);
+        const cos = w.evo ? 0.64 : 0.8;
+        g.enemies.forRadius(p.x, p.z, R, (e, d) => {
+          if (Math.abs(e.y - p.y) > 4) return;
+          const k = d > 0.01 ? 1 / d : 0;
+          const ex = (e.x - p.x) * k;
+          const ez = (e.z - p.z) * k;
+          if (d > e.r + 1 && ex * dx + ez * dz < cos) return;
+          const fall = w.evo ? 1 : 1 - 0.65 * clamp2((d - e.r - R * 0.3) / (R * 0.7), 0, 1);
+          g.hitEnemy(e, dmg * fall, w, ex, ez, w.s.knock * fall);
+        });
+        const base = Math.atan2(dz, dx);
+        const half = Math.acos(cos);
+        const sy = p.y + 1.15;
+        for (let i = 0; i < 6; i++) {
+          const a = base + ((i + Math.random()) / 6 - 0.5) * 2 * half;
+          const len = R * (0.55 + Math.random() * 0.45);
+          g.fx.bolt(p.x + Math.cos(a) * 0.7, sy, p.z + Math.sin(a) * 0.7, p.x + Math.cos(a) * len, sy + (Math.random() - 0.5) * 0.7, p.z + Math.sin(a) * len, 0, w.evo ? 16751194 : 16763256, 0.15);
+        }
+        for (let i = 0; i < 10; i++) {
+          const a = base + (Math.random() - 0.5) * 2 * half;
+          const sp = 12 + Math.random() * 14;
+          g.fx.puff(p.x + dx * 0.8, sy, p.z + dz * 0.8, i % 3 ? 16756832 : 16773312, Math.cos(a) * sp, (Math.random() - 0.3) * 3, Math.sin(a) * sp, 0.12 + Math.random() * 0.1, 0, 0.42);
+        }
+        g.audio.play("shot", 0.5, 0.45);
+        g.audio.play("boom", 0.22, 1.7);
+      }
+    },
+    // ------------------------------------------------------------------ Shadow Fang
+    {
+      id: "daggers",
+      name: "Shadow Fang",
+      icon: "\u2694",
+      desc: "Twin daggers: a quick cross-slash at the nearest enemy, fast and close. Extra projectiles add cuts to other sides.",
+      base: { damage: 6, cooldown: 0.5, count: 1, size: 1, knock: 1.5 },
+      ups: [U.dmg(1.4), U.cd(0.93), U.size(0.12), U.count(0.3)],
+      update(w, g, dt) {
+        if (w.queue > 0) {
+          w.qt -= dt;
+          if (w.qt <= 0) {
+            this.cut(w, g, w.qi++);
+            w.queue--;
+            w.qt = 0.07;
+          }
+        }
+        w.t -= dt;
+        if (w.t > 0) return;
+        const R = 3 * sizeOf(w, g);
+        if (!aim(g, R * 1.5, _aim).e) {
+          w.t = 0.1;
+          return;
+        }
+        w.t = cdOf(w, g);
+        w.ax = _aim.x;
+        w.az = _aim.z;
+        w.queue = countOf(w, g) * 2;
+        w.qi = 0;
+        w.qt = 0;
+      },
+      cut(w, g, i) {
+        const p = g.pc.pos;
+        const R = 3 * sizeOf(w, g);
+        const side = i >> 1;
+        const hand = i & 1 ? -1 : 1;
+        const off = [0, Math.PI, Math.PI / 2, -Math.PI / 2][side % 4] + (side >= 4 ? 0.5 : 0);
+        const c2 = Math.cos(off);
+        const s2 = Math.sin(off);
+        const dx = w.ax * c2 - w.az * s2;
+        const dz = w.ax * s2 + w.az * c2;
+        const dmg = dmgOf(w, g);
+        g.enemies.forRadius(p.x, p.z, R, (e, d) => {
+          if (Math.abs(e.y - p.y) > 3) return;
+          const k = d > 0.01 ? 1 / d : 0;
+          const ex = (e.x - p.x) * k;
+          const ez = (e.z - p.z) * k;
+          if (d > 1.2 && ex * dx + ez * dz < 0.25) return;
+          g.hitEnemy(e, dmg, w, ex, ez, w.s.knock);
+        });
+        g.fx.slash(p.x, p.y + 1, p.z, Math.atan2(-dx, -dz), R, w.evo ? 14268671 : 11832063, hand * 0.8);
+        if (w.evo) {
+          const a = Math.atan2(dz, dx) + hand * 0.09;
+          const sp = 34 * g.stats.projSpeed;
+          g.proj.spawn({ kind: "shank", x: p.x + dx, y: p.y + 1.1, z: p.z + dz, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.6, damage: dmg * 0.8, weapon: w, pierce: Infinity, knock: 0, life: 0.45, scale: 1.5, color: 11832063 });
+        }
+        g.audio.play("swing", 0.22, 1.7);
+      }
     }
   ];
   var WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
@@ -41798,7 +41987,9 @@ void main() {
     longbow: { tome: "haste", name: "Galebow", desc: "Arrows pierce everything. Every third shot is a five-arrow fan.", mul: { damage: 1.2 } },
     mines: { tome: "fortune", name: "Cluster Mines", desc: "Every blast scatters three bomblets.", mul: { damage: 1.2 } },
     vortex: { tome: "pull", name: "Event Horizon", desc: "Stronger pull that drags gems and coins to you, then collapses in a heavy blast.", mul: { damage: 1.3, size: 1.2 } },
-    chakram: { tome: "leech", name: "Bloodwheel", desc: "A much larger disc that mends you a little with every cut.", mul: { damage: 1.2, size: 1.4 } }
+    chakram: { tome: "leech", name: "Bloodwheel", desc: "A much larger disc that mends you a little with every cut.", mul: { damage: 1.2, size: 1.4 } },
+    shotgun: { tome: "plating", name: "Street Sweeper", desc: "A wider blast that hits as hard at the end of its reach as it does up close.", mul: { damage: 1.15 } },
+    daggers: { tome: "shadow", name: "Umbral Fangs", desc: "Wider, heavier cuts, and each one throws a blade of shadow on through everything in its path.", mul: { damage: 1.25, size: 1.15 } }
   };
   function makeWeapon(def) {
     return { def, level: 1, s: { ...def.base }, t: 0.3, queue: 0, qt: 0, qi: 0, dealt: 0, kills: 0, evo: null };
@@ -42181,8 +42372,162 @@ void main() {
         g.fx.bolt(ox, oy + 1, oz, to.x, to.y + 1, to.z, 0.5, 12155647, 0.3);
         g.audio.play("airjump", 0.8, 0.6);
       }
+    },
+    // ------------------------------------------------------------------ Shank
+    stickem: {
+      id: "stickem",
+      name: "Sticken \u2019Em",
+      cd: 14,
+      desc: "Throw a fan of six shanks at the nearest enemies. Each one ricochets on to four more.",
+      use(g, ab) {
+        const p = g.pc.pos;
+        const n = 6 + Math.round(g.stats.count);
+        const list = [];
+        g.enemies.forRadius(p.x, p.z, 30, (e, d) => list.push({ e, d: d * (e.boss ? 0.25 : e.elite ? 0.6 : 1) }));
+        list.sort((a, b) => a.d - b.d);
+        const sy = p.y + 1.2;
+        const sp = 46 * g.stats.projSpeed;
+        const dmg = power(g, 20, 3);
+        for (let i = 0; i < n; i++) {
+          const to = list.length ? list[i % list.length].e : null;
+          const spread = !to ? (i - (n - 1) / 2) * 0.16 : i >= list.length ? (Math.random() - 0.5) * 0.3 : 0;
+          let dx = -Math.sin(g.cam.yaw);
+          let dy = 0;
+          let dz = -Math.cos(g.cam.yaw);
+          if (to) {
+            dx = to.x - p.x;
+            dy = to.y + to.h * 0.5 - sy;
+            dz = to.z - p.z;
+          }
+          const d = Math.hypot(dx, dy, dz) || 1;
+          const c2 = Math.cos(spread);
+          const s2 = Math.sin(spread);
+          const vx = (dx * c2 - dz * s2) / d;
+          const vz = (dx * s2 + dz * c2) / d;
+          g.proj.spawn({ kind: "shank", x: p.x + vx * 0.8, y: sy, z: p.z + vz * 0.8, vx: vx * sp, vy: dy / d * sp, vz: vz * sp, r: 0.55, damage: dmg, weapon: ab.stat, bounces: 4, knock: 4, life: 1.3, scale: 1.6, trail: 16747114 });
+        }
+        g.fx.ring(p.x, p.y + 0.3, p.z, 0.4, 2.6, 0.25, 16738890);
+        g.audio.play("swing", 0.7, 1.5);
+        g.audio.play("bow", 0.6, 1.3);
+      }
+    },
+    // ------------------------------------------------------------------ Jinwoo
+    arise: {
+      id: "arise",
+      name: "Arise",
+      cd: 22,
+      desc: "Five shadow soldiers rise where enemies fell (beside you if none have) and hunt down whatever is near for 10 s.",
+      /** The game calls this for every enemy that dies: where it fell is where a soldier can rise. */
+      onKill(g, ab, e) {
+        const st = field(g, ab);
+        st.graves.push({ x: e.x, y: e.y, z: e.z, t: g.time });
+        if (st.graves.length > 24) st.graves.shift();
+      },
+      use(g, ab) {
+        const st = field(g, ab);
+        const p = g.pc.pos;
+        const n = 5 + Math.round(g.stats.count);
+        const life = 10 * g.stats.duration;
+        const near = st.graves.filter((gr) => g.time - gr.t < 20 && Math.hypot(gr.x - p.x, gr.z - p.z) < 32);
+        for (let i = 0; i < n; i++) {
+          const gr = near.pop();
+          let x;
+          let z;
+          if (gr) {
+            st.graves.splice(st.graves.indexOf(gr), 1);
+            x = gr.x;
+            z = gr.z;
+          } else {
+            const a = i / n * TAU + Math.random();
+            x = p.x + Math.cos(a) * 2.4;
+            z = p.z + Math.sin(a) * 2.4;
+          }
+          const y = g.world.surfaceAt(x, z, (gr ? gr.y : p.y) + 1.5);
+          st.shades.push({ x, y, z, yaw: g.cam.yaw, t: 0, life: life + i * 0.08, cd: 0, look: 0, lunge: 0, target: null, tid: 0, slot: i / n * TAU });
+          g.fx.ring(x, y + 0.2, z, 0.3, 1.7, 0.45, 10116351, "zthick");
+          g.fx.burst(x, y + 0.3, z, 8015103, 12, 2.5, 0.7, -5, 1.5);
+        }
+        while (st.shades.length > 14) st.shades.shift();
+        ab.t = life + 1.5;
+        g.camShake(0.2);
+        g.audio.play("roar", 0.45, 1.5);
+        g.audio.play("shrine", 0.6, 0.6);
+      },
+      tick(g, ab, dt) {
+        const st = field(g, ab);
+        const p = g.pc.pos;
+        const dmg = power(g, 7, 1.3);
+        for (let i = st.shades.length - 1; i >= 0; i--) {
+          const s2 = st.shades[i];
+          s2.t += dt;
+          s2.life -= dt;
+          s2.cd -= dt;
+          s2.look -= dt;
+          s2.lunge = Math.max(0, s2.lunge - dt * 5);
+          if (s2.life <= 0 || ab.t <= 0) {
+            g.fx.burst(s2.x, s2.y + 1, s2.z, 8015103, 10, 3, 0.4, -3);
+            st.shades.splice(i, 1);
+            continue;
+          }
+          if (s2.t < RISE) continue;
+          if (Math.hypot(p.x - s2.x, p.z - s2.z) > 34) {
+            g.fx.burst(s2.x, s2.y + 1, s2.z, 8015103, 8, 3, 0.3, -3);
+            s2.x = p.x + Math.cos(s2.slot) * 3;
+            s2.z = p.z + Math.sin(s2.slot) * 3;
+            s2.y = g.world.surfaceAt(s2.x, s2.z, p.y + 1.5);
+            s2.t = RISE * 0.4;
+            s2.target = null;
+            continue;
+          }
+          let e = s2.target;
+          if (!e || !e.alive || e.id !== s2.tid || s2.look <= 0) {
+            e = g.enemies.nearest(s2.x, s2.z, 24);
+            s2.target = e;
+            s2.tid = e ? e.id : 0;
+            s2.look = 0.6;
+          }
+          const tx = e ? e.x : p.x + Math.cos(s2.slot) * 3;
+          const tz = e ? e.z : p.z + Math.sin(s2.slot) * 3;
+          const reach = e ? e.r + 1.3 : 0.3;
+          const dx = tx - s2.x;
+          const dz = tz - s2.z;
+          const d = Math.hypot(dx, dz) || 1e-3;
+          if (d > reach) {
+            const step = Math.min(d - reach, (e ? 12 : 9) * dt);
+            s2.x += dx / d * step;
+            s2.z += dz / d * step;
+          }
+          if (e || d > reach + 0.2) s2.yaw = Math.atan2(-dx, -dz);
+          s2.y += (g.world.surfaceAt(s2.x, s2.z, s2.y + 1.2) - s2.y) * Math.min(1, dt * 12);
+          if (e && d <= reach + 0.4 && s2.cd <= 0 && Math.abs(e.y - s2.y) < 4) {
+            s2.cd = 0.55;
+            s2.lunge = 1;
+            g.hitEnemy(e, dmg, ab.stat, dx / d, dz / d, 2);
+            g.fx.slash(s2.x, s2.y + 1, s2.z, s2.yaw, 1.9, 11832063, i & 1 ? 0.7 : -0.7);
+          }
+          if (Math.random() < dt * 5) g.fx.puff(s2.x + (Math.random() - 0.5) * 0.5, s2.y + 0.4 + Math.random() * 1.3, s2.z + (Math.random() - 0.5) * 0.5, 5909200, 0, 0.9, 0, 0.5, 0, 0.3);
+        }
+      },
+      draw(g, ab, batch) {
+        if (!ab.shades || ab.world !== g.world) return;
+        for (const s2 of ab.shades) {
+          const k = Math.min(1, s2.t / RISE, s2.life / 0.4);
+          const l = Math.sin(s2.lunge * Math.PI) * 0.55;
+          batch.add("shade", s2.x - Math.sin(s2.yaw) * l, s2.y - (1 - k) * 0.5, s2.z - Math.cos(s2.yaw) * l, 1, Math.max(0.05, k), 1, -s2.lunge * 0.3, s2.yaw, 0);
+          batch.add("zring", s2.x, s2.y + 0.14, s2.z, 0.85 * k, 1, 0.85 * k, 0, g.time * 1.5, 0, 9067775);
+        }
+      }
     }
   };
+  var RISE = 0.45;
+  function field(g, ab) {
+    if (ab.world !== g.world || !ab.graves) {
+      ab.world = g.world;
+      ab.graves = [];
+      ab.shades = [];
+    }
+    return ab;
+  }
   function makeAbility(id) {
     const def = ABILITIES[id] || null;
     return { def, cd: 0, t: 0, acc: 0, n: 0, stat: { def: { id: id || "ability", icon: "\u2726", name: def ? def.name : "" }, level: 0, dealt: 0, kills: 0, ability: true } };
@@ -42206,18 +42551,22 @@ void main() {
       accent: look.accent || look.trim,
       metal: look.metal || 11187910,
       leather: 9067051,
-      eye: 1777190
+      eye: 1777190,
+      shirt: look.shirt === void 0 ? null : look.shirt
+      // worn under an open jacket (Shank)
     };
   }
   function pelvisParts(c2, kind) {
     const p = [T(c2.legs, 0, 0.02, 0, 0.36, 0.42, 0.2, 0.24, 0.27)];
     if (kind === "helm" || kind === "hood" || kind === "hat") p.push(T(kind === "helm" ? c2.accent : c2.bodyDk, 0, 0.01, 0, 0.5, 0.44, 0.16, 0.34, 0.29, { shade: [0.8, 1] }));
+    if (kind === "fringe") p.push(T(c2.body, 0, -0.02, 0.01, 0.5, 0.44, 0.22, 0.33, 0.29, { shade: [0.8, 1] }));
     return p;
   }
   function torsoParts(c2, kind) {
+    const open = c2.shirt !== null;
     const p = [
-      T(c2.bodyDk, 0, 0.1, 0, 0.38, 0.43, 0.2, 0.25, 0.28),
-      T(c2.body, 0, 0.345, 0, 0.43, 0.58, 0.3, 0.28, 0.33, { top: c2.bodyLt }),
+      T(open ? tone(c2.shirt, 0.8) : c2.bodyDk, 0, 0.1, 0, 0.38, 0.43, 0.2, 0.25, 0.28),
+      T(open ? tone(c2.shirt, 0.92) : c2.body, 0, 0.345, 0, 0.43, 0.58, 0.3, 0.28, 0.33, { top: open ? c2.shirt : c2.bodyLt }),
       P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3),
       P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02),
       P(GEO.box, tone(c2.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15)
@@ -42264,6 +42613,38 @@ void main() {
           P(GEO.box, c2.accent, -0.215, 0.67, -0.29, 0.03, 0.15, 0.07, null, 0, 0.8, 0.35),
           P(GEO.box, c2.accent, -0.275, 0.66, -0.21, 0.03, 0.15, 0.07, null, 0, -0.6, 0.35),
           P(GEO.box, c2.trim, 0.2, 0, 0.12, 0.12, 0.12, 0.08)
+        );
+        break;
+      case "pomp":
+        p.push(
+          T(c2.shirt, 0, 0.45, 0, 0.56, 0.74, 0.17, 0.3, 0.34, { top: tone(c2.shirt, 1.05) }),
+          P(GEO.box, tone(c2.shirt, 0.86), 0, 0.535, 0, 0.3, 0.035, 0.3),
+          P(GEO.box, c2.metal, 0, 0.015, 0.156, 0.11, 0.1, 0.03),
+          // the jacket over the shoulder: its yoke on top, ending where the left fist grips it (SLUNG),
+          // and the sheepskin collar; the rest hangs from the tail
+          P(GEO.box, c2.body, 0.33, 0.555, -0.09, 0.3, 0.11, 0.32, { top: c2.bodyLt }),
+          P(GEO.box, c2.accent, 0.335, 0.625, -0.12, 0.25, 0.07, 0.22),
+          P(GEO.box, c2.accent, 0.36, 0.52, 0.045, 0.2, 0.13, 0.05)
+        );
+        break;
+      case "fringe":
+        p.push(
+          P(GEO.box, c2.trim, 0, 0.3, 0.158, 0.03, 0.42, 0.02),
+          P(GEO.box, c2.trim, 0.1, 0.36, 0.158, 0.035, 0.035, 0.02),
+          P(GEO.box, c2.trim, 0.1, 0.24, 0.158, 0.035, 0.035, 0.02),
+          P(GEO.box, c2.bodyLt, 0, 0.5, 0, 0.52, 0.05, 0.31),
+          P(GEO.box, c2.body, 0, 0.605, -0.225, 0.455, 0.22, 0.05, { top: c2.bodyLt }),
+          P(GEO.box, c2.body, 0.205, 0.595, -0.06, 0.045, 0.2, 0.3, { top: c2.bodyLt }),
+          P(GEO.box, c2.body, -0.205, 0.595, -0.06, 0.045, 0.2, 0.3, { top: c2.bodyLt }),
+          P(GEO.box, c2.trim, 0.165, 0.56, 0.12, 0.11, 0.15, 0.04, null, 0, 0, -0.35),
+          P(GEO.box, c2.trim, -0.165, 0.56, 0.12, 0.11, 0.15, 0.04, null, 0, 0, 0.35),
+          // puffs that shrink as they climb and drift back, ending in a thread
+          P(GEO.ico, 1840688, -0.39, 0.6, -0.06, 0.25, 0.21, 0.25, { glow: 0.3 }),
+          P(GEO.ico, 2628938, -0.47, 0.75, -0.14, 0.18, 0.17, 0.18, { glow: 0.5 }, 0.6, 0.4, 0),
+          P(GEO.ico, 3286110, -0.42, 0.89, -0.23, 0.13, 0.13, 0.13, { glow: 0.8 }, 0.2, 1.1, 0.5),
+          P(GEO.ico, 4139648, -0.5, 0.99, -0.32, 0.085, 0.09, 0.085, { glow: 1.1 }, 1, 0.3, 0.2),
+          P(GEO.cone4, 4861850, -0.46, 1.08, -0.4, 0.05, 0.17, 0.05, { glow: 1.3 }, -0.8, 0, 0.1),
+          P(GEO.ico, 2628938, -0.54, 0.62, -0.19, 0.1, 0.1, 0.1, { glow: 0.6 }, 0.4, 0.9, 0)
         );
         break;
       default:
@@ -42369,6 +42750,52 @@ void main() {
           P(GEO.ico, c2.trim, 0.12, 0.57, -0.1, 0.07, 0.05, 0.07, { glow: 2 })
         );
         break;
+      case "pomp":
+        eyes(c2.eye);
+        nose();
+        p.push(
+          P(GEO.box, c2.hair, 0, 0.2, -0.115, 0.38, 0.32, 0.15),
+          P(GEO.box, c2.hair, 0, 0.385, -0.04, 0.39, 0.07, 0.34),
+          P(GEO.box, c2.hair, 0.177, 0.15, 0.05, 0.035, 0.27, 0.15),
+          P(GEO.box, c2.hair, -0.177, 0.15, 0.05, 0.035, 0.27, 0.15),
+          P(GEO.box, c2.hair, 0.177, 0.3, -0.02, 0.035, 0.14, 0.26),
+          P(GEO.box, c2.hair, -0.177, 0.3, -0.02, 0.035, 0.14, 0.26),
+          // the quiff: a slab raked up toward the front, a roll across its lip, swept to a point at the back
+          P(GEO.box, c2.hair, 0, 0.485, 0.07, 0.35, 0.19, 0.4, { top: tone(c2.hair, 2.4) }, -0.32),
+          P(GEO.cyl, c2.hair, 0, 0.555, 0.265, 0.25, 0.35, 0.25, { top: tone(c2.hair, 2.6) }, 0, 0, Math.PI / 2),
+          P(GEO.box, c2.hair, 0, 0.43, -0.16, 0.33, 0.11, 0.17, null, 0.35),
+          P(GEO.box, c2.hair, 0.085, 0.264, 0.17, 0.11, 0.04, 0.03),
+          P(GEO.box, c2.hair, -0.085, 0.264, 0.17, 0.11, 0.04, 0.03),
+          P(GEO.box, tone(c2.skin, 0.7), 0, 0.07, 0.158, 0.13, 0.025, 0.02)
+        );
+        break;
+      case "fringe":
+        eyes(c2.accent, 2.8);
+        nose();
+        p.push(
+          P(GEO.box, c2.hair, 0, 0.2, -0.115, 0.39, 0.36, 0.16),
+          T(c2.hair, 0, 0.41, -0.01, 0.42, 0.37, 0.13, 0.4, 0.34, { top: tone(c2.hair, 2.2) }),
+          P(GEO.box, c2.hair, 0.178, 0.25, -0.01, 0.035, 0.24, 0.3),
+          P(GEO.box, c2.hair, -0.178, 0.25, -0.01, 0.035, 0.24, 0.3),
+          // the fringe: locks hanging over the brow, the longest between the eyes and outside them
+          P(GEO.cone4, c2.hair, -5e-3, 0.27, 0.178, 0.1, 0.24, 0.06, null, Math.PI, 0, 0.12),
+          P(GEO.cone4, c2.hair, 0.09, 0.31, 0.178, 0.1, 0.15, 0.06, null, Math.PI, 0, -0.2),
+          P(GEO.cone4, c2.hair, -0.1, 0.305, 0.178, 0.1, 0.16, 0.06, null, Math.PI, 0, 0.25),
+          P(GEO.cone4, c2.hair, 0.165, 0.27, 0.165, 0.09, 0.24, 0.07, null, Math.PI, 0, -0.1),
+          P(GEO.cone4, c2.hair, -0.165, 0.265, 0.165, 0.09, 0.25, 0.07, null, Math.PI, 0, 0.08),
+          // and the rest of it standing every which way
+          P(GEO.cone4, c2.hair, 0.09, 0.485, 0.08, 0.15, 0.15, 0.15, null, 0.7, 0, -0.5),
+          P(GEO.cone4, c2.hair, -0.1, 0.49, 0.05, 0.16, 0.16, 0.16, null, 0.5, 0, 0.7),
+          P(GEO.cone4, c2.hair, 0.01, 0.5, -0.06, 0.17, 0.15, 0.17, null, -0.5, 0, 0.15),
+          P(GEO.cone4, c2.hair, 0.17, 0.46, -0.03, 0.14, 0.16, 0.14, null, 0, 0, -1),
+          P(GEO.cone4, c2.hair, -0.18, 0.45, -0.07, 0.14, 0.17, 0.14, null, -0.2, 0, 1.05),
+          P(GEO.cone4, c2.hair, 0.13, 0.46, -0.15, 0.14, 0.17, 0.14, null, -0.9, 0, -0.6),
+          P(GEO.cone4, c2.hair, -0.11, 0.45, -0.17, 0.14, 0.18, 0.14, null, -1.1, 0, 0.5),
+          P(GEO.cone4, c2.hair, 0.2, 0.33, -0.1, 0.11, 0.15, 0.11, null, -0.4, 0, -1.4),
+          P(GEO.cone4, c2.hair, -0.2, 0.31, -0.12, 0.11, 0.16, 0.11, null, -0.5, 0, 1.45),
+          P(GEO.cone4, c2.hair, 0, 0.3, -0.21, 0.16, 0.2, 0.12, null, -1.9)
+        );
+        break;
       case "veil":
         p.push(
           P(GEO.box, 854550, 0, 0.19, 0.03, 0.34, 0.37, 0.31),
@@ -42401,13 +42828,28 @@ void main() {
     return p;
   }
   function upperArmParts(c2, kind, s2) {
+    if (kind === "pomp") return [P(GEO.box, c2.shirt, s2 * 0.015, -0.03, 0, 0.23, 0.19, 0.25, { top: tone(c2.shirt, 1.05) }), T(c2.skin, s2 * 0.01, -0.19, 0, 0.145, 0.19, 0.26, 0.15, 0.2, { shade: [0.9, 1.05] })];
     const p = [P(GEO.box, c2.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c2.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
     if (kind === "helm") p.push(T(c2.metal, s2 * 0.03, 0.01, 0, 0.26, 0.2, 0.13, 0.27, 0.22, { top: tone(c2.metal, 1.15) }), P(GEO.box, c2.trim, s2 * 0.03, -0.06, 0, 0.27, 0.03, 0.28));
     if (kind === "antenna") p.push(P(GEO.ico, c2.metal, s2 * 0.02, -0.01, 0, 0.24, 0.22, 0.24));
     return p;
   }
-  function foreArmParts(c2, kind) {
+  function foreArmParts(c2, kind, s2) {
     switch (kind) {
+      case "pomp": {
+        const p = [T(c2.skin, 0, -0.12, 0, 0.115, 0.145, 0.24, 0.115, 0.145), P(GEO.box, c2.trim, 0, -0.2, 0, 0.135, 0.06, 0.135), P(GEO.box, c2.skin, 0, -0.29, 5e-3, 0.12, 0.11, 0.13)];
+        if (s2 < 0) p.push(P(GEO.box, 5913122, 0, -0.3, -0.07, 0.05, 0.085, 0.16), P(GEO.box, c2.metal, 0, -0.29, 0.1, 0.085, 0.075, 0.18), P(GEO.box, tone(c2.metal, 0.6), 0.021, -0.28, 0.34, 0.038, 0.045, 0.34), P(GEO.box, tone(c2.metal, 0.6), -0.021, -0.28, 0.34, 0.038, 0.045, 0.34));
+        return p;
+      }
+      case "fringe":
+        return [
+          T(c2.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13),
+          P(GEO.box, c2.trim, 0, -0.215, 0, 0.14, 0.04, 0.14),
+          P(GEO.box, 1184280, 0, -0.285, 5e-3, 0.115, 0.11, 0.125),
+          P(GEO.box, c2.trim, 0, -0.29, 0.085, 0.13, 0.035, 0.03),
+          P(GEO.cone4, c2.metal, 0, -0.29, 0.25, 0.075, 0.32, 0.03, { glow: 0.35 }, Math.PI / 2),
+          P(GEO.box, c2.accent, 0, -0.29, 0.2, 0.012, 0.036, 0.2, { glow: 1.6 })
+        ];
       case "helm":
         return [T(c2.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13), T(c2.metal, 0, -0.15, 0, 0.135, 0.155, 0.15, 0.135, 0.155), P(GEO.box, 5916214, 0, -0.285, 5e-3, 0.12, 0.11, 0.13)];
       case "cap":
@@ -42429,14 +42871,14 @@ void main() {
       T(c2.boots, 0, -0.27, 0, 0.16, 0.17, 0.2, 0.18, 0.18),
       P(GEO.box, c2.boots, 0, -0.395, 0.05, 0.165, 0.09, 0.3),
       P(GEO.box, tone(c2.boots, 0.55), 0, -0.432, 0.05, 0.172, 0.026, 0.31),
-      P(GEO.box, kind === "cap" ? c2.accent : c2.trim, 0, -0.17, 0, 0.185, 0.045, 0.2)
+      P(GEO.box, kind === "cap" ? c2.accent : kind === "pomp" ? tone(c2.legs, 1.25) : c2.trim, 0, -0.17, 0, 0.185, 0.045, 0.2)
     ];
     if (kind === "helm") p.push(P(GEO.box, c2.metal, 0, -0.01, 0.075, 0.14, 0.13, 0.05), P(GEO.box, c2.metal, 0, -0.2, 0.088, 0.12, 0.2, 0.03));
     if (kind === "antenna") p.push(P(GEO.box, c2.trim, 0, -0.3, 0.092, 0.08, 0.05, 0.012, { glow: 1.2 }));
     return p;
   }
   var BODY = { brim: "cap", mask: "antenna", veil: "hood" };
-  var TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175] };
+  var TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15] };
   function tailParts(c2, kind) {
     switch (kind) {
       case "helm":
@@ -42449,6 +42891,25 @@ void main() {
           P(GEO.box, c2.bodyDk, -0.11, -0.17, 0, 0.19, 0.34, 0.03),
           P(GEO.box, c2.trim, 0.11, -0.33, 0, 0.192, 0.03, 0.034),
           P(GEO.box, c2.trim, -0.11, -0.33, 0, 0.192, 0.03, 0.034)
+        ];
+      case "pomp":
+        return [
+          T(c2.body, 0, -0.31, -0.04, 0.44, 0.38, 0.58, 0.13, 0.15, { top: c2.bodyLt, shade: [0.72, 1.05] }),
+          P(GEO.box, c2.accent, 0, -0.03, -0.04, 0.4, 0.1, 0.19),
+          P(GEO.box, c2.trim, 0, -0.6, -0.04, 0.45, 0.05, 0.135),
+          P(GEO.box, c2.bodyDk, 0.24, -0.31, -0.05, 0.11, 0.48, 0.12),
+          P(GEO.box, c2.bodyDk, -0.24, -0.27, -0.05, 0.1, 0.4, 0.11),
+          P(GEO.box, c2.trim, 0.24, -0.56, -0.05, 0.115, 0.04, 0.125),
+          P(GEO.box, c2.trim, -0.24, -0.48, -0.05, 0.105, 0.04, 0.115)
+        ];
+      case "fringe":
+        return [
+          T(c2.body, 0.135, -0.33, 0, 0.3, 0.25, 0.66, 0.03, 0.04, { shade: [0.68, 1.05] }),
+          T(c2.body, -0.135, -0.33, 0, 0.3, 0.25, 0.66, 0.03, 0.04, { shade: [0.68, 1.05] }),
+          P(GEO.box, c2.trim, 0.135, -0.655, 0, 0.3, 0.025, 0.036),
+          P(GEO.box, c2.trim, -0.135, -0.655, 0, 0.3, 0.025, 0.036),
+          P(GEO.box, c2.bodyDk, 0.265, -0.3, 0.1, 0.03, 0.6, 0.22, { shade: [0.75, 1.05] }),
+          P(GEO.box, c2.bodyDk, -0.265, -0.3, 0.1, 0.03, 0.6, 0.22, { shade: [0.75, 1.05] })
         ];
       case "hood":
         return [
@@ -42464,10 +42925,15 @@ void main() {
         ];
     }
   }
+  var SLUNG = { armL: 0.9, elbL: 2.75, sprL: 0.25 };
   var POSE = ["lean", "roll", "twist", "drop", "head", "armL", "armR", "elbL", "elbR", "sprL", "sprR", "legL", "legR", "kneeL", "kneeR", "splay", "tail"];
   var PlayerModel = class {
-    constructor(scene) {
+    /** `fx` is optional: with it, a hero whose look has a `wisp` colour trails it from the right shoulder. */
+    constructor(scene, fx = null) {
       this.scene = scene;
+      this.fx = fx;
+      this.wisp = 0;
+      this.slung = false;
       this.group = new Group();
       this.mat = lit({ key: "hero", toon: false, flat: true, ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(0.5, 1.9), post: RIM(0.55, 2.6) + HEADLIGHT(1.2) }) });
       scene.add(this.group);
@@ -42482,6 +42948,8 @@ void main() {
     setCharacter(ch) {
       const c2 = palette(ch.look);
       const face = ch.look.head;
+      this.wisp = ch.look.wisp || 0;
+      this.slung = !!ch.look.slung;
       const kind = BODY[face] || (TAIL_AT[face] ? face : "hat");
       const g = this.group;
       while (g.children.length) {
@@ -42513,7 +42981,7 @@ void main() {
         shoulder.add(mk(upperArmParts(c2, kind, s2)));
         const fore = new Group();
         fore.position.y = -0.3;
-        fore.add(mk(foreArmParts(c2, kind)));
+        fore.add(mk(foreArmParts(c2, kind, s2)));
         shoulder.add(fore);
         chest.add(shoulder);
         return [shoulder, fore];
@@ -42536,6 +43004,11 @@ void main() {
       body.add(chest);
       g.add(body);
       this.rig = { body, chest, head, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR };
+      if (this.slung) {
+        Object.assign(this.pose, SLUNG);
+        armL.rotation.set(-SLUNG.armL, 0, SLUNG.sprL);
+        foreL.rotation.x = -SLUNG.elbL;
+      }
     }
     /**
      * x,y,z is the interpolated feet position.
@@ -42680,6 +43153,7 @@ void main() {
         t.lean = clamp2(hs / 30, 0, 0.45);
         t.splay = 0.06 + fall * 0.1;
       }
+      if (this.slung) Object.assign(t, SLUNG);
       const k = 1 - Math.exp(-18 * dt);
       const p = this.pose;
       for (const key of POSE) p[key] = lerp2(p[key], t[key], k);
@@ -42698,6 +43172,13 @@ void main() {
       r.tail.rotation.x = Math.max(0.05, p.tail + Math.sin(this.time * 9) * 0.05 * clamp2(hs / 8, 0, 1.4) - p.lean);
       this.group.position.set(x, y, z);
       this.group.rotation.y = fy + Math.PI;
+      if (this.wisp && this.fx && this.group.visible && Math.random() < dt * 16) {
+        const cy = -Math.cos(fy);
+        const sy = -Math.sin(fy);
+        const lx = -0.4 + (Math.random() - 0.5) * 0.16;
+        const lz = -0.12;
+        this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
+      }
     }
     flash(on) {
       this.mat.emissive.setRGB(on ? 0.9 : 0, on ? 0.12 : 0, on ? 0.1 : 0);
@@ -43188,7 +43669,9 @@ void main() {
   var ARROW = "M12 2.5l3.2 4.8H13V15h-2V7.3H8.8z";
   var MAGNET = '<path d="M6 7.5V12a6 6 0 0 0 12 0V7.5" fill="none" stroke="currentColor" stroke-width="4"/>' + f("M4 2.5h4V6H4zM16 2.5h4V6h-4z", 0.6);
   var ROUND = "M10.3 3.5h3.4l1.1 3.2V16h-5.6V6.7z";
-  var fanned = (deg, o) => `<g transform="rotate(${deg} 12 23)"${o ? ` opacity="${o}"` : ""}>${f(ROUND)}</g>`;
+  var fanned = (deg, o, inner = f(ROUND)) => `<g transform="rotate(${deg} 12 23)"${o ? ` opacity="${o}"` : ""}>${inner}</g>`;
+  var DAGGER = f("M12 1.5l1.9 3.8V14h-3.8V5.3z") + f("M8.2 14h7.6v1.9H8.2z") + f("M11 15.9h2v3.9h-2z") + c(12, 20.8, 1.4);
+  var SHANK = f("M12 2.2l1.9 4.3V13h-3.8V6.5z") + f("M10.8 13.9h2.4v4.8h-2.4z");
   var ICONS = {
     // ---------------------------------------------------------------- weapons
     cleaver: f("M8 3h12a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-8.5L8 9.5z") + cutc(17.8, 6.2, 1.1) + s("M9.5 11L4 20.5", 3),
@@ -43204,6 +43687,8 @@ void main() {
     mines: c(12, 12, 5.5) + s("M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5M5.3 5.3l2.5 2.5M16.2 16.2l2.5 2.5M5.3 18.7l2.5-2.5M16.2 7.8l2.5-2.5", 2.2) + cutc(12, 12, 2),
     vortex: c(12, 12, 2.2) + [0, 120, 240].map((d) => rot(d, s("M12 8.5c0-3.4 3.2-5.6 7-4.6", 2.3) + s("M13.6 14.6c2.6 1.4 5.6.4 6.9-2.4", 1.5, 0.5))).join(""),
     chakram: ring(12, 12, 5.2, 2.4) + BLADE + rot(90, BLADE) + rot(180, BLADE) + rot(270, BLADE) + c(12, 12, 1.3),
+    shotgun: f("M1.5 6.6h13.2V9H1.5z") + f("M1.5 9.9h13.2v2.4H1.5z", 0.8) + f("M14.7 6h3.9l3.9 9.6-3.4 1.4-2.7-4.7h-1.7z") + f("M5.5 13.2h6.2v2.3H5.5z", 0.9) + s("M15.2 12.6c.2 1.9 1.9 2.2 2.6.9", 1.3),
+    daggers: rot(38, DAGGER) + rot(-38, DAGGER),
     // ---------------------------------------------------------------- tomes
     might: f("M12 2l2.3 3.2V14H9.7V5.2z") + f("M7 14h10v2.2H7z") + f("M11 16.2h2V20h-2z") + c(12, 21, 1.5),
     haste: ring(12, 13.5, 7, 2) + s("M12 13.5v-4M12 13.5l3 1.8M10 2.5h4M12 2.5V6", 2),
@@ -43268,6 +43753,8 @@ void main() {
     fanfire: fanned(-32, 0.7) + fanned(32, 0.7) + f(ROUND) + s("M6 21.5h12", 2.4),
     eruption: f("M2.5 21.5l6.3-10.5h6.4l6.3 10.5z") + f("M12 1.5c.9 2 2.8 2.9 2.8 5.2a2.8 2.8 0 0 1-5.6 0c0-2.3 1.9-3.2 2.8-5.2z") + c(5.5, 7.5, 1.2, 0.7) + c(18.5, 7.5, 1.2, 0.7),
     blink: f("M6 7l4 5-4 5-4-5z", 0.5) + s("M11.2 12h2.2", 2, 0.7) + f("M18 5.5l4.5 6.5-4.5 6.5-4.5-6.5z"),
+    stickem: fanned(-34, 0.7, SHANK) + fanned(34, 0.7, SHANK) + SHANK + s("M6 21.5h12", 2.4),
+    arise: c(12, 7.6, 3.4) + f("M5.2 19.5c0-4.4 3-7.3 6.8-7.3s6.8 2.9 6.8 7.3z") + cutc(10.7, 7.6, 0.8) + cutc(13.3, 7.6, 0.8) + s("M2.5 21h19", 2.2) + s("M2.8 10.5l1.9-2.4 1.9 2.4M17.4 10.5l1.9-2.4 1.9 2.4", 1.6, 0.7),
     // ---------------------------------------------------------------- shared
     shard: f("M12 1.8l6.2 7.2L12 22.2 5.8 9z") + cut("M5.8 9h12.4M12 1.8v20.4", 1.2),
     lock: '<rect x="5" y="10.5" width="14" height="11" rx="2.2"/>' + s("M8 10.5V7.6a4 4 0 0 1 8 0v2.9", 2.3) + cutc(12, 15.6, 1.7),
@@ -44974,6 +45461,7 @@ void main() {
   var $ = (id) => document.getElementById(id);
   var esc = (s2) => String(s2).replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
   var hex = (n) => "#" + n.toString(16).padStart(6, "0");
+  var cardHex = (ch) => hex(ch.look.card === void 0 ? ch.look.body : ch.look.card);
   var num3 = (v) => Math.round(v).toLocaleString("en-US");
   var BIND_HELP = "Click a key to change it, + to add another, \xD7 to remove it. Esc always pauses and cannot be changed.";
   var MAP_SIZE = 184;
@@ -45253,7 +45741,7 @@ void main() {
         const b = document.createElement("button");
         b.className = "char" + (ch2.id === this.selected ? " sel" : "") + (open2 ? "" : " locked");
         b.dataset.id = ch2.id;
-        b.style.setProperty("--cc", hex(ch2.look.body));
+        b.style.setProperty("--cc", cardHex(ch2));
         const w2 = WEAPON_BY_ID[ch2.weapon];
         b.title = open2 ? `${ch2.name}: ${w2.name}` : `${ch2.name} is locked`;
         b.innerHTML = `<div class="badge">${open2 ? icon(w2.id, w2.icon) : icon("lock")}</div><div><div class="role">${esc(ch2.title)}</div><h3>${esc(ch2.name)}</h3></div>`;
@@ -45626,7 +46114,7 @@ void main() {
       const ch = run.character;
       const sw = WEAPON_BY_ID[ch.weapon];
       const p = $("portrait");
-      p.style.setProperty("--pc", hex(ch.look.body));
+      p.style.setProperty("--pc", cardHex(ch));
       p.innerHTML = icon(sw.id, sw.icon);
       p.title = `${ch.name}, ${ch.title}`;
       const ab = g.ability.def;
@@ -46278,7 +46766,7 @@ void main() {
       if (name.value !== store.name) name.value = store.name;
       $("sd-heroes").innerHTML = CHARACTERS.map((ch) => {
         const w = WEAPON_BY_ID[ch.weapon];
-        return `<button class="char${ch.id === p.hero ? " sel" : ""}" data-hero="${ch.id}" style="--cc:${hex(ch.look.body)}" title="${esc(ch.name)}: ${esc(w.name)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
+        return `<button class="char${ch.id === p.hero ? " sel" : ""}" data-hero="${ch.id}" style="--cc:${cardHex(ch)}" title="${esc(ch.name)}: ${esc(w.name)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
       }).join("");
       $("sd-threat").innerHTML = threatHtml(p.threat, false, "data-sthreat", "It cannot be changed during a seeded run.");
       const where = p.seed ? `${p.seed} \xB7 ${hero.name} \xB7 ${THREAT[p.threat].name}` : "";
@@ -46500,17 +46988,17 @@ void main() {
         this.vsChanged();
       };
       on("vs-join", join_);
-      const field = $("vs-code");
-      if (field) {
-        field.oninput = () => {
-          const at = field.selectionStart;
-          field.value = this.vsCode = field.value.toUpperCase().replace(/[^A-Z]/g, "");
-          field.setSelectionRange(at, at);
+      const field2 = $("vs-code");
+      if (field2) {
+        field2.oninput = () => {
+          const at = field2.selectionStart;
+          field2.value = this.vsCode = field2.value.toUpperCase().replace(/[^A-Z]/g, "");
+          field2.setSelectionRange(at, at);
         };
-        field.onkeydown = (e) => {
+        field2.onkeydown = (e) => {
           if (e.key === "Enter") join_();
         };
-        if (typing) field.focus();
+        if (typing) field2.focus();
       }
       on("vs-local", () => {
         this.vsConnect("local", () => new LocalLink());
@@ -46558,14 +47046,14 @@ void main() {
       const about = (ch) => {
         const w = WEAPON_BY_ID[ch.weapon];
         const ab = ABILITIES[ch.ability];
-        return `<div class="vhero" style="--cc:${hex(ch.look.body)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3><p>${esc(w.name)}${ab ? " \xB7 " + esc(ab.name) : ""}</p></div></div><div class="note">${esc(ch.blurb)}${ab ? " " + esc(ab.name) + ": " + esc(ab.desc) : ""}</div>`;
+        return `<div class="vhero" style="--cc:${cardHex(ch)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3><p>${esc(w.name)}${ab ? " \xB7 " + esc(ab.name) : ""}</p></div></div><div class="note">${esc(ch.blurb)}${ab ? " " + esc(ab.name) + ": " + esc(ab.desc) : ""}</div>`;
       };
       const who = vs.other;
       const status = !vs.them.here ? `Waiting for your ${who}\u2019s game\u2026` : vs.me.ready && vs.them.ready ? "Starting\u2026" : vs.me.ready ? `Waiting for your ${who} to ready up.` : vs.them.ready ? `Your ${who} is ready.` : "Pick a hero, then ready up.";
       const rules = vs.mode === "coop" ? "Every hero is open. Your Workshop upgrades count, and the run is recorded and pays shards like a run of your own." : "Every hero is open in a match, Workshop upgrades are off for both players, and a match is not recorded and pays no shards.";
       box.innerHTML = `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? " sel" : ""}" data-mode="${m.id}"${vs.host ? "" : " disabled"}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join("")}</div><div class="note" style="margin-top:6px">${vs.host ? "You are the host: you pick the mode." : "The host picks the mode."} ${rules}</div>` + (vs.mode === "coop" ? `<div class="panel" style="margin-top:14px"><h4>Threat</h4>${threatHtml(threatIndex(vs.threat), !vs.host, "data-vthreat", vs.host ? "You pick it, and can change it during the run from the run menu." : "The host picks it, and can change it during the run.")}</div>` : "") + `<div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` + CHARACTERS.map((ch) => {
         const w = WEAPON_BY_ID[ch.weapon];
-        return `<button class="char${ch.id === me.id ? " sel" : ""}" data-hero="${ch.id}" style="--cc:${hex(ch.look.body)}"${vs.me.ready ? " disabled" : ""}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
+        return `<button class="char${ch.id === me.id ? " sel" : ""}" data-hero="${ch.id}" style="--cc:${cardHex(ch)}"${vs.me.ready ? " disabled" : ""}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
       }).join("") + `</div><div class="note">${esc(me.blurb)}</div></div><div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? " ok" : ""}">${vs.them.ready ? "Ready" : vs.them.here ? "Choosing" : "Linking"}</span></h4>${about(foe)}</div></div><div class="row"><button class="btn big${vs.me.ready ? " ghost" : ""}" id="vs-ready">${vs.me.ready ? "Not ready" : "Ready"}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
       for (const b of box.querySelectorAll("[data-mode]")) b.onclick = () => vs.setMode(b.dataset.mode);
       for (const b of box.querySelectorAll("[data-vthreat]")) b.onclick = () => vs.setThreat(+b.dataset.vthreat);
@@ -47770,7 +48258,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.cam = new ChaseCamera(this.camera);
       this.world = new World(7, 0).generate();
       this.pc = new PlayerController(this.world);
-      this.model = new PlayerModel(this.scene);
+      this.model = new PlayerModel(this.scene, this.fx);
       this.enemies = new Enemies(this, this.scene);
       this.director = new Director(this);
       this.proj = new Projectiles(this);
@@ -48219,7 +48707,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         return;
       }
       let m = this.ghostModel;
-      if (!m) m = this.ghostModel = new PlayerModel(this.scene);
+      if (!m) m = this.ghostModel = new PlayerModel(this.scene, this.fx);
       const solid = this.coop;
       if (m.solid !== solid) {
         m.solid = solid;
@@ -48604,6 +49092,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       if (!e.alive) return;
       if (e.remote && e.boss) return;
       e.alive = false;
+      if (this.ability.def && this.ability.def.onKill) this.ability.def.onKill(this, this.ability, e);
       if (!partner) {
         this.kills++;
         if (w) w.kills++;

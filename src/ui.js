@@ -16,6 +16,8 @@ import { SEED_MAX, NAME_MAX, cleanSeed, cleanName, randomSeed, scoreText, encode
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+/** A hero's colour in the menus: the body's, unless the look names another for its card. */
+const cardHex = (ch) => hex(ch.look.card === undefined ? ch.look.body : ch.look.card);
 const num = (v) => Math.round(v).toLocaleString('en-US');
 
 const BIND_HELP = 'Click a key to change it, + to add another, × to remove it. Esc always pauses and cannot be changed.';
@@ -311,7 +313,7 @@ export class UI {
       const b = document.createElement('button');
       b.className = 'char' + (ch.id === this.selected ? ' sel' : '') + (open ? '' : ' locked');
       b.dataset.id = ch.id;
-      b.style.setProperty('--cc', hex(ch.look.body));
+      b.style.setProperty('--cc', cardHex(ch));
       const w = WEAPON_BY_ID[ch.weapon];
       b.title = open ? `${ch.name}: ${w.name}` : `${ch.name} is locked`;
       b.innerHTML = `<div class="badge">${open ? icon(w.id, w.icon) : icon('lock')}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div>`;
@@ -734,7 +736,7 @@ export class UI {
     const ch = run.character;
     const sw = WEAPON_BY_ID[ch.weapon];
     const p = $('portrait');
-    p.style.setProperty('--pc', hex(ch.look.body));
+    p.style.setProperty('--pc', cardHex(ch));
     p.innerHTML = icon(sw.id, sw.icon);
     p.title = `${ch.name}, ${ch.title}`;
     const ab = g.ability.def;
@@ -1446,7 +1448,7 @@ export class UI {
     if (name.value !== store.name) name.value = store.name;
     $('sd-heroes').innerHTML = CHARACTERS.map((ch) => {
       const w = WEAPON_BY_ID[ch.weapon];
-      return `<button class="char${ch.id === p.hero ? ' sel' : ''}" data-hero="${ch.id}" style="--cc:${hex(ch.look.body)}" title="${esc(ch.name)}: ${esc(w.name)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
+      return `<button class="char${ch.id === p.hero ? ' sel' : ''}" data-hero="${ch.id}" style="--cc:${cardHex(ch)}" title="${esc(ch.name)}: ${esc(w.name)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
     }).join('');
     $('sd-threat').innerHTML = threatHtml(p.threat, false, 'data-sthreat', 'It cannot be changed during a seeded run.');
 
@@ -1769,7 +1771,7 @@ export class UI {
     const about = (ch) => {
       const w = WEAPON_BY_ID[ch.weapon];
       const ab = ABILITIES[ch.ability];
-      return `<div class="vhero" style="--cc:${hex(ch.look.body)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3><p>${esc(w.name)}${ab ? ' · ' + esc(ab.name) : ''}</p></div></div><div class="note">${esc(ch.blurb)}${ab ? ' ' + esc(ab.name) + ': ' + esc(ab.desc) : ''}</div>`;
+      return `<div class="vhero" style="--cc:${cardHex(ch)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3><p>${esc(w.name)}${ab ? ' · ' + esc(ab.name) : ''}</p></div></div><div class="note">${esc(ch.blurb)}${ab ? ' ' + esc(ab.name) + ': ' + esc(ab.desc) : ''}</div>`;
     };
     const who = vs.other; // 'rival', or 'partner' in co-op
     const status = !vs.them.here ? `Waiting for your ${who}’s game…` : vs.me.ready && vs.them.ready ? 'Starting…' : vs.me.ready ? `Waiting for your ${who} to ready up.` : vs.them.ready ? `Your ${who} is ready.` : 'Pick a hero, then ready up.';
@@ -1781,7 +1783,7 @@ export class UI {
       `<div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` +
       CHARACTERS.map((ch) => {
         const w = WEAPON_BY_ID[ch.weapon];
-        return `<button class="char${ch.id === me.id ? ' sel' : ''}" data-hero="${ch.id}" style="--cc:${hex(ch.look.body)}"${vs.me.ready ? ' disabled' : ''}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
+        return `<button class="char${ch.id === me.id ? ' sel' : ''}" data-hero="${ch.id}" style="--cc:${cardHex(ch)}"${vs.me.ready ? ' disabled' : ''}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
       }).join('') +
       `</div><div class="note">${esc(me.blurb)}</div></div>` +
       `<div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? ' ok' : ''}">${vs.them.ready ? 'Ready' : vs.them.here ? 'Choosing' : 'Linking'}</span></h4>${about(foe)}</div></div>` +

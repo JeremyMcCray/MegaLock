@@ -120,8 +120,10 @@ Three things about the horde hold at every level:
 - **Workshop** (title screen). Spend shards on permanent upgrades that apply to every hero: health,
   damage, speed and so on, plus extra rerolls and banishes, starting gold, more shards per run and
   one revive per run. Refund all gives every shard back, so nothing bought there is a mistake.
-- **Heroes.** Five are open from the start. Dusty, Kiln and Nyx each open by a deed (beat a boss,
-  reach level 30, win a run) or can be bought with shards from the title screen.
+- **Heroes.** Ten in all. Seven are open from the start, Shank (a shotgun up close, a fan of
+  ricocheting shanks) and Jinwoo (twin daggers, shadow soldiers raised where enemies fell) among
+  them. Dusty, Kiln and Nyx each open by a deed (beat a boss, reach level 30, win a run) or can be
+  bought with shards from the title screen.
 - **Practice** (title screen). A course with no timer and no horde: a bunny hop lane, dash-jump
   gaps, mantle steps, a wall-jump chimney, a slide hill with a kicker, a bounce pad, strafe pillars
   and a yard of training dummies. Each station says what it trains when you walk into it. Nothing
@@ -191,7 +193,7 @@ There the game says so after about twenty seconds, and there is no fallback.
 To try it alone, open the game in two windows of the same browser, open the Multiplayer screen in
 both and press **Link windows** in both.
 
-**The lobby.** Each player picks a hero (all eight are open here) and presses Ready. The host, who
+**The lobby.** Each player picks a hero (all ten are open here) and presses Ready. The host, who
 opened the match, picks the mode. A match starts when both are ready, after a three second count.
 
 **Co-op.** One run for two: the same stage, the same horde, the same boss, the same portal. It is
@@ -260,13 +262,13 @@ player.
 npm install        # three + esbuild
 npm run build      # bundles src/main.js -> game.js (what index.html loads)
 npm run watch      # rebuild on change
-npm test           # 38 scripted movement checks, then 82 checks of upgrades, unlocks, evolutions,
-                   # stats, key bindings, held keys, the practice course and the card tray's
-                   # queue, then 60 checks of
+npm test           # 38 scripted movement checks, then 106 checks of upgrades, unlocks, evolutions,
+                   # stats, key bindings, held keys, the practice course, the card tray's
+                   # queue and the newest heroes' weapons and abilities, then 60 checks of
                    # the dev toolkit's commands, then 112 checks of versus (two stand-in games
                    # linked in memory play a full Seed Race and a full Horde War; who wins a
                    # round, shared cards and maps, match codes, a rival who leaves or goes
-                   # quiet), then 21 checks of the art: every model sculpts
+                   # quiet), then 23 checks of the art: every model sculpts
                    # into sound geometry within its triangle budget, every material finds its
                    # patch points in the three.js shaders, then 114 checks of co-op (two
                    # stand-in games share a horde and a boss, go down and get each other up,
@@ -313,8 +315,8 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `src/post.js` | Frame pipeline: HDR multisampled scene target, bloom, tone mapping, grade, vignette, speed streaks, hurt edge. |
 | `src/icons.js` | Inline SVG icons for weapons, tomes, items and the HUD. |
 | `src/enemies.js` | Enemy types, pooled instances, instanced rendering, spawn director, the three bosses, the lancer's charge and the elite modifiers (`AFFIXES`). The director (`Director`, at the bottom) is where the threat level and the curves in `config.js` are applied: `minutes()` is its clock, `scale()` the health and damage multipliers, `update()` the spawn rate, the cap and the elites. |
-| `src/weapons.js` | The 13 auto-firing weapons, the weapon level-up roller and the evolutions (`EVOLUTIONS`: which tome, what changes; the behaviour sits in each weapon's `update` behind `w.evo`). |
-| `src/abilities.js` | The hero abilities, one per character: what each does when used and while it runs. |
+| `src/weapons.js` | The 15 auto-firing weapons, the weapon level-up roller and the evolutions (`EVOLUTIONS`: which tome, what changes; the behaviour sits in each weapon's `update` behind `w.evo`). |
+| `src/abilities.js` | The hero abilities, one per character: what each does when used and while it runs. Arise also keeps its shadow soldiers here (`tick` moves them, `draw` shows them, `onKill` notes where enemies fell). |
 | `src/meta.js` | What outlives a run: shards, the Workshop upgrades (`META_UPGRADES`), hero unlocks. Pure logic. |
 | `src/seeded.js` | Seeded runs. Pure logic: seeds, the dice and maps a seed fixes (`seedDice`, `seedWorld`), the score (`SCORE`, `scoreOf`), challenge codes (`encodeChallenge`, `decodeChallenge`; the format is at the top) and the boards kept in the save. The game calls into it from `main.js` (search for `seeded`); the screen is in `ui.js` (`openSeeded`, `endSeeded`). |
 | `src/combat.js` | Projectiles (yours and theirs) and ground zones (flames, mines, vortices, groves, bomblets, boss shockwaves). |

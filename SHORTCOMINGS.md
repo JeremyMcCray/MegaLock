@@ -9,7 +9,7 @@ fix where there is an obvious one. Ordered by how much it matters.
 | Check | Result | What it does not tell you |
 |---|---|---|
 | `npm test`: 38 scripted movement checks on a hand-built test world | All pass | Whether the numbers feel right |
-| `npm test`, second half (`tests/systems.test.mjs`): 82 checks of the Workshop maths, a damaged save, hero unlocks, the evolution table, the stat sheet, default key clashes, card keys against game keys, 90 s of mashed input on the practice course, keys held through a card screen, and the card tray's queue (level-ups, reroll, banish, skip, shrine and chest cards in order) run on the real `Game` methods with a stand-in UI | All pass | Anything that needs the game running |
+| `npm test`, second half (`tests/systems.test.mjs`): 106 checks of the Workshop maths, a damaged save, hero unlocks, the evolution table, the stat sheet, default key clashes, card keys against game keys, 90 s of mashed input on the practice course, keys held through a card screen, the card tray's queue (level-ups, reroll, banish, skip, shrine and chest cards in order) run on the real `Game` methods with a stand-in UI, and Shank's and Jinwoo's weapons and abilities on a flat stand-in field (what a blast and a cross-slash hit, shanks ricocheting through the real projectile code, soldiers rising, hunting, catching up and running out) | All pass | Anything that needs the game running |
 | The card tray (level-up, shrine and chest cards offered during play instead of on a screen that stops it) | Its queue passes the node checks above. Its look was checked on static pages built from the real stylesheet and real cards at 960, 1280, 1600 and 1920 wide: it clears the health blade and the build rows. **It has not been run in the game in a browser**, and `features.py`, `bindflow.py`, `realflow.py`, `devflow.py`, `smoke.py` and `shots.py` were edited for it and **not run since**: the results in the rows below are from before the change | Whether the keys, the 250 ms guard on a new set and the tray's place on screen feel right in a fight; whether level-ups with no pause make the run too hard (the old screens were also a breather, and nothing was rebalanced) |
 | `tools/features.py`: 41 checks in headless Chromium. Workshop and hero purchase through the real buttons, banish, prize chest, peddler restock, all 13 evolutions taken through level-up offers and then fought with for 45 s each, all 8 abilities used by the bot over 75 s, lancers charging, the four elite modifiers, death payout, the Workshop revive, the practice course | All pass, no console errors | Whether any of it is fun, fair or readable. "Deals damage" is the bar the evolutions and abilities were held to |
 | Soak with the new systems: 600 s, three bosses, win screen, on into the second loop | No errors; a weapon evolved through the bot's own picks; 296 shards paid (with heavily boosted health and damage) | |
@@ -157,6 +157,24 @@ Specific suspects:
   level are first guesses. Over 75 s at levels 6 to 8 the bot got 280 damage from Bulwark and
   about 1,000 from Bloom, Fan Fire and Blink; that spread is probably too wide. Overdrive deals no
   damage by design, so its worth cannot be read from a number at all.
+- **Shank and Jinwoo** (`data.js`, `weapons.js`, `abilities.js`, `playermodel.js`) have never been
+  played or seen in a browser. The node checks prove what their weapons and abilities hit; the
+  models were judged from `tools/modelshots.mjs` sheets, standing still. Nothing was watched in
+  motion: the shotgun's tracers, the tilted slashes of the cross-slash (`FX.slash`'s new `tilt`),
+  the jacket and coat swinging from the tail joint, the soldiers rising. Shank's left arm is
+  pinned up on his jacket in every state (`SLUNG` in `playermodel.js`), so he mantles, slides and
+  wall-slides one-handed, which nobody has looked at. Every number is a first
+  guess: Heavy Blast 28 damage every 1.4 s over 8 m, falling to 35% at the end of its reach;
+  Shadow Fang two cuts of 6 every 0.5 s over 3 m; Sticken 'Em six shanks of 20 + 3 a level with
+  four ricochets each on 14 s; Arise five soldiers cutting for 7 + 1.3 a level every 0.55 s for
+  10 s on 22 s. Both abilities add the run's extra projectiles to their count, which no other
+  ability does.
+- **Heavy Blast aims itself** at the nearest enemy, like the Cleaver, and not where the hero
+  faces; the figure does not turn to the shot, so a blast can leave over his shoulder.
+- **Shadow soldiers** walk through structures as the horde does, follow only the ground under
+  them, and reach flying enemies from below. They are not sent to a co-op partner, who sees the
+  damage numbers and nothing else. A soldier more than 34 m from the hero is moved to him. Kills
+  from the sweep after a boss count as places to rise from.
 - **Lancers and elite modifiers** (`enemies.js`). Charge speed 27 m/s, 0.8 s wind-up, 1.8× damage
   on a charge hit; warded elites take 60% less damage above half health; volatile ones leave a
   blast; splitting ones leave five small enemies. Modifiers start after 2.5 minutes. None tuned.
@@ -221,7 +239,7 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
 
 ## 4. Megabonk features missing or thinned out
 
-- **Content volume:** 8 characters, 13 weapons (each with one evolution), 22 tomes, 31 items,
+- **Content volume:** 10 characters, 15 weapons (each with one evolution), 22 tomes, 31 items,
   8 enemy types, 3 bosses. Megabonk has roughly 20 characters and 29 weapons.
 - **Meta-progression is thin.** There are shards, 16 Workshop upgrades and three heroes to unlock
   (`src/meta.js`). There are no quests, no weapon or item unlocks (every weapon, tome and item is
@@ -230,8 +248,8 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
   inside a run. The save has no version number or migration beyond `normalizeMeta` dropping what
   it does not recognise.
 - **Characters** differ by starting weapon, a few base stats, per-level growth and one active
-  ability. The three new heroes reuse the bodies of older ones under a new head (`BODY` in
-  `playermodel.js`), and movement is identical for all eight.
+  ability. Dusty, Kiln and Nyx reuse the bodies of older ones under a new head (`BODY` in
+  `playermodel.js`); Shank and Jinwoo have bodies of their own. Movement is identical for all ten.
 - **Weapons** have one evolution each and no other synergies. Evolved weapons keep levelling with
   the same upgrade table as before. The weapon's icon does not change when it evolves; the slot
   gets a gold border.
@@ -298,8 +316,10 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
   walked through it in tests, but nobody has tried to clear the dash-jump gaps or the chimney by
   hand, so a station may be too easy, too hard or awkwardly spaced. It has no goals, timers or
   ghosts, and its only guidance is one toast per station.
-- The title screen's hero list is now a two-column grid of eight; a ninth hero would need the
-  layout revisited at 720 pixels of height.
+- The title screen's hero list is a two-column grid of ten. The cards were made smaller (36 pixel
+  badges, 17 pixel names) so that five rows take the height four did, by arithmetic: it has not
+  been looked at in a browser, at 720 pixels of height or any other. An eleventh hero would need
+  the layout revisited.
 - The ability slot shows the remaining seconds over a darkened icon. There is no sound or flash
   when it comes back, only a brighter border.
 - No gamepad, no touch. Keys are rebindable (`ACTIONS` in `input.js`, panel in `ui.js`), but key

@@ -195,7 +195,7 @@ export class Projectiles {
       const p = this.list[i];
       const yaw = Math.atan2(-p.vx, -p.vz);
       const sp = Math.hypot(p.vx, p.vz);
-      const pitch = p.kind === 'arrow' || p.kind === 'bullet' ? Math.atan2(p.vy, sp) : 0;
+      const pitch = p.kind === 'arrow' || p.kind === 'bullet' || p.kind === 'shank' ? Math.atan2(p.vy, sp) : 0;
       if (p.kind === 'axe') batch.add('axe', p.x, p.y, p.z, p.scale, p.scale, p.scale, p.rot, yaw, 0, p.color);
       else if (p.kind === 'disc') batch.add('disc', p.x, p.y, p.z, p.scale, p.scale, p.scale, 0, p.rot, 0, p.color);
       else batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, pitch, yaw, p.rot, p.color);

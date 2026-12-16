@@ -597,6 +597,131 @@ export const WEAPONS = [
       g.audio.play('swing', 0.3);
     },
   },
+  // ------------------------------------------------------------------ Heavy Blast
+  {
+    id: 'shotgun',
+    name: 'Heavy Blast',
+    icon: '⋙',
+    desc: 'A shotgun blast in an arc toward the nearest enemy. Hits hardest up close. Extra projectiles fire again.',
+    base: { damage: 28, cooldown: 1.4, count: 1, size: 1, knock: 7 },
+    ups: [U.dmg(6), U.cd(), U.size(0.1), U.count(0.35), U.knock(1.5)],
+    update(w, g, dt) {
+      if (w.queue > 0) {
+        w.qt -= dt;
+        if (w.qt <= 0) {
+          this.blast(w, g);
+          w.queue--;
+          w.qt = 0.17;
+        }
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      if (!aim(g, this.reach(w, g), _aim).e) {
+        w.t = 0.12; // nothing in reach: a shell is not spent on air
+        return;
+      }
+      w.t = cdOf(w, g);
+      w.queue = countOf(w, g);
+      w.qt = 0;
+    },
+    reach: (w, g) => 8 * sizeOf(w, g),
+    blast(w, g) {
+      const p = g.pc.pos;
+      const R = this.reach(w, g);
+      aim(g, R, _aim); // each shell goes where the nearest enemy is by then
+      const dx = _aim.x;
+      const dz = _aim.z;
+      const dmg = dmgOf(w, g);
+      const cos = w.evo ? 0.64 : 0.8; // half the spread: 37 degrees, or 50 for the Street Sweeper
+      g.enemies.forRadius(p.x, p.z, R, (e, d) => {
+        if (Math.abs(e.y - p.y) > 4) return;
+        const k = d > 0.01 ? 1 / d : 0;
+        const ex = (e.x - p.x) * k;
+        const ez = (e.z - p.z) * k;
+        if (d > e.r + 1 && ex * dx + ez * dz < cos) return;
+        // full power over the first third of the reach, falling to 35% at the end of it
+        const fall = w.evo ? 1 : 1 - 0.65 * clamp((d - e.r - R * 0.3) / (R * 0.7), 0, 1);
+        g.hitEnemy(e, dmg * fall, w, ex, ez, w.s.knock * fall);
+      });
+      // the shot: a fan of tracers and a spray of sparks out of the muzzle
+      const base = Math.atan2(dz, dx);
+      const half = Math.acos(cos);
+      const sy = p.y + 1.15;
+      for (let i = 0; i < 6; i++) {
+        const a = base + ((i + Math.random()) / 6 - 0.5) * 2 * half;
+        const len = R * (0.55 + Math.random() * 0.45);
+        g.fx.bolt(p.x + Math.cos(a) * 0.7, sy, p.z + Math.sin(a) * 0.7, p.x + Math.cos(a) * len, sy + (Math.random() - 0.5) * 0.7, p.z + Math.sin(a) * len, 0, w.evo ? 0xff9a5a : 0xffc978, 0.15);
+      }
+      for (let i = 0; i < 10; i++) {
+        const a = base + (Math.random() - 0.5) * 2 * half;
+        const sp = 12 + Math.random() * 14;
+        g.fx.puff(p.x + dx * 0.8, sy, p.z + dz * 0.8, i % 3 ? 0xffb060 : 0xfff0c0, Math.cos(a) * sp, (Math.random() - 0.3) * 3, Math.sin(a) * sp, 0.12 + Math.random() * 0.1, 0, 0.42);
+      }
+      g.audio.play('shot', 0.5, 0.45);
+      g.audio.play('boom', 0.22, 1.7);
+    },
+  },
+  // ------------------------------------------------------------------ Shadow Fang
+  {
+    id: 'daggers',
+    name: 'Shadow Fang',
+    icon: '⚔',
+    desc: 'Twin daggers: a quick cross-slash at the nearest enemy, fast and close. Extra projectiles add cuts to other sides.',
+    base: { damage: 6, cooldown: 0.5, count: 1, size: 1, knock: 1.5 },
+    ups: [U.dmg(1.4), U.cd(0.93), U.size(0.12), U.count(0.3)],
+    update(w, g, dt) {
+      if (w.queue > 0) {
+        w.qt -= dt;
+        if (w.qt <= 0) {
+          this.cut(w, g, w.qi++);
+          w.queue--;
+          w.qt = 0.07;
+        }
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      const R = 3 * sizeOf(w, g);
+      if (!aim(g, R * 1.5, _aim).e) {
+        w.t = 0.1;
+        return;
+      }
+      w.t = cdOf(w, g);
+      w.ax = _aim.x;
+      w.az = _aim.z;
+      w.queue = countOf(w, g) * 2; // one cut from each hand
+      w.qi = 0;
+      w.qt = 0;
+    },
+    cut(w, g, i) {
+      const p = g.pc.pos;
+      const R = 3 * sizeOf(w, g);
+      const side = i >> 1;
+      const hand = i & 1 ? -1 : 1;
+      const off = [0, Math.PI, Math.PI / 2, -Math.PI / 2][side % 4] + (side >= 4 ? 0.5 : 0);
+      const c = Math.cos(off);
+      const s = Math.sin(off);
+      const dx = w.ax * c - w.az * s;
+      const dz = w.ax * s + w.az * c;
+      const dmg = dmgOf(w, g);
+      g.enemies.forRadius(p.x, p.z, R, (e, d) => {
+        if (Math.abs(e.y - p.y) > 3) return;
+        const k = d > 0.01 ? 1 / d : 0;
+        const ex = (e.x - p.x) * k;
+        const ez = (e.z - p.z) * k;
+        if (d > 1.2 && ex * dx + ez * dz < 0.25) return;
+        g.hitEnemy(e, dmg, w, ex, ez, w.s.knock);
+      });
+      // the two cuts lean opposite ways, so together they make the cross
+      g.fx.slash(p.x, p.y + 1, p.z, Math.atan2(-dx, -dz), R, w.evo ? 0xd9b8ff : 0xb48aff, hand * 0.8);
+      if (w.evo) {
+        // Umbral Fangs: each cut also throws a blade of shadow on through the crowd
+        const a = Math.atan2(dz, dx) + hand * 0.09;
+        const sp = 34 * g.stats.projSpeed;
+        g.proj.spawn({ kind: 'shank', x: p.x + dx, y: p.y + 1.1, z: p.z + dz, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, r: 0.6, damage: dmg * 0.8, weapon: w, pierce: Infinity, knock: 0, life: 0.45, scale: 1.5, color: 0xb48aff });
+      }
+      g.audio.play('swing', 0.22, 1.7);
+    },
+  },
 ];
 
 export const WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
@@ -619,6 +744,8 @@ export const EVOLUTIONS = {
   mines: { tome: 'fortune', name: 'Cluster Mines', desc: 'Every blast scatters three bomblets.', mul: { damage: 1.2 } },
   vortex: { tome: 'pull', name: 'Event Horizon', desc: 'Stronger pull that drags gems and coins to you, then collapses in a heavy blast.', mul: { damage: 1.3, size: 1.2 } },
   chakram: { tome: 'leech', name: 'Bloodwheel', desc: 'A much larger disc that mends you a little with every cut.', mul: { damage: 1.2, size: 1.4 } },
+  shotgun: { tome: 'plating', name: 'Street Sweeper', desc: 'A wider blast that hits as hard at the end of its reach as it does up close.', mul: { damage: 1.15 } },
+  daggers: { tome: 'shadow', name: 'Umbral Fangs', desc: 'Wider, heavier cuts, and each one throws a blade of shadow on through everything in its path.', mul: { damage: 1.25, size: 1.15 } },
 };
 
 export function makeWeapon(def) {

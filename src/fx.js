@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GEO, part, merge, lathe, sculpt, ell, cap } from './geo.js';
+import { GEO, part, merge, lathe, sculpt, ell, cap, taperBox } from './geo.js';
 import { SHARED, lit, glow, ink, outline, GLOW_ATTR, hooks } from './gfx.js';
 import { clamp } from './util.js';
 
@@ -235,6 +235,49 @@ export class Batch {
       false,
       line,
     );
+    // a thrown shank flies point first along -z, flat side up; faceted, like the heroes who throw it
+    this.def(
+      'shank',
+      merge(
+        [
+          part(GEO.cone4, 0xeef2f7, 0, 0, -0.3, 0.13, 0.62, 0.035, -Math.PI / 2, 0, 0, { glow: 0.55 }),
+          part(GEO.box, 0xc9a24a, 0, 0, 0.02, 0.2, 0.045, 0.04),
+          part(GEO.box, 0x3a2a1e, 0, 0, 0.16, 0.055, 0.04, 0.26),
+        ],
+        { raw: true },
+      ),
+      solid,
+      120,
+    );
+    // a shadow soldier (Arise): a dark armoured figure about a hero's height, facing -z, feet at the origin
+    const dusk = 0x1a1626;
+    const dusk2 = 0x2a2440;
+    const violet = 0xa878ff;
+    this.def(
+      'shade',
+      merge(
+        [
+          part(taperBox(0.15, 0.19, 0.17, 0.21), dusk, 0.13, 0.42, 0, 1, 0.84, 1),
+          part(taperBox(0.15, 0.19, 0.17, 0.21), dusk, -0.13, 0.42, 0, 1, 0.84, 1),
+          part(taperBox(0.38, 0.62, 0.25, 0.32), dusk2, 0, 1.13, 0, 1, 0.6, 1, 0, 0, 0, { shade: [0.7, 1.1] }),
+          part(GEO.box, dusk2, 0.38, 1.4, 0, 0.27, 0.17, 0.32, 0, 0, 0.25),
+          part(GEO.box, dusk2, -0.38, 1.4, 0, 0.27, 0.17, 0.32, 0, 0, -0.25),
+          part(taperBox(0.11, 0.14), dusk, 0.41, 1.03, -0.03, 1, 0.6, 1),
+          part(taperBox(0.11, 0.14), dusk, -0.41, 1.03, -0.12, 1, 0.6, 1, 0.5, 0, 0),
+          part(taperBox(0.27, 0.31, 0.27, 0.31), dusk, 0, 1.62, 0, 1, 0.31, 1),
+          part(GEO.cone4, dusk2, 0.14, 1.88, 0.02, 0.09, 0.3, 0.09, 0, 0, -0.3),
+          part(GEO.cone4, dusk2, -0.14, 1.88, 0.02, 0.09, 0.3, 0.09, 0, 0, 0.3),
+          part(GEO.box, violet, 0, 1.64, -0.158, 0.21, 0.045, 0.02, 0, 0, 0, { glow: 3 }),
+          part(GEO.oct, violet, 0, 1.2, -0.16, 0.13, 0.17, 0.05, 0, 0, 0, { glow: 2 }),
+          part(GEO.box, violet, -0.42, 0.86, -0.56, 0.035, 0.075, 0.82, 0, 0, 0, { glow: 1.4 }),
+          part(taperBox(0.56, 0.42, 0.03, 0.05), dusk, 0, 0.93, 0.19, 1, 0.92, 1, -0.1, 0, 0, { shade: [0.6, 1] }),
+        ],
+        { raw: true },
+      ),
+      solid,
+      40,
+      true,
+    );
     // a saw disc, toothed
     const ice = 0x9fe8ff;
     const hub = 0x2c6f8a;
@@ -308,7 +351,7 @@ export class Batch {
     this.def('zfill', lane(), decal('zfill', false, 0.7), 64);
     this.def('zlane', lane(), decal('zlane', true, 1), 64);
     this.def('dome', dome, decal('dome', true, 1, true), 12);
-    this.def('slash', new THREE.RingGeometry(0.55, 1, 24, 1, -1.2, 2.4).rotateX(-Math.PI / 2), decal('slash', true, 1.3, true), 24);
+    this.def('slash', new THREE.RingGeometry(0.55, 1, 24, 1, -1.2, 2.4).rotateX(-Math.PI / 2), decal('slash', true, 1.3, true), 48);
     this.def('beam', beam, decal('beam', true, 1, true), 64);
   }
 
@@ -579,8 +622,9 @@ export class FX {
     this.rings.push({ x, y, z, r0, r1, life, max: life, color, kind });
   }
 
-  slash(x, y, z, yaw, r, color = 0xffffff) {
-    this.slashes.push({ x, y, z, yaw, r, life: 0.18, max: 0.18, color });
+  /** `tilt` leans the crescent over about the way it faces: two with opposite tilts make a cross. */
+  slash(x, y, z, yaw, r, color = 0xffffff, tilt = 0) {
+    this.slashes.push({ x, y, z, yaw, r, life: 0.18, max: 0.18, color, tilt });
   }
 
   number(x, y, z, value, crit = 0, color = null) {
@@ -721,7 +765,9 @@ export class FX {
       const t = 1 - s.life / s.max;
       _c.set(s.color).multiplyScalar((1 - t) * (1 - t) * 1.2 + 0.1);
       const rad = s.r * (0.7 + 0.3 * t);
-      this.batch.add('slash', s.x, s.y, s.z, rad, 1, rad, 0, s.yaw + Math.PI / 2 + (t - 0.5) * 1.3, 0, _c);
+      // a tilted slash keeps its heading and is drawn leaning; a level one sweeps round as it fades
+      if (s.tilt) this.batch.add('slash', s.x, s.y, s.z, rad, 1, rad, s.tilt, s.yaw + Math.PI / 2, 0, _c);
+      else this.batch.add('slash', s.x, s.y, s.z, rad, 1, rad, 0, s.yaw + Math.PI / 2 + (t - 0.5) * 1.3, 0, _c);
     }
 
     this.drawNumbers(dt, camera);

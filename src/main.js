@@ -106,7 +106,7 @@ class Game {
     this.cam = new ChaseCamera(this.camera);
     this.world = new World(7, 0).generate();
     this.pc = new PlayerController(this.world);
-    this.model = new PlayerModel(this.scene);
+    this.model = new PlayerModel(this.scene, this.fx);
     this.enemies = new Enemies(this, this.scene);
     this.director = new Director(this);
     this.proj = new Projectiles(this);
@@ -598,7 +598,7 @@ class Game {
       return;
     }
     let m = this.ghostModel;
-    if (!m) m = this.ghostModel = new PlayerModel(this.scene);
+    if (!m) m = this.ghostModel = new PlayerModel(this.scene, this.fx);
     const solid = this.coop;
     if (m.solid !== solid) {
       m.solid = solid;
@@ -1033,6 +1033,7 @@ class Game {
     if (!e.alive) return;
     if (e.remote && e.boss) return; // the game that runs the boss says when it is dead
     e.alive = false;
+    if (this.ability.def && this.ability.def.onKill) this.ability.def.onKill(this, this.ability, e);
     if (!partner) {
       this.kills++;
       if (w) w.kills++;

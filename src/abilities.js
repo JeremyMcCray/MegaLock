@@ -4,6 +4,7 @@
 //   t     seconds an ongoing ability still has to run (its `tick` is called while t > 0)
 //   stat  a weapon-shaped record ({ dealt, kills }) so ability damage shows in the damage table
 // `use` returns false when the ability cannot fire right now (nothing is spent).
+// An ability may also have `draw(g, ab, batch)`, and `onKill(g, ab, enemy)` for every enemy that dies.
 
 import { TAU } from './util.js';
 
@@ -240,7 +241,171 @@ export const ABILITIES = {
       g.audio.play('airjump', 0.8, 0.6);
     },
   },
+  // ------------------------------------------------------------------ Shank
+  stickem: {
+    id: 'stickem',
+    name: 'Sticken ’Em',
+    cd: 14,
+    desc: 'Throw a fan of six shanks at the nearest enemies. Each one ricochets on to four more.',
+    use(g, ab) {
+      const p = g.pc.pos;
+      const n = 6 + Math.round(g.stats.count);
+      const list = [];
+      g.enemies.forRadius(p.x, p.z, 30, (e, d) => list.push({ e, d: d * (e.boss ? 0.25 : e.elite ? 0.6 : 1) }));
+      list.sort((a, b) => a.d - b.d);
+      const sy = p.y + 1.2;
+      const sp = 46 * g.stats.projSpeed;
+      const dmg = power(g, 20, 3);
+      for (let i = 0; i < n; i++) {
+        // one each for the nearest enemies, then round again a little wide of the first; with
+        // nothing in sight they fan out the way the camera looks
+        const to = list.length ? list[i % list.length].e : null;
+        const spread = !to ? (i - (n - 1) / 2) * 0.16 : i >= list.length ? (Math.random() - 0.5) * 0.3 : 0;
+        let dx = -Math.sin(g.cam.yaw);
+        let dy = 0;
+        let dz = -Math.cos(g.cam.yaw);
+        if (to) {
+          dx = to.x - p.x;
+          dy = to.y + to.h * 0.5 - sy;
+          dz = to.z - p.z;
+        }
+        const d = Math.hypot(dx, dy, dz) || 1;
+        const c = Math.cos(spread);
+        const s = Math.sin(spread);
+        const vx = (dx * c - dz * s) / d;
+        const vz = (dx * s + dz * c) / d;
+        g.proj.spawn({ kind: 'shank', x: p.x + vx * 0.8, y: sy, z: p.z + vz * 0.8, vx: vx * sp, vy: (dy / d) * sp, vz: vz * sp, r: 0.55, damage: dmg, weapon: ab.stat, bounces: 4, knock: 4, life: 1.3, scale: 1.6, trail: 0xff8a6a });
+      }
+      g.fx.ring(p.x, p.y + 0.3, p.z, 0.4, 2.6, 0.25, 0xff6a4a);
+      g.audio.play('swing', 0.7, 1.5);
+      g.audio.play('bow', 0.6, 1.3);
+    },
+  },
+  // ------------------------------------------------------------------ Jinwoo
+  arise: {
+    id: 'arise',
+    name: 'Arise',
+    cd: 22,
+    desc: 'Five shadow soldiers rise where enemies fell (beside you if none have) and hunt down whatever is near for 10 s.',
+    /** The game calls this for every enemy that dies: where it fell is where a soldier can rise. */
+    onKill(g, ab, e) {
+      const st = field(g, ab);
+      st.graves.push({ x: e.x, y: e.y, z: e.z, t: g.time });
+      if (st.graves.length > 24) st.graves.shift();
+    },
+    use(g, ab) {
+      const st = field(g, ab);
+      const p = g.pc.pos;
+      const n = 5 + Math.round(g.stats.count);
+      const life = 10 * g.stats.duration;
+      // the freshest falls within reach are used first
+      const near = st.graves.filter((gr) => g.time - gr.t < 20 && Math.hypot(gr.x - p.x, gr.z - p.z) < 32);
+      for (let i = 0; i < n; i++) {
+        const gr = near.pop();
+        let x;
+        let z;
+        if (gr) {
+          st.graves.splice(st.graves.indexOf(gr), 1);
+          x = gr.x;
+          z = gr.z;
+        } else {
+          const a = (i / n) * TAU + Math.random();
+          x = p.x + Math.cos(a) * 2.4;
+          z = p.z + Math.sin(a) * 2.4;
+        }
+        const y = g.world.surfaceAt(x, z, (gr ? gr.y : p.y) + 1.5);
+        st.shades.push({ x, y, z, yaw: g.cam.yaw, t: 0, life: life + i * 0.08, cd: 0, look: 0, lunge: 0, target: null, tid: 0, slot: (i / n) * TAU });
+        g.fx.ring(x, y + 0.2, z, 0.3, 1.7, 0.45, 0x9a5cff, 'zthick');
+        g.fx.burst(x, y + 0.3, z, 0x7a4cff, 12, 2.5, 0.7, -5, 1.5);
+      }
+      while (st.shades.length > 14) st.shades.shift();
+      ab.t = life + 1.5;
+      g.camShake(0.2);
+      g.audio.play('roar', 0.45, 1.5);
+      g.audio.play('shrine', 0.6, 0.6);
+    },
+    tick(g, ab, dt) {
+      const st = field(g, ab);
+      const p = g.pc.pos;
+      const dmg = power(g, 7, 1.3);
+      for (let i = st.shades.length - 1; i >= 0; i--) {
+        const s = st.shades[i];
+        s.t += dt;
+        s.life -= dt;
+        s.cd -= dt;
+        s.look -= dt;
+        s.lunge = Math.max(0, s.lunge - dt * 5);
+        if (s.life <= 0 || ab.t <= 0) {
+          g.fx.burst(s.x, s.y + 1, s.z, 0x7a4cff, 10, 3, 0.4, -3);
+          st.shades.splice(i, 1);
+          continue;
+        }
+        if (s.t < RISE) continue; // still climbing out of the ground
+        // left behind by a fast hero: step through the shadows to catch up
+        if (Math.hypot(p.x - s.x, p.z - s.z) > 34) {
+          g.fx.burst(s.x, s.y + 1, s.z, 0x7a4cff, 8, 3, 0.3, -3);
+          s.x = p.x + Math.cos(s.slot) * 3;
+          s.z = p.z + Math.sin(s.slot) * 3;
+          s.y = g.world.surfaceAt(s.x, s.z, p.y + 1.5);
+          s.t = RISE * 0.4;
+          s.target = null;
+          continue;
+        }
+        // enemy records are reused, so a target is only the same one while its id is
+        let e = s.target;
+        if (!e || !e.alive || e.id !== s.tid || s.look <= 0) {
+          e = g.enemies.nearest(s.x, s.z, 24);
+          s.target = e;
+          s.tid = e ? e.id : 0;
+          s.look = 0.6;
+        }
+        // with nothing to hunt it falls in beside the hero
+        const tx = e ? e.x : p.x + Math.cos(s.slot) * 3;
+        const tz = e ? e.z : p.z + Math.sin(s.slot) * 3;
+        const reach = e ? e.r + 1.3 : 0.3;
+        const dx = tx - s.x;
+        const dz = tz - s.z;
+        const d = Math.hypot(dx, dz) || 0.001;
+        if (d > reach) {
+          const step = Math.min(d - reach, (e ? 12 : 9) * dt);
+          s.x += (dx / d) * step;
+          s.z += (dz / d) * step;
+        }
+        if (e || d > reach + 0.2) s.yaw = Math.atan2(-dx, -dz);
+        s.y += (g.world.surfaceAt(s.x, s.z, s.y + 1.2) - s.y) * Math.min(1, dt * 12);
+        if (e && d <= reach + 0.4 && s.cd <= 0 && Math.abs(e.y - s.y) < 4) {
+          s.cd = 0.55;
+          s.lunge = 1;
+          g.hitEnemy(e, dmg, ab.stat, dx / d, dz / d, 2);
+          g.fx.slash(s.x, s.y + 1, s.z, s.yaw, 1.9, 0xb48aff, i & 1 ? 0.7 : -0.7);
+        }
+        if (Math.random() < dt * 5) g.fx.puff(s.x + (Math.random() - 0.5) * 0.5, s.y + 0.4 + Math.random() * 1.3, s.z + (Math.random() - 0.5) * 0.5, 0x5a2ad0, 0, 0.9, 0, 0.5, 0, 0.3);
+      }
+    },
+    draw(g, ab, batch) {
+      if (!ab.shades || ab.world !== g.world) return;
+      for (const s of ab.shades) {
+        // it climbs out of the ground, and sinks back into it when its time is up
+        const k = Math.min(1, s.t / RISE, s.life / 0.4);
+        const l = Math.sin(s.lunge * Math.PI) * 0.55;
+        batch.add('shade', s.x - Math.sin(s.yaw) * l, s.y - (1 - k) * 0.5, s.z - Math.cos(s.yaw) * l, 1, Math.max(0.05, k), 1, -s.lunge * 0.3, s.yaw, 0);
+        batch.add('zring', s.x, s.y + 0.14, s.z, 0.85 * k, 1, 0.85 * k, 0, g.time * 1.5, 0, 0x8a5cff);
+      }
+    },
+  },
 };
+
+const RISE = 0.45; // seconds a shadow soldier takes to stand up
+
+/** Arise's state for the stage being played: where enemies fell, and the soldiers standing. A new stage starts it empty. */
+function field(g, ab) {
+  if (ab.world !== g.world || !ab.graves) {
+    ab.world = g.world;
+    ab.graves = [];
+    ab.shades = [];
+  }
+  return ab;
+}
 
 /** Fresh ability state for a run. */
 export function makeAbility(id) {

@@ -1,5 +1,6 @@
 // Headless checks for the systems that are plain data and logic: permanent upgrades, hero unlocks,
-// weapon evolutions, the stat sheet, key bindings, the practice course and the card tray's queue.
+// weapon evolutions, the stat sheet, key bindings, the practice course, the card tray's queue, and
+// the two newest heroes' weapons and abilities.
 // Run with: npm test
 
 import { META_UPGRADES, metaCost, metaSpent, defaultMeta, normalizeMeta, metaStats, metaPerks, buyUpgrade, refundAll, shardsFor, heroUnlocked, unlockByFeats, buyHero } from '../src/meta.js';
@@ -12,6 +13,7 @@ import { makePracticeWorld } from '../src/world.js';
 import { PlayerController } from '../src/player.js';
 import { GAME } from '../src/config.js';
 import { mulberry32 } from '../src/util.js';
+import { Projectiles } from '../src/combat.js';
 
 let failed = 0;
 const results = [];
@@ -73,7 +75,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
 {
   const m = defaultMeta();
   const locked = CHARACTERS.filter((c) => c.unlock);
-  check('three heroes start locked, five open', locked.length === 3 && m.heroes.length === 5, `${locked.length} locked, ${m.heroes.length} open`);
+  check('three heroes start locked, seven open', locked.length === 3 && m.heroes.length === 7, `${locked.length} locked, ${m.heroes.length} open`);
   check('locked heroes are locked', locked.every((c) => !heroUnlocked(m, c)) && heroUnlocked(m, CHARACTER_BY_ID.rook));
   check('a hero costs shards', !buyHero(m, CHARACTER_BY_ID.dusty));
   m.shards = CHARACTER_BY_ID.dusty.unlock.cost;
@@ -317,6 +319,191 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('the tray closes when nothing is left', g.run.items.length === 1 && ui.tray === null && g.offers.length === 0 && g.state === 'play');
   g.offerItems('Prize chest', 3, 1);
   check('a chest opened with the tray empty shows its cards at once', ui.tray && ui.tray.title === 'PRIZE CHEST');
+}
+
+// ---------------------------------------------------------------- Shank and Jinwoo: their weapons and abilities
+{
+  let ids = 0;
+  const foe = (x, z, o = {}) => ({ id: ++ids, x, y: 0, z, r: 0.5, h: 1.6, alive: true, boss: false, elite: false, ...o });
+  // a flat field with the hero at its middle looking down -z, and a list of enemies that only record what hits them
+  function arena(hero, foes) {
+    const near = (x, z, range, filter) => {
+      let best = null;
+      let bd = range;
+      for (const e of foes) {
+        const d = Math.hypot(e.x - x, e.z - z);
+        if (e.alive && d < bd && (!filter || filter(e))) {
+          bd = d;
+          best = e;
+        }
+      }
+      return best;
+    };
+    const g = {
+      time: 0,
+      level: 1,
+      stats: computeStats(runOf(hero)),
+      pc: { pos: { x: 0, y: 0, z: 0 } },
+      cam: { yaw: 0, pitch: 0 },
+      world: { surfaceAt: () => 0, heightAt: () => 0, pointInBox: () => false },
+      damageMul: () => 1,
+      attackSpeedMul: () => 1,
+      camShake() {},
+      heal() {},
+      audio: { play() {} },
+      fx: { bolt() {}, puff() {}, slash() {}, ring() {}, burst() {} },
+      hits: [],
+      hitEnemy(e, dmg, w) {
+        this.hits.push({ e, dmg, w });
+        if (w) w.dealt += dmg;
+      },
+      enemies: {
+        boss: null,
+        hash: { query: (x, z, r, fn) => foes.forEach((e) => fn(e)) },
+        forRadius(x, z, r, fn) {
+          for (const e of foes) {
+            const d = Math.hypot(e.x - x, e.z - z);
+            if (e.alive && d <= r + e.r) fn(e, d);
+          }
+        },
+        nearest: near,
+        nearestPriority: near,
+      },
+    };
+    g.proj = new Projectiles(g);
+    return g;
+  }
+  const on = (g, e) => g.hits.filter((h) => h.e === e);
+  const spin = (w, g, n, dt = 0.08) => {
+    for (let i = 0; i < n; i++) w.def.update(w, g, dt);
+  };
+
+  const shank = CHARACTER_BY_ID.shank;
+  const jin = CHARACTER_BY_ID.jinwoo;
+  check('Shank and Jinwoo are open from the start, each with his own weapon and ability', shank && jin && !shank.unlock && !jin.unlock && shank.weapon === 'shotgun' && shank.ability === 'stickem' && jin.weapon === 'daggers' && jin.ability === 'arise');
+
+  // Heavy Blast
+  {
+    const close = foe(0, -1.5);
+    const far = foe(0, -7.9);
+    const behind = foe(0, 3);
+    const g = arena('shank', [close, far, behind]);
+    const w = makeWeapon(WEAPON_BY_ID.shotgun);
+    w.t = 0;
+    spin(w, g, 2);
+    const a = on(g, close)[0];
+    const b = on(g, far)[0];
+    check('a blast hits what is in front and nothing behind', g.hits.length === 2 && !!a && !!b && on(g, behind).length === 0, `${g.hits.length} hits`);
+    check('it hits hardest up close', a && b && a.dmg === w.s.damage && b.dmg > w.s.damage * 0.35 && b.dmg < w.s.damage * 0.5, a && b ? `${a.dmg} close, ${b.dmg.toFixed(1)} far` : '');
+    evolveWeapon(w, { flags: {} });
+    g.hits.length = 0;
+    w.t = 0;
+    spin(w, g, 2);
+    check('Street Sweeper hits as hard at the end of its reach', weaponName(w) === 'Street Sweeper' && on(g, far)[0] && on(g, far)[0].dmg === on(g, close)[0].dmg);
+    const empty = arena('shank', [foe(0, -40)]);
+    const w2 = makeWeapon(WEAPON_BY_ID.shotgun);
+    w2.t = 0;
+    spin(w2, empty, 4);
+    check('no shell is spent with nothing in reach', empty.hits.length === 0 && w2.queue === 0);
+    empty.stats.count = 2;
+    empty.enemies.nearestPriority = () => foe(0, -2);
+    w2.t = 0;
+    w2.def.update(w2, empty, 0.01);
+    check('extra projectiles are extra shells', w2.queue === 3);
+  }
+
+  // Shadow Fang
+  {
+    const front = foe(0, -2);
+    const behind = foe(0, 2);
+    const g = arena('jinwoo', [front, behind]);
+    const w = makeWeapon(WEAPON_BY_ID.daggers);
+    w.t = 0;
+    spin(w, g, 4);
+    check('a cross-slash is two cuts at what is in front', on(g, front).length === 2 && on(g, behind).length === 0 && on(g, front).every((h) => h.dmg === w.s.damage), `${on(g, front).length} front, ${on(g, behind).length} behind`);
+    check('the daggers are quicker and lighter than the cleaver', w.s.cooldown < WEAPON_BY_ID.cleaver.base.cooldown && w.s.damage < WEAPON_BY_ID.cleaver.base.damage);
+    g.hits.length = 0;
+    g.stats.count = 1;
+    w.t = 0;
+    spin(w, g, 6);
+    check('an extra projectile adds a cross-slash behind', on(g, front).length === 2 && on(g, behind).length === 2);
+    g.stats.count = 0;
+    evolveWeapon(w, { flags: {} });
+    w.t = 0;
+    spin(w, g, 4);
+    const blades = g.proj.list.filter((p) => p.kind === 'shank');
+    check('Umbral Fangs throws a piercing blade with each cut', weaponName(w) === 'Umbral Fangs' && blades.length === 2 && blades.every((p) => p.pierce === Infinity && p.vz < 0));
+  }
+
+  // Sticken 'Em
+  {
+    const ring = [-1, -0.6, -0.2, 0.2, 0.6, 1].map((a) => foe(Math.sin(a) * 12, -Math.cos(a) * 12));
+    const g = arena('shank', ring);
+    const ab = makeAbility('stickem');
+    check('the ability is ready to throw', ab.def.use(g, ab) !== false);
+    const thrown = g.proj.list.slice();
+    check('six shanks go out, each set to ricochet', thrown.length === 6 && thrown.every((p) => p.kind === 'shank' && p.bounces === 4 && p.weapon === ab.stat));
+    for (let i = 0; i < 180; i++) g.proj.update(1 / 60);
+    const struck = ring.filter((e) => on(g, e).length > 0).length;
+    check('they ricochet on through the crowd', struck === 6 && g.hits.length > 12 && g.hits.length <= 30 && g.proj.list.length === 0 && ab.stat.dealt > 0, `${g.hits.length} hits on ${struck} enemies`);
+    const lone = arena('shank', []);
+    lone.stats.count = 2;
+    ab.def.use(lone, ab);
+    check('with nothing in sight they fan out ahead, and extra projectiles are extra shanks', lone.proj.list.length === 8 && lone.proj.list.every((p) => p.vz < 0));
+  }
+
+  // Arise
+  {
+    const prey = foe(10, 4);
+    const g = arena('jinwoo', [prey]);
+    const ab = makeAbility('arise');
+    const run = (secs) => {
+      for (let t = 0; t < secs && ab.t > 0; t += 1 / 60) {
+        g.time += 1 / 60;
+        ab.t -= 1 / 60;
+        ab.def.tick(g, ab, 1 / 60);
+      }
+    };
+    ab.def.onKill(g, ab, { x: 6, y: 0, z: 0 });
+    ab.def.onKill(g, ab, { x: -6, y: 0, z: 1 });
+    ab.def.onKill(g, ab, { x: 90, y: 0, z: 0 }); // too far off to answer the call
+    ab.def.use(g, ab);
+    const at = (x, z) => ab.shades.some((s) => Math.hypot(s.x - x, s.z - z) < 0.01);
+    check('five soldiers rise, first where enemies fell and the rest beside the hero', ab.shades.length === 5 && at(6, 0) && at(-6, 1) && !at(90, 0) && ab.shades.filter((s) => Math.hypot(s.x, s.z) < 3).length === 3);
+    check('a fall is used once', ab.graves.length === 1);
+    let drawn = 0;
+    ab.def.draw(g, ab, { add: () => drawn++ });
+    check('each soldier is drawn', drawn === 10);
+    run(3);
+    const mine = on(g, prey);
+    check('they chase down an enemy and cut it', mine.length > 5 && mine.every((h) => h.w === ab.stat && h.dmg > 0) && ab.shades.some((s) => Math.hypot(s.x - prey.x, s.z - prey.z) < 2.5), `${mine.length} cuts`);
+    prey.alive = false;
+    run(3);
+    check('with nothing left to hunt they fall in beside the hero', ab.shades.every((s) => Math.hypot(s.x, s.z) < 4.5));
+    g.pc.pos.x = 200;
+    run(1);
+    check('a soldier left far behind steps through to the hero', ab.shades.length === 5 && ab.shades.every((s) => Math.hypot(s.x - 200, s.z) < 6));
+    run(60);
+    check('they are gone when their time is up', ab.shades.length === 0 && ab.t <= 0);
+    ab.def.onKill(g, ab, { x: 1, y: 0, z: 1 });
+    ab.def.use(g, ab);
+    g.world = { ...g.world };
+    ab.def.onKill(g, ab, { x: 2, y: 0, z: 2 });
+    check('a new stage starts with no soldiers and no old falls', ab.shades.length === 0 && ab.graves.length === 1);
+
+    // the game tells the ability about every kill
+    const had = globalThis.window;
+    globalThis.window = { addEventListener() {} };
+    const { Game } = await import('../src/main.js');
+    globalThis.window = had;
+    const game = Object.create(Game.prototype);
+    Object.assign(game, { practice: true, kills: 0, time: 5, world: {}, ability: makeAbility('arise'), fx: { burst() {} }, audio: { play() {} } });
+    game.killEnemy({ alive: true, x: 1, y: 2, z: 3, h: 1, boss: false, remote: false }, null);
+    check('a kill in the game is a fall Arise can use', game.kills === 1 && game.ability.graves.length === 1 && game.ability.graves[0].x === 1);
+    game.ability = makeAbility('bulwark');
+    game.killEnemy({ alive: true, x: 1, y: 2, z: 3, h: 1, boss: false, remote: false }, null);
+    check('other heroes keep no such list', game.kills === 2 && !game.ability.graves);
+  }
 }
 
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);
