@@ -116,6 +116,56 @@ export const GAME = {
   TOME_SLOTS: 4,
 };
 
+// How the horde grows (the spawn director in src/enemies.js reads these). All [TUNED], none of it by play.
+export const SCALING = {
+  STAGE_STEP: 3.2, // minutes of difficulty each later stage starts with
+  LOOP_STEP: 10, // and each loop through the three stages
+  // The hero's build never steps back between stages, so the horde does not either: a stage starts
+  // no lower than this share of the minutes already played in the stages before it.
+  CARRY: 0.6,
+  HP_LIN: 0.2, // enemy health = 1 + HP_LIN * m + HP_SQ * m^2, m being the director's minutes
+  HP_SQ: 0.024,
+  DMG_LIN: 0.055, // enemy damage, the same shape. The squared term is what keeps armour and regen from outgrowing it.
+  DMG_SQ: 0.0035,
+};
+
+// Being hit. A blow that lands buys GRACE seconds in which nothing else can; every blow turned away
+// in that time takes PILE_ON seconds off what is left of it, but never to less than FLOOR seconds
+// after the one that landed. So one enemy hits as often as it ever did, and a crowd hits faster.
+export const HURT = {
+  GRACE: 0.75,
+  PILE_ON: 0.07,
+  FLOOR: 0.3,
+};
+
+// Threat: the difficulty level a player picks (title screen, pause menu, co-op lobby). Each is a
+// set of multipliers on the horde: health, damage, speed, numbers (spawn rate and how many at
+// once), how often elites come, and `ramp`, how fast the director's clock runs (so everything
+// above grows sooner). `shards` is what a run at that level pays. All [TUNED], none of it by play.
+export const THREAT = [
+  { id: 'calm', name: 'Calm', color: '#63d86b', hp: 0.75, dmg: 0.7, speed: 0.95, count: 0.85, elite: 0.8, ramp: 0.85, shards: 0.75 },
+  { id: 'standard', name: 'Standard', color: '#c3cad6', hp: 1, dmg: 1, speed: 1, count: 1, elite: 1, ramp: 1, shards: 1 },
+  { id: 'hard', name: 'Hard', color: '#ffd166', hp: 1.3, dmg: 1.25, speed: 1.05, count: 1.1, elite: 1.3, ramp: 1.15, shards: 1.25 },
+  { id: 'brutal', name: 'Brutal', color: '#ff8a3c', hp: 1.7, dmg: 1.55, speed: 1.1, count: 1.2, elite: 1.6, ramp: 1.3, shards: 1.6 },
+  { id: 'nightmare', name: 'Nightmare', color: '#ff5a5a', hp: 2.2, dmg: 1.9, speed: 1.15, count: 1.3, elite: 2, ramp: 1.5, shards: 2 },
+];
+export const THREAT_DEFAULT = 1;
+
+/** A threat level made safe to use: a whole number that names a row of THREAT. */
+export const threatIndex = (i) => (Number.isFinite(+i) && i !== null && i !== '' ? Math.min(THREAT.length - 1, Math.max(0, Math.round(+i))) : THREAT_DEFAULT);
+
+/** The row of THREAT in force in a game (anything with a `threat` field; Standard without one). */
+export const threatOf = (g) => THREAT[threatIndex(g ? g.threat : undefined)];
+
+/** What a level changes, in words, for the menus. */
+export function threatText(i) {
+  const t = THREAT[threatIndex(i)];
+  if (t.id === 'standard') return 'The horde as it was designed. Shards ×1.';
+  const x = (v) => '×' + (Math.round(v * 100) / 100);
+  const ramp = Math.round(Math.abs(t.ramp - 1) * 100);
+  return `Enemy health ${x(t.hp)}, damage ${x(t.dmg)}, speed ${x(t.speed)}, numbers ${x(t.count)}, elites ${x(t.elite)} as often, and it all grows ${ramp}% ${t.ramp > 1 ? 'faster' : 'slower'}. Shards ${x(t.shards)}.`;
+}
+
 // Co-op (src/coop.js): two players in one stage against one horde. All [TUNED], none of it by play.
 export const COOP = {
   SPAWN: 0.7, // each player's own horde as a share of a solo one, so the pair faces 1.4 hordes

@@ -8,7 +8,7 @@
 // `run.dev` and is kept out of the saved records and shards (see `voids`).
 
 import * as THREE from 'three';
-import { GAME } from './config.js';
+import { GAME, threatOf } from './config.js';
 import { World, THEMES } from './world.js';
 import { ENEMY_TYPES, AFFIXES, BOSSES } from './enemies.js';
 import { WEAPONS, WEAPON_BY_ID, EVOLUTIONS, EVO_LEVEL, makeWeapon, evolveWeapon, rollWeaponUpgrade, weaponName } from './weapons.js';
@@ -916,7 +916,7 @@ export class DevTools {
         `pos ${p.x.toFixed(1)} ${p.y.toFixed(1)} ${p.z.toFixed(1)}   yaw ${Math.round((((g.cam.yaw * 180) / Math.PI) % 360 + 360) % 360)}°`,
         `speed ${pc.hspeed.toFixed(1)} m/s   vy ${pc.vel.y.toFixed(1)}   ${pc.state}   stamina ${pc.stamina.toFixed(1)}/${pc.mods.staminaMax}`,
         `${g.practice ? 'practice course' : `stage ${g.stage + 1} ${g.world.theme.name}`}   seed ${g.world.seed}   clock ${fmtTime(g.stageTime)}`,
-        `difficulty ${g.director.minutes().toFixed(1)} min   enemy hp ×${sc.hp.toFixed(2)}   dmg ×${sc.dmg.toFixed(2)}`,
+        `difficulty ${g.director.minutes().toFixed(1)} min   threat ${threatOf(g).name}   enemy hp ×${sc.hp.toFixed(2)}   dmg ×${sc.dmg.toFixed(2)}`,
         `state ${g.state}   hp ${Math.ceil(g.hp)}/${Math.round(g.stats.maxHp)}   level ${g.level}   your dmg ×${g.damageMul().toFixed(2)}${g.run.dev ? '   (dev run)' : ''}`,
       );
     }

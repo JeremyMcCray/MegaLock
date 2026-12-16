@@ -5,12 +5,12 @@ import { CHARACTERS, RARITIES, TOME_BY_ID } from './data.js';
 import { WEAPON_BY_ID, EVOLUTIONS, EVO_LEVEL, weaponName } from './weapons.js';
 import { ABILITIES } from './abilities.js';
 import { META_UPGRADES, metaCost, metaSpent, heroUnlocked } from './meta.js';
-import { GAME } from './config.js';
+import { GAME, THREAT, threatIndex, threatOf, threatText } from './config.js';
 import { fmtTime, clamp, TAU } from './util.js';
 import { ACTIONS, ACTION_BY_ID, keyName } from './input.js';
 import { icon } from './icons.js';
 import { MODES, ATTACKS, WAR, styleMul } from './versus.js';
-import { RtcLink, LocalLink, rtcSupported, localSupported } from './net.js';
+import { RtcLink, LocalLink, rtcSupported, localSupported, readCode, CODE_LENGTH } from './net.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -21,6 +21,18 @@ const MAP_SIZE = 184; // CSS pixels; the canvas itself is drawn at device resolu
 const MAP_RANGE = 95; // metres from the centre of the minimap to its rim
 const TRAY_GUARD = 250; // ms a new set of tray cards ignores the pick keys, so a second tap meant for the last set takes nothing
 const MARKERS = { chest: '#ffc83a', charge: '#6ee7ff', magnet: '#4fb0ff', greed: '#ffe27a', challenge: '#ff5a5a', idol: '#63d86b', peddler: '#ffffff', gate: '#c77dff' };
+
+/**
+ * The threat picker: one button per level, and under them what the chosen one changes. `attr` is
+ * the data attribute the buttons carry the level in; `off` shows it without letting it be changed.
+ */
+function threatHtml(sel, off, attr, extra = '') {
+  return (
+    '<div class="threat"><div class="tlv">' +
+    THREAT.map((t, i) => `<button class="tbtn${i === sel ? ' sel' : ''}" ${attr}="${i}" style="--tc:${t.color}"${off ? ' disabled' : ''}>${esc(t.name)}</button>`).join('') +
+    `</div><div class="note">${esc(threatText(sel))}${extra ? ' ' + esc(extra) : ''}</div></div>`
+  );
+}
 
 /** The controls cheat sheet, written with whatever keys are bound right now. */
 function controlsHtml(inp) {
@@ -99,6 +111,7 @@ export class UI {
             <p class="tag">A horde-survival roguelike you play at speed. Weapons fire on their own. Your job is movement: dash, slide, wall jump, mantle and air strafe through the swarm, find the gate, kill the boss before the clock runs out.</p>
             <div class="chars" id="chars"></div>
             <div class="lockbox" id="lockbox" hidden></div>
+            <div class="threatbox"><h4>Threat</h4><div id="threat-title"></div></div>
             <div class="row">
               <button class="btn big" id="startbtn">${icon('play')}Start run</button>
               <button class="btn ghost" id="practicebtn" title="A movement course with no timer and no horde">${icon('target')}Practice</button>
@@ -158,7 +171,8 @@ export class UI {
             <div class="panel" style="margin-top:16px"><h4>Key bindings</h4><div class="binds-box"></div></div>
           </div>
           <div>
-            <div class="panel"><h4>Settings</h4><div id="settings-pause"></div></div>
+            <div class="panel"><h4>Threat</h4><div id="threat-pause"></div></div>
+            <div class="panel" style="margin-top:16px"><h4>Settings</h4><div id="settings-pause"></div></div>
             <div class="panel" style="margin-top:16px"><h4>Controls</h4><div class="controls-box"></div></div>
           </div>
         </div>
@@ -184,13 +198,22 @@ export class UI {
     this.bindMsg = '';
     this.current = null; // id of the screen that is up, or null in play
     this.banishing = false; // the level-up cards in the tray are being picked to banish, not to take
-    this.vsConn = null; // a versus link that is still being made: { role, link, invite, reply, busy, sent, error }
-    this.vsText = { answer: '', offer: '' }; // what has been pasted into the code boxes
+    this.vsConn = null; // a versus link that is still being made: { role, link, code, busy, error }
+    this.vsCode = ''; // what has been typed into the join box
     this.buildTitle();
     this.buildSettings('settings-title');
     this.buildSettings('settings-pause');
     for (const box of document.querySelectorAll('.binds-box')) box.addEventListener('click', (e) => this.bindClick(e));
     this.refreshKeys();
+    for (const id of ['threat-title', 'threat-pause']) {
+      $(id).addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-threat]');
+        if (!b || b.disabled) return;
+        game.audio.unlock();
+        game.audio.play(game.setThreat(+b.dataset.threat) ? 'ui' : 'denied', 0.5);
+      });
+    }
+    this.syncThreat();
 
     $('startbtn').onclick = () => game.startRun(this.selected);
     $('practicebtn').onclick = () => game.startPractice(this.selected);
@@ -375,6 +398,16 @@ export class UI {
     for (const f of this.syncers) f();
   }
 
+  /** Redraw the threat pickers (title screen and pause menu) and the pause menu's numbers that follow the level. */
+  syncThreat() {
+    const g = this.g;
+    const sel = threatIndex(g.threat);
+    const lock = g.threatLock();
+    $('threat-title').innerHTML = threatHtml(sel, false, 'data-threat', 'It can be changed during a run, from the pause menu.');
+    $('threat-pause').innerHTML = threatHtml(sel, !!lock, 'data-threat', lock || 'What is already on the field stays as it is; everything that arrives from now on follows the level you pick. Shards are paid for the time spent at each level.');
+    if (this.current === 'pause') $('pause-stats').innerHTML = this.statRows();
+  }
+
   // ---------------------------------------------------------------- key bindings
 
   /** Redraw everything that names a key: both bindings panels and both controls sheets. */
@@ -522,7 +555,9 @@ export class UI {
     this.flag('timer', 'final', left < 0);
     // a co-op run names its stage like any run: the panel underneath says it is co-op
     const vsName = g.vsMode === 'race' ? `Round ${g.versus.round + 1} · ${g.world.theme.name}` : g.vsMode === 'war' ? `${MODES[g.vsMode].name} · ${g.world.theme.name}` : '';
-    this.set('stagename', vsName || (g.practice ? 'Practice course' : `Stage ${g.stage + 1}${g.loop ? ' · Loop ' + (g.loop + 1) : ''} · ${g.world.theme.name}`));
+    const th = threatOf(g);
+    const thName = th.id !== 'standard' ? ' · ' + th.name : '';
+    this.set('stagename', vsName || (g.practice ? 'Practice course' : `Stage ${g.stage + 1}${g.loop ? ' · Loop ' + (g.loop + 1) : ''} · ${g.world.theme.name}${thName}`));
     this.vsHud();
 
     // hero ability: the slot fills from the bottom as it recharges
@@ -1048,8 +1083,12 @@ export class UI {
       ['Pickup range', p(s.pickup)],
       ['Ability recharge', p(1 / s.abilityCd)],
       ['Rerolls / banishes', `${g.run.rerolls} / ${g.run.banishes}`],
-      ['Difficulty', p(1 + s.curse + g.greed * 0.05)],
     ];
+    if (!g.practice) {
+      // what the horde is multiplied by right now: the stage clock, the threat level, curses and idols together
+      const sc = g.director.scale();
+      rows.push(['Threat', threatOf(g).name], ['Enemy health', '×' + sc.hp.toFixed(2)], ['Enemy damage', '×' + sc.dmg.toFixed(2)]);
+    }
     return rows.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   }
 
@@ -1094,6 +1133,7 @@ export class UI {
     $('pause-note').textContent = `The ${coop ? 'run is still going' : 'match is still running'} behind this menu. Your hero stands still until you go back.`;
     $('restartbtn').style.display = vs ? 'none' : '';
     $('quitbtn').textContent = coop ? 'Leave to lobby' : vs ? 'Forfeit match' : 'Quit to title';
+    this.syncThreat();
     this.show('pause');
   }
 
@@ -1116,6 +1156,7 @@ export class UI {
     const rows = [
       ['Character', g.run.character.name],
       ['Stage reached', g.stage + 1 + (g.loop ? ` (loop ${g.loop + 1})` : '')],
+      ['Threat', `${threatOf(g).name} · shards ×${Math.round(g.threatPay() * 100) / 100}`],
       ['Time', fmtTime(g.runTime)],
       ['Level', g.level],
       ['Kills', g.kills],
@@ -1261,7 +1302,7 @@ export class UI {
   vsConnect(role, make) {
     this.vsCancel();
     const g = this.g;
-    const c = (this.vsConn = { role, link: null, invite: '', reply: '', busy: false, sent: false, error: '' });
+    const c = (this.vsConn = { role, link: null, code: '', busy: false, error: '' });
     try {
       c.link = make();
     } catch (e) {
@@ -1271,13 +1312,13 @@ export class UI {
     c.link.onOpen = () => {
       if (this.vsConn !== c) return;
       this.vsConn = null;
-      this.vsText = { answer: '', offer: '' };
+      this.vsCode = '';
       g.versus.open(c.link, role === 'local' ? c.link.host : role === 'host');
       g.audio.play('shrine', 0.6);
     };
     c.link.onClose = () => {
       if (this.vsConn !== c) return;
-      c.error = 'The link could not be made. Start again with fresh codes; if it keeps failing, one of the two networks is blocking direct connections.';
+      c.error = c.link.why || 'The link could not be made. Try again.';
       c.link = null;
       c.busy = false;
       this.vsChanged();
@@ -1290,27 +1331,25 @@ export class UI {
     const vs = g.versus;
     const c = this.vsConn || { role: '' };
     const err = (role) => (c.role === role && c.error ? `<div class="note bad">${esc(c.error)}</div>` : '');
-    const code = (id, text) => `<textarea readonly id="${id}" rows="4" spellcheck="false">${esc(text)}</textarea><div class="row"><button class="btn small" data-copy="${id}">Copy code</button></div>`;
-    const paste = (id, key, hint) => `<textarea id="${id}" rows="4" spellcheck="false" placeholder="${esc(hint)}">${esc(this.vsText[key])}</textarea>`;
+    const typing = document.activeElement && document.activeElement.id === 'vs-code';
 
     let host;
     if (!rtcSupported()) host = '<div class="note">This browser cannot make direct connections.</div>';
-    else if (c.role !== 'host' || !c.link) host = `<p>Make an invite code and send it to the other player in any chat.</p><div class="row"><button class="btn small" id="vs-host">Create invite</button></div>${err('host')}`;
-    else if (c.busy && !c.invite) host = '<p>Making your invite code…</p>';
+    else if (c.role !== 'host' || !c.link) host = `<p>Open a match and get a ${CODE_LENGTH} letter code to give to the other player.</p><div class="row"><button class="btn small" id="vs-host">Host a match</button></div>${err('host')}`;
+    else if (c.busy) host = '<p>Opening a match…</p><div class="row"><button class="btn ghost small" data-cancel>Cancel</button></div>';
     else
       host =
-        `<p><b>1.</b> Send this invite code to the other player.</p>${code('vs-invite', c.invite)}` +
-        `<p><b>2.</b> Paste the reply code they send back.</p>${paste('vs-answer', 'answer', 'Reply code')}` +
-        `<div class="row"><button class="btn small" id="vs-accept"${c.sent ? ' disabled' : ''}>${c.sent ? 'Connecting…' : 'Connect'}</button><button class="btn ghost small" data-cancel>Start over</button></div>${err('host')}`;
+        `<p>Give this code to the other player. The lobby opens when they join.</p><div class="vcode" id="vs-mycode">${esc(c.code)}</div>` +
+        `<div class="row"><button class="btn small" id="vs-copy">Copy code</button><button class="btn ghost small" data-cancel>Cancel</button></div>`;
 
     let join;
     if (!rtcSupported()) join = '<div class="note">This browser cannot make direct connections.</div>';
-    else if (c.role === 'join' && c.reply)
-      join = `<p><b>2.</b> Send this reply code back to the host. The lobby opens here when they paste it in.</p>${code('vs-reply', c.reply)}<div class="row"><button class="btn ghost small" data-cancel>Start over</button></div>${err('join')}`;
+    else if (c.role === 'join' && c.link)
+      join = `<p>Looking for match <b>${esc(c.code)}</b>…</p><div class="row"><button class="btn ghost small" data-cancel>Cancel</button></div>`;
     else
       join =
-        `<p><b>1.</b> Paste the invite code the host sent you.</p>${paste('vs-offer', 'offer', 'Invite code')}` +
-        `<div class="row"><button class="btn small" id="vs-join"${c.role === 'join' && c.busy ? ' disabled' : ''}>${c.role === 'join' && c.busy ? 'Working…' : 'Make reply code'}</button></div>${err('join')}`;
+        `<p>Type the code the host gave you.</p><input class="vcode" id="vs-code" type="text" maxlength="${CODE_LENGTH}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="${'·'.repeat(CODE_LENGTH)}" value="${esc(this.vsCode)}">` +
+        `<div class="row"><button class="btn small" id="vs-join">Join</button></div>${err('join')}`;
 
     let local;
     if (!localSupported()) local = '<div class="note">This browser cannot link two windows.</div>';
@@ -1318,7 +1357,7 @@ export class UI {
     else local = `<p>To try a match without a second computer: open MegaLock in a second window, come to this screen in both, and press the button in both.</p><div class="row"><button class="btn small" id="vs-local">Link windows</button></div>${err('local')}`;
 
     box.innerHTML =
-      `<p class="tag" style="max-width:none;margin-top:0">Two players on two computers: side by side in one stage in Co-op, or each in their own copy of it in the two 1v1 modes. The two games talk straight to each other, so there is no server: one player hosts, and you pass two short codes between you to link up. The host picks the mode in the lobby.</p>` +
+      `<p class="tag" style="max-width:none;margin-top:0">Two players on two computers: side by side in one stage in Co-op, or each in their own copy of it in the two 1v1 modes. One player hosts and gets a ${CODE_LENGTH} letter code; the other types it in. It works the same whether the game was opened from a folder on each computer or from a website. The host picks the mode in the lobby.</p>` +
       (vs.note ? `<div class="note bad" style="margin:0 0 12px">${esc(vs.note)}</div>` : '') +
       `<div class="vmodes">${Object.values(MODES).map((m) => `<div class="vmode"><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></div>`).join('')}</div>` +
       `<div class="vlinks"><div class="panel"><h4>Host a match</h4>${host}</div><div class="panel"><h4>Join a match</h4>${join}</div><div class="panel"><h4>Two windows on this PC</h4>${local}</div></div>` +
@@ -1328,56 +1367,56 @@ export class UI {
       const el = $(id);
       if (el) el.onclick = fn;
     };
-    for (const [id, key] of [['vs-answer', 'answer'], ['vs-offer', 'offer']]) {
-      const el = $(id);
-      if (el) el.oninput = () => (this.vsText[key] = el.value);
-    }
     const fail = (conn, e) => {
       if (this.vsConn !== conn) return;
       conn.error = (e && e.message) || 'That did not work.';
       conn.busy = false;
-      conn.sent = false;
+      conn.link = null;
       this.vsChanged();
     };
     on('vs-host', () => {
       const conn = this.vsConnect('host', () => new RtcLink());
       if (conn.link) {
         conn.busy = true;
-        conn.link.invite().then((text) => {
+        conn.link.host().then((code) => {
           if (this.vsConn !== conn) return;
-          conn.invite = text;
+          conn.code = code;
           conn.busy = false;
           this.vsChanged();
         }, (e) => fail(conn, e));
       }
       this.vsChanged();
     });
-    on('vs-accept', () => {
-      const conn = this.vsConn;
-      if (!conn || !conn.link) return;
-      conn.error = '';
-      conn.sent = true;
-      conn.link.accept(this.vsText.answer).catch((e) => fail(conn, e));
-      this.vsChanged();
-    });
-    on('vs-join', () => {
+    const join_ = () => {
+      let code;
+      try {
+        code = readCode(this.vsCode);
+      } catch (e) {
+        this.vsCancel();
+        this.vsConn = { role: 'join', link: null, code: '', busy: false, error: e.message };
+        this.vsChanged();
+        return;
+      }
       const conn = this.vsConnect('join', () => new RtcLink());
       if (conn.link) {
-        conn.busy = true;
-        conn.link.reply(this.vsText.offer).then((text) => {
-          if (this.vsConn !== conn) return;
-          conn.reply = text;
-          conn.busy = false;
-          this.vsChanged();
-        }, (e) => {
-          const link = conn.link;
-          fail(conn, e);
-          conn.link = null;
-          if (link) link.close();
-        });
+        conn.code = code;
+        conn.link.join(code).catch((e) => fail(conn, e));
       }
       this.vsChanged();
-    });
+    };
+    on('vs-join', join_);
+    const field = $('vs-code');
+    if (field) {
+      field.oninput = () => {
+        const at = field.selectionStart;
+        field.value = this.vsCode = field.value.toUpperCase().replace(/[^A-Z]/g, '');
+        field.setSelectionRange(at, at);
+      };
+      field.onkeydown = (e) => {
+        if (e.key === 'Enter') join_();
+      };
+      if (typing) field.focus(); // the screen was redrawn under the player's hands
+    }
     on('vs-local', () => {
       this.vsConnect('local', () => new LocalLink());
       this.vsChanged();
@@ -1395,26 +1434,28 @@ export class UI {
         this.vsChanged();
       };
     }
-    for (const b of box.querySelectorAll('[data-copy]')) {
-      b.onclick = () => {
-        const ta = $(b.dataset.copy);
-        const done = () => {
-          b.textContent = 'Copied';
-          setTimeout(() => (b.textContent = 'Copy code'), 1500);
-        };
-        const select = () => {
-          ta.focus();
-          ta.select();
-          try {
-            if (document.execCommand('copy')) done();
-          } catch (e) {
-            /* the code is selected: Ctrl+C still works */
-          }
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, select);
-        else select();
+    on('vs-copy', () => {
+      const b = $('vs-copy');
+      const done = () => {
+        b.textContent = 'Copied';
+        setTimeout(() => (b.textContent = 'Copy code'), 1500);
       };
-    }
+      const select = () => {
+        // no clipboard here: leave the code selected, so Ctrl+C takes it
+        const r = document.createRange();
+        r.selectNodeContents($('vs-mycode'));
+        const s = window.getSelection();
+        s.removeAllRanges();
+        s.addRange(r);
+        try {
+          if (document.execCommand('copy')) done();
+        } catch (e) {
+          /* still selected */
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(c.code).then(done, select);
+      else select();
+    });
   }
 
   renderLobby(box) {
@@ -1433,6 +1474,7 @@ export class UI {
     box.innerHTML =
       `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? ' sel' : ''}" data-mode="${m.id}"${vs.host ? '' : ' disabled'}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join('')}</div>` +
       `<div class="note" style="margin-top:6px">${vs.host ? 'You are the host: you pick the mode.' : 'The host picks the mode.'} ${rules}</div>` +
+      (vs.mode === 'coop' ? `<div class="panel" style="margin-top:14px"><h4>Threat</h4>${threatHtml(threatIndex(vs.threat), !vs.host, 'data-vthreat', vs.host ? 'You pick it, and can change it during the run from the run menu.' : 'The host picks it, and can change it during the run.')}</div>` : '') +
       `<div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` +
       CHARACTERS.map((ch) => {
         const w = WEAPON_BY_ID[ch.weapon];
@@ -1442,6 +1484,7 @@ export class UI {
       `<div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? ' ok' : ''}">${vs.them.ready ? 'Ready' : vs.them.here ? 'Choosing' : 'Linking'}</span></h4>${about(foe)}</div></div>` +
       `<div class="row"><button class="btn big${vs.me.ready ? ' ghost' : ''}" id="vs-ready">${vs.me.ready ? 'Not ready' : 'Ready'}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
     for (const b of box.querySelectorAll('[data-mode]')) b.onclick = () => vs.setMode(b.dataset.mode);
+    for (const b of box.querySelectorAll('[data-vthreat]')) b.onclick = () => vs.setThreat(+b.dataset.vthreat);
     for (const b of box.querySelectorAll('[data-hero]')) {
       b.onclick = () => {
         vs.setHero(b.dataset.hero);

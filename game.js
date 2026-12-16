@@ -31669,6 +31669,43 @@ void main() {
     WEAPON_SLOTS: 4,
     TOME_SLOTS: 4
   };
+  var SCALING = {
+    STAGE_STEP: 3.2,
+    // minutes of difficulty each later stage starts with
+    LOOP_STEP: 10,
+    // and each loop through the three stages
+    // The hero's build never steps back between stages, so the horde does not either: a stage starts
+    // no lower than this share of the minutes already played in the stages before it.
+    CARRY: 0.6,
+    HP_LIN: 0.2,
+    // enemy health = 1 + HP_LIN * m + HP_SQ * m^2, m being the director's minutes
+    HP_SQ: 0.024,
+    DMG_LIN: 0.055,
+    // enemy damage, the same shape. The squared term is what keeps armour and regen from outgrowing it.
+    DMG_SQ: 35e-4
+  };
+  var HURT = {
+    GRACE: 0.75,
+    PILE_ON: 0.07,
+    FLOOR: 0.3
+  };
+  var THREAT = [
+    { id: "calm", name: "Calm", color: "#63d86b", hp: 0.75, dmg: 0.7, speed: 0.95, count: 0.85, elite: 0.8, ramp: 0.85, shards: 0.75 },
+    { id: "standard", name: "Standard", color: "#c3cad6", hp: 1, dmg: 1, speed: 1, count: 1, elite: 1, ramp: 1, shards: 1 },
+    { id: "hard", name: "Hard", color: "#ffd166", hp: 1.3, dmg: 1.25, speed: 1.05, count: 1.1, elite: 1.3, ramp: 1.15, shards: 1.25 },
+    { id: "brutal", name: "Brutal", color: "#ff8a3c", hp: 1.7, dmg: 1.55, speed: 1.1, count: 1.2, elite: 1.6, ramp: 1.3, shards: 1.6 },
+    { id: "nightmare", name: "Nightmare", color: "#ff5a5a", hp: 2.2, dmg: 1.9, speed: 1.15, count: 1.3, elite: 2, ramp: 1.5, shards: 2 }
+  ];
+  var THREAT_DEFAULT = 1;
+  var threatIndex = (i) => Number.isFinite(+i) && i !== null && i !== "" ? Math.min(THREAT.length - 1, Math.max(0, Math.round(+i))) : THREAT_DEFAULT;
+  var threatOf = (g) => THREAT[threatIndex(g ? g.threat : void 0)];
+  function threatText(i) {
+    const t = THREAT[threatIndex(i)];
+    if (t.id === "standard") return "The horde as it was designed. Shards \xD71.";
+    const x = (v) => "\xD7" + Math.round(v * 100) / 100;
+    const ramp = Math.round(Math.abs(t.ramp - 1) * 100);
+    return `Enemy health ${x(t.hp)}, damage ${x(t.dmg)}, speed ${x(t.speed)}, numbers ${x(t.count)}, elites ${x(t.elite)} as often, and it all grows ${ramp}% ${t.ramp > 1 ? "faster" : "slower"}. Shards ${x(t.shards)}.`;
+  }
   var COOP = {
     SPAWN: 0.7,
     // each player's own horde as a share of a solo one, so the pair faces 1.4 hordes
@@ -38948,7 +38985,7 @@ void main() {
       e.maxHp = e.hp = t.hp * sc.hp * (elite ? 9 : 1) * (opts2.hpMul || 1);
       e.dmg = t.dmg * sc.dmg * (elite ? 1.5 : 1);
       e.affix = elite && opts2.affix !== false ? opts2.affix || (g.director.minutes() > 2.5 ? AFFIX_IDS[Math.floor(Math.random() * AFFIX_IDS.length)] : null) : null;
-      e.speed = t.speed * (elite ? 1.1 : 1) * (0.92 + Math.random() * 0.16) * (opts2.speedMul || 1) * (e.affix === "hasted" ? 1.45 : 1);
+      e.speed = t.speed * (elite ? 1.1 : 1) * (0.92 + Math.random() * 0.16) * (opts2.speedMul || 1) * (e.affix === "hasted" ? 1.45 : 1) * threatOf(g).speed;
       e.mass = t.mass * (elite ? 4 : 1);
       e.xp = t.xp * (elite ? 10 : 1);
       e.elite = elite;
@@ -39609,9 +39646,10 @@ void main() {
       e.r = 2.4;
       e.h = 6.2;
       e.mass = 60;
-      e.maxHp = e.hp = def.hp * (1 + g.stageTime / 600) * (1 + g.stats.curse) * (1 + g.loop * 2.5) * (g.coop ? COOP.BOSS_HP : 1);
+      const th = threatOf(g);
+      e.maxHp = e.hp = def.hp * (1 + g.stageTime / 600) * (1 + g.stats.curse) * (1 + g.loop * 2.5) * (g.coop ? COOP.BOSS_HP : 1) * th.hp;
       e.dmg = def.dmg * sc.dmg;
-      e.speed = def.speed;
+      e.speed = def.speed * th.speed;
       e.xp = 120;
       e.state = "intro";
       e.st = 1.2;
@@ -40002,18 +40040,29 @@ void main() {
       this.finalT = 0;
       this._sp = { x: 0, z: 0 };
     }
-    /** Effective "minutes of difficulty": later stages start further along the curve. */
+    /**
+     * Effective "minutes of difficulty", which everything the director does is read from. The stage
+     * clock, on top of where the stage starts: further along for each later stage and loop, and never
+     * below a share of the time already played in earlier stages (the hero's build does not step back
+     * at a portal, so the horde does not either). The threat level runs the whole clock faster or slower.
+     */
     minutes() {
       const g = this.g;
-      return g.stageTime / 60 + g.stage * 3.2 + g.loop * 10;
+      const start = g.stage * SCALING.STAGE_STEP + g.loop * SCALING.LOOP_STEP;
+      const carried = Math.max(0, (g.runTime || 0) - g.stageTime) / 60 * SCALING.CARRY;
+      return (g.stageTime / 60 + Math.max(start, carried)) * threatOf(g).ramp;
     }
     /** Health and damage multipliers for anything spawned right now. */
     scale() {
       const g = this.g;
       const m = this.minutes();
+      const th = threatOf(g);
       const curse = 1 + g.stats.curse + g.greed * 0.05;
       const fin = this.finalSwarm ? 1 + this.finalT / 25 : 1;
-      return { hp: (1 + m * 0.2 + m * m * 0.024) * curse * fin * (g.coop ? COOP.HP : 1), dmg: (1 + m * 0.055) * (this.finalSwarm ? 1 + this.finalT / 90 : 1) };
+      return {
+        hp: (1 + m * SCALING.HP_LIN + m * m * SCALING.HP_SQ) * curse * fin * (g.coop ? COOP.HP : 1) * th.hp,
+        dmg: (1 + m * SCALING.DMG_LIN + m * m * SCALING.DMG_SQ) * (this.finalSwarm ? 1 + this.finalT / 90 : 1) * th.dmg
+      };
     }
     /** A point on a ring around the player, biased toward where a fast player is going. */
     spawnPoint() {
@@ -40053,6 +40102,7 @@ void main() {
       const g = this.g;
       const en = g.enemies;
       const m = this.minutes();
+      const th = threatOf(g);
       const curse = 1 + g.stats.curse + g.greed * 0.05;
       if (!this.finalSwarm && g.stageTime >= GAME.STAGE_TIME) {
         this.finalSwarm = true;
@@ -40074,8 +40124,8 @@ void main() {
         surge = 2.3;
       }
       const share = g.coop ? COOP.SPAWN : 1;
-      const rate = (2.2 + m * 0.9) * curse * surge * (this.finalSwarm ? 2.4 + this.finalT / 30 : 1) * share;
-      const cap2 = Math.min(GAME.MAX_ENEMIES, (50 + m * 30) * curse * (surge > 1 ? 1.5 : 1) * (this.finalSwarm ? 2 : 1)) * share;
+      const rate = (2.2 + m * 0.9) * curse * surge * (this.finalSwarm ? 2.4 + this.finalT / 30 : 1) * share * th.count;
+      const cap2 = Math.min(GAME.MAX_ENEMIES, (50 + m * 30) * curse * (surge > 1 ? 1.5 : 1) * (this.finalSwarm ? 2 : 1) * th.count) * share;
       this.acc += rate * dt;
       let guard = 12;
       while (this.acc >= 1 && guard-- > 0) {
@@ -40090,7 +40140,7 @@ void main() {
       }
       this.eliteT -= dt;
       if (this.eliteT <= 0) {
-        this.eliteT = (this.finalSwarm ? 25 : 55) / share;
+        this.eliteT = (this.finalSwarm ? 25 : 55) / share / th.elite;
         const sp = this.spawnPoint();
         const type = m > 4 && Math.random() < 0.4 ? "brute" : m > 6 && Math.random() < 0.3 ? "lancer" : m > 2 && Math.random() < 0.5 ? "spitter" : "grub";
         const e = en.spawn(type, sp.x, sp.z, { elite: true });
@@ -43558,7 +43608,7 @@ void main() {
   };
 
   // src/versus.js
-  var PROTO = 2;
+  var PROTO = 3;
   var MODES = {
     coop: {
       id: "coop",
@@ -43651,6 +43701,7 @@ void main() {
       this.phase = "off";
       this.host = false;
       this.mode = "race";
+      this.threat = THREAT_DEFAULT;
       this.me = { hero: "rook", ready: false };
       this.them = { hero: "rook", ready: false, here: false };
       this.seed = 0;
@@ -43719,7 +43770,7 @@ void main() {
       return new World(seed, theme).generate();
     }
     // ---------------------------------------------------------------- lobby
-    /** Take a link that has just opened. `host` made the invite. */
+    /** Take a link that has just opened. `host` opened the match. */
     open(link, host) {
       this.close();
       this.link = link;
@@ -43729,6 +43780,7 @@ void main() {
       this.me.ready = false;
       this.me.hero = heroOk(this.g.save && this.g.save.character) ? this.g.save.character : this.me.hero;
       this.them = { hero: "rook", ready: false, here: false };
+      this.threat = host ? threatIndex(this.g.settings ? this.g.settings.threat : void 0) : THREAT_DEFAULT;
       this.silent = 0;
       this.sendT = 0;
       link.onMessage = (m) => this.receive(m);
@@ -43742,7 +43794,7 @@ void main() {
     }
     /** `ask` wants the other side's lobby state back: for a player who has just come in from the result screen. */
     sendLobby(ask = false) {
-      this.send({ t: "lobby", hero: this.me.hero, ready: this.me.ready, mode: this.mode, ask });
+      this.send({ t: "lobby", hero: this.me.hero, ready: this.me.ready, mode: this.mode, threat: this.threat, ask });
     }
     /** The lobby screen redraws itself from this object whenever something in it moves. */
     changed() {
@@ -43763,6 +43815,29 @@ void main() {
       this.sendLobby();
       this.changed();
     }
+    /**
+     * Only the host picks the threat a co-op run is played at. In the lobby, changing it takes both
+     * players' "ready" back, like the mode. During the run it goes to the partner's game at once.
+     * Returns true if it took.
+     */
+    setThreat(i) {
+      i = threatIndex(i);
+      if (!this.host) return false;
+      if (this.threat === i) return true;
+      if (this.phase === "lobby") {
+        this.threat = i;
+        this.me.ready = false;
+        this.them.ready = false;
+        this.sendLobby();
+        this.changed();
+        return true;
+      }
+      if (!this.running || this.mode !== "coop") return false;
+      this.threat = i;
+      this.send({ t: "threat", v: i });
+      this.g.applyThreat(i);
+      return true;
+    }
     setReady(on) {
       if (this.phase !== "lobby") return;
       this.me.ready = !!on;
@@ -43773,8 +43848,8 @@ void main() {
     maybeStart() {
       if (!this.host || this.phase !== "lobby" || !this.me.ready || !this.them.ready || !this.them.here) return;
       const seed = Math.floor(Math.random() * 2147483647) + 1 >>> 0;
-      this.send({ t: "start", mode: this.mode, seed });
-      this.begin(this.mode, seed);
+      this.send({ t: "start", mode: this.mode, seed, threat: this.threat });
+      this.begin(this.mode, seed, this.threat);
     }
     /** Leave the lobby or the match and drop the link. */
     leave() {
@@ -43831,17 +43906,27 @@ void main() {
           this.them.ready = !!m.ready;
           if (this.phase !== "lobby") break;
           if (m.ask) this.sendLobby();
-          if (!this.host && MODES[m.mode] && m.mode !== this.mode) {
-            this.mode = m.mode;
-            this.me.ready = false;
-            this.sendLobby();
+          if (!this.host) {
+            const mode = MODES[m.mode] ? m.mode : this.mode;
+            const threat = m.threat === void 0 ? this.threat : threatIndex(m.threat);
+            if (mode !== this.mode || threat !== this.threat) {
+              this.mode = mode;
+              this.threat = threat;
+              this.me.ready = false;
+              this.sendLobby();
+            }
           }
           this.changed();
           this.maybeStart();
           break;
         case "start":
           if (this.host || this.phase !== "lobby" || !MODES[m.mode]) break;
-          this.begin(m.mode, m.seed >>> 0);
+          this.begin(m.mode, m.seed >>> 0, m.threat === void 0 ? this.threat : m.threat);
+          break;
+        case "threat":
+          if (this.host || this.mode !== "coop" || !this.running) break;
+          this.threat = threatIndex(m.v);
+          this.g.applyThreat(this.threat, true);
           break;
         case "st":
           this.heard(m);
@@ -43888,8 +43973,9 @@ void main() {
       r.seen = true;
     }
     // ---------------------------------------------------------------- match flow
-    begin(mode, seed) {
+    begin(mode, seed, threat = this.threat) {
       this.mode = mode;
+      this.threat = threatIndex(threat);
       this.seed = seed >>> 0;
       this.results = [];
       this.draws = {};
@@ -44150,42 +44236,261 @@ void main() {
   };
 
   // src/net.js
-  var ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+  var ICE_SERVERS = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
   var ICE_WAIT = 3e3;
-  var CODE = "ML1.";
-  var CODE_PLAIN = "ML0.";
+  var ICE_SETTLE = 500;
+  var BROKERS = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"];
+  var BROKER_WAIT = 1e4;
+  var BROKER_RETRY = 3e3;
+  var KEEPALIVE = 30;
+  var OFFER_EVERY = 2e3;
+  var OFFER_WAIT = 12e3;
+  var CONNECT_WAIT = 2e4;
+  var LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  var CODE_LENGTH = 5;
+  function makeCode() {
+    const n = new Uint32Array(CODE_LENGTH);
+    if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(n);
+    else for (let i = 0; i < n.length; i++) n[i] = Math.floor(Math.random() * 4294967296);
+    let s2 = "";
+    for (let i = 0; i < n.length; i++) s2 += LETTERS[n[i] % LETTERS.length];
+    return s2;
+  }
+  function readCode(text) {
+    const code = String(text == null ? "" : text).toUpperCase().replace(/[^A-Z]/g, "");
+    if (code.length !== CODE_LENGTH) throw new Error(`A match code is ${CODE_LENGTH} letters, like KRTMB.`);
+    return code;
+  }
+  var enc = new TextEncoder();
+  var dec = new TextDecoder();
   var toB64 = (bytes) => {
     let s2 = "";
     for (let i = 0; i < bytes.length; i++) s2 += String.fromCharCode(bytes[i]);
-    return btoa(s2).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return btoa(s2);
   };
   var fromB64 = (text) => {
-    const s2 = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+    const s2 = atob(text);
     const out = new Uint8Array(s2.length);
     for (let i = 0; i < s2.length; i++) out[i] = s2.charCodeAt(i);
     return out;
   };
-  var squeeze = async (bytes, Stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new Stream("deflate-raw"))).arrayBuffer());
-  async function encodeSignal(desc) {
-    const bytes = new TextEncoder().encode(JSON.stringify({ t: desc.type, s: desc.sdp }));
-    if (typeof CompressionStream === "undefined") return CODE_PLAIN + toB64(bytes);
-    return CODE + toB64(await squeeze(bytes, CompressionStream));
+  var randomId = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+  async function roomFor(code) {
+    if (typeof crypto === "undefined" || !crypto.subtle) throw new Error("This page cannot make a private connection. Open the game from disk (play.cmd) or over https.");
+    const base = await crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveBits"]);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode("megalock/meet/1"), iterations: 15e4 }, base, 384));
+    let name = "";
+    for (let i = 0; i < 16; i++) name += bits[i].toString(16).padStart(2, "0");
+    const key = await crypto.subtle.importKey("raw", bits.slice(16), "AES-GCM", false, ["encrypt", "decrypt"]);
+    return { topic: "megalock/" + name, key };
   }
-  async function decodeSignal(text) {
-    const code = String(text || "").replace(/\s+/g, "");
-    const bad = new Error("That is not a MegaLock code. Copy the whole code and paste it again.");
-    try {
-      let bytes;
-      if (code.startsWith(CODE)) bytes = await squeeze(fromB64(code.slice(CODE.length)), DecompressionStream);
-      else if (code.startsWith(CODE_PLAIN)) bytes = fromB64(code.slice(CODE_PLAIN.length));
-      else throw bad;
-      const d = JSON.parse(new TextDecoder().decode(bytes));
-      if (d.t !== "offer" && d.t !== "answer" || typeof d.s !== "string") throw bad;
-      return { type: d.t, sdp: d.s };
-    } catch (e) {
-      throw bad;
+  var str = (s2) => {
+    const b = enc.encode(s2);
+    return [b.length >> 8, b.length & 255, ...b];
+  };
+  var packet = (head, body) => {
+    const len = [];
+    let n = body.length;
+    do {
+      const d = n % 128;
+      n = (n - d) / 128;
+      len.push(n ? d | 128 : d);
+    } while (n);
+    return Uint8Array.from([head, ...len, ...body]);
+  };
+  var Broker = class {
+    constructor(url, topic, Socket) {
+      this.topic = topic;
+      this.ready = false;
+      this.dead = false;
+      this.buf = new Uint8Array(0);
+      this.ping = 0;
+      this.onReady = this.onText = this.onDead = null;
+      const ws = this.ws = new Socket(url, "mqtt");
+      ws.binaryType = "arraybuffer";
+      ws.onopen = () => this.put(packet(16, [...str("MQTT"), 4, 2, 0, KEEPALIVE, ...str("ml" + randomId())]));
+      ws.onmessage = (e) => {
+        if (!this.dead && typeof e.data !== "string") this.feed(new Uint8Array(e.data));
+      };
+      ws.onclose = ws.onerror = () => this.end();
     }
-  }
+    put(bytes) {
+      try {
+        this.ws.send(bytes);
+      } catch (e) {
+        this.end();
+      }
+    }
+    /** Packets do not line up with the socket's frames: gather bytes and cut whole packets off the front. */
+    feed(chunk) {
+      let b = chunk;
+      if (this.buf.length) {
+        b = new Uint8Array(this.buf.length + chunk.length);
+        b.set(this.buf);
+        b.set(chunk, this.buf.length);
+      }
+      while (b.length >= 2 && !this.dead) {
+        let len = 0;
+        let mul = 1;
+        let i = 1;
+        let whole = false;
+        while (i < b.length && i <= 4) {
+          const d = b[i++];
+          len += (d & 127) * mul;
+          mul *= 128;
+          if (!(d & 128)) {
+            whole = true;
+            break;
+          }
+        }
+        if (!whole && i > 4) return this.end();
+        if (!whole || b.length < i + len) break;
+        this.packet(b[0] >> 4, b.subarray(i, i + len));
+        b = b.subarray(i + len);
+      }
+      this.buf = b.slice();
+    }
+    packet(type, body) {
+      if (type === 2) {
+        if (body[1] !== 0) return this.end();
+        this.put(packet(130, [0, 1, ...str(this.topic), 0]));
+      } else if (type === 9) {
+        if (body[2] & 128) return this.end();
+        this.ready = true;
+        this.ping = setInterval(() => this.put(Uint8Array.of(192, 0)), KEEPALIVE * 600);
+        if (this.onReady) this.onReady();
+      } else if (type === 3) {
+        const n = body[0] << 8 | body[1];
+        if (dec.decode(body.subarray(2, 2 + n)) === this.topic && this.onText) this.onText(dec.decode(body.subarray(2 + n)));
+      }
+    }
+    publish(text) {
+      if (this.ready) this.put(packet(48, [...str(this.topic), ...enc.encode(text)]));
+    }
+    end() {
+      if (this.dead) return;
+      this.close();
+      if (this.onDead) this.onDead();
+    }
+    close() {
+      const ws = this.ws;
+      const was = this.ready;
+      this.dead = true;
+      this.ready = false;
+      clearInterval(this.ping);
+      ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+      try {
+        if (was) ws.send(Uint8Array.of(224, 0));
+        ws.close();
+      } catch (e) {
+      }
+    }
+  };
+  var Meet = class {
+    constructor(code, { Socket = typeof WebSocket === "undefined" ? null : WebSocket, brokers = BROKERS } = {}) {
+      this.id = randomId();
+      this.code = code;
+      this.Socket = Socket;
+      this.urls = brokers;
+      this.brokers = [];
+      this.timers = /* @__PURE__ */ new Set();
+      this.room = null;
+      this.closed = false;
+      this.count = 0;
+      this.seen = /* @__PURE__ */ new Set();
+      this.onMessage = null;
+      this.waiting = [];
+      this.started = this.start();
+      this.work = this.started.catch(() => {
+      });
+    }
+    async start() {
+      if (!this.Socket) throw new Error("This browser cannot reach the matchmaking service.");
+      this.room = await roomFor(this.code);
+      if (!this.closed) this.urls.forEach((url) => this.call(url));
+    }
+    call(url) {
+      let b;
+      try {
+        b = new Broker(url, this.room.topic, this.Socket);
+      } catch (e) {
+        return;
+      }
+      this.brokers.push(b);
+      b.onReady = () => {
+        for (const w of this.waiting.splice(0)) w();
+      };
+      b.onText = (text) => this.heard(text);
+      b.onDead = () => {
+        this.brokers = this.brokers.filter((x) => x !== b);
+        if (this.closed) return;
+        const t = setTimeout(() => {
+          this.timers.delete(t);
+          if (!this.closed) this.call(url);
+        }, BROKER_RETRY);
+        this.timers.add(t);
+      };
+    }
+    get ready() {
+      return this.brokers.some((b) => b.ready);
+    }
+    async up(ms = BROKER_WAIT) {
+      await this.started;
+      if (this.ready || this.closed) return;
+      await new Promise((done, fail) => {
+        const t = setTimeout(() => {
+          this.timers.delete(t);
+          fail(new Error("Could not reach the matchmaking service. Check your internet connection and try again."));
+        }, ms);
+        this.timers.add(t);
+        this.waiting.push(() => {
+          clearTimeout(t);
+          this.timers.delete(t);
+          done();
+        });
+      });
+    }
+    /** Send to everyone on this code. Goes out through every broker; the far side drops the repeats. */
+    send(msg) {
+      if (this.closed) return;
+      const text = JSON.stringify({ ...msg, f: this.id, n: ++this.count });
+      this.work = this.work.then(async () => {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const locked = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, this.room.key, enc.encode(text)));
+        const out = new Uint8Array(12 + locked.length);
+        out.set(iv);
+        out.set(locked, 12);
+        const line = toB64(out);
+        for (const b of this.brokers) b.publish(line);
+      }).catch(() => {
+      });
+    }
+    async heard(text) {
+      let m;
+      try {
+        const bytes = fromB64(text);
+        m = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(0, 12) }, this.room.key, bytes.subarray(12))));
+      } catch (e) {
+        return;
+      }
+      if (this.closed || !m || typeof m.f !== "string" || m.f === this.id) return;
+      const stamp = m.f + ":" + m.n;
+      if (this.seen.has(stamp)) return;
+      this.seen.add(stamp);
+      if (this.onMessage) this.onMessage(m);
+    }
+    /** Leave. Anything already handed to `send` still goes out first. */
+    close() {
+      if (this.closed) return;
+      this.closed = true;
+      for (const t of this.timers) clearTimeout(t);
+      this.timers.clear();
+      for (const w of this.waiting.splice(0)) w();
+      this.work.then(() => {
+        for (const b of this.brokers.splice(0)) b.close();
+      });
+    }
+  };
   var Link = class {
     constructor() {
       this.open = false;
@@ -44226,68 +44531,192 @@ void main() {
     shut() {
     }
   };
-  var rtcSupported = () => typeof RTCPeerConnection !== "undefined";
+  var rtcSupported = () => typeof RTCPeerConnection !== "undefined" && typeof WebSocket !== "undefined";
+  var BLOCKED = "Found the other player, but the two games could not reach each other. One of the two networks is blocking direct connections.";
+  async function described(pc) {
+    if (pc.iceGatheringState !== "complete") {
+      await new Promise((done) => {
+        let settle = 0;
+        setTimeout(done, ICE_WAIT);
+        pc.addEventListener("icegatheringstatechange", () => {
+          if (pc.iceGatheringState === "complete") done();
+        });
+        pc.addEventListener("icecandidate", (e) => {
+          if (!settle && e.candidate && / typ srflx/.test(e.candidate.candidate)) settle = setTimeout(done, ICE_SETTLE);
+        });
+      });
+    }
+    return pc.localDescription ? pc.localDescription.sdp : "";
+  }
   var RtcLink = class extends Link {
-    constructor() {
+    /** `opts` is for the tests: stand-ins for the browser's parts (`Peer`, and Meet's `Socket` and `brokers`) and shorter `times`. */
+    constructor(opts2 = {}) {
       super();
-      this.pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+      this.opts = opts2;
+      this.times = { call: OFFER_EVERY, answer: OFFER_WAIT, connect: CONNECT_WAIT, ...opts2.times };
+      this.role = "";
+      this.code = "";
+      this.why = "";
+      this.meet = null;
+      this.pc = null;
       this.dc = null;
-      this.pc.onconnectionstatechange = () => {
-        const s2 = this.pc.connectionState;
-        if (s2 === "failed" || s2 === "closed") this.ended();
+      this.peer = null;
+      this.answer = null;
+      this.timers = {};
+    }
+    after(name, ms, fn, again = false) {
+      this.stop(name);
+      this.timers[name] = { again, id: (again ? setInterval : setTimeout)(fn, ms) };
+    }
+    stop(name) {
+      const t = this.timers[name];
+      if (!t) return;
+      (t.again ? clearInterval : clearTimeout)(t.id);
+      delete this.timers[name];
+    }
+    fail(why) {
+      if (this.closed) return;
+      this.why = why;
+      this.ended();
+    }
+    /** A new connection, in place of any earlier one. */
+    fresh() {
+      this.drop();
+      const pc = this.pc = new (this.opts.Peer || RTCPeerConnection)({ iceServers: ICE_SERVERS });
+      pc.onconnectionstatechange = () => {
+        const s2 = pc.connectionState;
+        if (this.pc !== pc || s2 !== "failed" && s2 !== "closed") return;
+        if (this.open) this.ended();
+        else if (this.role === "host") this.forget();
+        else this.fail(BLOCKED);
       };
+      return pc;
+    }
+    drop() {
+      const { pc, dc } = this;
+      this.pc = this.dc = null;
+      try {
+        if (dc) dc.close();
+        if (pc) pc.close();
+      } catch (e) {
+      }
     }
     wire(dc) {
       this.dc = dc;
-      dc.onopen = () => this.opened();
-      dc.onmessage = (e) => this.got(e.data);
-      dc.onclose = () => this.ended();
+      dc.onopen = () => {
+        if (this.dc === dc) this.linked();
+      };
+      dc.onmessage = (e) => {
+        if (this.dc === dc) this.got(e.data);
+      };
+      dc.onclose = () => {
+        if (this.dc === dc && this.open) this.ended();
+      };
     }
-    /** The browser's description of itself, once it has listed the addresses it can be reached at. */
-    async described() {
-      const pc = this.pc;
-      if (pc.iceGatheringState !== "complete") {
-        await new Promise((done) => {
-          const t = setTimeout(done, ICE_WAIT);
-          pc.addEventListener("icegatheringstatechange", () => {
-            if (pc.iceGatheringState !== "complete") return;
-            clearTimeout(t);
-            done();
-          });
-        });
+    /** The two games are talking directly: the meeting point has done its job. */
+    linked() {
+      if (this.open || this.closed) return;
+      for (const name of Object.keys(this.timers)) this.stop(name);
+      if (this.meet) this.meet.close();
+      this.meet = null;
+      this.opened();
+    }
+    // ---- host
+    /** Open a match and return its code. Resolves once the meeting point is listening for the joiner. */
+    async host() {
+      this.role = "host";
+      try {
+        this.code = makeCode();
+        const meet = this.meet = new Meet(this.code, this.opts);
+        meet.onMessage = (m) => this.called(m);
+        await meet.up();
+        return this.code;
+      } catch (e) {
+        this.close();
+        throw e;
       }
-      return encodeSignal(pc.localDescription);
     }
-    /** Host, step 1: the invite code to give to the other player. */
-    async invite() {
-      this.wire(this.pc.createDataChannel("megalock", { ordered: true }));
-      await this.pc.setLocalDescription(await this.pc.createOffer());
-      return this.described();
+    called(m) {
+      if (this.open || this.closed) return;
+      if (m.k === "bye") {
+        if (m.f === this.peer) this.forget();
+      } else if (m.k !== "offer" || typeof m.sdp !== "string") {
+        return;
+      } else if (m.f === this.peer) {
+        if (this.answer) this.meet.send(this.answer);
+      } else if (!this.peer) {
+        this.pickUp(m);
+      }
     }
-    /** Host, step 2: the reply code that came back. The link opens shortly after. */
-    async accept(code) {
-      const d = await decodeSignal(code);
-      if (d.type !== "answer") throw new Error("That is an invite code. Paste the reply code your rival sent back.");
-      await this.pc.setRemoteDescription(d);
+    async pickUp(m) {
+      this.peer = m.f;
+      const pc = this.fresh();
+      pc.ondatachannel = (e) => {
+        if (this.pc === pc) this.wire(e.channel);
+      };
+      this.after("wait", this.times.connect, () => this.forget());
+      try {
+        await pc.setRemoteDescription({ type: "offer", sdp: m.sdp });
+        await pc.setLocalDescription(await pc.createAnswer());
+        const sdp = await described(pc);
+        if (this.pc !== pc || this.closed) return;
+        this.answer = { k: "answer", to: m.f, sdp };
+        this.meet.send(this.answer);
+      } catch (e) {
+        if (this.pc === pc) this.forget();
+      }
     }
-    /** Joiner: take the host's invite and return the reply code to send back. */
-    async reply(code) {
-      const d = await decodeSignal(code);
-      if (d.type !== "offer") throw new Error("That is a reply code. Paste the invite code the host sent you.");
-      this.pc.ondatachannel = (e) => this.wire(e.channel);
-      await this.pc.setRemoteDescription(d);
-      await this.pc.setLocalDescription(await this.pc.createAnswer());
-      return this.described();
+    /** Let go of a caller who never got through. The code stays open for the next one. */
+    forget() {
+      this.stop("wait");
+      this.peer = this.answer = null;
+      this.drop();
     }
+    // ---- joiner
+    /** Call the match with this code. Resolves once the call is out; onOpen follows if the host is there. */
+    async join(text) {
+      this.role = "join";
+      try {
+        const code = this.code = readCode(text);
+        const meet = this.meet = new Meet(code, this.opts);
+        meet.onMessage = (m) => this.answered(m);
+        const pc = this.fresh();
+        this.wire(pc.createDataChannel("megalock", { ordered: true }));
+        await pc.setLocalDescription(await pc.createOffer());
+        const [sdp] = await Promise.all([described(pc), meet.up()]);
+        if (this.closed) return;
+        const call = () => meet.send({ k: "offer", sdp });
+        call();
+        this.after("call", this.times.call, call, true);
+        this.after("wait", this.times.answer, () => this.fail(`No match found for ${code}. Check the code, and that the host still has it on screen.`));
+      } catch (e) {
+        this.close();
+        throw e;
+      }
+    }
+    async answered(m) {
+      if (this.open || this.closed || this.peer || m.k !== "answer" || m.to !== this.meet.id || typeof m.sdp !== "string") return;
+      this.peer = m.f;
+      this.stop("call");
+      this.after("wait", this.times.connect, () => this.fail(BLOCKED));
+      try {
+        await this.pc.setRemoteDescription({ type: "answer", sdp: m.sdp });
+      } catch (e) {
+        this.fail(BLOCKED);
+      }
+    }
+    // ---- both
     send(obj) {
       if (this.dc && this.dc.readyState === "open") this.dc.send(JSON.stringify(obj));
     }
     shut() {
-      try {
-        if (this.dc) this.dc.close();
-        this.pc.close();
-      } catch (e) {
+      for (const name of Object.keys(this.timers)) this.stop(name);
+      if (this.meet) {
+        if (this.role === "join") this.meet.send({ k: "bye" });
+        this.meet.close();
+        this.meet = null;
       }
+      this.drop();
     }
   };
   var localSupported = () => typeof BroadcastChannel !== "undefined";
@@ -44354,6 +44783,9 @@ void main() {
   var MAP_RANGE = 95;
   var TRAY_GUARD = 250;
   var MARKERS = { chest: "#ffc83a", charge: "#6ee7ff", magnet: "#4fb0ff", greed: "#ffe27a", challenge: "#ff5a5a", idol: "#63d86b", peddler: "#ffffff", gate: "#c77dff" };
+  function threatHtml(sel, off, attr, extra = "") {
+    return '<div class="threat"><div class="tlv">' + THREAT.map((t, i) => `<button class="tbtn${i === sel ? " sel" : ""}" ${attr}="${i}" style="--tc:${t.color}"${off ? " disabled" : ""}>${esc(t.name)}</button>`).join("") + `</div><div class="note">${esc(threatText(sel))}${extra ? " " + esc(extra) : ""}</div></div>`;
+  }
   function controlsHtml(inp) {
     const k = (a) => esc(inp.label(a));
     const kk = (a) => esc(inp.labels(a));
@@ -44429,6 +44861,7 @@ void main() {
             <p class="tag">A horde-survival roguelike you play at speed. Weapons fire on their own. Your job is movement: dash, slide, wall jump, mantle and air strafe through the swarm, find the gate, kill the boss before the clock runs out.</p>
             <div class="chars" id="chars"></div>
             <div class="lockbox" id="lockbox" hidden></div>
+            <div class="threatbox"><h4>Threat</h4><div id="threat-title"></div></div>
             <div class="row">
               <button class="btn big" id="startbtn">${icon("play")}Start run</button>
               <button class="btn ghost" id="practicebtn" title="A movement course with no timer and no horde">${icon("target")}Practice</button>
@@ -44488,7 +44921,8 @@ void main() {
             <div class="panel" style="margin-top:16px"><h4>Key bindings</h4><div class="binds-box"></div></div>
           </div>
           <div>
-            <div class="panel"><h4>Settings</h4><div id="settings-pause"></div></div>
+            <div class="panel"><h4>Threat</h4><div id="threat-pause"></div></div>
+            <div class="panel" style="margin-top:16px"><h4>Settings</h4><div id="settings-pause"></div></div>
             <div class="panel" style="margin-top:16px"><h4>Controls</h4><div class="controls-box"></div></div>
           </div>
         </div>
@@ -44514,12 +44948,21 @@ void main() {
       this.current = null;
       this.banishing = false;
       this.vsConn = null;
-      this.vsText = { answer: "", offer: "" };
+      this.vsCode = "";
       this.buildTitle();
       this.buildSettings("settings-title");
       this.buildSettings("settings-pause");
       for (const box of document.querySelectorAll(".binds-box")) box.addEventListener("click", (e) => this.bindClick(e));
       this.refreshKeys();
+      for (const id of ["threat-title", "threat-pause"]) {
+        $(id).addEventListener("click", (e) => {
+          const b = e.target.closest("button[data-threat]");
+          if (!b || b.disabled) return;
+          game.audio.unlock();
+          game.audio.play(game.setThreat(+b.dataset.threat) ? "ui" : "denied", 0.5);
+        });
+      }
+      this.syncThreat();
       $("startbtn").onclick = () => game.startRun(this.selected);
       $("practicebtn").onclick = () => game.startPractice(this.selected);
       $("vsbtn").onclick = () => this.openVersus();
@@ -44678,6 +45121,15 @@ void main() {
     syncSettings() {
       for (const f2 of this.syncers) f2();
     }
+    /** Redraw the threat pickers (title screen and pause menu) and the pause menu's numbers that follow the level. */
+    syncThreat() {
+      const g = this.g;
+      const sel = threatIndex(g.threat);
+      const lock = g.threatLock();
+      $("threat-title").innerHTML = threatHtml(sel, false, "data-threat", "It can be changed during a run, from the pause menu.");
+      $("threat-pause").innerHTML = threatHtml(sel, !!lock, "data-threat", lock || "What is already on the field stays as it is; everything that arrives from now on follows the level you pick. Shards are paid for the time spent at each level.");
+      if (this.current === "pause") $("pause-stats").innerHTML = this.statRows();
+    }
     // ---------------------------------------------------------------- key bindings
     /** Redraw everything that names a key: both bindings panels and both controls sheets. */
     refreshKeys() {
@@ -44813,7 +45265,9 @@ void main() {
       this.set("timer", g.practice ? fmtTime(g.runTime) : left >= 0 ? fmtTime(left) : "+" + fmtTime(-left));
       this.flag("timer", "final", left < 0);
       const vsName = g.vsMode === "race" ? `Round ${g.versus.round + 1} \xB7 ${g.world.theme.name}` : g.vsMode === "war" ? `${MODES[g.vsMode].name} \xB7 ${g.world.theme.name}` : "";
-      this.set("stagename", vsName || (g.practice ? "Practice course" : `Stage ${g.stage + 1}${g.loop ? " \xB7 Loop " + (g.loop + 1) : ""} \xB7 ${g.world.theme.name}`));
+      const th = threatOf(g);
+      const thName = th.id !== "standard" ? " \xB7 " + th.name : "";
+      this.set("stagename", vsName || (g.practice ? "Practice course" : `Stage ${g.stage + 1}${g.loop ? " \xB7 Loop " + (g.loop + 1) : ""} \xB7 ${g.world.theme.name}${thName}`));
       this.vsHud();
       const ab = g.ability;
       if (ab.def) {
@@ -45296,9 +45750,12 @@ void main() {
         ["XP gain", p(s2.xp)],
         ["Pickup range", p(s2.pickup)],
         ["Ability recharge", p(1 / s2.abilityCd)],
-        ["Rerolls / banishes", `${g.run.rerolls} / ${g.run.banishes}`],
-        ["Difficulty", p(1 + s2.curse + g.greed * 0.05)]
+        ["Rerolls / banishes", `${g.run.rerolls} / ${g.run.banishes}`]
       ];
+      if (!g.practice) {
+        const sc = g.director.scale();
+        rows.push(["Threat", threatOf(g).name], ["Enemy health", "\xD7" + sc.hp.toFixed(2)], ["Enemy damage", "\xD7" + sc.dmg.toFixed(2)]);
+      }
       return rows.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join("");
     }
     dmgRows() {
@@ -45336,6 +45793,7 @@ void main() {
       $("pause-note").textContent = `The ${coop ? "run is still going" : "match is still running"} behind this menu. Your hero stands still until you go back.`;
       $("restartbtn").style.display = vs ? "none" : "";
       $("quitbtn").textContent = coop ? "Leave to lobby" : vs ? "Forfeit match" : "Quit to title";
+      this.syncThreat();
       this.show("pause");
     }
     /** `reward` is what finishRecords returned: { gain, total, unlocked: [heroes] }. `opts`: { title, rows: more [label, value] pairs }. */
@@ -45355,6 +45813,7 @@ void main() {
       const rows = [
         ["Character", g.run.character.name],
         ["Stage reached", g.stage + 1 + (g.loop ? ` (loop ${g.loop + 1})` : "")],
+        ["Threat", `${threatOf(g).name} \xB7 shards \xD7${Math.round(g.threatPay() * 100) / 100}`],
         ["Time", fmtTime(g.runTime)],
         ["Level", g.level],
         ["Kills", g.kills],
@@ -45488,7 +45947,7 @@ void main() {
     vsConnect(role, make) {
       this.vsCancel();
       const g = this.g;
-      const c2 = this.vsConn = { role, link: null, invite: "", reply: "", busy: false, sent: false, error: "" };
+      const c2 = this.vsConn = { role, link: null, code: "", busy: false, error: "" };
       try {
         c2.link = make();
       } catch (e) {
@@ -45498,13 +45957,13 @@ void main() {
       c2.link.onOpen = () => {
         if (this.vsConn !== c2) return;
         this.vsConn = null;
-        this.vsText = { answer: "", offer: "" };
+        this.vsCode = "";
         g.versus.open(c2.link, role === "local" ? c2.link.host : role === "host");
         g.audio.play("shrine", 0.6);
       };
       c2.link.onClose = () => {
         if (this.vsConn !== c2) return;
-        c2.error = "The link could not be made. Start again with fresh codes; if it keeps failing, one of the two networks is blocking direct connections.";
+        c2.error = c2.link.why || "The link could not be made. Try again.";
         c2.link = null;
         c2.busy = false;
         this.vsChanged();
@@ -45516,79 +45975,78 @@ void main() {
       const vs = g.versus;
       const c2 = this.vsConn || { role: "" };
       const err = (role) => c2.role === role && c2.error ? `<div class="note bad">${esc(c2.error)}</div>` : "";
-      const code = (id, text) => `<textarea readonly id="${id}" rows="4" spellcheck="false">${esc(text)}</textarea><div class="row"><button class="btn small" data-copy="${id}">Copy code</button></div>`;
-      const paste = (id, key, hint) => `<textarea id="${id}" rows="4" spellcheck="false" placeholder="${esc(hint)}">${esc(this.vsText[key])}</textarea>`;
+      const typing = document.activeElement && document.activeElement.id === "vs-code";
       let host;
       if (!rtcSupported()) host = '<div class="note">This browser cannot make direct connections.</div>';
-      else if (c2.role !== "host" || !c2.link) host = `<p>Make an invite code and send it to the other player in any chat.</p><div class="row"><button class="btn small" id="vs-host">Create invite</button></div>${err("host")}`;
-      else if (c2.busy && !c2.invite) host = "<p>Making your invite code\u2026</p>";
+      else if (c2.role !== "host" || !c2.link) host = `<p>Open a match and get a ${CODE_LENGTH} letter code to give to the other player.</p><div class="row"><button class="btn small" id="vs-host">Host a match</button></div>${err("host")}`;
+      else if (c2.busy) host = '<p>Opening a match\u2026</p><div class="row"><button class="btn ghost small" data-cancel>Cancel</button></div>';
       else
-        host = `<p><b>1.</b> Send this invite code to the other player.</p>${code("vs-invite", c2.invite)}<p><b>2.</b> Paste the reply code they send back.</p>${paste("vs-answer", "answer", "Reply code")}<div class="row"><button class="btn small" id="vs-accept"${c2.sent ? " disabled" : ""}>${c2.sent ? "Connecting\u2026" : "Connect"}</button><button class="btn ghost small" data-cancel>Start over</button></div>${err("host")}`;
+        host = `<p>Give this code to the other player. The lobby opens when they join.</p><div class="vcode" id="vs-mycode">${esc(c2.code)}</div><div class="row"><button class="btn small" id="vs-copy">Copy code</button><button class="btn ghost small" data-cancel>Cancel</button></div>`;
       let join;
       if (!rtcSupported()) join = '<div class="note">This browser cannot make direct connections.</div>';
-      else if (c2.role === "join" && c2.reply)
-        join = `<p><b>2.</b> Send this reply code back to the host. The lobby opens here when they paste it in.</p>${code("vs-reply", c2.reply)}<div class="row"><button class="btn ghost small" data-cancel>Start over</button></div>${err("join")}`;
+      else if (c2.role === "join" && c2.link)
+        join = `<p>Looking for match <b>${esc(c2.code)}</b>\u2026</p><div class="row"><button class="btn ghost small" data-cancel>Cancel</button></div>`;
       else
-        join = `<p><b>1.</b> Paste the invite code the host sent you.</p>${paste("vs-offer", "offer", "Invite code")}<div class="row"><button class="btn small" id="vs-join"${c2.role === "join" && c2.busy ? " disabled" : ""}>${c2.role === "join" && c2.busy ? "Working\u2026" : "Make reply code"}</button></div>${err("join")}`;
+        join = `<p>Type the code the host gave you.</p><input class="vcode" id="vs-code" type="text" maxlength="${CODE_LENGTH}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="${"\xB7".repeat(CODE_LENGTH)}" value="${esc(this.vsCode)}"><div class="row"><button class="btn small" id="vs-join">Join</button></div>${err("join")}`;
       let local;
       if (!localSupported()) local = '<div class="note">This browser cannot link two windows.</div>';
       else if (c2.role === "local" && c2.link) local = '<p>Looking for the other window\u2026 press <b>Link windows</b> there too.</p><div class="row"><button class="btn ghost small" data-cancel>Stop</button></div>';
       else local = `<p>To try a match without a second computer: open MegaLock in a second window, come to this screen in both, and press the button in both.</p><div class="row"><button class="btn small" id="vs-local">Link windows</button></div>${err("local")}`;
-      box.innerHTML = `<p class="tag" style="max-width:none;margin-top:0">Two players on two computers: side by side in one stage in Co-op, or each in their own copy of it in the two 1v1 modes. The two games talk straight to each other, so there is no server: one player hosts, and you pass two short codes between you to link up. The host picks the mode in the lobby.</p>` + (vs.note ? `<div class="note bad" style="margin:0 0 12px">${esc(vs.note)}</div>` : "") + `<div class="vmodes">${Object.values(MODES).map((m) => `<div class="vmode"><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></div>`).join("")}</div><div class="vlinks"><div class="panel"><h4>Host a match</h4>${host}</div><div class="panel"><h4>Join a match</h4>${join}</div><div class="panel"><h4>Two windows on this PC</h4>${local}</div></div><div class="row"><button class="btn ghost" id="vs-back">Back</button></div>`;
+      box.innerHTML = `<p class="tag" style="max-width:none;margin-top:0">Two players on two computers: side by side in one stage in Co-op, or each in their own copy of it in the two 1v1 modes. One player hosts and gets a ${CODE_LENGTH} letter code; the other types it in. It works the same whether the game was opened from a folder on each computer or from a website. The host picks the mode in the lobby.</p>` + (vs.note ? `<div class="note bad" style="margin:0 0 12px">${esc(vs.note)}</div>` : "") + `<div class="vmodes">${Object.values(MODES).map((m) => `<div class="vmode"><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></div>`).join("")}</div><div class="vlinks"><div class="panel"><h4>Host a match</h4>${host}</div><div class="panel"><h4>Join a match</h4>${join}</div><div class="panel"><h4>Two windows on this PC</h4>${local}</div></div><div class="row"><button class="btn ghost" id="vs-back">Back</button></div>`;
       const on = (id, fn) => {
         const el = $(id);
         if (el) el.onclick = fn;
       };
-      for (const [id, key] of [["vs-answer", "answer"], ["vs-offer", "offer"]]) {
-        const el = $(id);
-        if (el) el.oninput = () => this.vsText[key] = el.value;
-      }
       const fail = (conn, e) => {
         if (this.vsConn !== conn) return;
         conn.error = e && e.message || "That did not work.";
         conn.busy = false;
-        conn.sent = false;
+        conn.link = null;
         this.vsChanged();
       };
       on("vs-host", () => {
         const conn = this.vsConnect("host", () => new RtcLink());
         if (conn.link) {
           conn.busy = true;
-          conn.link.invite().then((text) => {
+          conn.link.host().then((code) => {
             if (this.vsConn !== conn) return;
-            conn.invite = text;
+            conn.code = code;
             conn.busy = false;
             this.vsChanged();
           }, (e) => fail(conn, e));
         }
         this.vsChanged();
       });
-      on("vs-accept", () => {
-        const conn = this.vsConn;
-        if (!conn || !conn.link) return;
-        conn.error = "";
-        conn.sent = true;
-        conn.link.accept(this.vsText.answer).catch((e) => fail(conn, e));
-        this.vsChanged();
-      });
-      on("vs-join", () => {
+      const join_ = () => {
+        let code;
+        try {
+          code = readCode(this.vsCode);
+        } catch (e) {
+          this.vsCancel();
+          this.vsConn = { role: "join", link: null, code: "", busy: false, error: e.message };
+          this.vsChanged();
+          return;
+        }
         const conn = this.vsConnect("join", () => new RtcLink());
         if (conn.link) {
-          conn.busy = true;
-          conn.link.reply(this.vsText.offer).then((text) => {
-            if (this.vsConn !== conn) return;
-            conn.reply = text;
-            conn.busy = false;
-            this.vsChanged();
-          }, (e) => {
-            const link = conn.link;
-            fail(conn, e);
-            conn.link = null;
-            if (link) link.close();
-          });
+          conn.code = code;
+          conn.link.join(code).catch((e) => fail(conn, e));
         }
         this.vsChanged();
-      });
+      };
+      on("vs-join", join_);
+      const field = $("vs-code");
+      if (field) {
+        field.oninput = () => {
+          const at = field.selectionStart;
+          field.value = this.vsCode = field.value.toUpperCase().replace(/[^A-Z]/g, "");
+          field.setSelectionRange(at, at);
+        };
+        field.onkeydown = (e) => {
+          if (e.key === "Enter") join_();
+        };
+        if (typing) field.focus();
+      }
       on("vs-local", () => {
         this.vsConnect("local", () => new LocalLink());
         this.vsChanged();
@@ -45606,25 +46064,26 @@ void main() {
           this.vsChanged();
         };
       }
-      for (const b of box.querySelectorAll("[data-copy]")) {
-        b.onclick = () => {
-          const ta = $(b.dataset.copy);
-          const done = () => {
-            b.textContent = "Copied";
-            setTimeout(() => b.textContent = "Copy code", 1500);
-          };
-          const select = () => {
-            ta.focus();
-            ta.select();
-            try {
-              if (document.execCommand("copy")) done();
-            } catch (e) {
-            }
-          };
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, select);
-          else select();
+      on("vs-copy", () => {
+        const b = $("vs-copy");
+        const done = () => {
+          b.textContent = "Copied";
+          setTimeout(() => b.textContent = "Copy code", 1500);
         };
-      }
+        const select = () => {
+          const r = document.createRange();
+          r.selectNodeContents($("vs-mycode"));
+          const s2 = window.getSelection();
+          s2.removeAllRanges();
+          s2.addRange(r);
+          try {
+            if (document.execCommand("copy")) done();
+          } catch (e) {
+          }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(c2.code).then(done, select);
+        else select();
+      });
     }
     renderLobby(box) {
       const g = this.g;
@@ -45639,11 +46098,12 @@ void main() {
       const who = vs.other;
       const status = !vs.them.here ? `Waiting for your ${who}\u2019s game\u2026` : vs.me.ready && vs.them.ready ? "Starting\u2026" : vs.me.ready ? `Waiting for your ${who} to ready up.` : vs.them.ready ? `Your ${who} is ready.` : "Pick a hero, then ready up.";
       const rules = vs.mode === "coop" ? "Every hero is open. Your Workshop upgrades count, and the run is recorded and pays shards like a run of your own." : "Every hero is open in a match, Workshop upgrades are off for both players, and a match is not recorded and pays no shards.";
-      box.innerHTML = `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? " sel" : ""}" data-mode="${m.id}"${vs.host ? "" : " disabled"}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join("")}</div><div class="note" style="margin-top:6px">${vs.host ? "You are the host: you pick the mode." : "The host picks the mode."} ${rules}</div><div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` + CHARACTERS.map((ch) => {
+      box.innerHTML = `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? " sel" : ""}" data-mode="${m.id}"${vs.host ? "" : " disabled"}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join("")}</div><div class="note" style="margin-top:6px">${vs.host ? "You are the host: you pick the mode." : "The host picks the mode."} ${rules}</div>` + (vs.mode === "coop" ? `<div class="panel" style="margin-top:14px"><h4>Threat</h4>${threatHtml(threatIndex(vs.threat), !vs.host, "data-vthreat", vs.host ? "You pick it, and can change it during the run from the run menu." : "The host picks it, and can change it during the run.")}</div>` : "") + `<div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` + CHARACTERS.map((ch) => {
         const w = WEAPON_BY_ID[ch.weapon];
         return `<button class="char${ch.id === me.id ? " sel" : ""}" data-hero="${ch.id}" style="--cc:${hex(ch.look.body)}"${vs.me.ready ? " disabled" : ""}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
       }).join("") + `</div><div class="note">${esc(me.blurb)}</div></div><div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? " ok" : ""}">${vs.them.ready ? "Ready" : vs.them.here ? "Choosing" : "Linking"}</span></h4>${about(foe)}</div></div><div class="row"><button class="btn big${vs.me.ready ? " ghost" : ""}" id="vs-ready">${vs.me.ready ? "Not ready" : "Ready"}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
       for (const b of box.querySelectorAll("[data-mode]")) b.onclick = () => vs.setMode(b.dataset.mode);
+      for (const b of box.querySelectorAll("[data-vthreat]")) b.onclick = () => vs.setThreat(+b.dataset.vthreat);
       for (const b of box.querySelectorAll("[data-hero]")) {
         b.onclick = () => {
           vs.setHero(b.dataset.hero);
@@ -46474,7 +46934,7 @@ void main() {
           `pos ${p.x.toFixed(1)} ${p.y.toFixed(1)} ${p.z.toFixed(1)}   yaw ${Math.round((g.cam.yaw * 180 / Math.PI % 360 + 360) % 360)}\xB0`,
           `speed ${pc.hspeed.toFixed(1)} m/s   vy ${pc.vel.y.toFixed(1)}   ${pc.state}   stamina ${pc.stamina.toFixed(1)}/${pc.mods.staminaMax}`,
           `${g.practice ? "practice course" : `stage ${g.stage + 1} ${g.world.theme.name}`}   seed ${g.world.seed}   clock ${fmtTime(g.stageTime)}`,
-          `difficulty ${g.director.minutes().toFixed(1)} min   enemy hp \xD7${sc.hp.toFixed(2)}   dmg \xD7${sc.dmg.toFixed(2)}`,
+          `difficulty ${g.director.minutes().toFixed(1)} min   threat ${threatOf(g).name}   enemy hp \xD7${sc.hp.toFixed(2)}   dmg \xD7${sc.dmg.toFixed(2)}`,
           `state ${g.state}   hp ${Math.ceil(g.hp)}/${Math.round(g.stats.maxHp)}   level ${g.level}   your dmg \xD7${g.damageMul().toFixed(2)}${g.run.dev ? "   (dev run)" : ""}`
         );
       }
@@ -46785,7 +47245,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
 
   // src/main.js
   var SAVE_KEY = "megalock.v1";
-  var DEFAULT_SETTINGS = { sens: 1, fov: 80, volume: 0.6, autoHop: true, numbers: true, shadows: true, invertY: false, showFps: false, gfx: 3, gfxAuto: true };
+  var DEFAULT_SETTINGS = { sens: 1, fov: 80, volume: 0.6, autoHop: true, numbers: true, shadows: true, invertY: false, showFps: false, gfx: 3, gfxAuto: true, threat: THREAT_DEFAULT };
   var QUALITY = [
     { name: "Minimal", detail: 0, samples: 0, bloom: false, shadows: 0, ratio: 1, floor: 0.25, pixels: 3e5, lite: true },
     { name: "Low", detail: 0.3, samples: 0, bloom: false, shadows: 1, ratio: 1, floor: 0.5, pixels: 16e5, lite: false },
@@ -46904,6 +47364,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
           const d = JSON.parse(raw);
           Object.assign(this.save.settings, d.settings || {});
           delete this.save.settings.quality;
+          this.save.settings.threat = threatIndex(this.save.settings.threat);
           Object.assign(this.save.records, d.records || {});
           if (d.character) this.save.character = d.character;
           this.save.binds = normalizeBinds(d.binds);
@@ -47052,9 +47513,12 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         meta: metaStats(meta),
         revives: perks.revives,
         reviveUsed: false,
-        shards: 0
+        shards: 0,
         // already paid out for this run
+        pay: 0
+        // seconds played, each weighted by what its threat level pays (see threatPay)
       };
+      this.threat = bare ? THREAT_DEFAULT : threatIndex(this.settings ? this.settings.threat : void 0);
       this.practice = false;
       this.vsMode = null;
       this.ability = makeAbility(character.ability);
@@ -47079,6 +47543,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.invulnT = 0;
       this.hurtFlash = 0;
       this.hurtCd = 0;
+      this.hurtMin = 0;
       this.shieldDelay = 0;
       this.hopStacks = 0;
       this.dashId = 0;
@@ -47126,6 +47591,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.bankRun();
       this.resetRun(ch);
       this.practice = true;
+      this.threat = THREAT_DEFAULT;
       this.station = null;
       this.model.setCharacter(ch);
       this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
@@ -47162,6 +47628,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.bankRun();
       this.resetRun(ch, mode !== "coop");
       this.vsMode = mode;
+      this.threat = mode === "coop" ? threatIndex(this.versus.threat) : THREAT_DEFAULT;
       this.model.setCharacter(ch);
       this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
       this.applyStats(true);
@@ -47436,6 +47903,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.bankRun();
       this.practice = false;
       this.vsMode = null;
+      this.threat = threatIndex(this.settings.threat);
       this.state = "title";
       this.wantPlay = false;
       this.input.unlock();
@@ -47444,8 +47912,46 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.zones.clear();
       this.pickups.clear();
       this.ui.buildTitle();
+      if (this.ui.syncThreat) this.ui.syncThreat();
       this.ui.show("title");
       this.previewCharacter(this.ui.selected);
+    }
+    // ---------------------------------------------------------------- threat (the difficulty level; the numbers are THREAT in config.js)
+    /** Why the threat level cannot be changed here and now. Empty when it can. */
+    threatLock() {
+      if (this.state === "title") return "";
+      if (this.practice) return "The practice course has no horde.";
+      if (this.duel) return "A 1v1 match is always played on Standard.";
+      if (this.coop && !this.versus.host) return "The host sets the threat.";
+      return "";
+    }
+    /**
+     * The player picks a threat level: on the title screen for the next run, in the pause menu for
+     * the run that is on. In a co-op run the host's pick goes to both games. Returns true if it took.
+     */
+    setThreat(i) {
+      i = threatIndex(i);
+      if (this.threatLock()) return false;
+      if (this.coop) return this.versus.setThreat(i);
+      this.settings.threat = i;
+      this.persist();
+      this.applyThreat(i);
+      return true;
+    }
+    /**
+     * Put a threat level in force. What is already on the field stays as it was spawned; everything
+     * the director raises from now on follows the new level. `say`: the other player chose it.
+     */
+    applyThreat(i, say = false) {
+      i = threatIndex(i);
+      const changed = i !== this.threat;
+      this.threat = i;
+      if (this.ui && this.ui.syncThreat) this.ui.syncThreat();
+      if (changed && say) this.ui.toast(`Threat: ${THREAT[i].name}`, THREAT[i].color, "The host changed it.");
+    }
+    /** What this run's shards are multiplied by: the pay of each threat level, weighted by the time played at it. */
+    threatPay() {
+      return this.run.pay > 0 && this.runTime > 0 ? this.run.pay / this.runTime : threatOf(this).shards;
     }
     onKey(code) {
       const inp = this.input;
@@ -47636,8 +48142,12 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.camShake(0.6);
     }
     hurtPlayer(dmg, src) {
-      if (!this.simLive() || this.cheats.god || this.invulnT > 0 || this.hurtCd > 0 || this.downed) return;
+      if (!this.simLive() || this.cheats.god || this.invulnT > 0 || this.downed) return;
       if (this.vsMode && this.versus.safe) return;
+      if (this.hurtCd > 0) {
+        this.hurtCd = Math.max(this.hurtMin || 0, this.hurtCd - HURT.PILE_ON);
+        return;
+      }
       const s2 = this.stats;
       const pl = this.pc.pos;
       if (s2.evasion > 0 && Math.random() < s2.evasion / (1 + s2.evasion)) {
@@ -47646,7 +48156,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       }
       dmg *= 1 - s2.armor / (0.75 + s2.armor);
       if (this.guardT > 0) dmg *= 0.4;
-      this.hurtCd = 0.75;
+      this.hurtCd = HURT.GRACE;
+      this.hurtMin = HURT.FLOOR;
       this.shieldDelay = 5;
       this.pc.hurtT = 0;
       if (this.shield > 0) {
@@ -47750,7 +48261,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         r.wins = (r.wins || 0) + 1;
       }
       const meta = this.save.meta;
-      const total = shardsFor({ kills: this.kills, level: this.level, bosses: run.bosses, seconds: this.runTime, stages: run.stages, won: !!run.won }, 1 + metaPerks(meta).shardMul);
+      const total = shardsFor({ kills: this.kills, level: this.level, bosses: run.bosses, seconds: this.runTime, stages: run.stages, won: !!run.won }, (1 + metaPerks(meta).shardMul) * this.threatPay());
       const gain = Math.max(0, total - run.shards);
       run.shards = Math.max(run.shards, total);
       meta.shards += gain;
@@ -48234,6 +48745,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       const inp = this.input;
       this.time += dt;
       this.runTime += dt;
+      this.run.pay = (this.run.pay || 0) + threatOf(this).shards * dt;
       if (!this.practice) {
         this.stageTime += dt;
         if (!this.vsMode && this.tipIndex < TIPS.length && this.runTime >= TIPS[this.tipIndex][0]) {
@@ -48254,6 +48766,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.frenzyT -= dt;
       this.invulnT -= dt;
       this.hurtCd -= dt;
+      this.hurtMin -= dt;
       this.hurtFlash = Math.max(0, this.hurtFlash - dt);
       if (pc.onGround && pc.groundTime > 0.35 && !pc.sliding) this.hopStacks = 0;
       if (this.enemies.nearest(p.x, p.z, 11)) pc.hurtT = Math.min(pc.hurtT, 1.5);

@@ -274,6 +274,15 @@
   .char h3 { margin: 1px 0 0; font-size: 19px; line-height: 1.1; }
   .char .role { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
   .char .wp { font-weight: 700; color: var(--gold); font-size: 12px; text-align: right; white-space: nowrap; }
+  .threatbox { margin-top: 10px; padding: 9px 11px 10px; border-radius: 12px; background: rgba(14, 18, 27, .64); border: 1px solid var(--line); backdrop-filter: blur(6px); }
+  .threatbox h4 { margin: 0 0 7px; font-size: 10px; letter-spacing: .24em; text-transform: uppercase; color: var(--dim); }
+  .threat .tlv { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .tbtn { background: rgba(5, 7, 11, .5); color: var(--soft); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 2px; font-weight: 800; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .1s, border-color .1s, color .1s; }
+  .tbtn:not(:disabled):hover { border-color: var(--tc); color: var(--text); }
+  .tbtn.sel { border-color: var(--tc); color: var(--tc); background: color-mix(in srgb, var(--tc) 16%, rgba(5, 7, 11, .6)); box-shadow: 0 0 0 1px var(--tc); }
+  .tbtn:disabled { cursor: default; opacity: .5; }
+  .tbtn.sel:disabled { opacity: 1; }
+  .threat .note { margin-top: 8px; }
   .records { font-size: 12px; color: var(--soft); line-height: 1.6; margin-top: 12px; letter-spacing: .03em; min-height: 19px; }
   .nameplate { position: absolute; z-index: 1; right: clamp(18px, 5vw, 72px); bottom: clamp(20px, 7vh, 64px); text-align: right; max-width: 400px; text-shadow: 0 2px 14px rgba(0, 0, 0, .7), 0 1px 0 rgba(0, 0, 0, .5); }
   .nameplate .role { font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: var(--acc); font-weight: 800; }
@@ -369,11 +378,13 @@
   #hud.dim #vs-count { visibility: hidden; }
 
   /* ---------- versus: linking up and the lobby ---------- */
-  textarea { user-select: text; -webkit-user-select: text; }
+  .vcode { user-select: text; -webkit-user-select: text; }
   #versus p { font-size: 13.5px; line-height: 1.45; color: var(--soft); margin: 0 0 8px; }
   #versus p b { color: var(--text); }
-  #versus textarea { display: block; width: 100%; resize: none; background: rgba(5, 7, 11, .7); color: var(--text); border: 1px solid var(--line2); border-radius: 8px; padding: 8px 10px; font: 12px/1.35 ui-monospace, Consolas, monospace; word-break: break-all; margin-bottom: 8px; }
-  #versus textarea:focus { outline: none; border-color: var(--acc); }
+  #versus .vcode { display: block; box-sizing: border-box; width: 100%; background: rgba(5, 7, 11, .7); color: var(--acc); border: 1px solid var(--line2); border-radius: 8px; padding: 8px 0 8px .42em; font: 700 30px/1.2 ui-monospace, Consolas, monospace; letter-spacing: .42em; text-align: center; text-transform: uppercase; margin-bottom: 10px; }
+  #versus input.vcode { color: var(--text); }
+  #versus input.vcode::placeholder { color: var(--line2); }
+  #versus input.vcode:focus { outline: none; border-color: var(--acc); }
   #versus .panel .row { margin: 0 0 10px; }
   #versus .panel .row:last-child { margin-bottom: 0; }
   .note.bad { color: #ff9a85; }

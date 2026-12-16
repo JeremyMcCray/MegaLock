@@ -76,6 +76,43 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
 - Find the boss gate (purple triangle, pinned to the minimap rim), press F, kill the boss, step
   through the portal. Three stages. When the 10 minute stage timer runs out, the final swarm starts.
 
+### Threat
+
+How hard the horde comes at you is yours to set. Pick one of five levels under the heroes on the
+title screen:
+
+| Level | Enemy health | Damage | Speed | Numbers | Elites | The stage clock runs | Shards |
+|---|---|---|---|---|---|---|---|
+| Calm | ×0.75 | ×0.7 | ×0.95 | ×0.85 | ×0.8 as often | 15% slower | ×0.75 |
+| Standard | ×1 | ×1 | ×1 | ×1 | ×1 | as written | ×1 |
+| Hard | ×1.3 | ×1.25 | ×1.05 | ×1.1 | ×1.3 | 15% faster | ×1.25 |
+| Brutal | ×1.7 | ×1.55 | ×1.1 | ×1.2 | ×1.6 | 30% faster | ×1.6 |
+| Nightmare | ×2.2 | ×1.9 | ×1.15 | ×1.3 | ×2 | 50% faster | ×2 |
+
+Everything the horde does is read from the stage clock: how tough enemies are, how many there are,
+which kinds turn up. A faster clock brings all of it on sooner, so the gap between the levels
+widens as a stage goes on. The boss follows the level too.
+
+- **It can be changed during a run**, from the pause menu. What is already on the field stays as
+  it is; everything that arrives afterwards follows the level you picked. So a run that has got
+  too comfortable can be turned up on the spot, and one that has got out of hand turned down.
+- **Higher levels pay more shards.** A run is paid for the time spent at each level, so raising
+  it half way pays for the half it was on.
+- The level shows next to the stage name unless it is Standard. The pause menu's build sheet
+  shows what enemy health and damage are multiplied by at that moment, everything counted.
+- The practice course has no horde and so no threat. Multiplayer: see below.
+
+Three things about the horde hold at every level:
+
+- **Its damage keeps climbing.** Enemy health and enemy damage both grow with the square of the
+  stage clock, so armour, regeneration and lifesteal do not simply outgrow what hits them.
+- **A stage does not start you over.** The next stage starts no lower on the curve than 60% of
+  the minutes you have already played. Staying to farm a stage to its last second makes the next
+  one start harder; a quick run through does not.
+- **A crowd hurts more than one enemy.** After a blow lands, nothing else can for 0.75 s. Every
+  blow turned away in that time takes a little off it, down to 0.3 s. One enemy hits exactly as
+  often as before; standing in the middle of twenty gets you hit about twice as often.
+
 ### Between runs
 
 - **Shards.** Every run pays shards when it ends, win or lose, for kills, levels, bosses, stages
@@ -96,25 +133,32 @@ Two players, each on their own computer: side by side in one stage in **Co-op**,
 their own horde in their own copy of the stage in the two 1v1 modes. Press **Multiplayer** on the
 title screen.
 
-**Linking up.** There is no server, so the two games are joined by hand, once per session:
+**Linking up.** One five letter code, once per session:
 
-1. One player presses **Create invite** and sends the code it makes to the other (chat, email,
-   anything that carries text).
-2. The other pastes it under **Join a match**, presses **Make reply code**, and sends back the
-   reply code.
-3. The first player pastes the reply and presses **Connect**. Both land in the lobby.
+1. One player presses **Host a match** and tells the other the code it shows, such as `KRTMB`.
+2. The other types it under **Join a match** and presses **Join**. Both land in the lobby.
 
-The codes only say where the two browsers can reach each other. To find that out, each browser asks
-a public address server (`stun.l.google.com`) what its address looks like from outside; this is the
-only time the game talks to anything but the other player. After that the two games talk directly.
-Some networks do not allow direct connections at all (some office, school and mobile networks);
-there the link never completes and there is no fallback.
+It makes no difference where each player's game came from. Two copies opened from a folder
+(`play.cmd`), two players on the hosted page, or one of each all link up the same way; both only
+need to be on the internet, and on the same version of the game.
+
+The code is how the two games find each other. While a link is being made, each game is connected to
+three public message brokers (`broker.emqx.io`, `broker.hivemq.com`, `test.mosquitto.org`; any one
+of them working is enough) and passes the other its address through them, locked with a key made
+from the code so the brokers cannot read it. Each game also asks a public address server
+(`stun.l.google.com`, `stun.cloudflare.com`) what its address looks like from outside. Once the two
+are linked they leave the brokers and talk directly: nothing of the match itself goes through
+anybody else. A code is used up when the other player joins, and a new one is made each time you
+host.
+
+Some networks do not allow direct connections at all (some office, school and mobile networks).
+There the game says so after about twenty seconds, and there is no fallback.
 
 To try it alone, open the game in two windows of the same browser, open the Multiplayer screen in
 both and press **Link windows** in both.
 
 **The lobby.** Each player picks a hero (all eight are open here) and presses Ready. The host, who
-made the invite, picks the mode. A match starts when both are ready, after a three second count.
+opened the match, picks the mode. A match starts when both are ready, after a three second count.
 
 **Co-op.** One run for two: the same stage, the same horde, the same boss, the same portal. It is
 a real run. Your Workshop upgrades count, and it is recorded and pays shards like a run of your
@@ -123,6 +167,9 @@ own.
 - **The horde.** Every enemy hunts one of the two players, and either of you can kill it. There
   are more of them than in a solo run and they are tougher, and the boss has close to twice its
   health.
+- **Threat.** The host picks the level in the lobby (it starts on the one the host plays at
+  alone) and can change it during the run from the run menu; both games follow at once. Each
+  player's shards are multiplied by it.
 - **Loot is per player.** A kill near you drops XP and gold in your game whoever made it, and your
   partner's game drops its own for them: nothing to race for. A kill far from you (about 85 m)
   pays you nothing. Chests, shrines and the peddler are your own too; the level-up cards are not
@@ -168,7 +215,8 @@ charge sends the big one by itself. What a rival sends drops XP when killed, and
 
 **Rules that differ from a normal run.** In every mode the clock never stops: the pause key opens
 a menu, and cards and the shop are dealt with while the horde keeps coming. In the two 1v1 modes
-Workshop upgrades are off for both players, a match is not recorded and pays no shards, and
+Workshop upgrades are off for both players, the threat level is always Standard, a match is not
+recorded and pays no shards, and
 leaving, closing the page or losing the connection for 12 seconds gives the match to the other
 player.
 
@@ -183,12 +231,15 @@ npm test           # 38 scripted movement checks, then 82 checks of upgrades, un
                    # queue, then 60 checks of
                    # the dev toolkit's commands, then 112 checks of versus (two stand-in games
                    # linked in memory play a full Seed Race and a full Horde War; who wins a
-                   # round, shared cards and maps, invite codes, a rival who leaves or goes
+                   # round, shared cards and maps, match codes, a rival who leaves or goes
                    # quiet), then 21 checks of the art: every model sculpts
                    # into sound geometry within its triangle budget, every material finds its
-                   # patch points in the three.js shaders, then 101 checks of co-op (two
+                   # patch points in the three.js shaders, then 114 checks of co-op (two
                    # stand-in games share a horde and a boss, go down and get each other up,
-                   # take the portal together, wipe, and carry on alone when one leaves)
+                   # take the portal together, wipe, and carry on alone when one leaves),
+                   # then 58 checks of how the horde scales (the threat levels, the
+                   # director's clock and curves, a crowd wearing down the grace after a
+                   # blow, what a level pays)
                    # (node, no browser)
 node tests/fuzz.test.mjs 16 300     # random-input fuzz on 16 generated maps, 300 s each
 node tools/modelshots.mjs [heroes enemies bosses trees scatter props fx]
@@ -213,7 +264,7 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 
 | File | What it is |
 |---|---|
-| `src/config.js` | Every movement constant, in metres/seconds, each tagged with its source: `[DL]` Deadlock wiki, `[SRC]` Source/Quake convention, `[MB]` Megabonk, `[TUNED]` picked here. Start here to change feel. |
+| `src/config.js` | Every movement constant, in metres/seconds, each tagged with its source: `[DL]` Deadlock wiki, `[SRC]` Source/Quake convention, `[MB]` Megabonk, `[TUNED]` picked here. Start here to change feel. Also how hard the game is: `THREAT` (the five levels and what each multiplies), `SCALING` (how the horde grows over a stage and from stage to stage) and `HURT` (the grace after a blow and what a crowd does to it). Start here to change difficulty. |
 | `src/player.js` | The movement controller. Pure logic, no three.js. Source friction/accelerate/air-accelerate, plus dash, air dash, dash jump, down dash, air jump, wall jump, wall slide, slide, mantle, pads. Emits events (`jump`, `dashjump`, `land`...) that the game turns into sound, particles and item effects. |
 | `src/world.js` | Map generation and all collision queries. Heightfield terrain + axis-aligned boxes. Pure logic. Also `makeTestWorld()` for the tests and `makePracticeWorld()`, the practice course and its station texts. |
 | `src/scene.js` | three.js side of the world: terrain mesh and its shader, structures, trees, grass and ground scatter, the baked terrain shadow, the minimap image, lights, chase camera. |
@@ -224,7 +275,7 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `src/sky.js` | Sky dome: gradient, sun, clouds, stars. |
 | `src/post.js` | Frame pipeline: HDR multisampled scene target, bloom, tone mapping, grade, vignette, speed streaks, hurt edge. |
 | `src/icons.js` | Inline SVG icons for weapons, tomes, items and the HUD. |
-| `src/enemies.js` | Enemy types, pooled instances, instanced rendering, spawn director, the three bosses, the lancer's charge and the elite modifiers (`AFFIXES`). |
+| `src/enemies.js` | Enemy types, pooled instances, instanced rendering, spawn director, the three bosses, the lancer's charge and the elite modifiers (`AFFIXES`). The director (`Director`, at the bottom) is where the threat level and the curves in `config.js` are applied: `minutes()` is its clock, `scale()` the health and damage multipliers, `update()` the spawn rate, the cap and the elites. |
 | `src/weapons.js` | The 13 auto-firing weapons, the weapon level-up roller and the evolutions (`EVOLUTIONS`: which tome, what changes; the behaviour sits in each weapon's `update` behind `w.evo`). |
 | `src/abilities.js` | The hero abilities, one per character: what each does when used and while it runs. |
 | `src/meta.js` | What outlives a run: shards, the Workshop upgrades (`META_UPGRADES`), hero unlocks. Pure logic. |
@@ -238,7 +289,7 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `src/input.js` | Keys, mouse, pointer lock, key bindings. The actions and their default keys are the `ACTIONS` table at the top; the player's own bindings are saved in `localStorage`. |
 | `src/coop.js` | Co-op. Pure logic: hits on the partner's enemies, deaths, the boss's owner, down and revive, the portal count, leaving. The enemy mirroring itself (`snapshot`, `applySnapshot`, `updateRemote`) is in `enemies.js`. The messages are listed at the top. The game calls into it from `main.js` (search for `coop`). |
 | `src/versus.js` | The lobby and link handling for every two-player mode, and the 1v1 modes. Pure logic: the lobby, the countdown, rounds and who wins them (`decide`), the Horde War meter and attacks (`WAR`, `ATTACKS`), the rival's ghost, the shared dice (`Versus.dice`) and maps. The messages the two games exchange are listed at the top. The game calls into it from `main.js` (search for `versus.` and `vsMode`). |
-| `src/net.js` | The link between two games: `RtcLink` (a WebRTC data channel set up with two pasted codes), `LocalLink` (two windows of one browser) and `loopbackPair()` (in memory, for the tests). |
+| `src/net.js` | The link between two games: `RtcLink` (a WebRTC data channel; the two games find each other by a five letter match code through `Meet`, a meeting point on public MQTT brokers), `LocalLink` (two windows of one browser) and `loopbackPair()` (in memory, for the tests). |
 | `src/dev.js` | The dev toolkit: cheats, the panel, the readout, hotkeys and the `MEGALOCK.dev` console commands. Off unless the page is opened with `?dev`. See Dev toolkit below. |
 | `src/main.js` | `Game`: run state, frame loop, hit/kill/hurt, level-ups and the queue of card offers (`offer`, `nextOffer`), shops, stage flow. The graphics levels are the `QUALITY` table at the top. |
 

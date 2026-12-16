@@ -1,9 +1,9 @@
 // Headless checks for the 1v1 versus modes: who takes a round, the shared dice, the Horde War
-// meter, the invite codes, and two whole matches played between two stand-in games joined in
+// meter, the match codes, and two whole matches played between two stand-in games joined in
 // memory. No page, no renderer, no network. Run with: npm test
 
 import { Versus, MODES, WAR, ATTACKS, PROTO, decide, mixSeed, styleMul, chargeCost, killPoints, attackWave } from '../src/versus.js';
-import { loopbackPair, LocalLink, encodeSignal, decodeSignal } from '../src/net.js';
+import { loopbackPair, LocalLink, RtcLink, Meet, makeCode, readCode, CODE_LENGTH } from '../src/net.js';
 import { CHARACTER_BY_ID, baseStats, xpForLevel } from '../src/data.js';
 import { makeWeapon, WEAPON_BY_ID } from '../src/weapons.js';
 import { defaultMeta, buyUpgrade } from '../src/meta.js';
@@ -89,24 +89,250 @@ function check(name, cond, detail) {
   check('the send key has a default and is a game key', defaultBinds().send.includes('KeyG') && ACTIONS.find((a) => a.id === 'send').group === 'game');
 }
 
-// ---------------------------------------------------------------- invite codes
-{
-  const sdp = 'v=0\r\no=- 46117317 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=candidate:1 1 udp 2113937151 192.168.1.20 51234 typ host\r\n'.repeat(3);
-  const code = await encodeSignal({ type: 'offer', sdp });
-  const back = await decodeSignal(code);
-  check('a code survives the round trip', back.type === 'offer' && back.sdp === sdp);
-  check('a code is one line of chat-safe text, shorter than what it carries', /^ML1\.[A-Za-z0-9_-]+$/.test(code) && code.length < sdp.length, `${code.length} characters for ${sdp.length}`);
-  const wrapped = await decodeSignal('  ' + code.slice(0, 40) + '\n' + code.slice(40) + ' \n');
-  check('a code broken across lines by a chat window still reads', wrapped.sdp === sdp);
-  const bad = async (text) => {
-    try {
-      await decodeSignal(text);
-      return false;
-    } catch (e) {
-      return /MegaLock code/.test(e.message);
+// ---------------------------------------------------------------- match codes and the meeting point
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (cond, ms = 3000) => {
+  for (let t = 0; t < ms && !cond(); t += 10) await wait(10);
+  return !!cond();
+};
+
+/**
+ * Stand-in message brokers: the server half of the little MQTT that net.js speaks, in memory. Each
+ * address is its own broker. Everything is delivered cut in two, because a real socket does not keep
+ * packets whole. `down` holds addresses that refuse to answer; `wire` keeps what was published.
+ */
+function fakeBrokers() {
+  const hub = { down: new Set(), wire: [], sockets: [] };
+  const text = new TextDecoder();
+  hub.Socket = class {
+    constructor(url) {
+      this.url = url;
+      this.topic = null;
+      this.shut = false;
+      hub.sockets.push(this);
+      setTimeout(() => {
+        if (this.shut) return;
+        if (hub.down.has(url)) this.onerror && this.onerror();
+        else this.onopen && this.onopen();
+      }, 1);
+    }
+    deliver(bytes) {
+      const cut = Math.min(3, bytes.length - 1);
+      for (const part of [bytes.slice(0, cut), bytes.slice(cut)]) setTimeout(() => !this.shut && this.onmessage && this.onmessage({ data: part.buffer }), 1);
+    }
+    send(bytes) {
+      const b = new Uint8Array(bytes);
+      const type = b[0] >> 4;
+      let i = 1;
+      while (b[i++] & 128);
+      if (type === 1) this.deliver(Uint8Array.of(0x20, 2, 0, 0));
+      else if (type === 8) {
+        this.topic = text.decode(b.subarray(i + 4, i + 4 + ((b[i + 2] << 8) | b[i + 3])));
+        this.deliver(Uint8Array.of(0x90, 3, b[i], b[i + 1], 0));
+      } else if (type === 3) {
+        const n = (b[i] << 8) | b[i + 1];
+        const topic = text.decode(b.subarray(i + 2, i + 2 + n));
+        hub.wire.push({ url: this.url, topic, body: text.decode(b.subarray(i + 2 + n)) });
+        for (const s of hub.sockets) if (!s.shut && s.url === this.url && s.topic === topic) s.deliver(b.slice());
+      } else if (type === 12) this.deliver(Uint8Array.of(0xd0, 0));
+    }
+    close() {
+      this.shut = true;
     }
   };
-  check('anything else is turned away with a plain message', (await bad('hello')) && (await bad('')) && (await bad('ML1.!!!!')) && (await bad(code.slice(0, 30))) && (await bad(null)));
+  return hub;
+}
+
+{
+  const codes = Array.from({ length: 300 }, makeCode);
+  check('a match code is five letters, none of them I or O', CODE_LENGTH === 5 && codes.every((c) => /^[A-HJ-NP-Z]{5}$/.test(c)), codes[0]);
+  check('codes do not repeat', new Set(codes).size > 295);
+  check('a typed code reads whatever its case and spacing', readCode(' krt-mb\n') === 'KRTMB' && readCode('KRTMB') === 'KRTMB');
+  const bad = (text) => {
+    try {
+      readCode(text);
+      return false;
+    } catch (e) {
+      return /5 letters/.test(e.message);
+    }
+  };
+  check('anything else is turned away with a plain message', bad('') && bad(null) && bad('KRTM') && bad('KRTMBX') && bad('12345'));
+
+  const hub = fakeBrokers();
+  const opts = { Socket: hub.Socket, brokers: ['one', 'two'] };
+  const a = new Meet('KRTMB', opts);
+  const b = new Meet('KRTMB', opts);
+  const c = new Meet('KRTMC', opts);
+  const got = { a: [], b: [], c: [] };
+  a.onMessage = (m) => got.a.push(m);
+  b.onMessage = (m) => got.b.push(m);
+  c.onMessage = (m) => got.c.push(m);
+  await Promise.all([a.up(), b.up(), c.up()]);
+  await until(() => a.brokers.every((x) => x.ready) && b.brokers.every((x) => x.ready) && c.brokers.every((x) => x.ready));
+  const long = 'candidate '.repeat(400);
+  a.send({ v: 'the secret handshake', long });
+  await until(() => got.b.length > 0);
+  await wait(30);
+  check('two players on one code hear each other, once, though every broker carries it', got.b.length === 1 && got.b[0].v === 'the secret handshake' && got.b[0].f === a.id, `${got.b.length} heard, ${hub.wire.length} carried`);
+  check('a long message arrives whole', got.b[0] && got.b[0].long === long);
+  check('a player does not hear their own message, and nor does another code', got.a.length === 0 && got.c.length === 0);
+  check('the brokers see neither the code nor what was said', hub.wire.length === 2 && hub.wire.every((w) => !/KRTMB/i.test(w.topic) && !/secret|candidate|KRTMB/.test(w.body)) && hub.wire[0].topic !== undefined);
+  b.send({ v: 'back' });
+  await until(() => got.a.length > 0);
+  check('and the other way', got.a.length === 1 && got.a[0].v === 'back');
+  b.close();
+  a.send({ v: 'anyone?' });
+  await wait(60);
+  check('nothing is heard after leaving', got.b.length === 1);
+  a.close();
+  c.close();
+
+  hub.down.add('one');
+  const d = new Meet('QQQQQ', opts);
+  const e = new Meet('QQQQQ', opts);
+  let heard = 0;
+  e.onMessage = () => heard++;
+  await Promise.all([d.up(), e.up()]);
+  d.send({ v: 1 });
+  check('one broker being down does not matter', await until(() => heard === 1));
+  d.close();
+  e.close();
+  hub.down.add('two');
+  const f = new Meet('QQQQQ', opts);
+  let why = '';
+  await f.up(120).catch((err) => (why = err.message));
+  check('with every broker down the player is told so', /matchmaking service/.test(why), why);
+  f.close();
+}
+
+// ---------------------------------------------------------------- the direct link, by match code
+{
+  // Stand-ins for the browser's connection: two of them connect when the caller has been given the
+  // answerer's description, unless `reach` is off (a network that blocks direct connections).
+  const net = { reach: true, pcs: new Map(), n: 0 };
+  class FakeChannel {
+    constructor() {
+      this.readyState = 'connecting';
+      this.other = null;
+    }
+    send(text) {
+      const o = this.other;
+      setTimeout(() => o.readyState === 'open' && o.onmessage && o.onmessage({ data: text }), 1);
+    }
+    close() {
+      for (const ch of [this, this.other]) {
+        if (!ch || ch.readyState === 'closed') continue;
+        ch.readyState = 'closed';
+        setTimeout(() => ch.onclose && ch.onclose(), 1);
+      }
+    }
+  }
+  class FakePeer {
+    constructor() {
+      this.id = 'pc' + ++net.n;
+      net.pcs.set(this.id, this);
+      this.iceGatheringState = 'complete';
+      this.connectionState = 'new';
+      this.localDescription = null;
+      this.channel = null;
+      this.gone = false;
+    }
+    addEventListener() {}
+    createDataChannel() {
+      return (this.channel = new FakeChannel());
+    }
+    async createOffer() {
+      return { type: 'offer', sdp: this.id };
+    }
+    async createAnswer() {
+      return { type: 'answer', sdp: this.id };
+    }
+    async setLocalDescription(d) {
+      if (this.gone) throw new Error('closed');
+      this.localDescription = d;
+    }
+    async setRemoteDescription(d) {
+      if (this.gone) throw new Error('closed');
+      const far = net.pcs.get(d.sdp);
+      if (d.type !== 'answer' || !far || far.gone || !net.reach) return;
+      const mine = this.channel;
+      const theirs = new FakeChannel();
+      mine.other = theirs;
+      theirs.other = mine;
+      setTimeout(() => {
+        if (this.gone || far.gone) return;
+        far.ondatachannel({ channel: theirs });
+        mine.readyState = theirs.readyState = 'open';
+        theirs.onopen();
+        mine.onopen();
+      }, 1);
+    }
+    close() {
+      this.gone = true;
+    }
+  }
+  const hub = fakeBrokers();
+  const opts = { Socket: hub.Socket, brokers: ['one', 'two'], Peer: FakePeer, times: { call: 40, answer: 250, connect: 250 } };
+  const watch = (link) => {
+    const w = { link, opens: 0, closes: 0, got: [] };
+    link.onOpen = () => w.opens++;
+    link.onClose = () => w.closes++;
+    link.onMessage = (m) => w.got.push(m);
+    return w;
+  };
+
+  const host = watch(new RtcLink(opts));
+  const code = await host.link.host();
+  check('hosting gives a match code', /^[A-HJ-NP-Z]{5}$/.test(code) && host.link.code === code);
+  const join = watch(new RtcLink(opts));
+  await join.link.join(' ' + code.toLowerCase() + ' ');
+  check('typing the code in links the two games', (await until(() => host.opens === 1 && join.opens === 1)) && host.link.open && join.link.open);
+  check('the meeting point is left once they are linked', host.link.meet === null && join.link.meet === null && hub.sockets.every((s) => s.shut));
+  host.link.send({ v: 'hi' });
+  join.link.send({ v: 'yo' });
+  await until(() => host.got.length && join.got.length);
+  check('messages cross the direct link', host.got.length === 1 && host.got[0].v === 'yo' && join.got.length === 1 && join.got[0].v === 'hi');
+  join.link.close();
+  check('closing one end ends the other, once', (await until(() => host.closes === 1)) && host.link.closed && join.closes === 0);
+
+  const lost = watch(new RtcLink(opts));
+  await lost.link.join('ZZZZZ');
+  check('a code nobody is hosting says so', (await until(() => lost.closes === 1)) && /No match found for ZZZZZ/.test(lost.link.why) && lost.opens === 0, lost.link.why);
+  let typo = '';
+  const bad = watch(new RtcLink(opts));
+  await bad.link.join('abc').catch((e) => (typo = e.message));
+  check('a code of the wrong length is refused before anything is sent', /5 letters/.test(typo) && bad.link.closed && bad.closes === 0);
+
+  // a caller who cannot get through does not cost the host its code
+  const h2 = watch(new RtcLink(opts));
+  const code2 = await h2.link.host();
+  net.reach = false;
+  const blocked = watch(new RtcLink(opts));
+  await blocked.link.join(code2);
+  check('a blocked network is named as the reason', (await until(() => blocked.closes === 1)) && /blocking direct connections/.test(blocked.link.why), blocked.link.why);
+  check('the host is still waiting on the same code', !h2.link.closed && h2.closes === 0 && h2.opens === 0);
+  net.reach = true;
+  const quitter = watch(new RtcLink(opts));
+  await quitter.link.join(code2);
+  await until(() => h2.link.peer !== null);
+  quitter.link.close(); // changed their mind
+  const j2 = watch(new RtcLink(opts));
+  await j2.link.join(code2);
+  check('and the next caller gets in', (await until(() => h2.opens === 1 && j2.opens === 1)) && quitter.opens === 0);
+  h2.link.close();
+  await until(() => j2.closes === 1);
+
+  // nobody to reach the brokers with
+  hub.down.add('one').add('two');
+  let why = '';
+  const dark = new RtcLink({ ...opts, brokers: ['one', 'two'] });
+  const t0 = Date.now();
+  const p = dark.host().catch((e) => (why = e.message));
+  dark.meet.up(100).catch(() => {}); // the real wait is ten seconds
+  dark.close();
+  await Promise.race([p, wait(300)]);
+  check('a link closed while it is still starting stays quiet', dark.closed && why === '' && Date.now() - t0 < 1000);
+  for (const s of hub.sockets) s.shut = true;
 }
 
 // ---------------------------------------------------------------- the links
@@ -147,7 +373,6 @@ function check(name, cond, detail) {
   x.onOpen = y.onOpen = () => opens++;
   x.onMessage = (m) => heard.push('x:' + m.v);
   y.onMessage = (m) => heard.push('y:' + m.v);
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 40 && opens < 2; i++) await wait(50);
   check('two windows find each other', opens === 2 && x.peer === y.id && y.peer === x.id);
   check('exactly one of them is the host', x.host !== y.host);

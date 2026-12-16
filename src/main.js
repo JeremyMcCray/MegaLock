@@ -2,7 +2,7 @@
 // the movement controller, enemies, weapons, pickups and UI together.
 
 import * as THREE from 'three';
-import { GAME, COOP } from './config.js';
+import { GAME, COOP, HURT, THREAT, THREAT_DEFAULT, threatIndex, threatOf } from './config.js';
 import { World, THEMES, makePracticeWorld } from './world.js';
 import { PlayerController } from './player.js';
 import { SceneBuilder, Lighting, ChaseCamera } from './scene.js';
@@ -29,7 +29,8 @@ const SAVE_KEY = 'megalock.v1';
 // gfx is the graphics level (an index into QUALITY). While gfxAuto is set the game picks it: High
 // with a graphics card, Minimal without, and a step down if the title screen cannot be drawn at
 // a playable rate. Moving the slider clears the flag for good.
-const DEFAULT_SETTINGS = { sens: 1, fov: 80, volume: 0.6, autoHop: true, numbers: true, shadows: true, invertY: false, showFps: false, gfx: 3, gfxAuto: true };
+// threat is the difficulty level last picked (an index into THREAT, config.js): the one a new run starts at.
+const DEFAULT_SETTINGS = { sens: 1, fov: 80, volume: 0.6, autoHop: true, numbers: true, shadows: true, invertY: false, showFps: false, gfx: 3, gfxAuto: true, threat: THREAT_DEFAULT };
 // Per graphics level: ground cover density, MSAA samples, bloom, shadow map size (0 none, 1 small,
 // 2 full), highest and lowest pixel ratio, most pixels drawn. Minimal is for browsers drawing
 // without a graphics card: no ground cover or shadows, simpler shaders, a small picture scaled up.
@@ -171,6 +172,7 @@ class Game {
         const d = JSON.parse(raw);
         Object.assign(this.save.settings, d.settings || {});
         delete this.save.settings.quality; // an earlier name for the graphics level
+        this.save.settings.threat = threatIndex(this.save.settings.threat);
         Object.assign(this.save.records, d.records || {});
         if (d.character) this.save.character = d.character;
         this.save.binds = normalizeBinds(d.binds);
@@ -336,7 +338,10 @@ class Game {
       revives: perks.revives,
       reviveUsed: false,
       shards: 0, // already paid out for this run
+      pay: 0, // seconds played, each weighted by what its threat level pays (see threatPay)
     };
+    // the threat level in force: the one picked on the title screen, unless the match says otherwise
+    this.threat = bare ? THREAT_DEFAULT : threatIndex(this.settings ? this.settings.threat : undefined);
     this.practice = false;
     this.vsMode = null; // 'race' or 'war' while the run is a versus match, 'coop' while it is a co-op run
     this.ability = makeAbility(character.ability);
@@ -360,7 +365,8 @@ class Game {
     this.frenzyT = 0;
     this.invulnT = 0;
     this.hurtFlash = 0;
-    this.hurtCd = 0;
+    this.hurtCd = 0; // seconds until the next blow can land (config.js: HURT)
+    this.hurtMin = 0; // and the part of that which a crowd cannot shorten
     this.shieldDelay = 0;
     this.hopStacks = 0;
     this.dashId = 0;
@@ -412,6 +418,7 @@ class Game {
     this.bankRun();
     this.resetRun(ch);
     this.practice = true;
+    this.threat = THREAT_DEFAULT; // the dummies are what the course says they are
     this.station = null;
     this.model.setCharacter(ch);
     this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
@@ -453,6 +460,8 @@ class Game {
     this.bankRun();
     this.resetRun(ch, mode !== 'coop');
     this.vsMode = mode;
+    // a co-op run is played at the threat the host picked in the lobby; a 1v1 match is always Standard
+    this.threat = mode === 'coop' ? threatIndex(this.versus.threat) : THREAT_DEFAULT;
     this.model.setCharacter(ch);
     this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
     this.applyStats(true);
@@ -760,6 +769,7 @@ class Game {
     this.bankRun();
     this.practice = false;
     this.vsMode = null;
+    this.threat = threatIndex(this.settings.threat);
     this.state = 'title';
     this.wantPlay = false;
     this.input.unlock();
@@ -768,8 +778,51 @@ class Game {
     this.zones.clear();
     this.pickups.clear();
     this.ui.buildTitle();
+    if (this.ui.syncThreat) this.ui.syncThreat();
     this.ui.show('title');
     this.previewCharacter(this.ui.selected);
+  }
+
+  // ---------------------------------------------------------------- threat (the difficulty level; the numbers are THREAT in config.js)
+
+  /** Why the threat level cannot be changed here and now. Empty when it can. */
+  threatLock() {
+    if (this.state === 'title') return '';
+    if (this.practice) return 'The practice course has no horde.';
+    if (this.duel) return 'A 1v1 match is always played on Standard.';
+    if (this.coop && !this.versus.host) return 'The host sets the threat.';
+    return '';
+  }
+
+  /**
+   * The player picks a threat level: on the title screen for the next run, in the pause menu for
+   * the run that is on. In a co-op run the host's pick goes to both games. Returns true if it took.
+   */
+  setThreat(i) {
+    i = threatIndex(i);
+    if (this.threatLock()) return false;
+    if (this.coop) return this.versus.setThreat(i);
+    this.settings.threat = i;
+    this.persist();
+    this.applyThreat(i);
+    return true;
+  }
+
+  /**
+   * Put a threat level in force. What is already on the field stays as it was spawned; everything
+   * the director raises from now on follows the new level. `say`: the other player chose it.
+   */
+  applyThreat(i, say = false) {
+    i = threatIndex(i);
+    const changed = i !== this.threat;
+    this.threat = i;
+    if (this.ui && this.ui.syncThreat) this.ui.syncThreat();
+    if (changed && say) this.ui.toast(`Threat: ${THREAT[i].name}`, THREAT[i].color, 'The host changed it.');
+  }
+
+  /** What this run's shards are multiplied by: the pay of each threat level, weighted by the time played at it. */
+  threatPay() {
+    return this.run.pay > 0 && this.runTime > 0 ? this.run.pay / this.runTime : threatOf(this).shards;
   }
 
   onKey(code) {
@@ -985,8 +1038,14 @@ class Game {
   }
 
   hurtPlayer(dmg, src) {
-    if (!this.simLive() || this.cheats.god || this.invulnT > 0 || this.hurtCd > 0 || this.downed) return;
+    if (!this.simLive() || this.cheats.god || this.invulnT > 0 || this.downed) return;
     if (this.vsMode && this.versus.safe) return; // between rounds
+    if (this.hurtCd > 0) {
+      // still inside the grace the last blow bought. A crowd wears it down: each blow it turns away
+      // shortens it, to a floor, so being swarmed hurts more often than being touched by one.
+      this.hurtCd = Math.max(this.hurtMin || 0, this.hurtCd - HURT.PILE_ON);
+      return;
+    }
     const s = this.stats;
     const pl = this.pc.pos;
     if (s.evasion > 0 && Math.random() < s.evasion / (1 + s.evasion)) {
@@ -995,7 +1054,8 @@ class Game {
     }
     dmg *= 1 - s.armor / (0.75 + s.armor);
     if (this.guardT > 0) dmg *= 0.4; // Bulwark
-    this.hurtCd = 0.75;
+    this.hurtCd = HURT.GRACE;
+    this.hurtMin = HURT.FLOOR;
     this.shieldDelay = 5;
     this.pc.hurtT = 0; // breaks sprint, like entering combat in Deadlock
     if (this.shield > 0) {
@@ -1106,7 +1166,7 @@ class Game {
       r.wins = (r.wins || 0) + 1;
     }
     const meta = this.save.meta;
-    const total = shardsFor({ kills: this.kills, level: this.level, bosses: run.bosses, seconds: this.runTime, stages: run.stages, won: !!run.won }, 1 + metaPerks(meta).shardMul);
+    const total = shardsFor({ kills: this.kills, level: this.level, bosses: run.bosses, seconds: this.runTime, stages: run.stages, won: !!run.won }, (1 + metaPerks(meta).shardMul) * this.threatPay());
     const gain = Math.max(0, total - run.shards);
     run.shards = Math.max(run.shards, total);
     meta.shards += gain;
@@ -1611,6 +1671,7 @@ class Game {
     const inp = this.input;
     this.time += dt;
     this.runTime += dt;
+    this.run.pay = (this.run.pay || 0) + threatOf(this).shards * dt;
     if (!this.practice) {
       this.stageTime += dt;
       if (!this.vsMode && this.tipIndex < TIPS.length && this.runTime >= TIPS[this.tipIndex][0]) {
@@ -1634,6 +1695,7 @@ class Game {
     this.frenzyT -= dt;
     this.invulnT -= dt;
     this.hurtCd -= dt;
+    this.hurtMin -= dt;
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     if (pc.onGround && pc.groundTime > 0.35 && !pc.sliding) this.hopStacks = 0;
     // [DL] sprint is an out-of-combat bonus: any enemy close by counts as combat

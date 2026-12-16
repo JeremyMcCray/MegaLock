@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { groundShade, sculpt, ell, cap, rbox, torus, tube, both } from './geo.js';
 import { lit, glow, ink, outline, hooks, GLOW_ATTR, RIM, SEE_THROUGH } from './gfx.js';
 import { SpatialHash, clamp, TAU, weightedPick } from './util.js';
-import { GAME, COOP } from './config.js';
+import { GAME, COOP, SCALING, threatOf } from './config.js';
 
 // Models face +Z. Feet at y = 0. Parts tagged `anim` are moved by the vertex shader (legs
 // swing, tails sway, heads bob), so a few hundred creatures animate with no per-frame CPU work.
@@ -387,7 +387,7 @@ export class Enemies {
     e.dmg = t.dmg * sc.dmg * (elite ? 1.5 : 1);
     // elites get a modifier once the run is under way (`affix: false` in opts keeps one plain)
     e.affix = elite && opts.affix !== false ? opts.affix || (g.director.minutes() > 2.5 ? AFFIX_IDS[Math.floor(Math.random() * AFFIX_IDS.length)] : null) : null;
-    e.speed = t.speed * (elite ? 1.1 : 1) * (0.92 + Math.random() * 0.16) * (opts.speedMul || 1) * (e.affix === 'hasted' ? 1.45 : 1);
+    e.speed = t.speed * (elite ? 1.1 : 1) * (0.92 + Math.random() * 0.16) * (opts.speedMul || 1) * (e.affix === 'hasted' ? 1.45 : 1) * threatOf(g).speed;
     e.mass = t.mass * (elite ? 4 : 1);
     e.xp = t.xp * (elite ? 10 : 1);
     e.elite = elite;
@@ -1108,9 +1108,10 @@ export class Enemies {
     e.r = 2.4;
     e.h = 6.2;
     e.mass = 60;
-    e.maxHp = e.hp = def.hp * (1 + g.stageTime / 600) * (1 + g.stats.curse) * (1 + g.loop * 2.5) * (g.coop ? COOP.BOSS_HP : 1);
+    const th = threatOf(g);
+    e.maxHp = e.hp = def.hp * (1 + g.stageTime / 600) * (1 + g.stats.curse) * (1 + g.loop * 2.5) * (g.coop ? COOP.BOSS_HP : 1) * th.hp;
     e.dmg = def.dmg * sc.dmg;
-    e.speed = def.speed;
+    e.speed = def.speed * th.speed;
     e.xp = 120;
     e.state = 'intro';
     e.st = 1.2;
@@ -1519,19 +1520,30 @@ export class Director {
     this._sp = { x: 0, z: 0 };
   }
 
-  /** Effective "minutes of difficulty": later stages start further along the curve. */
+  /**
+   * Effective "minutes of difficulty", which everything the director does is read from. The stage
+   * clock, on top of where the stage starts: further along for each later stage and loop, and never
+   * below a share of the time already played in earlier stages (the hero's build does not step back
+   * at a portal, so the horde does not either). The threat level runs the whole clock faster or slower.
+   */
   minutes() {
     const g = this.g;
-    return g.stageTime / 60 + g.stage * 3.2 + g.loop * 10;
+    const start = g.stage * SCALING.STAGE_STEP + g.loop * SCALING.LOOP_STEP;
+    const carried = (Math.max(0, (g.runTime || 0) - g.stageTime) / 60) * SCALING.CARRY;
+    return (g.stageTime / 60 + Math.max(start, carried)) * threatOf(g).ramp;
   }
 
   /** Health and damage multipliers for anything spawned right now. */
   scale() {
     const g = this.g;
     const m = this.minutes();
+    const th = threatOf(g);
     const curse = 1 + g.stats.curse + g.greed * 0.05;
     const fin = this.finalSwarm ? 1 + this.finalT / 25 : 1;
-    return { hp: (1 + m * 0.2 + m * m * 0.024) * curse * fin * (g.coop ? COOP.HP : 1), dmg: (1 + m * 0.055) * (this.finalSwarm ? 1 + this.finalT / 90 : 1) };
+    return {
+      hp: (1 + m * SCALING.HP_LIN + m * m * SCALING.HP_SQ) * curse * fin * (g.coop ? COOP.HP : 1) * th.hp,
+      dmg: (1 + m * SCALING.DMG_LIN + m * m * SCALING.DMG_SQ) * (this.finalSwarm ? 1 + this.finalT / 90 : 1) * th.dmg,
+    };
   }
 
   /** A point on a ring around the player, biased toward where a fast player is going. */
@@ -1574,6 +1586,7 @@ export class Director {
     const g = this.g;
     const en = g.enemies;
     const m = this.minutes();
+    const th = threatOf(g);
     const curse = 1 + g.stats.curse + g.greed * 0.05;
 
     if (!this.finalSwarm && g.stageTime >= GAME.STAGE_TIME) {
@@ -1600,8 +1613,8 @@ export class Director {
 
     // in co-op each game raises a share of a horde around its own hero, and shows the partner's as well
     const share = g.coop ? COOP.SPAWN : 1;
-    const rate = (2.2 + m * 0.9) * curse * surge * (this.finalSwarm ? 2.4 + this.finalT / 30 : 1) * share;
-    const cap = Math.min(GAME.MAX_ENEMIES, (50 + m * 30) * curse * (surge > 1 ? 1.5 : 1) * (this.finalSwarm ? 2 : 1)) * share;
+    const rate = (2.2 + m * 0.9) * curse * surge * (this.finalSwarm ? 2.4 + this.finalT / 30 : 1) * share * th.count;
+    const cap = Math.min(GAME.MAX_ENEMIES, (50 + m * 30) * curse * (surge > 1 ? 1.5 : 1) * (this.finalSwarm ? 2 : 1) * th.count) * share;
     this.acc += rate * dt;
     let guard = 12;
     while (this.acc >= 1 && guard-- > 0) {
@@ -1617,7 +1630,7 @@ export class Director {
 
     this.eliteT -= dt;
     if (this.eliteT <= 0) {
-      this.eliteT = (this.finalSwarm ? 25 : 55) / share;
+      this.eliteT = (this.finalSwarm ? 25 : 55) / share / th.elite;
       const sp = this.spawnPoint();
       const type = m > 4 && Math.random() < 0.4 ? 'brute' : m > 6 && Math.random() < 0.3 ? 'lancer' : m > 2 && Math.random() < 0.5 ? 'spitter' : 'grub';
       const e = en.spawn(type, sp.x, sp.z, { elite: true });

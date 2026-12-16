@@ -8,17 +8,19 @@
 //              takes the round, dying gives it away. Best of three stages.
 //   Horde War  One stage, no boss gate. Kills bank charges, faster while fast or airborne, and
 //              the charges are spent on trouble for the other arena. Last one alive wins.
-//   Co-op      One stage and one horde for both, stage after stage, like a run of your own.
+//   Co-op      One stage and one horde for both, stage after stage, like a run of your own. The
+//              host picks its threat level (config.js: THREAT), in the lobby and during the run.
 //
 // Pure logic: no page and no three.js here. The link comes from net.js; the screens are in ui.js.
 
 import { mulberry32, clamp, TAU } from './util.js';
 import { CHARACTERS } from './data.js';
+import { THREAT_DEFAULT, threatIndex } from './config.js';
 import { World, THEMES } from './world.js';
 import { Coop } from './coop.js';
 
 /** Both sides must speak the same version of the messages below. */
-export const PROTO = 2;
+export const PROTO = 3;
 
 export const MODES = {
   coop: {
@@ -135,6 +137,7 @@ export class Versus {
     this.phase = 'off';
     this.host = false;
     this.mode = 'race';
+    this.threat = THREAT_DEFAULT; // the threat level of a co-op run (config.js: THREAT). The host picks it; the 1v1 modes do not use it.
     this.me = { hero: 'rook', ready: false };
     this.them = { hero: 'rook', ready: false, here: false };
     this.seed = 0;
@@ -218,7 +221,7 @@ export class Versus {
 
   // ---------------------------------------------------------------- lobby
 
-  /** Take a link that has just opened. `host` made the invite. */
+  /** Take a link that has just opened. `host` opened the match. */
   open(link, host) {
     this.close();
     this.link = link;
@@ -228,6 +231,8 @@ export class Versus {
     this.me.ready = false;
     this.me.hero = heroOk(this.g.save && this.g.save.character) ? this.g.save.character : this.me.hero;
     this.them = { hero: 'rook', ready: false, here: false };
+    // the host's own pick from the title screen is where the lobby starts
+    this.threat = host ? threatIndex(this.g.settings ? this.g.settings.threat : undefined) : THREAT_DEFAULT;
     this.silent = 0;
     this.sendT = 0;
     link.onMessage = (m) => this.receive(m);
@@ -243,7 +248,7 @@ export class Versus {
 
   /** `ask` wants the other side's lobby state back: for a player who has just come in from the result screen. */
   sendLobby(ask = false) {
-    this.send({ t: 'lobby', hero: this.me.hero, ready: this.me.ready, mode: this.mode, ask });
+    this.send({ t: 'lobby', hero: this.me.hero, ready: this.me.ready, mode: this.mode, threat: this.threat, ask });
   }
 
   /** The lobby screen redraws itself from this object whenever something in it moves. */
@@ -268,6 +273,30 @@ export class Versus {
     this.changed();
   }
 
+  /**
+   * Only the host picks the threat a co-op run is played at. In the lobby, changing it takes both
+   * players' "ready" back, like the mode. During the run it goes to the partner's game at once.
+   * Returns true if it took.
+   */
+  setThreat(i) {
+    i = threatIndex(i);
+    if (!this.host) return false;
+    if (this.threat === i) return true; // already there
+    if (this.phase === 'lobby') {
+      this.threat = i;
+      this.me.ready = false;
+      this.them.ready = false;
+      this.sendLobby();
+      this.changed();
+      return true;
+    }
+    if (!this.running || this.mode !== 'coop') return false;
+    this.threat = i;
+    this.send({ t: 'threat', v: i });
+    this.g.applyThreat(i);
+    return true;
+  }
+
   setReady(on) {
     if (this.phase !== 'lobby') return;
     this.me.ready = !!on;
@@ -279,8 +308,8 @@ export class Versus {
   maybeStart() {
     if (!this.host || this.phase !== 'lobby' || !this.me.ready || !this.them.ready || !this.them.here) return;
     const seed = (Math.floor(Math.random() * 0x7fffffff) + 1) >>> 0;
-    this.send({ t: 'start', mode: this.mode, seed });
-    this.begin(this.mode, seed);
+    this.send({ t: 'start', mode: this.mode, seed, threat: this.threat });
+    this.begin(this.mode, seed, this.threat);
   }
 
   /** Leave the lobby or the match and drop the link. */
@@ -343,17 +372,29 @@ export class Versus {
         this.them.ready = !!m.ready;
         if (this.phase !== 'lobby') break;
         if (m.ask) this.sendLobby();
-        if (!this.host && MODES[m.mode] && m.mode !== this.mode) {
-          this.mode = m.mode;
-          this.me.ready = false;
-          this.sendLobby();
+        if (!this.host) {
+          // the host's mode and threat are the lobby's; a change to either takes this player's "ready" back
+          const mode = MODES[m.mode] ? m.mode : this.mode;
+          const threat = m.threat === undefined ? this.threat : threatIndex(m.threat);
+          if (mode !== this.mode || threat !== this.threat) {
+            this.mode = mode;
+            this.threat = threat;
+            this.me.ready = false;
+            this.sendLobby();
+          }
         }
         this.changed();
         this.maybeStart();
         break;
       case 'start':
         if (this.host || this.phase !== 'lobby' || !MODES[m.mode]) break;
-        this.begin(m.mode, m.seed >>> 0);
+        this.begin(m.mode, m.seed >>> 0, m.threat === undefined ? this.threat : m.threat);
+        break;
+      case 'threat':
+        // the host changed the threat in the middle of a co-op run
+        if (this.host || this.mode !== 'coop' || !this.running) break;
+        this.threat = threatIndex(m.v);
+        this.g.applyThreat(this.threat, true);
         break;
       case 'st':
         this.heard(m);
@@ -403,8 +444,9 @@ export class Versus {
 
   // ---------------------------------------------------------------- match flow
 
-  begin(mode, seed) {
+  begin(mode, seed, threat = this.threat) {
     this.mode = mode;
+    this.threat = threatIndex(threat);
     this.seed = seed >>> 0;
     this.results = [];
     this.draws = {};

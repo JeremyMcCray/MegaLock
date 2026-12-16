@@ -3,7 +3,7 @@
 countdown, rounds won by a boss kill and lost by a death, the result screen, a rematch, the attack
 meter, the send key and an attack arriving on the other page. The real frame loop runs in both.
 Exits 1 if any check fails. Screenshots go to <temp dir>/megalock_shots. Under a minute on a
-graphics card (see _gl.py). The direct browser-to-browser link (invite codes) is not covered here:
+graphics card (see _gl.py). The direct browser-to-browser link (match codes) is not covered here:
 it needs two machines, or at least two browsers, to mean anything."""
 import sys, json, pathlib, tempfile
 from playwright.sync_api import sync_playwright

@@ -19,10 +19,12 @@ fix where there is an obvious one. Ordered by how much it matters.
 | Soak: 700 s cycling boss → portal → next stage through three full loops | No errors; win screen and "Keep going" work | |
 | `tests/dev.test.mjs` (third part of `npm test`): 60 checks of the dev toolkit's commands against a stand-in game: cheat switches, which runs are kept out of the save, build edits and their slot limits, spawn caps, teleport, noclip flight | All pass | Anything in the panel itself, the hotkeys, or how a cheat behaves in a live run |
 | `tools/devflow.py`: the dev toolkit through the real panel, keys and pointer lock (51 checks) | **Written, never run.** | Everything it was written to tell |
-| `tests/versus.test.mjs` (fourth part of `npm test`): 112 checks of the 1v1 modes. Two stand-in games joined by an in-memory link play a full Seed Race (with a rematch) and a full Horde War; who takes a round when a kill and a death, or two kills, cross on the wire; both players rolled the same level-up, boon and prize cards and built the same maps; the meter's numbers; invite codes packed and unpacked; the two-window link over node's `BroadcastChannel`; a rival who leaves or goes quiet; no payout | All pass | Anything in a browser: see section 8. **The versus screens, the ghost and the real connection between two browsers have never been run** |
+| `tests/versus.test.mjs` (fourth part of `npm test`): 131 checks of the 1v1 modes. Two stand-in games joined by an in-memory link play a full Seed Race (with a rematch) and a full Horde War; who takes a round when a kill and a death, or two kills, cross on the wire; both players rolled the same level-up, boon and prize cards and built the same maps; the meter's numbers; match codes made and read; the meeting point and the direct link by match code, over stand-in brokers and stand-in connections (a wrong code, a blocked network, a caller who gives up, a broker that is down); the two-window link over node's `BroadcastChannel`; a rival who leaves or goes quiet; no payout | All pass | Anything in a browser: see section 8. **The versus screens and the ghost have never been run, and the real connection has only been made inside one browser on one computer** |
 | The versus screens (linking, lobby, match panel, countdown, match menu, result) | Their code was run once in node against a fake page that accepts any call, which catches a misspelt name or a thrown error and nothing else | How they look; whether a button does what it says |
 | `tools/versusflow.py`: two headless pages linked as two windows play a race and a war through the real screens (about 35 checks) | **Written, never run.** It was not extended for co-op | Everything it was written to tell |
-| `tests/coop.test.mjs` (sixth part of `npm test`): 101 checks of co-op. Two stand-in games joined by an in-memory link, running the real `Game.step`, enemies, director, shots and zones: each game's enemies show on the other; hits, knockback, slows and kills cross over and both players are paid; a kill on both sides at once; hostile shots, warning circles, shockwaves and a bloat's blast reach both; the boss is summoned by either player, runs on the host, leaps, takes turns, dies once and pays both; down, revive, the count draining, both down; the portal with both in, with one in, with one down; a partner who leaves, goes quiet or goes back to the lobby; records and shards; the 1v1 modes still play | All pass | Anything in a browser, anything over a real connection, anything about how it feels: see section 9. **Co-op has never been run in a browser.** The in-memory link delivers every message, in order, within one frame; a real one does not |
+| `tests/threat.test.mjs` (seventh part of `npm test`): 58 checks of how the horde scales. The five threat levels and their table; the director's clock (stage and loop steps, the carry from earlier stages, the level's ramp) and its health and damage curves; a spawned enemy and a boss carrying the level in their numbers; spawn counts, the cap and the elite timer by level; the grace after a blow and how a crowd wears it down to its floor; picking a level on the title screen and in a run, where it is locked, and what a run is paid | All pass | Whether any of these numbers makes a good game: see section 1 |
+| The threat picker (title screen, pause menu, co-op lobby), the level next to the stage name, the Threat row on the end screen | The real `UI` class was run once in node against a stand-in page that records what is written to it: the three pickers are drawn with the right level selected, a click changes the level and redraws, the locked cases are greyed with their reason. That script was not kept | **Never seen in a browser.** How the row of five buttons looks and fits on the title screen, at any window size, is unknown |
+| `tests/coop.test.mjs` (sixth part of `npm test`): 114 checks of co-op (13 of them the threat level: the host's pick in the lobby, both games starting at it, a change in the middle of a run reaching the partner). Two stand-in games joined by an in-memory link, running the real `Game.step`, enemies, director, shots and zones: each game's enemies show on the other; hits, knockback, slows and kills cross over and both players are paid; a kill on both sides at once; hostile shots, warning circles, shockwaves and a bloat's blast reach both; the boss is summoned by either player, runs on the host, leaps, takes turns, dies once and pays both; down, revive, the count draining, both down; the portal with both in, with one in, with one down; a partner who leaves, goes quiet or goes back to the lobby; records and shards; the 1v1 modes still play | All pass | Anything in a browser, anything over a real connection, anything about how it feels: see section 9. **Co-op has never been run in a browser.** The in-memory link delivers every message, in order, within one frame; a real one does not |
 | The co-op screens (the lobby's third mode, the ALLY panel and its note, the downed pose, the revive ring, the red minimap diamond, the run menu, the BOTH DOWN screen) | The panel code is not reached by any test: the stand-in UI accepts any call. It builds | Everything: how they look, and whether they throw |
 | `tools/realflow.py`: real clicks, key events, pointer lock, pause/resume, level-up by key and click, in headless Chromium | Works | Other browsers; a real mouse |
 | `tools/bindflow.py`: key bindings through the real panel (add, replace, remove, take from another action, mouse button, wheel, Esc cancel, reload, reset), in headless Chromium | 34 checks pass | Fullscreen keyboard lock; side mouse buttons; other browsers |
@@ -44,12 +46,17 @@ fix where there is an obvious one. Ordered by how much it matters.
   scale in a live run, and the save import have only been read, not run. Run
   `python3 tools/devflow.py` (about half a minute, on the graphics card) before trusting it.
 - **Versus has never been played, or even opened in a browser.** The match logic passes its node
-  checks; nothing that needs a page has run. Above all the link between two computers
-  (`RtcLink` in `src/net.js`) has never connected to anything: it was written from the WebRTC
-  interface as documented, and node has no WebRTC to try it on. Section 8 lists the rest.
+  checks; nothing of the game that needs a page has run. The link between two computers
+  (`RtcLink` in `src/net.js`) has connected once, by match code, between two ends inside one
+  headless Chrome page opened from disk. It has never joined two computers. Section 8 lists the
+  rest.
 - **Co-op has never been played or opened in a browser either**, and it leans on the same untried
   link. It is the largest piece of unrun code here: every enemy on screen may be one the other
   computer is describing ten times a second. Section 9 lists what to look for.
+- **The threat levels, the steeper curve and the pile-on have never been played.** They were
+  added because a player reported that a good run becomes unkillable. The causes were read out of
+  the code, not measured, and every number in the fix is a guess (section 1). The pickers have
+  not been opened in a browser.
 - **One graphics card only.** The visual pass was checked on an RTX 3070 Ti, in still frames. Frame
   rate on integrated graphics, and on any card with 380 enemies on screen, is unknown. The game
   lowers the graphics level by itself when the title screen or the first seconds of a run are
@@ -77,6 +84,48 @@ All numbers come from bot runs. What the bots showed, so you have a baseline:
   circles at 12 m where melee weapons seldom reach, so a person should be much faster, but this is
   the only measurement there is. Boss base HP is 3400 / 9000 / 20000 (`BOSSES` in `enemies.js`).
 - XP pace: about level 11 at 2 minutes, level 23 at 5 minutes.
+
+**The one report from a person so far: "it can be easy to get a good run going and be
+unkillable."** What the code showed, and what was changed for it (all in `src/config.js`):
+
+- Enemy damage grew in a straight line, 5.5% a minute, while enemy health grew with the square of
+  the clock: under 2× damage at the end of stage 3 against builds whose armour, regeneration and
+  lifesteal compound. `SCALING.DMG_SQ` adds a squared term (×2.8 at the same point, ×1.9 before).
+- After any blow the hero could not be hit for 0.75 s, whatever was on top of them, so the size of
+  the horde did not matter to survival at all. Now each blow turned away in that time shortens
+  it, to a floor of 0.3 s (`HURT`). Twenty blows a second land about twice as often as before.
+- Every stage, and every loop, started lower on the curve than the last one ended, while the build
+  only ever grows. A stage now starts no lower than 60% of the minutes already played
+  (`SCALING.CARRY`).
+- On top of that the player picks a threat level, and can change it mid-run (`THREAT`).
+
+What is not known about any of it:
+
+- **Whether Standard is now right, too hard early, or still too easy late.** The first two changes
+  apply to every run at every level, including the first minutes of a first run (a crowd of grubs
+  around a new player now hits faster). The bot baselines below were measured before them and
+  were not measured again. If early runs got too hard, lower `HURT.PILE_ON` or raise
+  `HURT.FLOOR` first; `PILE_ON: 0` switches the pile-on off.
+- **Whether the top levels can be survived at all, or still cannot kill a strong build.** The
+  level multiplies health and damage and also runs the clock faster, and those compound: at the
+  end of a ten minute stage 3 on Nightmare an ordinary enemy has roughly 45× its base health and
+  8.5× its base damage, against about 11× and 2.8× on Standard. A brute's touch is then about 190
+  damage before armour. Nobody has seen that fight.
+- **More enemies means more XP.** The numbers multiplier (and the faster clock, which also raises
+  the XP bonus per gem) feeds the hero's level, which is the thing the level was meant to
+  outpace. It is kept small (×1.3 at most) for that reason and because of the 380 enemy cap,
+  which the top levels reach minutes earlier: frame rate there is unmeasured.
+- **Enemy speed is flat over time.** Only the threat level changes it (×1.15 at most), so the
+  suspect below, a fast player who is never touched, is untouched by all of this except through
+  ranged shots and lancers hitting harder.
+- **Shard pay per level is a guess** (×0.75 to ×2), and since a higher level also brings more
+  kills, levels and time-per-shard differences, the true pay gap is wider than the multiplier.
+- A change of level mid-run does not touch what is on the field, the boss included. Lowering the
+  level in a bad moment therefore helps only after the current crowd is dead.
+- In co-op the two games agree on the level but each runs its own director; `COOP.HP` and
+  `COOP.SPAWN` multiply with it. Untried, like the rest of co-op.
+- The 1v1 modes got the steeper damage curve and the pile-on too (not the levels). A Horde War
+  will end sooner than before; by how much is unknown.
 
 Specific suspects:
 
@@ -173,7 +222,8 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
   8 enemy types, 3 bosses. Megabonk has roughly 20 characters and 29 weapons.
 - **Meta-progression is thin.** There are shards, 16 Workshop upgrades and three heroes to unlock
   (`src/meta.js`). There are no quests, no weapon or item unlocks (every weapon, tome and item is
-  in the pool from the first run), no difficulty tiers, no leaderboard, and banish works only
+  in the pool from the first run), nothing to earn by beating a threat level beyond its shards
+  (no record of the highest one won, no unlock tied to it), no leaderboard, and banish works only
   inside a run. The save has no version number or migration beyond `normalizeMeta` dropping what
   it does not recognise.
 - **Characters** differ by starting weapon, a few base stats, per-level growth and one active
@@ -295,10 +345,14 @@ play). Each player simulates their own stage and the two games exchange small me
 
 **Unverified:**
 
-- **The real connection.** `RtcLink` joins two browsers with a WebRTC data channel, set up by
-  pasting an invite code one way and a reply code back. None of it has run: making the codes in a
-  browser, the three second wait for addresses (`ICE_WAIT`), the channel opening, what happens
-  when it drops. Try it between two computers before anything else here.
+- **The real connection between two computers.** `RtcLink` joins two browsers with a WebRTC data
+  channel; the host gets a five letter code and the joiner types it in. On 2026-12-15 this ran
+  once, outside the game: a bare page opened from disk (`file://`, as `play.cmd` opens the game)
+  in headless Chrome hosted, joined its own code through the real brokers, linked in about two
+  seconds, passed a message each way, and was told "No match found" for a code nobody was
+  hosting. Both ends were on one machine, so nothing about two home routers was tested. The
+  connect screen itself (the code box, the Copy button, the error notes) has not been seen. Try
+  it between two computers before anything else here.
 - **Two windows on one PC** (`LocalLink`, a `BroadcastChannel`). It passes in node. In Chrome the
   game is usually opened from disk (`file://`), and whether two such pages share a channel there
   is believed but not checked. `tools/versusflow.py` would show it.
@@ -317,12 +371,21 @@ play). Each player simulates their own stage and the two games exchange small me
 
 **Limits of the design:**
 
-- **No server and no relay.** One public address server is used to find each player's address
-  (`stun:stun.l.google.com:19302`, in `net.js`); it is somebody else's and could go away. There
-  is no relay (TURN), so two players behind strict networks cannot connect at all, and the game
-  can only say that the link did not complete.
-- **Passing two codes by hand** is clumsy, and each is several hundred characters. A small
-  signalling server would make it one short room code; that needs hosting.
+- **Other people's servers, and no relay.** Linking up leans on services this project does not
+  run: three public MQTT brokers to meet through (`BROKERS` in `net.js`) and two public address
+  servers (`ICE_SERVERS`). Any one broker is enough, but they are free test servers with no
+  promise behind them, and they sit on ports 8084, 8884 and 8081, which some office and school
+  networks block; with none reachable the game says it cannot reach the matchmaking service.
+  There is no relay (TURN), so two players behind strict networks cannot connect at all, and the
+  game can only say that a network is blocking direct connections.
+- **A match code is not a password.** What passes through the brokers is each player's address,
+  locked with a key made from the code by a slow hash. Five letters is about eight million
+  codes, so someone recording a broker could work a code out with days of computing and read the
+  two addresses. Anyone who learns the code while the host is still waiting can join in the
+  friend's place. A host who waits a long time relies on the brokers keeping the connection; a
+  dropped one is called again every three seconds, with nothing on screen to say so.
+- **Two hosts given the same code** (one chance in eight million per pair) would both answer a
+  joiner, who links to whichever answers first.
 - **Nothing stops cheating.** Each game reports its own boss kill, its own death and its own
   attacks, and the other believes it. Fine between friends, useless for strangers or a ladder.
 - **"The same cards" only holds while the two builds match.** Offers are rolled from the match
@@ -418,7 +481,9 @@ crowd may make every revive a second down. Nobody has tried.
 1. **Play it.** Ten minutes with a mouse will find more than everything above. Tune
    `src/config.js` first (air accel, dash exit speed, slide friction, jump height, camera
    distance and FOV in `scene.js`).
-2. Decide whether a skilled player can be threatened at all, and rebalance spawns and enemy types
+2. Play a full run on Standard and one on Brutal, and write down when the hero stops being in
+   danger, if ever. Retune `THREAT`, `SCALING` and `HURT` in `src/config.js` from that, then
+   decide whether a skilled player can be threatened at all, and rebalance spawns and enemy types
    around that answer (section 1).
 3. Play each hero's ability and each evolution once and retune the outliers; then decide whether
    the Workshop's prices and bonuses give a good curve over the first ten runs (section 1).

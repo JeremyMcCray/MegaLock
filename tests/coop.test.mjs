@@ -5,7 +5,7 @@
 
 import { Versus, MODES } from '../src/versus.js';
 import { loopbackPair } from '../src/net.js';
-import { COOP } from '../src/config.js';
+import { COOP, THREAT, THREAT_DEFAULT } from '../src/config.js';
 import { Enemies, Director, BOSSES } from '../src/enemies.js';
 import { Projectiles, Zones } from '../src/combat.js';
 import { Pickups } from '../src/objects.js';
@@ -191,9 +191,15 @@ const fellBoss = (T) => {
   check('both lobbies call the other player a partner', A.versus.other === 'partner' && B.versus.mode === 'coop' && B.versus.other === 'partner');
   B.versus.setReady(true);
   la.pump();
+  check('the threat is the host\'s to pick as well', !B.versus.setThreat(3) && A.versus.threat === THREAT_DEFAULT && B.versus.threat === THREAT_DEFAULT);
+  check('and the host picks it', A.versus.setThreat(3) && (la.pump(), B.versus.threat === 3));
+  check('which takes "ready" back, like a change of mode', !B.versus.me.ready && !A.versus.them.ready && A.versus.phase === 'lobby');
+  B.versus.setReady(true);
+  la.pump();
   A.versus.setReady(true);
   la.pump();
   check('both ready starts the same run for both', A.versus.phase === 'count' && B.versus.phase === 'count' && A.vsMode === 'coop' && B.vsMode === 'coop' && A.coop && !A.duel && A.state === 'play');
+  check('at the threat the host picked', A.threat === 3 && B.threat === 3 && A.settings.threat === undefined);
   check('on the same map, with its boss gate', A.world.seed === B.world.seed && !!A.objects.gate && A.objects.gate.x === B.objects.gate.x);
   check('Workshop upgrades count, each player their own', A.stats.maxHp === B.stats.maxHp + 8, `${A.stats.maxHp} and ${B.stats.maxHp}`);
   T.run(1);
@@ -603,10 +609,43 @@ const fellBoss = (T) => {
   check('where the partner is waiting', V.B.versus.phase === 'lobby' && V.A.versus.phase === 'lobby' && V.A.versus.them.here && V.B.versus.them.here);
 }
 
+// ---------------------------------------------------------------- the threat level of a run for two
+{
+  // the lobby opens at the level the host plays at alone
+  const C = makeGame('A');
+  const D = makeGame('B');
+  C.settings.threat = 4;
+  D.settings.threat = 0;
+  const [lc, ld] = loopbackPair();
+  C.versus.open(lc, true);
+  D.versus.open(ld, false);
+  lc.pump();
+  check('the lobby opens at the level the host plays at alone', C.versus.threat === 4 && D.versus.threat === 4 && D.settings.threat === 0);
+
+  const T = table();
+  const { A, B, la } = T;
+  T.start();
+  check('a run for two starts on Standard unless the host says otherwise', A.threat === THREAT_DEFAULT && B.threat === THREAT_DEFAULT);
+  const hpBefore = B.director.scale().hp;
+  check('the host can raise it in the middle of the run', A.threatLock() === '' && A.setThreat(4) && A.threat === 4);
+  la.pump();
+  check('and the partner\'s game follows, and says so', B.threat === 4 && B.versus.threat === 4 && B.ui.toasts.includes('Threat: ' + THREAT[4].name));
+  check('so both hordes are raised at the new level', Math.abs(B.director.scale().hp / hpBefore - THREAT[4].hp) < 0.05 && Math.abs(A.director.scale().hp - B.director.scale().hp) < 1e-6, `×${(B.director.scale().hp / hpBefore).toFixed(2)}`);
+  check('the partner cannot change it', B.threatLock().length > 0 && !B.setThreat(0) && (la.pump(), A.threat === 4 && B.threat === 4));
+  T.run(1);
+  check('and the run pays both for the time at each level', A.threatPay() > 1 && A.threatPay() < THREAT[4].shards && Math.abs(A.threatPay() - B.threatPay()) < 0.05, `×${A.threatPay().toFixed(2)}`);
+  // the partner leaves: the level stays, and is the player's own to change
+  B.versus.leave();
+  la.pump();
+  T.A.step(1 / 60);
+  check('a player left alone keeps the level and can change it', A.vsMode === null && A.threat === 4 && A.threatLock() === '' && A.setThreat(2) && A.threat === 2 && A.settings.threat === 2);
+}
+
 // ---------------------------------------------------------------- the 1v1 modes are not co-op
 {
   const T = table();
   const { A, B, la } = T;
+  A.settings.threat = 4;
   A.save.meta.shards = 100;
   buyUpgrade(A.save.meta, 'hide');
   A.versus.setMode('war');
@@ -617,6 +656,7 @@ const fellBoss = (T) => {
   la.pump();
   T.run(3.3);
   check('a 1v1 match still leaves the Workshop out', A.vsMode === 'war' && A.duel && !A.coop && A.stats.maxHp === B.stats.maxHp);
+  check('and is always played on Standard', A.threat === THREAT_DEFAULT && B.threat === THREAT_DEFAULT && A.threatLock().length > 0 && !A.setThreat(4) && A.threat === THREAT_DEFAULT);
   A.cheats.god = B.cheats.god = true;
   const at = beside(B, 6, 0);
   B.enemies.spawn('grub', at.x, at.z);
