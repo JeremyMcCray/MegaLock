@@ -72,7 +72,12 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
 - Elites that turn up after the first few minutes carry a modifier (hasted, volatile, warded,
   splitting); the game names it when one arrives. Lancers circle at range, show the lane they are
   about to charge down, then charge: step out of the lane.
-- Blue rings are charge shrines: stand inside until charged for a permanent boon.
+- Blue hoops are rally shrines: run or fly through one for a permanent boon (it turns to face
+  you, and running close past it counts). That starts a clock to the nearest shrine still lit: a
+  tall pillar of light, pinned to the minimap rim, its hoop skinned with light that draws in as
+  the time runs out (the clock is also under the stage timer). Get there in time and that shrine's boons roll at a better rarity, and better
+  again for every leg you make in a row, so the sixth shrine of a clean run is the jackpot. Run
+  out of time and the chain starts over, but every shrine still pays a boon.
 - Find the boss gate (purple triangle, pinned to the minimap rim), press F, kill the boss, step
   through the portal. Three stages. When the 10 minute stage timer runs out, the final swarm starts.
 
@@ -138,7 +143,8 @@ file on a stick). Press **Seeded run** on the title screen.
 - **The seed** is any word of up to ten letters and digits; **New** gives one nobody has played.
   The same seed gives the same maps, stage after stage, and the same cards: level-up choices,
   shrine boons, chests and shop stock. (The cards stay the same for as long as the builds do;
-  pick differently and what is left in each pool differs too.) The horde is not fixed: what
+  pick differently and what is left in each pool differs too. A shrine offers the same three
+  boons either way, but how rare they are depends on your rally chain.) The horde is not fixed: what
   spawns where follows your hero.
 - **Everybody starts level.** Every hero is open, Workshop upgrades are left out, and the threat
   a run starts on stays for the whole run. A board is a seed, a hero and a threat together:
@@ -230,7 +236,8 @@ down), and the panel at the top left shows their health, level, kills and distan
 **Seed Race.** Best of three rounds, one per stage. Both players get the same map and are offered
 the same cards: the same level-up choices, the same shrine boons, the same chests and shop stock.
 (The offers stay the same for as long as the two builds do; once you pick differently, what is
-left in each pool differs too.) The first to kill the stage boss takes the round. Dying gives the
+left in each pool differs too. A shrine's three boons match, but the player who reached it on a
+longer rally chain gets them at a better rarity.) The first to kill the stage boss takes the round. Dying gives the
 round away. Your build carries from round to round; your health is refilled. The other player
 shows as a see-through figure in your stage and as a teal diamond on the minimap, and the panel
 at the top of the screen shows their level and how far along their boss fight is.
@@ -262,9 +269,9 @@ player.
 npm install        # three + esbuild
 npm run build      # bundles src/main.js -> game.js (what index.html loads)
 npm run watch      # rebuild on change
-npm test           # 38 scripted movement checks, then 106 checks of upgrades, unlocks, evolutions,
+npm test           # 38 scripted movement checks, then 127 checks of upgrades, unlocks, evolutions,
                    # stats, key bindings, held keys, the practice course, the card tray's
-                   # queue and the newest heroes' weapons and abilities, then 60 checks of
+                   # queue, the shrine circuit and the newest heroes' weapons and abilities, then 60 checks of
                    # the dev toolkit's commands, then 112 checks of versus (two stand-in games
                    # linked in memory play a full Seed Race and a full Horde War; who wins a
                    # round, shared cards and maps, match codes, a rival who leaves or goes

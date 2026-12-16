@@ -39,8 +39,8 @@ export function newCheats() {
 const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4, 8];
 const POWERS = ['magnet', 'blast', 'tonic', 'frenzy', 'heart'];
 // what `place` can put down; 'prize' is a chest that costs nothing and offers three items
-const PLACEABLE = { chest: 'Chest (costs gold)', prize: 'Prize chest', charge: 'Charge shrine', magnet: 'Magnet shrine', greed: 'Gilded idol', challenge: 'Challenge shrine', idol: 'Old idol', peddler: 'Peddler' };
-const PLACE_NAMES = { chest: 'Chest', charge: 'Charge shrine', magnet: 'Magnet shrine', greed: 'Gilded idol', challenge: 'Challenge shrine', idol: 'Old idol', peddler: 'Peddler', gate: 'Boss gate' };
+const PLACEABLE = { chest: 'Chest (costs gold)', prize: 'Prize chest', charge: 'Rally shrine', magnet: 'Magnet shrine', greed: 'Gilded idol', challenge: 'Challenge shrine', idol: 'Old idol', peddler: 'Peddler' };
+const PLACE_NAMES = { chest: 'Chest', charge: 'Rally shrine', magnet: 'Magnet shrine', greed: 'Gilded idol', challenge: 'Challenge shrine', idol: 'Old idol', peddler: 'Peddler', gate: 'Boss gate' };
 const VIEW = [
   { id: 'overlay', label: 'Readout', key: 'F2', tip: 'Frame times, draw calls, counts, position and difficulty, top left during play.' },
   { id: 'boxes', label: 'Collision boxes', tip: 'Outlines every collision box, the bounce pads and the edge of the map.' },
@@ -688,8 +688,8 @@ export class DevTools {
         }
       }
       if (!best) return this.say(`No other unused ${(PLACE_NAMES[where] || where).toLowerCase()} on this map.`, false);
-      // stand a step toward the middle of the map from it, looking at it
-      const off = best.type === 'gate' ? 3.5 : 1.7;
+      // stand a step toward the middle of the map from it, looking at it (and outside a rally shrine's ring, which fires on touch)
+      const off = best.type === 'gate' ? 3.5 : best.type === 'charge' ? (best.r || 4.2) + 1.8 : 1.7;
       const a = Math.atan2(-best.z, -best.x);
       const x = best.x + Math.cos(a) * off;
       const zz = best.z + Math.sin(a) * off;

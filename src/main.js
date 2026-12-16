@@ -57,7 +57,7 @@ const TIPS = [
   [24, (k) => ['Slide', `Hold ${k('crouch')} when you are fast or on a slope. Jump out of it to keep the speed.`]],
   [36, (k) => ['Air strafe', `In the air, hold ${k('left')} or ${k('right')} and turn the camera the same way to gain speed.`]],
   [48, (k) => ['Walls and ledges', `${k('jump')} next to a wall kicks off it. Push into a ledge to climb it.`]],
-  [62, () => ['Charge shrines', 'Stand in the blue rings for permanent boons. Chests cost gold.']],
+  [62, () => ['Rally shrines', 'Run or fly through a blue hoop for a permanent boon, then race the clock to the next one for better boons. Chests cost gold.']],
   [80, () => ['Evolutions', `A weapon at level ${EVO_LEVEL} evolves if you also hold its tome. The cards say which.`]],
 ];
 
@@ -1494,11 +1494,12 @@ class Game {
     };
   }
 
-  offerBoons() {
-    const boons = rollBoons(this.dice('boon'), this.stats.luck);
+  /** Cards from a rally shrine. `chain` is how many legs in a row were made on the way to it. */
+  offerBoons(chain = 0) {
+    const boons = rollBoons(this.dice('boon'), this.stats.luck, chain);
     this.offer({
-      title: 'SHRINE CHARGED',
-      sub: 'A permanent boon. It uses no tome slot.',
+      title: 'SHRINE BOON',
+      sub: chain > 0 ? `Chain ×${chain}: better odds. A permanent boon, and it uses no tome slot.` : 'A permanent boon. It uses no tome slot.',
       cards: boons.map((b) => ({ icon: icon(BOON_ICON[b.boon.stat] || 'boon', '✦'), title: b.boon.label, kind: 'Shrine boon', rarity: b.rarity, lines: [`<b>${b.boon.fmt(b.v)}</b> ${b.boon.label}`] })),
       onPick: (i) => {
         this.run.boons[boons[i].boon.stat] += boons[i].v;

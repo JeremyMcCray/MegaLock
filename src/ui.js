@@ -76,6 +76,7 @@ export class UI {
         <div id="cross"></div>
         <div id="stamina"></div>
         <div id="prompt"></div>
+        <div id="rally"><div class="row"><b id="rally-chain"></b><span id="rally-dist"></span><em id="rally-time"></em></div><div class="bar"><div id="rally-fill"></div></div></div>
         <div id="vitals">
           <div id="regen"></div>
           <div id="hpbar"><div id="hptrack"><div id="hpghost"></div><div id="hpfill"></div><div id="hpticks"></div><div id="shieldtrack"><div id="shieldfill"></div></div></div></div>
@@ -691,6 +692,19 @@ export class UI {
       else el.textContent = text || '';
     }
 
+    // the shrine circuit: the leg being run, how far the next shrine is and what is left on the clock
+    const ra = g.objects.rally;
+    const leg = !!(ra && ra.target);
+    this.flag('rally', 'on', leg);
+    if (leg) {
+      const left = Math.max(0, ra.par - ra.t);
+      this.set('rally-chain', ra.chain > 0 ? `CHAIN ×${ra.chain}` : 'RALLY');
+      this.set('rally-dist', `${Math.round(Math.hypot(ra.target.x - pc.pos.x, ra.target.z - pc.pos.z))} m`);
+      this.set('rally-time', left.toFixed(1));
+      this.width('rally-fill', left / ra.par);
+      this.flag('rally', 'late', left < ra.par * 0.25);
+    }
+
     const boss = g.enemies.boss;
     const bossOn = !!boss && boss.alive;
     this.flag('bossbar', 'on', bossOn);
@@ -835,8 +849,9 @@ export class UI {
       const dy = y - R;
       const d = Math.hypot(dx, dy);
       const isGate = o.type === 'gate';
+      const isLeg = !!g.objects.rally && o === g.objects.rally.target; // the shrine the rally clock is running to
       if (d > R - 9) {
-        if (!isGate) continue; // the gate is always pinned to the rim so it can be found
+        if (!isGate && !isLeg) continue; // the gate is always pinned to the rim so it can be found, and so is the next rally shrine
         x = R + (dx / d) * (R - 11);
         y = R + (dy / d) * (R - 11);
       }
@@ -848,12 +863,19 @@ export class UI {
         c.closePath();
       } else if (o.type === 'chest') c.rect(x - 3.2, y - 3.2, 6.4, 6.4);
       else if (o.type === 'pot') continue;
-      else c.arc(x, y, 3.6, 0, TAU);
+      else c.arc(x, y, isLeg ? 5.2 : 3.6, 0, TAU);
       c.strokeStyle = 'rgba(0,0,0,.7)';
       c.lineWidth = 2.4;
       c.stroke();
       c.fillStyle = (isGate && o.portal ? '#f0c8ff' : MARKERS[o.type]) || '#fff';
       c.fill();
+      if (isLeg) {
+        c.beginPath();
+        c.arc(x, y, 8, 0, TAU);
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 1.6;
+        c.stroke();
+      }
     }
     // the other player: a rival on their own copy of this map, or a co-op partner on this one (red while down)
     const gh = g.versus.ghost;

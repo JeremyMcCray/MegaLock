@@ -40610,6 +40610,7 @@ void main() {
     }
   };
   var BEAM_CHARGE = new Color(3127513).multiplyScalar(0.7);
+  var BEAM_RALLY = new Color(9236735).multiplyScalar(1.25);
   var BEAM_CHEST = new Color(16761402).multiplyScalar(0.6);
   var BEAM_PRIZE = new Color(5234810).multiplyScalar(0.7);
   var BEAM_GATE = new Color(16730718).multiplyScalar(0.9);
@@ -40667,6 +40668,7 @@ void main() {
 `
     )
   };
+  var HOOP = { R: 2.4, TUBE: 0.14, Y: 3 };
   var geoCache = {};
   var dim = (hex2, k) => new Color(hex2).multiplyScalar(k).getHex();
   var ringOf = (n, r, fn, turn = 0) => {
@@ -40716,36 +40718,48 @@ void main() {
       }
       case "charge": {
         const cyan = 7268351;
+        const pale = 11072511;
+        const { R, TUBE, Y } = HOOP;
+        const ball2 = R + TUBE + 0.12;
+        const dish = (rho) => Y - 0.09 - Math.sqrt(ball2 * ball2 - rho * rho) - 0.03;
         opts2 = { cell: 0.065, k: 0.035 };
         out.base = [
-          drum(1.25, 0.15, stoneDk, stone),
+          drum(1.5, 0.15, stoneDk, stone),
           lathe(
             [
-              [0.97, 0.1, stoneDk, 0],
-              [0.96, 0.27, stone, 0],
-              [0.92, 0.335, stoneLt, 0],
-              [0.84, 0.345, stoneLt, 0],
-              [0.8, 0.345, stoneLt, 0],
-              [0.8, 0.345, cyan, 1.6],
-              [0.62, 0.345, cyan, 1.6],
-              [0.62, 0.345, stoneLt, 0],
-              [0, 0.345, stoneLt, 0]
+              [1.22, 0.1, stoneDk, 0],
+              [1.21, 0.34, stone, 0],
+              [1.16, 0.43, stoneLt, 0],
+              [1.06, 0.45, stoneLt, 0],
+              [0.96, dish(0.96), stoneLt, 0],
+              [0.9, dish(0.9), stoneLt, 0],
+              [0.9, dish(0.9), cyan, 1.6],
+              [0.6, dish(0.6), cyan, 1.6],
+              [0.3, dish(0.3), pale, 2],
+              [0, dish(0), 15138303, 2.2]
             ],
-            28
+            32
           ),
-          // the obelisk, a carved line of light down each face
-          rbox(6121077, 0, 1, 0, 0.36, 0.7, 0.36, { taper: [0.62, 0.62], round: 0.09, top: stoneLt, shade: [0.8, 1.05] }),
-          rbox(stoneLt, 0, 1.73, 0, 0.3, 0.07, 0.3, { round: 0.05 }),
-          ...ringOf(4, 0.3, (x, z, a) => rbox(cyan, x, 1, z, 0.06, 0.3, 0.035, { rot: [0, -a, 0], paint: true, glow: 1.3, pad: 0.015 })),
-          // four claws cradle the crystal that floats above
-          ...ringOf(4, 1, (x, z) => cap(stoneLt, x * 0.2, 1.74, z * 0.2, x * 0.43, 2.14, z * 0.43, 0.09, 0.03), 0.785),
-          ...ringOf(4, 1.05, (x, z, a) => rbox(stone, x, 0.3, z, 0.15, 0.2, 0.15, { round: 0.07, rot: [0, -a, 0], top: stoneLt }))
+          // four prongs cup the hoop from below, lit at the tip
+          ...ringOf(
+            4,
+            1,
+            (x, z) => [
+              tube(stone, [[x, 0.25, z], [x * 1.42, 0.38, z * 1.42], [x * 1.72, 0.78, z * 1.72]], [0.2, 0.14, 0.07], { top: stoneLt }),
+              ell(cyan, x * 1.77, 0.8, z * 1.77, 0.085, 0.085, 0.085, { detail: true, glow: 2.2 })
+            ],
+            0.785
+          ),
+          ...ringOf(4, 1.3, (x, z, a) => rbox(stone, x, 0.3, z, 0.15, 0.2, 0.15, { round: 0.07, rot: [0, -a, 0], top: stoneLt }))
         ];
         out.float = [
-          P(GEO.oct, cyan, 0, 0, 0, 0.72, 1.3, 0.72, { top: 15138303 }),
-          ...ringOf(3, 0.78, (x, z, a, i) => P(GEO.oct, 11072511, x, (i - 1) * 0.22, z, 0.16, 0.34, 0.16))
+          part(new TorusGeometry(R, TUBE, 6, 64), cyan, 0, 0, 0, 1, 1, 1, 0, 0, 0, { top: 15138303 }),
+          part(new TorusGeometry(R - 0.34, 0.035, 4, 48), pale),
+          // compass points on the quarters and beads between them, so its turning can be seen
+          ...ringOf(12, R, (x, y, a, i) => i % 3 ? P(GEO.oct, pale, x, y, 0, 0.24, 0.5, 0.24, null, 0, 0, a - Math.PI / 2) : P(GEO.oct, 15138303, x, y, 0, 0.36, 1, 0.36, null, 0, 0, a - Math.PI / 2))
         ];
-        out.floatY = 2.75;
+        out.floatY = Y;
+        out.hoop = true;
         break;
       }
       case "magnet": {
@@ -40996,6 +41010,21 @@ void main() {
     if (out.runes) out.runes = merge(out.runes, { raw: true });
     return geoCache[type] = out;
   }
+  var RALLY = {
+    SPEED: 14,
+    // m/s a leg is timed against, over the straight line between the two shrines
+    GRACE: 1,
+    // seconds on top of that, for whatever stands in the way
+    LUCK: 0.45,
+    // luck added to the boon roll for each leg in the chain
+    FLOOR: [0, 0, 1, 1, 2, 3],
+    // the lowest rarity a boon can roll, by legs in the chain
+    REACH: 6
+    // metres above or below the shrine's foot that still count as through it (the hoop tops out at 5.6)
+  };
+  var rallyPar = (dist) => dist / RALLY.SPEED + RALLY.GRACE;
+  var rallyFloor = (chain) => RALLY.FLOOR[clamp2(Math.floor(chain) || 0, 0, RALLY.FLOOR.length - 1)];
+  var newRally = () => ({ chain: 0, target: null, from: null, t: 0, par: 0 });
   var PROMPTS = {
     magnet: "Magnet shrine: pull in every gem and coin",
     greed: "Gilded idol: +20% gold, enemies +5% tougher",
@@ -41015,6 +41044,7 @@ void main() {
       this.gate = null;
       this.chestsOpened = 0;
       this.focus = null;
+      this.rally = newRally();
     }
     clear() {
       this.scene.remove(this.group);
@@ -41024,6 +41054,7 @@ void main() {
       this.pots.length = 0;
       this.gate = null;
       this.focus = null;
+      this.rally = newRally();
     }
     build(world) {
       this.clear();
@@ -41063,11 +41094,12 @@ void main() {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       this.group.add(outline(mesh, LINE));
-      const o = { type, x, y, z, mesh, used: false, charge: 0, uses: 0, high: !!site.high, free: !!site.free, t: (x * 3.1 + z * 1.7) % 6, r: type === "gate" ? 5 : type === "charge" ? 4.2 : 2.8 };
+      const o = { type, x, y, z, mesh, used: false, uses: 0, high: !!site.high, free: !!site.free, t: (x * 3.1 + z * 1.7) % 6, r: type === "gate" ? 5 : type === "charge" ? 4.2 : 2.8 };
       if (geo.float) {
         o.float = new Mesh(geo.float, FLOAT);
         o.floatY = geo.floatY;
         o.float.position.set(0, geo.floatY, geo.floatZ || 0);
+        o.hoop = !!geo.hoop;
         mesh.add(o.float);
       }
       if (geo.runes) {
@@ -41085,7 +41117,7 @@ void main() {
     }
     promptFor(o) {
       const g = this.g;
-      if (o.type === "charge") return "Stand in the ring to charge the shrine";
+      if (o.type === "charge") return null;
       let what;
       if (o.type === "chest") what = o.cost ? `Open chest (${this.chestCost()} gold)` : "Open prize chest (free)";
       else if (o.type === "gate") {
@@ -41100,6 +41132,8 @@ void main() {
     update(dt) {
       const g = this.g;
       const pl = g.pc.pos;
+      const ra = this.rally;
+      if (ra.target) ra.t += dt;
       let best = null;
       let bestD = 1e9;
       for (const o of this.list) {
@@ -41108,16 +41142,17 @@ void main() {
         const d = Math.hypot(pl.x - o.x, pl.z - o.z);
         const near = d < o.r && Math.abs(pl.y - o.y) < 4;
         if (o.type === "charge") {
-          if (near) o.charge += dt / 4.5;
-          else o.charge = Math.max(0, o.charge - dt / 3);
-          if (o.charge >= 1) {
-            this.spend(o);
-            g.audio.play("shrine", 0.7);
-            g.offerBoons();
+          if (d < o.r && Math.abs(pl.y - o.y) < RALLY.REACH && !g.downed) {
+            this.reach(o);
+            continue;
           }
         }
         if (o.float) {
-          o.float.rotation.y += dt * (0.9 + o.charge * 7);
+          if (o.hoop) {
+            const turn = Math.atan2(pl.x - o.x, pl.z - o.z) - o.mesh.rotation.y - o.float.rotation.y;
+            o.float.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 8);
+            o.float.rotation.z += dt * (o === ra.target ? 2.6 : 0.35);
+          } else o.float.rotation.y += dt * 0.9;
           o.float.position.y = o.floatY + Math.sin(o.t * 1.7) * 0.09;
         }
         if (near && d < bestD && this.promptFor(o)) {
@@ -41126,12 +41161,70 @@ void main() {
         }
       }
       this.focus = best;
+      if (ra.target && ra.t > ra.par) this.breakRally();
       for (const p of this.pots) {
         if (!p.alive) continue;
         const dx = pl.x - p.x;
         const dz = pl.z - p.z;
         if (dx * dx + dz * dz < 1.7 && Math.abs(pl.y - p.y) < 2) this.breakPot(p);
       }
+    }
+    /** The hero has run through a rally shrine: pay its boon and start the clock to the next. */
+    reach(o) {
+      const g = this.g;
+      const ra = this.rally;
+      const made = ra.target === o;
+      const spare = ra.par - ra.t;
+      ra.chain = made ? ra.chain + 1 : 0;
+      this.popHoop(o);
+      this.spend(o);
+      g.audio.play("shrine", 0.7, 1 + Math.min(ra.chain, 6) * 0.1);
+      g.offerBoons(ra.chain);
+      let next = null;
+      let nd = Infinity;
+      for (const s2 of this.list) {
+        if (s2.type !== "charge" || s2.used) continue;
+        const sd = Math.hypot(s2.x - o.x, s2.z - o.z);
+        if (sd < nd) {
+          nd = sd;
+          next = s2;
+        }
+      }
+      ra.from = o;
+      ra.target = next;
+      ra.t = 0;
+      ra.par = next ? rallyPar(nd) : 0;
+      const onward = next ? `${ra.par.toFixed(1)} s to the next shrine` : "That was the last shrine";
+      if (made) g.ui.toast(`Chain \xD7${ra.chain}: better boons`, "#6ee7ff", `${Math.max(0, spare).toFixed(1)} s to spare. ${onward}.`);
+      else if (next) g.ui.toast("Rally started", "#6ee7ff", `Beat the clock to the next shrine for better boons: ${ra.par.toFixed(1)} s.`);
+      if (!next) ra.chain = 0;
+    }
+    /** Where a shrine's hoop is: the height of its centre and the way it faces (yaw, about the world's y). */
+    hoopAt(o) {
+      return o.float ? { y: o.y + o.float.position.y, yaw: o.mesh.rotation.y + o.float.rotation.y } : { y: o.y + HOOP.Y, yaw: 0 };
+    }
+    /** The hoop goes off around whoever came through it: sparks from its whole rim, and a ripple on the ground. */
+    popHoop(o) {
+      if (!o.float) return;
+      const fx = this.g.fx;
+      const { y, yaw } = this.hoopAt(o);
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * TAU;
+        const side = Math.cos(a) * HOOP.R;
+        fx.burst(o.x + side * Math.cos(yaw), y + Math.sin(a) * HOOP.R, o.z - side * Math.sin(yaw), 9236735, 3, 4, 0.45, 5, 1.5, 0.3);
+      }
+      fx.ring(o.x, o.y + 0.2, o.z, o.r * 0.5, o.r * 1.7, 0.4, 9236735);
+    }
+    /** The clock ran out: the chain starts over. The shrine it was running to stays lit and still pays. */
+    breakRally() {
+      const g = this.g;
+      const ra = this.rally;
+      g.ui.toast(ra.chain > 0 ? `Chain of ${ra.chain} broken` : "Too slow", "#ff8a8a", "The next shrine pays a plain boon and starts a new chain.");
+      g.audio.play("denied", 0.4);
+      ra.chain = 0;
+      ra.target = null;
+      ra.t = 0;
+      ra.par = 0;
     }
     breakPot(p) {
       const g = this.g;
@@ -41244,9 +41337,18 @@ void main() {
       for (const o of this.list) {
         if (o.used) continue;
         if (o.type === "charge") {
-          batch.add("zring", o.x, o.y + 0.2, o.z, o.r, 1, o.r, 0, 0, 0, 3127513);
-          if (o.charge > 0) batch.add("zdisc", o.x, o.y + 0.22, o.z, o.r * o.charge, 1, o.r * o.charge, 0, 0, 0, 3127513);
-          batch.add("beam", o.x, o.y + 2.2, o.z, 1.1, 7 + o.charge * 8, 1.1, 0, 0, 0, BEAM_CHARGE);
+          const ra = this.rally;
+          const { y, yaw } = this.hoopAt(o);
+          const top = y + HOOP.R + HOOP.TUBE;
+          batch.add("zsoft", o.x, o.y + 0.15, o.z, o.r, 1, o.r, 0, 0, 0, 3127513);
+          if (o === ra.target) {
+            const left = clamp2(1 - ra.t / ra.par, 0, 1);
+            const inner = (HOOP.R - HOOP.TUBE) * left;
+            const halo = HOOP.R * (1.2 + Math.sin(time * 9) * 0.04);
+            if (left > 0) batch.add("zdisc", o.x, y, o.z, inner, 1, inner, Math.PI / 2, yaw, 0, 3127513);
+            batch.add("zring", o.x, y, o.z, halo, 1, halo, Math.PI / 2, yaw, 0, 9236735);
+            batch.add("beam", o.x, top, o.z, 2.2, 70, 2.2, 0, 0, 0, BEAM_RALLY);
+          } else batch.add("beam", o.x, top, o.z, 1.1, 6, 1.1, 0, 0, 0, BEAM_CHARGE);
         } else if (o.type === "chest") {
           const c2 = o.cost ? 9071130 : 3119690;
           const pulse = 1.3 + Math.sin(time * 3 + o.x) * 0.1;
@@ -41259,13 +41361,13 @@ void main() {
       }
     }
   };
-  function rollBoons(rnd, luck) {
+  function rollBoons(rnd, luck, chain = 0) {
     const pool = BOONS.slice();
     const out = [];
     for (let i = 0; i < 3; i++) {
       const b = weightedPick(rnd, pool, (x) => x.weight === void 0 ? 1 : x.weight);
       pool.splice(pool.indexOf(b), 1);
-      const rarity = b.stat === "count" ? RARITIES[3] : rollRarity(rnd, luck);
+      const rarity = b.stat === "count" ? RARITIES[3] : rollRarity(rnd, luck + chain * RALLY.LUCK, rallyFloor(chain));
       const v = b.stat === "count" ? b.v : b.v * rarity.mul;
       out.push({ boon: b, rarity, v });
     }
@@ -45507,6 +45609,7 @@ void main() {
         <div id="cross"></div>
         <div id="stamina"></div>
         <div id="prompt"></div>
+        <div id="rally"><div class="row"><b id="rally-chain"></b><span id="rally-dist"></span><em id="rally-time"></em></div><div class="bar"><div id="rally-fill"></div></div></div>
         <div id="vitals">
           <div id="regen"></div>
           <div id="hpbar"><div id="hptrack"><div id="hpghost"></div><div id="hpfill"></div><div id="hpticks"></div><div id="shieldtrack"><div id="shieldfill"></div></div></div></div>
@@ -46072,6 +46175,17 @@ void main() {
         if (text && text.startsWith(key + "  ")) el.innerHTML = `<kbd>${esc(key)}</kbd>${esc(text.slice(key.length))}`;
         else el.textContent = text || "";
       }
+      const ra = g.objects.rally;
+      const leg = !!(ra && ra.target);
+      this.flag("rally", "on", leg);
+      if (leg) {
+        const left2 = Math.max(0, ra.par - ra.t);
+        this.set("rally-chain", ra.chain > 0 ? `CHAIN \xD7${ra.chain}` : "RALLY");
+        this.set("rally-dist", `${Math.round(Math.hypot(ra.target.x - pc.pos.x, ra.target.z - pc.pos.z))} m`);
+        this.set("rally-time", left2.toFixed(1));
+        this.width("rally-fill", left2 / ra.par);
+        this.flag("rally", "late", left2 < ra.par * 0.25);
+      }
       const boss = g.enemies.boss;
       const bossOn = !!boss && boss.alive;
       this.flag("bossbar", "on", bossOn);
@@ -46204,8 +46318,9 @@ void main() {
         const dy = y - R;
         const d = Math.hypot(dx, dy);
         const isGate = o.type === "gate";
+        const isLeg = !!g.objects.rally && o === g.objects.rally.target;
         if (d > R - 9) {
-          if (!isGate) continue;
+          if (!isGate && !isLeg) continue;
           x = R + dx / d * (R - 11);
           y = R + dy / d * (R - 11);
         }
@@ -46217,12 +46332,19 @@ void main() {
           c2.closePath();
         } else if (o.type === "chest") c2.rect(x - 3.2, y - 3.2, 6.4, 6.4);
         else if (o.type === "pot") continue;
-        else c2.arc(x, y, 3.6, 0, TAU);
+        else c2.arc(x, y, isLeg ? 5.2 : 3.6, 0, TAU);
         c2.strokeStyle = "rgba(0,0,0,.7)";
         c2.lineWidth = 2.4;
         c2.stroke();
         c2.fillStyle = (isGate && o.portal ? "#f0c8ff" : MARKERS[o.type]) || "#fff";
         c2.fill();
+        if (isLeg) {
+          c2.beginPath();
+          c2.arc(x, y, 8, 0, TAU);
+          c2.strokeStyle = "#ffffff";
+          c2.lineWidth = 1.6;
+          c2.stroke();
+        }
       }
       const gh = g.versus.ghost;
       if (g.vsMode && gh.show) {
@@ -47092,8 +47214,8 @@ void main() {
   }
   var SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4, 8];
   var POWERS = ["magnet", "blast", "tonic", "frenzy", "heart"];
-  var PLACEABLE = { chest: "Chest (costs gold)", prize: "Prize chest", charge: "Charge shrine", magnet: "Magnet shrine", greed: "Gilded idol", challenge: "Challenge shrine", idol: "Old idol", peddler: "Peddler" };
-  var PLACE_NAMES = { chest: "Chest", charge: "Charge shrine", magnet: "Magnet shrine", greed: "Gilded idol", challenge: "Challenge shrine", idol: "Old idol", peddler: "Peddler", gate: "Boss gate" };
+  var PLACEABLE = { chest: "Chest (costs gold)", prize: "Prize chest", charge: "Rally shrine", magnet: "Magnet shrine", greed: "Gilded idol", challenge: "Challenge shrine", idol: "Old idol", peddler: "Peddler" };
+  var PLACE_NAMES = { chest: "Chest", charge: "Rally shrine", magnet: "Magnet shrine", greed: "Gilded idol", challenge: "Challenge shrine", idol: "Old idol", peddler: "Peddler", gate: "Boss gate" };
   var VIEW = [
     { id: "overlay", label: "Readout", key: "F2", tip: "Frame times, draw calls, counts, position and difficulty, top left during play." },
     { id: "boxes", label: "Collision boxes", tip: "Outlines every collision box, the bounce pads and the edge of the map." },
@@ -47681,7 +47803,7 @@ void main() {
           }
         }
         if (!best) return this.say(`No other unused ${(PLACE_NAMES[where] || where).toLowerCase()} on this map.`, false);
-        const off = best.type === "gate" ? 3.5 : 1.7;
+        const off = best.type === "gate" ? 3.5 : best.type === "charge" ? (best.r || 4.2) + 1.8 : 1.7;
         const a = Math.atan2(-best.z, -best.x);
         const x = best.x + Math.cos(a) * off;
         const zz = best.z + Math.sin(a) * off;
@@ -48217,7 +48339,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     [24, (k) => ["Slide", `Hold ${k("crouch")} when you are fast or on a slope. Jump out of it to keep the speed.`]],
     [36, (k) => ["Air strafe", `In the air, hold ${k("left")} or ${k("right")} and turn the camera the same way to gain speed.`]],
     [48, (k) => ["Walls and ledges", `${k("jump")} next to a wall kicks off it. Push into a ledge to climb it.`]],
-    [62, () => ["Charge shrines", "Stand in the blue rings for permanent boons. Chests cost gold."]],
+    [62, () => ["Rally shrines", "Run or fly through a blue hoop for a permanent boon, then race the clock to the next one for better boons. Chests cost gold."]],
     [80, () => ["Evolutions", `A weapon at level ${EVO_LEVEL} evolves if you also hold its tome. The cards say which.`]]
   ];
   function rendererName(gl) {
@@ -49526,11 +49648,12 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         ]
       };
     }
-    offerBoons() {
-      const boons = rollBoons(this.dice("boon"), this.stats.luck);
+    /** Cards from a rally shrine. `chain` is how many legs in a row were made on the way to it. */
+    offerBoons(chain = 0) {
+      const boons = rollBoons(this.dice("boon"), this.stats.luck, chain);
       this.offer({
-        title: "SHRINE CHARGED",
-        sub: "A permanent boon. It uses no tome slot.",
+        title: "SHRINE BOON",
+        sub: chain > 0 ? `Chain \xD7${chain}: better odds. A permanent boon, and it uses no tome slot.` : "A permanent boon. It uses no tome slot.",
         cards: boons.map((b) => ({ icon: icon(BOON_ICON[b.boon.stat] || "boon", "\u2726"), title: b.boon.label, kind: "Shrine boon", rarity: b.rarity, lines: [`<b>${b.boon.fmt(b.v)}</b> ${b.boon.label}`] })),
         onPick: (i) => {
           this.run.boons[boons[i].boon.stat] += boons[i].v;

@@ -127,6 +127,17 @@
   #prompt { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); background: var(--glass); border: 1px solid var(--line2); border-radius: 11px; padding: 8px 16px 8px 9px; font-weight: 700; font-size: 14px; display: none; align-items: center; white-space: pre; backdrop-filter: blur(6px); box-shadow: 0 8px 22px rgba(0, 0, 0, .38); }
   #prompt.on { display: flex; animation: rise .16s ease-out; }
   @keyframes rise { from { opacity: 0; transform: translate(-50%, 6px); } }
+  /* the shrine circuit: chain, distance to the next shrine and the clock, under the stage clock and the boss bar */
+  #rally { position: absolute; left: 50%; top: 128px; transform: translateX(-50%); min-width: 210px; display: none; text-shadow: 0 2px 10px rgba(0, 0, 0, .7), 0 1px 0 rgba(0, 0, 0, .6); }
+  #rally.on { display: block; animation: rise .16s ease-out; }
+  #rally .row { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 4px; white-space: nowrap; }
+  #rally b { font-size: 11px; font-weight: 800; letter-spacing: .22em; color: #6ee7ff; }
+  #rally span { font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--soft); }
+  #rally em { font-style: normal; font-size: 24px; font-weight: 700; font-stretch: 82%; font-variant-numeric: tabular-nums; line-height: 1; color: #fff; }
+  #rally .bar { height: 5px; border: 0; border-radius: 3px; background: rgba(5, 7, 11, .62); overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, .22); }
+  #rally-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #2fb8d9, #8cf0ff); }
+  #rally.late em { color: var(--hot); }
+  #rally.late #rally-fill { background: var(--hot); }
   #prompt kbd { font: inherit; font-weight: 800; background: #f1f4f9; color: #10141c; border-radius: 6px; padding: 2px 9px; box-shadow: 0 2px 0 #96a2b6; }
 
   #ability { position: absolute; left: calc(100% + 11px); bottom: 0; width: 48px; height: 48px; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 28px; color: #fff; background: linear-gradient(160deg, color-mix(in srgb, var(--pc, #4f6d8f) 80%, #10141c), color-mix(in srgb, var(--pc, #4f6d8f) 30%, #05070b)); border: 1px solid rgba(255, 255, 255, .3); box-shadow: 0 5px 16px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .28); opacity: .78; }
@@ -152,7 +163,7 @@
 
   #banner { position: absolute; left: 0; right: 0; top: max(21%, 164px); text-align: center; opacity: 0; transform: translateY(10px); transition: opacity .35s, transform .35s; }
   #banner.on { opacity: 1; transform: none; }
-  #hud.dim #banner, #hud.dim #toasts, #hud.dim #prompt, #hud.dim #tray { visibility: hidden; }
+  #hud.dim #banner, #hud.dim #toasts, #hud.dim #prompt, #hud.dim #rally, #hud.dim #tray { visibility: hidden; }
   #banner h2 { margin: 0; font-size: clamp(32px, 5vw, 62px); letter-spacing: .2em; padding-left: .2em; font-weight: 800; font-stretch: 86%; text-shadow: 0 0 36px rgba(0, 0, 0, .6), 0 3px 0 rgba(0, 0, 0, .32); }
   #banner h2::after { content: ""; display: block; width: min(440px, 52vw); height: 2px; margin: 12px auto 0; background: linear-gradient(90deg, transparent, currentColor, transparent); opacity: .85; }
   #banner p { margin: 11px 0 0; font-size: 15px; color: #eef2f7; letter-spacing: .05em; text-shadow: 0 1px 10px rgba(0, 0, 0, .8), 0 1px 0 rgba(0, 0, 0, .6); }

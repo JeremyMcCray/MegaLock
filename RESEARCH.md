@@ -103,8 +103,10 @@ beyond the stamina refill time quoted in the first one's summary.
   times faster than anything in a survivors-like. Left alone, the horde just trails behind and
   melee weapons never connect (the first bot runs showed exactly this). So: enemies spawn ahead of
   where a fast player is heading, far enemies hurry (up to ×1.7), anything left 62 m behind is
-  moved back in front, XP only comes from kills, and charge shrines and bosses make you hold
-  ground.
+  moved back in front, XP only comes from kills, and bosses make you hold ground. (Charge shrines
+  used to as well: 4.5 seconds stood in a ring. That was the one place the game asked for no
+  speed at all, so they are now a rally: run through one and race a clock to the next. The horde
+  still gets its say, because it spawns ahead of a fast hero.)
 - **Movement feeds the build.** Tome of Momentum and the courier's passive turn speed over 8 m/s
   into damage; several items trigger on movement events (dash through enemies, wall-jump nova,
   hard-landing shockwave, slide wake, bunny-hop stacks).

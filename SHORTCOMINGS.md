@@ -9,7 +9,7 @@ fix where there is an obvious one. Ordered by how much it matters.
 | Check | Result | What it does not tell you |
 |---|---|---|
 | `npm test`: 38 scripted movement checks on a hand-built test world | All pass | Whether the numbers feel right |
-| `npm test`, second half (`tests/systems.test.mjs`): 106 checks of the Workshop maths, a damaged save, hero unlocks, the evolution table, the stat sheet, default key clashes, card keys against game keys, 90 s of mashed input on the practice course, keys held through a card screen, the card tray's queue (level-ups, reroll, banish, skip, shrine and chest cards in order) run on the real `Game` methods with a stand-in UI, and Shank's and Jinwoo's weapons and abilities on a flat stand-in field (what a blast and a cross-slash hit, shanks ricocheting through the real projectile code, soldiers rising, hunting, catching up and running out) | All pass | Anything that needs the game running |
+| `npm test`, second half (`tests/systems.test.mjs`): 127 checks of the Workshop maths, a damaged save, hero unlocks, the evolution table, the stat sheet, default key clashes, card keys against game keys, 90 s of mashed input on the practice course, keys held through a card screen, the card tray's queue (level-ups, reroll, banish, skip, shrine and chest cards in order) run on the real `Game` methods with a stand-in UI, the shrine circuit (par, the rarity floor, the same dice with and without a chain, and legs made, missed and skipped on the real `Interactables` with a stand-in game), and Shank's and Jinwoo's weapons and abilities on a flat stand-in field (what a blast and a cross-slash hit, shanks ricocheting through the real projectile code, soldiers rising, hunting, catching up and running out) | All pass | Anything that needs the game running |
 | The card tray (level-up, shrine and chest cards offered during play instead of on a screen that stops it) | Its queue passes the node checks above. Its look was checked on static pages built from the real stylesheet and real cards at 960, 1280, 1600 and 1920 wide: it clears the health blade and the build rows. **It has not been run in the game in a browser**, and `features.py`, `bindflow.py`, `realflow.py`, `devflow.py`, `smoke.py` and `shots.py` were edited for it and **not run since**: the results in the rows below are from before the change | Whether the keys, the 250 ms guard on a new set and the tray's place on screen feel right in a fight; whether level-ups with no pause make the run too hard (the old screens were also a breather, and nothing was rebalanced) |
 | `tools/features.py`: 41 checks in headless Chromium. Workshop and hero purchase through the real buttons, banish, prize chest, peddler restock, all 13 evolutions taken through level-up offers and then fought with for 45 s each, all 8 abilities used by the bot over 75 s, lancers charging, the four elite modifiers, death payout, the Workshop revive, the practice course | All pass, no console errors | Whether any of it is fun, fair or readable. "Deals damage" is the bar the evolutions and abilities were held to |
 | Soak with the new systems: 600 s, three bosses, win screen, on into the second loop | No errors; a weapon evolved through the bot's own picks; 296 shards paid (with heavily boosted health and damage) | |
@@ -183,6 +183,22 @@ Specific suspects:
   stacked evasion build is.
 - Sprint (`MOVE.SPRINT_*`) only builds with no enemy within 11 m, so in practice it almost never
   applies.
+- **The shrine circuit is untuned and unplayed** (`RALLY` in `objects.js`). Par is the straight
+  line between two shrines at 14 m/s plus one second. It knows nothing of what stands on that
+  line: a tower, a crater wall or a climb costs the same clock as open ground. A hero who only
+  runs (7 to 8.6 m/s) never makes a leg; whether 14 is right for one who slides and hops is a
+  guess. The clock always runs to the nearest shrine still lit, so the last legs of a stage are
+  the long ones, and reaching a different shrine first restarts the chain. The reward (0.45 luck
+  a leg, and a rarity floor that reaches epic on the fifth leg) has not been weighed against a
+  tome level. **The clock on the HUD, the pillar on the next shrine and its minimap pin have not
+  been drawn by a browser.**
+- **The rally hoop has been judged only from the node rasteriser** (`tools/modelshots.mjs props`),
+  which shows its shape and not its glow. How bright it is in play, whether the skin of light
+  across the next hoop and its halo read as a clock, and the sparks when one is taken have not
+  been drawn by a browser. The hoop is for the eye only: what counts as through it is still a
+  4.2 m circle on the ground and 6 m of height (`RALLY.REACH`), so a hero heading for the middle
+  takes it about a hoop's radius before crossing its plane, and one running close past its edge
+  takes it too.
 
 ## 2. Movement: where it differs from Deadlock and Source
 
@@ -253,8 +269,10 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
 - **Weapons** have one evolution each and no other synergies. Evolved weapons keep levelling with
   the same upgrade table as before. The weapon's icon does not change when it evolves; the slot
   gets a gold border.
-- **Shrines:** charge, magnet, greed, challenge and the idol (free item) exist. The golden charge
-  shrine, the boss-duplicating shrine and the hidden-boss statue do not.
+- **Shrines:** magnet, greed, challenge and the idol (free item) exist. The charge shrine is
+  there in place (and is still called `charge` in the code) but is no longer stood in: it is a
+  rally, a hoop run through and raced to the next. The golden charge shrine, the
+  boss-duplicating shrine and the hidden-boss statue do not exist.
 - **Chests:** paid chests give one random item with no preview. Free chests (boss, challenge
   shrine, tower tops) offer one of three.
 - **One peddler per map**, three items. New stock costs gold (12, then 24, then 36, times the

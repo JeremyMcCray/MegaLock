@@ -762,7 +762,7 @@ function table() {
   a.ui.tray = b.ui.tray = null;
   a.offerBoons();
   b.offerBoons();
-  check('shrines offer both the same boons', text(a.ui.tray) === text(b.ui.tray) && a.ui.tray.title === 'SHRINE CHARGED');
+  check('shrines offer both the same boons', text(a.ui.tray) === text(b.ui.tray) && a.ui.tray.title === 'SHRINE BOON');
   a.ui.tray = b.ui.tray = null;
   a.offers.length = b.offers.length = 0;
   a.offerItems('Prize chest', 3, 1);

@@ -312,13 +312,159 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   g.offerItems('Prize chest', 3, 1);
   check('shrine and chest cards queue behind the set on show', ui.tray === last && g.offers.length === 2 && g.offersWaiting() === 2);
   last.onPick(0);
-  check('they come up in the order they arrived', g.pendingLevels === 0 && ui.tray && ui.tray.title === 'SHRINE CHARGED' && g.offersWaiting() === 1);
+  check('they come up in the order they arrived', g.pendingLevels === 0 && ui.tray && ui.tray.title === 'SHRINE BOON' && g.offersWaiting() === 1);
   ui.tray.onPick(1);
   check('a boon is taken from the tray', Object.values(g.run.boons).reduce((a, v) => a + v, 0) > boonsBefore && ui.tray && ui.tray.title === 'PRIZE CHEST' && g.offersWaiting() === 0);
   ui.tray.onPick(2);
   check('the tray closes when nothing is left', g.run.items.length === 1 && ui.tray === null && g.offers.length === 0 && g.state === 'play');
   g.offerItems('Prize chest', 3, 1);
   check('a chest opened with the tray empty shows its cards at once', ui.tray && ui.tray.title === 'PRIZE CHEST');
+}
+
+// ---------------------------------------------------------------- the shrine circuit
+{
+  const THREE = await import('three');
+  const { Interactables, rollBoons, RALLY, HOOP, rallyPar, rallyFloor } = await import('../src/objects.js');
+  const { RARITIES } = await import('../src/data.js');
+
+  check('par is the straight line at the rally speed, plus the grace', Math.abs(rallyPar(140) - (140 / RALLY.SPEED + RALLY.GRACE)) < 1e-9 && rallyPar(0) === RALLY.GRACE);
+  let rising = true;
+  for (let c = 1; c < 12; c++) if (rallyFloor(c) < rallyFloor(c - 1)) rising = false;
+  check('a longer chain never lowers the floor', rising && rallyFloor(0) === 0 && rallyFloor(99) === RALLY.FLOOR[RALLY.FLOOR.length - 1] && rallyFloor(99) < RARITIES.length);
+
+  // the same dice, with and without a chain: the same three stats, never a lower rarity
+  let sameStats = true;
+  let neverWorse = true;
+  let floorHeld = true;
+  let better = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const plain = rollBoons(mulberry32(seed), 0, 0);
+    const chained = rollBoons(mulberry32(seed), 0, 5);
+    for (let i = 0; i < 3; i++) {
+      if (plain[i].boon !== chained[i].boon) sameStats = false;
+      const a = RARITIES.indexOf(plain[i].rarity);
+      const b = RARITIES.indexOf(chained[i].rarity);
+      if (b < a) neverWorse = false;
+      if (b > a) better++;
+      if (chained[i].boon.stat !== 'count' && b < rallyFloor(5)) floorHeld = false;
+    }
+  }
+  check('a chain changes the rarity of a boon and not which boons are offered', sameStats);
+  check('a chained shrine never rolls worse than the same dice would plain', neverWorse && better > 300, `${better} of 900 better`);
+  check('and never below the floor for its chain', floorHeld);
+
+  // a stand-in game around the real Interactables, with shrines put down by hand
+  const shrine = (x, z) => ({ type: 'charge', x, y: 0, z, r: 4.2, t: 0, used: false, uses: 0, mesh: { material: null } });
+  const make = (spots) => {
+    const g = { pc: { pos: { x: -50, y: 0, z: 0 } }, downed: false, offered: [], toasts: [], audio: { play() {} }, fx: { burst() {} }, input: { label: (a) => a }, ui: { toast: (t) => g.toasts.push(t) }, offerBoons: (c) => g.offered.push(c) };
+    const it = new Interactables(g, new THREE.Scene());
+    g.objects = it;
+    for (const [x, z] of spots) it.list.push(shrine(x, z));
+    return { g, it, ra: () => it.rally, at: (x, z = 0, y = 0) => Object.assign(g.pc.pos, { x, y, z }) };
+  };
+  // run to x in a straight line at a steady speed, in 60 Hz steps
+  const run = (T, x, speed) => {
+    const p = T.g.pc.pos;
+    const dir = Math.sign(x - p.x);
+    for (let i = 0; i < 20000 && (x - p.x) * dir > 0; i++) {
+      p.x += dir * Math.min(speed / 60, Math.abs(x - p.x));
+      T.it.update(1 / 60);
+    }
+  };
+
+  {
+    const T = make([[0, 0], [70, 0], [210, 0], [140, 0]]);
+    const [s0, s1, s3, s2] = T.it.list;
+    T.it.update(1 / 60);
+    check('nothing runs until a shrine is reached', !T.ra().target && T.g.offered.length === 0 && T.it.promptFor(s0) === null);
+    T.at(0, 0, RALLY.REACH + 1);
+    T.it.update(1 / 60);
+    check('far overhead is not through the ring', !s0.used);
+    T.at(0, 0, RALLY.REACH - 1);
+    T.it.update(1 / 60);
+    check('the first shrine pays a plain boon at once, with no standing about', s0.used && T.g.offered.join() === '0' && T.ra().chain === 0);
+    check('and starts the clock to the nearest shrine still lit', T.ra().target === s1 && T.ra().t === 0 && Math.abs(T.ra().par - rallyPar(70)) < 1e-9 && T.g.toasts.includes('Rally started'));
+    T.at(0);
+    run(T, 70, RALLY.SPEED + 4);
+    check('a leg made in time raises the chain and the next roll', s1.used && T.ra().chain === 1 && T.g.offered.join() === '0,1' && T.ra().target === s2);
+    run(T, 140, RALLY.SPEED + 4);
+    run(T, 210, RALLY.SPEED + 4);
+    check('every leg in a row raises it again', s2.used && s3.used && T.g.offered.join() === '0,1,2,3');
+    check('the last shrine ends the circuit', !T.ra().target && T.ra().chain === 0 && T.it.list.every((o) => o.used));
+    T.it.update(5);
+    check('with no leg running there is no clock to lose', T.g.toasts.filter((t) => /broken|Too slow/.test(t)).length === 0);
+  }
+  {
+    const T = make([[0, 0], [70, 0], [140, 0], [210, 0]]);
+    const [, s1, s2] = T.it.list;
+    T.at(0);
+    T.it.update(1 / 60);
+    run(T, 70, RALLY.SPEED + 4);
+    check('(a chain of one)', T.ra().chain === 1 && T.ra().target === s2);
+    run(T, 120, 6); // a walk: the clock runs out on the way
+    check('too slow breaks the chain and stops the clock', T.ra().chain === 0 && !T.ra().target && !s2.used && T.g.toasts.includes('Chain of 1 broken'));
+    run(T, 140, 6);
+    check('but the shrine still pays, plain, and starts a new chain', s2.used && T.g.offered.join() === '0,1,0' && T.ra().chain === 0 && !!T.ra().target && s1.used);
+    run(T, 210, RALLY.SPEED + 4);
+    check('which builds again from there', T.g.offered.join() === '0,1,0,1');
+  }
+  {
+    // the clock runs to the nearest shrine; reaching another one first is a new start
+    const T = make([[0, 0], [0, 40], [90, 0]]);
+    const [, near, far] = T.it.list;
+    T.at(0);
+    T.it.update(1 / 60);
+    check('(the clock is on the nearer shrine)', T.ra().target === near);
+    T.at(90);
+    T.it.update(1 / 60);
+    check('a shrine off the leg pays plain and restarts the chain from itself', far.used && T.g.offered.join() === '0,0' && T.ra().chain === 0 && T.ra().target === near && Math.abs(T.ra().par - rallyPar(Math.hypot(90, 40))) < 1e-9);
+    T.g.downed = true;
+    T.at(0, 40);
+    T.it.update(1 / 60);
+    check('a downed hero reaches nothing', !near.used);
+    T.it.clear();
+    check('a new stage starts with no chain and no clock', T.ra().chain === 0 && !T.ra().target && T.it.list.length === 0);
+  }
+  {
+    // the real model: a hoop that turns to face whoever is coming, so there is always a way through
+    const T = make([]);
+    const fx = { sparks: 0, rings: 0 };
+    T.g.fx = { burst: () => fx.sparks++, ring: () => fx.rings++ };
+    const s = T.it.add('charge', 10, 2, -5);
+    const axis = () => {
+      const { yaw } = T.it.hoopAt(s);
+      return [Math.sin(yaw), Math.cos(yaw)];
+    };
+    const faces = (x, z) => {
+      T.at(x, z, 2);
+      for (let i = 0; i < 90; i++) T.it.update(1 / 60);
+      const [ax, az] = axis();
+      const d = Math.hypot(x - 10, z + 5);
+      return Math.abs((ax * (x - 10) + az * (z + 5)) / d) > 0.999;
+    };
+    check('a rally shrine is a hoop, floating clear of the ground and no taller than the reach', s.hoop && !!s.float && HOOP.Y - HOOP.R - HOOP.TUBE > 0.3 && HOOP.Y + HOOP.R + HOOP.TUBE < RALLY.REACH);
+    check('wide enough to fly through, and no wider than what counts as through it', HOOP.R - HOOP.TUBE > 1.5 && HOOP.R + HOOP.TUBE < s.r);
+    check('it turns to face a hero wherever they come from', faces(40, -5) && faces(10, 30) && faces(-20, -40) && faces(10, -50));
+    const roll = s.float.rotation.z;
+    T.it.rally.target = s;
+    T.it.rally.par = 99;
+    T.it.update(1 / 60);
+    const fast = s.float.rotation.z - roll;
+    T.it.rally.target = null;
+    T.it.update(1 / 60);
+    check('and wheels faster while the clock is running to it', fast > (s.float.rotation.z - roll - fast) * 3);
+    const h = T.it.hoopAt(s);
+    check('its centre is where the model floats', Math.abs(h.y - (2 + HOOP.Y)) < 0.1);
+    const other = T.it.add('charge', 60, 2, -5);
+    T.at(10, -5, 2 + HOOP.Y);
+    T.it.update(1 / 60);
+    check('flown through, it goes off around its rim and the hoop is gone', s.used && !s.float && fx.sparks > 12 && fx.rings === 1 && T.g.offered.length === 1);
+    const marks = [];
+    T.it.draw({ add: (kind, ...a) => marks.push([kind, ...a]) }, 0);
+    check('a hoop the clock is running to is skinned over and haloed; a spent one draws nothing', T.ra().target === other && marks.some((m) => m[0] === 'zdisc' && m[1] === 60 && m[7] === Math.PI / 2) && marks.some((m) => m[0] === 'zring') && marks.every((m) => m[1] === 60));
+    const beam = marks.find((m) => m[0] === 'beam');
+    check('its beacon starts above the hoop, not through it', beam && beam[2] >= 2 + HOOP.Y + HOOP.R - 0.1);
+  }
 }
 
 // ---------------------------------------------------------------- Shank and Jinwoo: their weapons and abilities

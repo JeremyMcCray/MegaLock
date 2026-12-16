@@ -2,7 +2,7 @@
 // (chests, shrines, idols, the peddler, pots, the boss gate).
 
 import * as THREE from 'three';
-import { GEO, P, merge, lathe, sculpt, ell, cap, rbox, rcyl, torus, tube, both } from './geo.js';
+import { GEO, P, part, merge, lathe, sculpt, ell, cap, rbox, rcyl, torus, tube, both } from './geo.js';
 import { lit, glow, ink, outline, hooks, GLOW_ATTR, CONTACT } from './gfx.js';
 import { TAU, clamp } from './util.js';
 import { BOONS, RARITIES, rollItem, rollRarity } from './data.js';
@@ -129,6 +129,7 @@ export class Pickups {
 }
 
 const BEAM_CHARGE = new THREE.Color(0x2fb8d9).multiplyScalar(0.7);
+const BEAM_RALLY = new THREE.Color(0x8cf0ff).multiplyScalar(1.25);
 const BEAM_CHEST = new THREE.Color(0xffc23a).multiplyScalar(0.6);
 const BEAM_PRIZE = new THREE.Color(0x4fe07a).multiplyScalar(0.7);
 const BEAM_GATE = new THREE.Color(0xff4a5e).multiplyScalar(0.9);
@@ -185,6 +186,9 @@ const PORTAL = {
 `,
 };
 
+/** The rally shrine's hoop: ring radius, tube radius, and how high its centre floats. */
+export const HOOP = { R: 2.4, TUBE: 0.14, Y: 3.0 };
+
 const geoCache = {};
 const dim = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
 const ringOf = (n, r, fn, turn = 0) => {
@@ -238,37 +242,53 @@ export function geoFor(type) {
       break;
     }
     case 'charge': {
+      // A rally shrine is run through, so it is a hoop: a ring of light big enough to fly through,
+      // afloat over a stone socket. The hoop turns to face whoever is coming, which sweeps a ball,
+      // so the socket is a dish cut to that ball and nothing of the stone ever crosses the ring.
       const cyan = 0x6ee7ff;
+      const pale = 0xa8f3ff;
+      const { R, TUBE, Y } = HOOP;
+      const ball = R + TUBE + 0.12;
+      const dish = (rho) => Y - 0.09 - Math.sqrt(ball * ball - rho * rho) - 0.03; // 0.09: the hoop's bob
       opts = { cell: 0.065, k: 0.035 };
       out.base = [
-        drum(1.25, 0.15, stoneDk, stone),
+        drum(1.5, 0.15, stoneDk, stone),
         lathe(
           [
-            [0.97, 0.1, stoneDk, 0],
-            [0.96, 0.27, stone, 0],
-            [0.92, 0.335, stoneLt, 0],
-            [0.84, 0.345, stoneLt, 0],
-            [0.8, 0.345, stoneLt, 0],
-            [0.8, 0.345, cyan, 1.6],
-            [0.62, 0.345, cyan, 1.6],
-            [0.62, 0.345, stoneLt, 0],
-            [0, 0.345, stoneLt, 0],
+            [1.22, 0.1, stoneDk, 0],
+            [1.21, 0.34, stone, 0],
+            [1.16, 0.43, stoneLt, 0],
+            [1.06, 0.45, stoneLt, 0],
+            [0.96, dish(0.96), stoneLt, 0],
+            [0.9, dish(0.9), stoneLt, 0],
+            [0.9, dish(0.9), cyan, 1.6],
+            [0.6, dish(0.6), cyan, 1.6],
+            [0.3, dish(0.3), pale, 2],
+            [0, dish(0), 0xe6fdff, 2.2],
           ],
-          28,
+          32,
         ),
-        // the obelisk, a carved line of light down each face
-        rbox(0x5d6675, 0, 1.0, 0, 0.36, 0.7, 0.36, { taper: [0.62, 0.62], round: 0.09, top: stoneLt, shade: [0.8, 1.05] }),
-        rbox(stoneLt, 0, 1.73, 0, 0.3, 0.07, 0.3, { round: 0.05 }),
-        ...ringOf(4, 0.3, (x, z, a) => rbox(cyan, x, 1.0, z, 0.06, 0.3, 0.035, { rot: [0, -a, 0], paint: true, glow: 1.3, pad: 0.015 })),
-        // four claws cradle the crystal that floats above
-        ...ringOf(4, 1, (x, z) => cap(stoneLt, x * 0.2, 1.74, z * 0.2, x * 0.43, 2.14, z * 0.43, 0.09, 0.03), 0.785),
-        ...ringOf(4, 1.05, (x, z, a) => rbox(stone, x, 0.3, z, 0.15, 0.2, 0.15, { round: 0.07, rot: [0, -a, 0], top: stoneLt })),
+        // four prongs cup the hoop from below, lit at the tip
+        ...ringOf(
+          4,
+          1,
+          (x, z) => [
+            tube(stone, [[x, 0.25, z], [x * 1.42, 0.38, z * 1.42], [x * 1.72, 0.78, z * 1.72]], [0.2, 0.14, 0.07], { top: stoneLt }),
+            ell(cyan, x * 1.77, 0.8, z * 1.77, 0.085, 0.085, 0.085, { detail: true, glow: 2.2 }),
+          ],
+          0.785,
+        ),
+        ...ringOf(4, 1.3, (x, z, a) => rbox(stone, x, 0.3, z, 0.15, 0.2, 0.15, { round: 0.07, rot: [0, -a, 0], top: stoneLt })),
       ];
+      // the hoop stands in its own xy plane and is flown through along z
       out.float = [
-        P(GEO.oct, cyan, 0, 0, 0, 0.72, 1.3, 0.72, { top: 0xe6fdff }),
-        ...ringOf(3, 0.78, (x, z, a, i) => P(GEO.oct, 0xa8f3ff, x, (i - 1) * 0.22, z, 0.16, 0.34, 0.16)),
+        part(new THREE.TorusGeometry(R, TUBE, 6, 64), cyan, 0, 0, 0, 1, 1, 1, 0, 0, 0, { top: 0xe6fdff }),
+        part(new THREE.TorusGeometry(R - 0.34, 0.035, 4, 48), pale),
+        // compass points on the quarters and beads between them, so its turning can be seen
+        ...ringOf(12, R, (x, y, a, i) => (i % 3 ? P(GEO.oct, pale, x, y, 0, 0.24, 0.5, 0.24, null, 0, 0, a - Math.PI / 2) : P(GEO.oct, 0xe6fdff, x, y, 0, 0.36, 1.0, 0.36, null, 0, 0, a - Math.PI / 2))),
       ];
-      out.floatY = 2.75;
+      out.floatY = Y;
+      out.hoop = true;
       break;
     }
     case 'magnet': {
@@ -524,6 +544,26 @@ export function geoFor(type) {
   return (geoCache[type] = out);
 }
 
+// The shrine circuit. Running through a rally shrine (type 'charge', from when they were stood
+// in) pays its boon at once and starts a clock to the nearest one still lit. Get there inside par
+// and that shrine's cards roll better; every leg made in a row raises them again. Too slow and
+// the chain starts over, but a shrine always pays. All [TUNED], none of it by play.
+export const RALLY = {
+  SPEED: 14, // m/s a leg is timed against, over the straight line between the two shrines
+  GRACE: 1, // seconds on top of that, for whatever stands in the way
+  LUCK: 0.45, // luck added to the boon roll for each leg in the chain
+  FLOOR: [0, 0, 1, 1, 2, 3], // the lowest rarity a boon can roll, by legs in the chain
+  REACH: 6, // metres above or below the shrine's foot that still count as through it (the hoop tops out at 5.6)
+};
+
+/** Seconds allowed for a leg of this many metres. */
+export const rallyPar = (dist) => dist / RALLY.SPEED + RALLY.GRACE;
+
+/** The lowest rarity (an index into RARITIES) a shrine reached on a chain of this many legs can roll. */
+export const rallyFloor = (chain) => RALLY.FLOOR[clamp(Math.floor(chain) || 0, 0, RALLY.FLOOR.length - 1)];
+
+const newRally = () => ({ chain: 0, target: null, from: null, t: 0, par: 0 });
+
 // What the interact key does at each object; promptFor puts the bound key's name in front.
 const PROMPTS = {
   magnet: 'Magnet shrine: pull in every gem and coin',
@@ -545,6 +585,7 @@ export class Interactables {
     this.gate = null;
     this.chestsOpened = 0;
     this.focus = null;
+    this.rally = newRally(); // chain: legs made in a row; target: the shrine the clock is running to
   }
 
   clear() {
@@ -555,6 +596,7 @@ export class Interactables {
     this.pots.length = 0;
     this.gate = null;
     this.focus = null;
+    this.rally = newRally();
   }
 
   build(world) {
@@ -598,11 +640,12 @@ export class Interactables {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     this.group.add(outline(mesh, LINE));
-    const o = { type, x, y, z, mesh, used: false, charge: 0, uses: 0, high: !!site.high, free: !!site.free, t: (x * 3.1 + z * 1.7) % 6, r: type === 'gate' ? 5 : type === 'charge' ? 4.2 : 2.8 };
+    const o = { type, x, y, z, mesh, used: false, uses: 0, high: !!site.high, free: !!site.free, t: (x * 3.1 + z * 1.7) % 6, r: type === 'gate' ? 5 : type === 'charge' ? 4.2 : 2.8 };
     if (geo.float) {
       o.float = new THREE.Mesh(geo.float, FLOAT);
       o.floatY = geo.floatY;
       o.float.position.set(0, geo.floatY, geo.floatZ || 0);
+      o.hoop = !!geo.hoop;
       mesh.add(o.float);
     }
     if (geo.runes) {
@@ -622,7 +665,7 @@ export class Interactables {
 
   promptFor(o) {
     const g = this.g;
-    if (o.type === 'charge') return 'Stand in the ring to charge the shrine';
+    if (o.type === 'charge') return null; // nothing to press: running through it is enough
     let what;
     if (o.type === 'chest') what = o.cost ? `Open chest (${this.chestCost()} gold)` : 'Open prize chest (free)';
     else if (o.type === 'gate') {
@@ -638,6 +681,8 @@ export class Interactables {
   update(dt) {
     const g = this.g;
     const pl = g.pc.pos;
+    const ra = this.rally;
+    if (ra.target) ra.t += dt;
     let best = null;
     let bestD = 1e9;
     for (const o of this.list) {
@@ -646,18 +691,20 @@ export class Interactables {
       const d = Math.hypot(pl.x - o.x, pl.z - o.z);
       const near = d < o.r && Math.abs(pl.y - o.y) < 4;
       if (o.type === 'charge') {
-        // [MB] charge shrines: stay inside the ring while the horde tries to push you out
-        if (near) o.charge += dt / 4.5;
-        else o.charge = Math.max(0, o.charge - dt / 3);
-        if (o.charge >= 1) {
-          this.spend(o);
-          g.audio.play('shrine', 0.7);
-          g.offerBoons();
+        // a rally shrine is run through, not stood in: a hero coming over it off a kicker still counts
+        if (d < o.r && Math.abs(pl.y - o.y) < RALLY.REACH && !g.downed) {
+          this.reach(o);
+          continue;
         }
       }
       if (o.float) {
-        // the shining piece turns and bobs; a charging shrine spins up
-        o.float.rotation.y += dt * (0.9 + o.charge * 7);
+        if (o.hoop) {
+          // a hoop swings round to face whoever is coming, so there is always a way through it, and
+          // wheels about its own axis; the one the clock is running to wheels faster
+          const turn = Math.atan2(pl.x - o.x, pl.z - o.z) - o.mesh.rotation.y - o.float.rotation.y;
+          o.float.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 8);
+          o.float.rotation.z += dt * (o === ra.target ? 2.6 : 0.35);
+        } else o.float.rotation.y += dt * 0.9; // the shining piece turns
         o.float.position.y = o.floatY + Math.sin(o.t * 1.7) * 0.09;
       }
       if (near && d < bestD && this.promptFor(o)) {
@@ -666,6 +713,8 @@ export class Interactables {
       }
     }
     this.focus = best;
+    // a shrine reached on the frame the clock ran out was still in time, so this comes last
+    if (ra.target && ra.t > ra.par) this.breakRally();
 
     // pots break when you run through them
     for (const p of this.pots) {
@@ -674,6 +723,70 @@ export class Interactables {
       const dz = pl.z - p.z;
       if (dx * dx + dz * dz < 1.7 && Math.abs(pl.y - p.y) < 2) this.breakPot(p);
     }
+  }
+
+  /** The hero has run through a rally shrine: pay its boon and start the clock to the next. */
+  reach(o) {
+    const g = this.g;
+    const ra = this.rally;
+    // the clock only has a target while it is still running, so reaching the target is making the leg
+    const made = ra.target === o;
+    const spare = ra.par - ra.t;
+    ra.chain = made ? ra.chain + 1 : 0;
+    this.popHoop(o);
+    this.spend(o);
+    g.audio.play('shrine', 0.7, 1 + Math.min(ra.chain, 6) * 0.1);
+    g.offerBoons(ra.chain);
+
+    let next = null;
+    let nd = Infinity;
+    for (const s of this.list) {
+      if (s.type !== 'charge' || s.used) continue;
+      const sd = Math.hypot(s.x - o.x, s.z - o.z);
+      if (sd < nd) {
+        nd = sd;
+        next = s;
+      }
+    }
+    ra.from = o;
+    ra.target = next;
+    ra.t = 0;
+    ra.par = next ? rallyPar(nd) : 0;
+
+    const onward = next ? `${ra.par.toFixed(1)} s to the next shrine` : 'That was the last shrine';
+    if (made) g.ui.toast(`Chain ×${ra.chain}: better boons`, '#6ee7ff', `${Math.max(0, spare).toFixed(1)} s to spare. ${onward}.`);
+    else if (next) g.ui.toast('Rally started', '#6ee7ff', `Beat the clock to the next shrine for better boons: ${ra.par.toFixed(1)} s.`);
+    if (!next) ra.chain = 0;
+  }
+
+  /** Where a shrine's hoop is: the height of its centre and the way it faces (yaw, about the world's y). */
+  hoopAt(o) {
+    return o.float ? { y: o.y + o.float.position.y, yaw: o.mesh.rotation.y + o.float.rotation.y } : { y: o.y + HOOP.Y, yaw: 0 };
+  }
+
+  /** The hoop goes off around whoever came through it: sparks from its whole rim, and a ripple on the ground. */
+  popHoop(o) {
+    if (!o.float) return;
+    const fx = this.g.fx;
+    const { y, yaw } = this.hoopAt(o);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      const side = Math.cos(a) * HOOP.R;
+      fx.burst(o.x + side * Math.cos(yaw), y + Math.sin(a) * HOOP.R, o.z - side * Math.sin(yaw), 0x8cf0ff, 3, 4, 0.45, 5, 1.5, 0.3);
+    }
+    fx.ring(o.x, o.y + 0.2, o.z, o.r * 0.5, o.r * 1.7, 0.4, 0x8cf0ff);
+  }
+
+  /** The clock ran out: the chain starts over. The shrine it was running to stays lit and still pays. */
+  breakRally() {
+    const g = this.g;
+    const ra = this.rally;
+    g.ui.toast(ra.chain > 0 ? `Chain of ${ra.chain} broken` : 'Too slow', '#ff8a8a', 'The next shrine pays a plain boon and starts a new chain.');
+    g.audio.play('denied', 0.4);
+    ra.chain = 0;
+    ra.target = null;
+    ra.t = 0;
+    ra.par = 0;
   }
 
   breakPot(p) {
@@ -793,9 +906,21 @@ export class Interactables {
     for (const o of this.list) {
       if (o.used) continue;
       if (o.type === 'charge') {
-        batch.add('zring', o.x, o.y + 0.2, o.z, o.r, 1, o.r, 0, 0, 0, 0x2fb8d9);
-        if (o.charge > 0) batch.add('zdisc', o.x, o.y + 0.22, o.z, o.r * o.charge, 1, o.r * o.charge, 0, 0, 0, 0x2fb8d9);
-        batch.add('beam', o.x, o.y + 2.2, o.z, 1.1, 7 + o.charge * 8, 1.1, 0, 0, 0, BEAM_CHARGE);
+        const ra = this.rally;
+        const { y, yaw } = this.hoopAt(o);
+        const top = y + HOOP.R + HOOP.TUBE; // the beacon rises from the hoop's crown, and leaves the way through it clear
+        // the hoop's light pools on the ground as far out as running past still counts as through
+        batch.add('zsoft', o.x, o.y + 0.15, o.z, o.r, 1, o.r, 0, 0, 0, 0x2fb8d9);
+        if (o === ra.target) {
+          // the shrine the clock is running to: a pillar to steer by, a halo, and a skin of light
+          // across the hoop that draws in as the time runs out
+          const left = clamp(1 - ra.t / ra.par, 0, 1);
+          const inner = (HOOP.R - HOOP.TUBE) * left;
+          const halo = HOOP.R * (1.2 + Math.sin(time * 9) * 0.04);
+          if (left > 0) batch.add('zdisc', o.x, y, o.z, inner, 1, inner, Math.PI / 2, yaw, 0, 0x2fb8d9);
+          batch.add('zring', o.x, y, o.z, halo, 1, halo, Math.PI / 2, yaw, 0, 0x8cf0ff);
+          batch.add('beam', o.x, top, o.z, 2.2, 70, 2.2, 0, 0, 0, BEAM_RALLY);
+        } else batch.add('beam', o.x, top, o.z, 1.1, 6, 1.1, 0, 0, 0, BEAM_CHARGE);
       } else if (o.type === 'chest') {
         const c = o.cost ? 0x8a6a1a : 0x2f9a4a;
         const pulse = 1.3 + Math.sin(time * 3 + o.x) * 0.1;
@@ -810,14 +935,18 @@ export class Interactables {
   }
 }
 
-/** Three distinct charge-shrine boons, each with a rolled rarity. */
-export function rollBoons(rnd, luck) {
+/**
+ * Three distinct shrine boons, each with a rolled rarity. `chain` is how many rally legs in a row
+ * led here: it tilts the rarity and lifts its floor, and changes nothing else, so the same dice
+ * offer the same three stats whatever the chain.
+ */
+export function rollBoons(rnd, luck, chain = 0) {
   const pool = BOONS.slice();
   const out = [];
   for (let i = 0; i < 3; i++) {
     const b = weightedPick(rnd, pool, (x) => (x.weight === undefined ? 1 : x.weight));
     pool.splice(pool.indexOf(b), 1);
-    const rarity = b.stat === 'count' ? RARITIES[3] : rollRarity(rnd, luck);
+    const rarity = b.stat === 'count' ? RARITIES[3] : rollRarity(rnd, luck + chain * RALLY.LUCK, rallyFloor(chain));
     const v = b.stat === 'count' ? b.v : b.v * rarity.mul;
     out.push({ boon: b, rarity, v });
   }
