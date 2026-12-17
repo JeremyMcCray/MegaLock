@@ -15947,8 +15947,8 @@
   function onSegment(p, q, r) {
     return q.x <= Math.max(p.x, r.x) && q.x >= Math.min(p.x, r.x) && q.y <= Math.max(p.y, r.y) && q.y >= Math.min(p.y, r.y);
   }
-  function sign(num4) {
-    return num4 > 0 ? 1 : num4 < 0 ? -1 : 0;
+  function sign(num5) {
+    return num5 > 0 ? 1 : num5 < 0 ? -1 : 0;
   }
   function intersectsPolygon(a, b) {
     let p = a;
@@ -32266,11 +32266,13 @@ void main() {
           }
         });
       }
+      const statues = [];
       for (let i = 0; i < 5; i++) {
         structure(7, 26, maxR, (x, z, y) => {
           const alongX = rnd.chance(0.5);
           const s2 = 3.4;
           const H = rnd.range(3.6, 4.6);
+          statues.push({ x, z, y: y + H + 1, high: true });
           if (alongX) {
             this.addBox(x - s2 - 0.8, x - s2 + 0.8, y - 3, y + H, z - 0.8, z + 0.8);
             this.addBox(x + s2 - 0.8, x + s2 + 0.8, y - 3, y + H, z - 0.8, z + 0.8);
@@ -32285,6 +32287,7 @@ void main() {
       for (let i = 0; i < 9; i++) {
         structure(8, 22, maxR, (x, z, y) => {
           const hs = [1.1, 2.1, 3.2, 4.4];
+          if (i % 2 === 0) statues.push({ x: x - 3.2, z: z - 3.2 });
           this.addBox(x - 5, x + 5, y - 3, y + rnd.pick(hs), z - 5, z - 4.1);
           this.addBox(x - 5, x - 4.1, y - 3, y + rnd.pick(hs), z - 4.1, z + rnd.range(0, 5));
           if (rnd.chance(0.7)) this.addBox(x + 4.1, x + 5, y - 3, y + rnd.pick(hs), z - 4.1, z + rnd.range(-1, 4));
@@ -32363,6 +32366,19 @@ void main() {
         if (this.pointInBox(x, this.heightAt(x, z) + 0.5, z, 0.6)) continue;
         this.sites.push({ type: "pot", x, z, y: this.heightAt(x, z) });
       }
+      const srnd = mulberry32(this.seed * 104729 + 71);
+      for (let i = 0, made = 0; i < 60 && made < 6; i++) {
+        const a = srnd() * TAU;
+        const d = Math.sqrt(srnd.range((24 / maxR) ** 2, 1)) * maxR;
+        const x = Math.round(Math.cos(a) * d * 10) / 10;
+        const z = Math.round(Math.sin(a) * d * 10) / 10;
+        if (placed2.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + 1.5) ** 2)) continue;
+        if (statues.some((s2) => (s2.x - x) ** 2 + (s2.z - z) ** 2 < 30 ** 2)) continue;
+        if (this.pointInBox(x, this.heightAt(x, z) + 0.8, z, 0.9)) continue;
+        statues.push({ x, z });
+        made++;
+      }
+      for (const s2 of statues) this.sites.push({ type: "statue", x: s2.x, z: s2.z, y: s2.high ? s2.y : this.heightAt(s2.x, s2.z), high: !!s2.high, roll: srnd() });
       this.spawn = { x: 0, y: this.heightAt(0, 0), z: 0 };
       return this;
     }
@@ -36541,7 +36557,7 @@ void main() {
         if (b.type === "rock") rect(b.minX, b.maxX, b.minZ, b.maxZ, 2.4, 0.7, 0.2);
         else rect(b.minX, b.maxX, b.minZ, b.maxZ, 4.5, 1, tall > 1 ? 0.3 : 0.12);
       }
-      const siteDirt = { gate: 8, charge: 5.5, peddler: 4.5, challenge: 4.5, magnet: 3, greed: 3, idol: 3, chest: 2.4 };
+      const siteDirt = { gate: 8, charge: 5.5, peddler: 4.5, challenge: 4.5, magnet: 3, greed: 3, idol: 3, chest: 2.4, statue: 1.6 };
       for (const s2 of world.sites) {
         const r = siteDirt[s2.type];
         if (r && !s2.high) rect(s2.x, s2.x, s2.z, s2.z, r, 0.95, 0);
@@ -40269,8 +40285,10 @@ void main() {
       // +damage per m/s above 8
       overclock: 0,
       // +attack speed per m/s above 8
-      abilityCd: 1
+      abilityCd: 1,
       // multiplier on the hero ability's cooldown
+      maxHpPct: 0
+      // max HP is raised by this fraction of itself, after everything else (golden statues)
     };
   }
   var pct = (v) => `${v >= 0 ? "+" : ""}${Math.round(v * 100)}%`;
@@ -40317,6 +40335,23 @@ void main() {
     { stat: "staminaRegen", v: 0.1, fmt: pct, label: "Stamina regen" },
     { stat: "jump", v: 0.05, fmt: pct, label: "Jump height" }
   ];
+  var STATUE_BUFFS = [
+    { id: "damage", stat: "damage", v: 0.01, label: "damage", icon: "might", weight: 2 },
+    { id: "attackSpeed", stat: "attackSpeed", v: 0.01, label: "attack speed", icon: "haste", weight: 2 },
+    { id: "moveSpeed", stat: "moveSpeed", v: 0.01, label: "move speed", icon: "swift", weight: 2 },
+    { id: "health", stat: "maxHpPct", v: 0.01, label: "max HP", icon: "vitality", weight: 2 },
+    { id: "crit", stat: "crit", v: 0.01, label: "crit chance", icon: "focus", weight: 1 },
+    { id: "ability", stat: "abilityCd", v: -0.01, label: "ability recharge", icon: "battery", weight: 1 },
+    { id: "size", stat: "size", v: 0.01, label: "size", icon: "reach", weight: 1 },
+    { id: "xp", stat: "xp", v: 0.01, label: "XP gain", icon: "insight", weight: 1 }
+  ];
+  var STATUE_BY_ID = Object.fromEntries(STATUE_BUFFS.map((b) => [b.id, b]));
+  var STATUE_WEIGHT = STATUE_BUFFS.reduce((n, b) => n + b.weight, 0);
+  function statueBuff(roll) {
+    let r = (roll > 0 ? Math.min(roll, 0.999999) : 0) * STATUE_WEIGHT;
+    for (const b of STATUE_BUFFS) if ((r -= b.weight) < 0) return b;
+    return STATUE_BUFFS[STATUE_BUFFS.length - 1];
+  }
   var ITEMS = [
     { id: "heart", name: "Iron Heart", icon: "\u2665", rarity: 0, desc: "+40 max HP", stats: { maxHp: 40 } },
     { id: "whet", name: "Whetstone", icon: "\u25C6", rarity: 0, desc: "+12% damage", stats: { damage: 0.12 } },
@@ -40491,6 +40526,10 @@ void main() {
       if (!it.def.stats) continue;
       for (const k in it.def.stats) s2[k] += it.def.stats[k] * it.count;
     }
+    if (run.statues) {
+      for (const id in run.statues) if (STATUE_BY_ID[id]) s2[STATUE_BY_ID[id].stat] += STATUE_BY_ID[id].v * run.statues[id];
+    }
+    s2.maxHp *= 1 + s2.maxHpPct;
     s2.slideFriction = Math.max(0.25, s2.slideFriction);
     s2.attackSpeed = Math.max(0.2, s2.attackSpeed);
     s2.abilityCd = Math.max(0.4, s2.abilityCd);
@@ -40979,6 +41018,31 @@ void main() {
         ];
         break;
       }
+      case "statue": {
+        const gold = 15245858;
+        const goldLt = 16766042;
+        const goldDk = 12088858;
+        opts2 = { cell: 0.06, k: 0.03 };
+        out.base = [
+          rbox(stoneDk, 0, -0.15, 0, 0.42, 0.45, 0.42, { round: 0.06, shade: [0.7, 1.05] }),
+          rbox(stone, 0, 0.34, 0, 0.47, 0.06, 0.47, { round: 0.04, top: stoneLt }),
+          rbox(goldDk, 0, 0.12, 0, 0.43, 0.035, 0.43, { paint: true, pad: 0.012 }),
+          rcyl(goldDk, 0, 0.43, 0, 0.34, 0.04, { round: 0.025, k: 0.01, kc: 0.01, top: gold }),
+          // robe, head and a pointed hood
+          cap(gold, 0, 0.5, 0, 0, 1.06, 0, 0.29, 0.16, { top: goldLt, shade: [0.68, 1.18], glow: 0.12 }),
+          torus(goldDk, 0, 0.52, 0, 0.27, 0.045),
+          ell(gold, 0, 1.27, 0.02, 0.16, 0.17, 0.16, { top: goldLt, glow: 0.12 }),
+          cap(goldDk, 0, 1.3, -0.04, 0, 1.56, -0.12, 0.155, 0.03),
+          ell(8014346, 0, 1.25, 0.14, 0.1, 0.09, 0.05, { cut: true, k: 0.02 }),
+          ...both((s2) => ell(16774856, s2 * 0.05, 1.27, 0.12, 0.026, 0.022, 0.016, { detail: true, glow: 2 })),
+          // arms raised in a V, hands cupped under the gem
+          ...both((s2) => tube(gold, [[s2 * 0.14, 0.98, 0.02], [s2 * 0.31, 1.22, 0.06], [s2 * 0.2, 1.52, 0.06]], [0.07, 0.06, 0.05], { top: goldLt })),
+          ...both((s2) => ell(goldLt, s2 * 0.17, 1.57, 0.06, 0.065, 0.06, 0.06))
+        ];
+        out.float = [P(GEO.oct, 16766042, 0, 0, 0, 0.2, 0.32, 0.2, { top: 16777215 })];
+        out.floatY = 1.8;
+        break;
+      }
       default:
         out.base = [
           lathe(
@@ -41022,6 +41086,7 @@ void main() {
     REACH: 6
     // metres above or below the shrine's foot that still count as through it (the hoop tops out at 5.6)
   };
+  var STATUE = { REACH: 1.35, HEIGHT: 2 };
   var rallyPar = (dist) => dist / RALLY.SPEED + RALLY.GRACE;
   var rallyFloor = (chain) => RALLY.FLOOR[clamp2(Math.floor(chain) || 0, 0, RALLY.FLOOR.length - 1)];
   var newRally = () => ({ chain: 0, target: null, from: null, t: 0, par: 0 });
@@ -41109,6 +41174,7 @@ void main() {
       }
       if (type === "chest" && !o.high && !o.free) o.cost = true;
       if (type === "gate") this.gate = o;
+      if (type === "statue") o.roll = site.roll ?? Math.random();
       this.list.push(o);
       return o;
     }
@@ -41144,6 +41210,11 @@ void main() {
         if (o.type === "charge") {
           if (d < o.r && Math.abs(pl.y - o.y) < RALLY.REACH && !g.downed) {
             this.reach(o);
+            continue;
+          }
+        } else if (o.type === "statue") {
+          if (d < STATUE.REACH && Math.abs(pl.y - o.y) < STATUE.HEIGHT && !g.downed) {
+            this.breakStatue(o);
             continue;
           }
         }
@@ -41238,6 +41309,18 @@ void main() {
       if (r < 0.07) g.pickups.dropPower(p.x, p.y, p.z, weightedPick(Math.random, ["magnet", "blast", "tonic", "frenzy"], (k) => k === "tonic" ? 2 : 1));
       else if (r < 0.55) for (let i = 0; i < 3; i++) g.pickups.dropGold(p.x, p.y, p.z, 2 + Math.floor(Math.random() * 3));
       else for (let i = 0; i < 4; i++) g.pickups.dropXp(p.x, p.y, p.z, 1 + Math.floor(g.level / 6));
+    }
+    /** A golden statue was run into: it shatters, and its buff is the hero's for the rest of the run. */
+    breakStatue(o) {
+      const g = this.g;
+      o.used = true;
+      this.group.remove(o.mesh);
+      g.fx.burst(o.x, o.y + 1, o.z, 16765514, 22, 6, 0.6);
+      g.fx.burst(o.x, o.y + o.floatY, o.z, 16773824, 10, 4, 0.5, 4, 2, 0.3);
+      g.fx.ring(o.x, o.y + 0.2, o.z, 0.6, 3.2, 0.35, 16761402);
+      g.audio.play("pot", 0.4, 1.3);
+      g.audio.play("statue", 0.7);
+      g.takeStatue(statueBuff(o.roll));
     }
     interact() {
       const g = this.g;
@@ -41354,6 +41437,8 @@ void main() {
           const pulse = 1.3 + Math.sin(time * 3 + o.x) * 0.1;
           batch.add("zring", o.x, o.y + 0.15, o.z, pulse, 1, pulse, 0, 0, 0, c2);
           batch.add("beam", o.x, o.y + 0.8, o.z, 0.9, 5.5, 0.9, 0, 0, 0, o.cost ? BEAM_CHEST : BEAM_PRIZE);
+        } else if (o.type === "statue") {
+          batch.add("zsoft", o.x, o.y + 0.12, o.z, 1.3, 1, 1.3, 0, 0, 0, 16758832);
         } else if (o.type === "gate") {
           batch.add("zring", o.x, o.y + 0.5, o.z, 5.2, 1, 5.2, 0, time * 0.4, 0, o.portal ? 12155647 : 11549256);
           batch.add("beam", o.x, o.y + 6.5, o.z, 3.4, 80, 3.4, 0, 0, 0, o.portal ? BEAM_PORTAL : BEAM_GATE);
@@ -42173,12 +42258,12 @@ void main() {
   function normalizeMeta(saved) {
     const m = defaultMeta();
     if (!saved || typeof saved !== "object") return m;
-    const num4 = (v) => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
-    m.shards = num4(saved.shards);
-    m.earned = Math.max(num4(saved.earned), m.shards);
+    const num5 = (v) => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+    m.shards = num5(saved.shards);
+    m.earned = Math.max(num5(saved.earned), m.shards);
     if (saved.up && typeof saved.up === "object") {
       for (const u of META_UPGRADES) {
-        const lv = Math.min(u.max, num4(saved.up[u.id]));
+        const lv = Math.min(u.max, num5(saved.up[u.id]));
         if (lv) m.up[u.id] = lv;
       }
     }
@@ -43320,6 +43405,7 @@ void main() {
     chest: ["triangle", 520, 1040, 0.35, 0.5, 0],
     shrine: ["sine", 330, 660, 0.6, 0.5, 0],
     pot: ["square", 400, 150, 0.1, 0.3, 0.9],
+    statue: ["sine", 990, 1980, 0.45, 0.5, 0.15],
     power: ["triangle", 660, 1320, 0.3, 0.5, 0],
     ui: ["triangle", 600, 700, 0.05, 0.25, 0]
   };
@@ -43879,6 +43965,195 @@ void main() {
     return `<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;
   }
 
+  // src/seeded.js
+  var SEED_MAX = 10;
+  var NAME_MAX = 10;
+  var SEED_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var BOARDS_KEPT = 40;
+  var RIVALS_KEPT = 8;
+  var NO_NAME = "PLAYER";
+  var PREFIX = "ML1";
+  var SCORE = {
+    KILL: 10,
+    LEVEL: 250,
+    // per level gained
+    BOSS: 5e3,
+    CLOCK: 20,
+    // per second left on the stage timer when its boss falls
+    WIN: 1e4
+    // once, for the third boss
+  };
+  var heroById = (id) => CHARACTERS.find((c2) => c2.id === id);
+  var whole = (v) => Number.isFinite(+v) && +v > 0 ? Math.floor(+v) : 0;
+  function cleanSeed(text) {
+    return String(text == null ? "" : text).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, SEED_MAX);
+  }
+  function cleanName(text) {
+    return String(text == null ? "" : text).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, NAME_MAX);
+  }
+  function randomSeed(rnd = Math.random) {
+    let s2 = "";
+    for (let i = 0; i < 6; i++) s2 += SEED_LETTERS[Math.floor(rnd() * SEED_LETTERS.length) % SEED_LETTERS.length];
+    return s2;
+  }
+  function seedNumber(seed) {
+    return mixSeed(24301, cleanSeed(seed));
+  }
+  function makeSeedRun(cfg) {
+    const seed = cleanSeed(cfg && cfg.seed) || randomSeed();
+    const hero = cfg && heroById(cfg.hero) ? cfg.hero : CHARACTERS[0].id;
+    return { seed, n: seedNumber(seed), hero, threat: threatIndex(cfg ? cfg.threat : void 0), draws: {}, bonus: 0, counted: false, ladder: [] };
+  }
+  function seedDice(sr, kind) {
+    const n = sr.draws[kind] = (sr.draws[kind] || 0) + 1;
+    return mulberry32(mixSeed(sr.n, `${kind}:${n}`));
+  }
+  function seedWorld(sr, n) {
+    return new World(1 + mixSeed(sr.n, "stage:" + n) % 999983, n % THEMES.length).generate();
+  }
+  function clockBonus(stageTime) {
+    return Math.max(0, Math.ceil(GAME.STAGE_TIME - stageTime)) * SCORE.CLOCK;
+  }
+  function scoreOf(r) {
+    const bosses = whole(r.bosses);
+    return whole(r.kills) * SCORE.KILL + Math.max(0, whole(r.level) - 1) * SCORE.LEVEL + bosses * SCORE.BOSS + whole(r.bonus) + (bosses >= THEMES.length ? SCORE.WIN : 0);
+  }
+  function scoreText() {
+    const n = (v) => v.toLocaleString("en-US");
+    return `${SCORE.KILL} a kill, ${SCORE.LEVEL} a level, ${n(SCORE.BOSS)} a boss plus ${SCORE.CLOCK} for every second left on the stage timer when it falls, and ${n(SCORE.WIN)} for the third boss.`;
+  }
+  var b36 = (v) => whole(v).toString(36).toUpperCase();
+  var checkOf = (body) => (mixSeed(5065777, body) % 60466176).toString(36).toUpperCase().padStart(5, "0");
+  var CODE_RE = /ML1-([A-Z0-9]{1,10})-([A-Z]{1,12})-([0-9])-([A-Z0-9]{1,9})-([A-Z0-9]{1,6})-([A-Z0-9]{1,7})-([A-Z0-9]{1,4})-([A-Z0-9]{1,6})-([A-Z0-9]{1,10})-([A-Z0-9]{5})/;
+  function encodeChallenge(c2) {
+    const body = [PREFIX, cleanSeed(c2.seed), String(c2.hero).toUpperCase(), threatIndex(c2.threat), b36(c2.score), b36(c2.level), b36(c2.kills), b36(c2.bosses), b36(c2.secs), cleanName(c2.name) || NO_NAME].join("-");
+    return `${body}-${checkOf(body)}`;
+  }
+  function decodeChallenge(text) {
+    const up = String(text == null ? "" : text).toUpperCase().replace(/[‐-―−]/g, "-");
+    let found = false;
+    for (const s2 of [up, up.replace(/\s+/g, "")]) {
+      const m = CODE_RE.exec(s2);
+      if (!m) continue;
+      found = true;
+      if (checkOf(m[0].slice(0, -6)) !== m[10]) continue;
+      const hero = heroById(m[2].toLowerCase());
+      if (!hero) throw new Error(`That code is for a hero this version of the game does not have (${m[2]}).`);
+      if (+m[3] >= THREAT.length) throw new Error("That code names a threat level this version of the game does not have.");
+      const num5 = (i) => parseInt(m[i], 36);
+      return { seed: m[1], hero: hero.id, threat: +m[3], score: num5(4), level: num5(5), kills: num5(6), bosses: num5(7), secs: num5(8), name: m[9] };
+    }
+    if (found) throw new Error("That code has a mistake in it: at least one character is wrong or missing. Check it against the one you were sent.");
+    throw new Error(`That is not a challenge code. One starts with ${PREFIX}- and has eleven parts.`);
+  }
+  function resultText(r) {
+    return `level ${r.level} \xB7 ${r.kills.toLocaleString("en-US")} kill${r.kills === 1 ? "" : "s"} \xB7 ${r.bosses} boss${r.bosses === 1 ? "" : "es"} \xB7 ${fmtTime(r.secs)}`;
+  }
+  function challengeFile(c2) {
+    const hero = heroById(c2.hero) || CHARACTERS[0];
+    const name = cleanName(c2.name) || NO_NAME;
+    const what = `seed ${cleanSeed(c2.seed)} as ${hero.name}, threat ${THREAT[threatIndex(c2.threat)].name}`;
+    return [
+      "MegaLock challenge",
+      "",
+      c2.score > 0 ? `${name} scored ${whole(c2.score).toLocaleString("en-US")} on ${what}` : `${name} sends ${what}`,
+      ...c2.score > 0 ? [`(${resultText(c2)})`] : [],
+      "",
+      encodeChallenge(c2),
+      "",
+      "To take it on: start MegaLock, press Seeded run on the title screen, and paste the line above into the box there (or open this file from it).",
+      ""
+    ].join("\r\n");
+  }
+  function challengeFileName(c2) {
+    return `megalock-${cleanSeed(c2.seed)}-${cleanName(c2.name) || NO_NAME}${c2.score > 0 ? "-" + whole(c2.score) : ""}.txt`.toLowerCase();
+  }
+  var boardKey = (seed, hero, threat) => `${seed}.${hero}.${threat}`;
+  function defaultSeeded() {
+    return { name: "", last: null, boards: {} };
+  }
+  var cleanResult = (r) => r && typeof r === "object" ? { score: whole(r.score), level: Math.max(1, whole(r.level)), kills: whole(r.kills), bosses: whole(r.bosses), secs: whole(r.secs) } : null;
+  function cleanPick(p) {
+    if (!p || typeof p !== "object") return null;
+    const seed = cleanSeed(p.seed);
+    if (!seed || !heroById(p.hero)) return null;
+    return { seed, hero: p.hero, threat: threatIndex(p.threat) };
+  }
+  function normalizeSeeded(saved) {
+    const out = defaultSeeded();
+    if (!saved || typeof saved !== "object") return out;
+    out.name = cleanName(saved.name);
+    out.last = cleanPick(saved.last);
+    if (saved.boards && typeof saved.boards === "object") {
+      for (const b of Object.values(saved.boards)) {
+        const pick = cleanPick(b);
+        if (!pick) continue;
+        const rivals = (Array.isArray(b.rivals) ? b.rivals : []).map((r) => ({ name: cleanName(r && r.name), ...cleanResult(r) })).filter((r) => r.name && r.score !== void 0);
+        rivals.sort((x, y) => y.score - x.score);
+        out.boards[boardKey(pick.seed, pick.hero, pick.threat)] = { ...pick, at: whole(b.at), runs: whole(b.runs), mine: cleanResult(b.mine), rivals: rivals.slice(0, RIVALS_KEPT) };
+      }
+    }
+    prune(out);
+    return out;
+  }
+  function boardFor(store, pick, make = false) {
+    const key = boardKey(pick.seed, pick.hero, pick.threat);
+    let b = store.boards[key];
+    if (!b && make) b = store.boards[key] = { seed: pick.seed, hero: pick.hero, threat: pick.threat, at: 0, runs: 0, mine: null, rivals: [] };
+    return b || null;
+  }
+  function prune(store) {
+    const keys = Object.keys(store.boards);
+    if (keys.length <= BOARDS_KEPT) return;
+    keys.sort((a, b) => store.boards[b].at - store.boards[a].at);
+    for (const k of keys.slice(BOARDS_KEPT)) delete store.boards[k];
+  }
+  function recordResult(store, sr, result, now = 0) {
+    const b = boardFor(store, sr, true);
+    b.at = now;
+    if (!sr.counted) {
+      sr.counted = true;
+      b.runs++;
+    }
+    if (sr.before === void 0) sr.before = b.mine ? b.mine.score : null;
+    const best = !b.mine || result.score > b.mine.score;
+    if (best) b.mine = cleanResult(result);
+    store.last = { seed: sr.seed, hero: sr.hero, threat: sr.threat };
+    prune(store);
+    return { best: sr.before === null || result.score > sr.before, before: sr.before };
+  }
+  function addRival(store, c2, now = 0) {
+    const b = boardFor(store, c2, true);
+    b.at = now;
+    const name = cleanName(c2.name) || NO_NAME;
+    if (c2.score > 0) {
+      const have = b.rivals.find((r) => r.name === name);
+      if (!have) b.rivals.push({ name, ...cleanResult(c2) });
+      else if (c2.score > have.score) Object.assign(have, cleanResult(c2));
+      b.rivals.sort((x, y) => y.score - x.score);
+      b.rivals.length = Math.min(b.rivals.length, RIVALS_KEPT);
+    }
+    prune(store);
+    return b;
+  }
+  function boardRows(board, myName = "") {
+    if (!board) return [];
+    const rows = board.rivals.map((r) => ({ ...r, me: false }));
+    if (board.mine) rows.push({ name: cleanName(myName) || "YOU", ...board.mine, me: true });
+    return rows.sort((a, b) => b.score - a.score || (a.me ? -1 : 1));
+  }
+  function ladderOf(board) {
+    const rows = boardRows(board).filter((r) => r.score > 0);
+    return rows.map((r) => ({ name: r.me ? "YOUR BEST" : r.name, score: r.score, me: r.me })).reverse();
+  }
+  function nextRung(ladder, score) {
+    for (const r of ladder) if (r.score >= score) return r;
+    return null;
+  }
+  function recentBoards(store) {
+    return Object.values(store.boards).sort((a, b) => b.at - a.at);
+  }
+
   // src/coop.js
   var HIT_EVERY = 0.05;
   var DEAD_MAX = 600;
@@ -44217,7 +44492,7 @@ void main() {
   };
 
   // src/versus.js
-  var PROTO = 3;
+  var PROTO = 4;
   var MODES = {
     coop: {
       id: "coop",
@@ -44237,8 +44512,27 @@ void main() {
       name: "Horde War",
       need: 1,
       desc: "One stage each, no boss gate. Kills bank attack charges, faster while you are fast or in the air. Spend them to send lancers, a warded elite or a volatile pack to your rival. Last one alive wins."
+    },
+    score: {
+      id: "score",
+      name: "High Score Challenge",
+      need: 1,
+      desc: "One full run each on the same maps with the same card rolls: three stages, three bosses, at your own pace. Kills, levels, bosses and a quick boss kill all score. Your run ends when you fall or the third boss does, and the higher score takes the match."
     }
   };
+  var SCORE_STAGES = THEMES.length;
+  function decideScore(mine, theirs) {
+    if (mine.over && theirs.over) return mine.score > theirs.score ? "me" : mine.score < theirs.score ? "them" : "draw";
+    if (mine.over && theirs.score > mine.score) return "them";
+    if (theirs.over && mine.score > theirs.score) return "me";
+    return null;
+  }
+  var num3 = (v) => Math.round(v).toLocaleString("en-US");
+  function runText(over, stage) {
+    if (over === "clear") return "All three bosses";
+    if (over === "down") return `Fell on stage ${stage + 1}`;
+    return `Stage ${stage + 1}, still going`;
+  }
   var WAR = {
     CHARGES: 3,
     // most that can be banked
@@ -44316,17 +44610,22 @@ void main() {
       this.sent = 0;
       this.taken = 0;
       this.sweep = null;
+      this.bosses = 0;
+      this.bonus = 0;
+      this.final = null;
+      this.waiting = false;
+      this.waitT = 0;
       this.coop = new Coop(this);
       this.rival = this.freshRival();
       this.ghost = { show: false, x: 0, y: 0, z: 0, yaw: 0, state: "RUN", vel: { x: 0, y: 0, z: 0 }, mantle: null, wallNx: 0, wallNz: 0, groundN: { x: 0, y: 1, z: 0 }, slamming: false, fresh: true };
     }
     freshRival() {
-      return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: "RUN", age: 0, seen: false, down: false, rev: 0 };
+      return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: "RUN", age: 0, seen: false, down: false, rev: 0, score: 0, stage: 0, bosses: 0, over: "" };
     }
     // ---------------------------------------------------------------- what the game asks
     /** A match is under way: the clock does not stop for a menu. */
     get running() {
-      return this.phase === "count" || this.phase === "play" || this.phase === "inter";
+      return this.phase === "count" || this.phase === "play" || this.phase === "done" || this.phase === "inter";
     }
     /** The 3-2-1 before a round: nothing moves. */
     get frozen() {
@@ -44346,6 +44645,7 @@ void main() {
       return [a, b];
     }
     get decided() {
+      if (this.mode === "score") return !!this.results[0];
       const [a, b] = this.score;
       const need = MODES[this.mode].need;
       return a >= need || b >= need;
@@ -44359,11 +44659,17 @@ void main() {
       const n = this.draws[kind] = (this.draws[kind] || 0) + 1;
       return mulberry32(mixSeed(this.seed, `${kind}:${n}`));
     }
-    /** The map of a round, built from the match seed. */
+    /** The map of a round, built from the match seed. In a High Score Challenge, the map of a stage of the run. */
     world(round) {
       const seed = 1 + mixSeed(this.seed, "stage:" + round) % 999983;
       const theme = this.mode === "war" ? mixSeed(this.seed, "theme") % THEMES.length : round % THEMES.length;
       return new World(seed, theme).generate();
+    }
+    /** This player's High Score Challenge score: as it stands while the run is going, as it ended once it is over. */
+    runScore() {
+      if (this.final) return this.final.score;
+      const g = this.g;
+      return scoreOf({ kills: g.kills, level: g.level, bosses: this.bosses, bonus: this.bonus });
     }
     // ---------------------------------------------------------------- lobby
     /** Take a link that has just opened. `host` opened the match. */
@@ -44567,6 +44873,15 @@ void main() {
       r.time = +m.time || 0;
       r.age = 0;
       r.seen = true;
+      if (this.mode !== "score") return;
+      if (!r.over) r.score = Math.max(r.score, Math.round(+m.sc) || 0);
+      r.stage = clamp2(Math.round(+m.stg) || 0, 0, SCORE_STAGES - 1);
+      r.bosses = clamp2(Math.round(+m.bo) || 0, 0, SCORE_STAGES);
+      if (!r.over && (m.fin === "down" || m.fin === "clear")) {
+        r.over = m.fin;
+        r.score = Math.max(0, Math.round(+m.sc) || 0);
+      }
+      this.judge();
     }
     // ---------------------------------------------------------------- match flow
     begin(mode, seed, threat = this.threat) {
@@ -44581,6 +44896,10 @@ void main() {
       this.taken = 0;
       this.incoming.length = 0;
       this.sweep = null;
+      this.bosses = 0;
+      this.bonus = 0;
+      this.final = null;
+      this.waiting = false;
       this.coop.reset();
       this.rival = this.freshRival();
       this.me.ready = false;
@@ -44603,6 +44922,7 @@ void main() {
       g.vsStage(round, this.world(round), first);
       const md = MODES[this.mode];
       if (md.coop) g.ui.banner("CO-OP", "Stay close: kills near you pay you both, and a fallen hero gets up when the other stands by them.", "#ffffff");
+      else if (this.mode === "score") g.ui.banner("HIGH SCORE CHALLENGE", "One run each on the same maps. Kill, level up and take the bosses fast: the higher score when both runs are over wins.", "#ffffff");
       else g.ui.banner(this.mode === "race" ? `ROUND ${round + 1}` : md.name.toUpperCase(), this.mode === "race" ? "Find the gate, kill the boss. First kill takes the round." : `Outlast your rival. ${g.input.label("send")} sends what you have banked.`, "#ffffff");
     }
     /** Called every frame, in every state, while there is a link. */
@@ -44652,6 +44972,16 @@ void main() {
           this.spawnAttack(a.tier);
         }
         if (this.mode === "coop") this.coop.update(dt);
+        if (this.mode === "score") this.judge();
+      } else if (this.phase === "done") {
+        this.t -= dt;
+        this.waitT -= dt;
+        if (this.t <= 0 && this.waitT <= 0) {
+          const first = !this.waiting;
+          this.waiting = true;
+          this.waitT = 0.25;
+          g.vsWait(this.waitInfo(), first);
+        }
       } else if (this.phase === "inter") {
         this.t -= dt;
         if (this.t <= 0) {
@@ -44666,7 +44996,7 @@ void main() {
       const boss = g.enemies.boss;
       const gate = g.objects.gate;
       const coop = this.mode === "coop";
-      this.send({
+      const msg = {
         t: "st",
         dn: coop && this.coop.down ? 1 : 0,
         rev: coop ? r23(this.coop.revive) : 0,
@@ -44681,7 +45011,15 @@ void main() {
         gate: gate ? Math.round(Math.hypot(gate.x - pc.pos.x, gate.z - pc.pos.z)) : -1,
         ch: this.charges,
         time: r23(g.stageTime)
-      });
+      };
+      if (this.mode === "score") {
+        const f2 = this.final;
+        msg.sc = this.runScore();
+        msg.stg = f2 ? f2.stage : g.stage || 0;
+        msg.bo = this.bosses;
+        if (f2) Object.assign(msg, { fin: f2.how, lv: f2.level, k: f2.kills });
+      }
+      this.send(msg);
       if (coop && this.phase === "play") this.coop.sendHorde();
     }
     /** The rival's figure follows what was last heard, run forward a little, and eased so it does not jump. */
@@ -44689,7 +45027,7 @@ void main() {
       const r = this.rival;
       const gh = this.ghost;
       r.age += dt;
-      gh.show = r.seen && r.age < 3;
+      gh.show = r.seen && r.age < 3 && (this.mode !== "score" || !r.over && !this.final && r.stage === (this.g.stage || 0));
       if (!gh.show) return;
       const lead = Math.min(r.age, 0.25);
       const tx = r.x + r.vx * lead;
@@ -44711,10 +45049,83 @@ void main() {
     /** The game's hooks: the stage boss fell, or the hero did. */
     onBossDead() {
       if (this.mode === "race") this.outcome("claim");
+      else if (this.mode === "score" && this.phase === "play") {
+        const g = this.g;
+        this.bosses++;
+        const bonus = clockBonus(g.stageTime);
+        this.bonus += bonus;
+        if (bonus > 0) g.ui.toast(`+${num3(bonus)} score`, "#35e0c8", "For the time left on the stage timer.");
+        if (this.bosses >= SCORE_STAGES) this.endRun("clear");
+      }
     }
     onDeath() {
       if (this.mode === "coop") this.coop.goDown();
+      else if (this.mode === "score") this.endRun("down");
       else this.outcome("down");
+    }
+    // ---------------------------------------------------------------- how a High Score Challenge ends
+    /** This player's run is over, by a fall or by the third boss. Its score stands from here. */
+    endRun(how) {
+      if (this.mode !== "score" || this.phase !== "play" || this.final) return;
+      const g = this.g;
+      this.final = { score: this.runScore(), how, stage: g.stage || 0, level: g.level, kills: g.kills };
+      this.phase = "done";
+      this.t = LAST_BREAK;
+      this.waitT = 0;
+      this.waiting = false;
+      this.incoming.length = 0;
+      this.sweep = { loot: false };
+      this.sendState();
+      const r = this.rival;
+      const where = !r.seen ? "" : r.over ? ` Your rival's run ended on ${num3(r.score)}.` : ` Your rival is still going on ${num3(r.score)}.`;
+      g.ui.banner(how === "clear" ? "RUN COMPLETE" : "YOU FELL", `Final score ${num3(this.final.score)}.${where}`, how === "clear" ? "#c8ff3e" : "#ff5a5a");
+      g.audio.play(how === "clear" ? "levelup" : "roar", 0.8);
+      this.judge();
+    }
+    /** Settle the match if what is known settles it (see decideScore). Runs whenever either score moves on. */
+    judge() {
+      if (this.mode !== "score" || this.phase !== "play" && this.phase !== "done") return;
+      const r = this.rival;
+      const who = decideScore({ score: this.runScore(), over: !!this.final }, { score: r.score, over: !!r.over });
+      if (who) this.settle(who);
+    }
+    settle(who) {
+      const g = this.g;
+      const playing = this.phase === "play";
+      this.results[0] = who;
+      this.phase = "inter";
+      this.t = playing ? LAST_BREAK : this.waiting ? 0 : Math.max(0, this.t);
+      if (!playing) return;
+      this.incoming.length = 0;
+      this.sweep = { loot: false };
+      g.ui.banner("YOU PASSED THEM", `${num3(this.runScore())} beats your rival's final ${num3(this.rival.score)}.`, "#c8ff3e");
+      g.audio.play("levelup", 0.8);
+    }
+    /** What the end screen shows while this player's run is over and the rival's is not. */
+    waitInfo() {
+      const r = this.rival;
+      const mine = this.final.score;
+      const gap = mine - r.score;
+      const clear = this.final.how === "clear";
+      const sub = !r.seen ? `Your final score is ${num3(mine)}. Waiting to hear from your rival.` : `Your final score is ${num3(mine)}. Your rival is still going on ${num3(r.score)}, ${gap > 0 ? `${num3(gap)} short of it` : "level with it"}. They have to pass it before their run ends.`;
+      return { title: clear ? "RUN COMPLETE" : "YOU FELL", clear, sub, rows: this.scoreRows(), linked: !!this.link, waiting: true };
+    }
+    /** The two runs side by side, for the end screen. */
+    scoreRows() {
+      const g = this.g;
+      const r = this.rival;
+      const mine = this.final || { score: this.runScore(), how: "", stage: g.stage || 0, level: g.level, kills: g.kills };
+      return [
+        ["Mode", MODES.score.name],
+        ["Your score", num3(mine.score)],
+        ["Rival's score", r.seen ? num3(r.score) : "?"],
+        ["Your run", runText(mine.how, mine.stage)],
+        ["Rival's run", r.seen ? runText(r.over, r.stage) : "?"],
+        ["Your level", mine.level],
+        ["Rival's level", r.seen ? r.lv : "?"],
+        ["Your kills", mine.kills],
+        ["Rival's kills", r.seen ? r.kills : "?"]
+      ];
     }
     outcome(kind) {
       if (this.phase !== "play" || this.mine) return;
@@ -44746,17 +45157,26 @@ void main() {
     }
     finish() {
       const [a, b] = this.score;
-      const won = a > b;
+      const won = a === b ? null : a > b;
       this.phase = "over";
       this.ghost.show = false;
       this.g.vsEnd(won, this.summary(won, ""));
     }
-    /** What the result screen shows. */
+    /** What the result screen shows. `won` is null for a draw. */
     summary(won, why) {
       const g = this.g;
       const r = this.rival;
       const [a, b] = this.score;
       const md = MODES[this.mode];
+      if (this.mode === "score") {
+        const mine = this.final ? this.final.score : this.runScore();
+        let sub2 = why;
+        if (sub2) sub2 += ` Your score was ${num3(mine)}.`;
+        else if (won === null) sub2 = `Both runs ended on ${num3(mine)}.`;
+        else if (won) sub2 = this.final ? `Your ${num3(mine)} beat your rival's ${num3(r.score)}.` : `You passed your rival's final ${num3(r.score)} with your run still going.`;
+        else sub2 = r.over ? `Your rival's ${num3(r.score)} beat your ${num3(mine)}.` : `Your rival passed your final ${num3(mine)} with their run still going.`;
+        return { sub: sub2, rows: this.scoreRows(), linked: !!this.link };
+      }
       const rows = [["Mode", md.name]];
       if (this.mode === "race") rows.push(["Rounds", `${a} : ${b}`]);
       rows.push(["Your level", g.level], ["Rival's level", r.seen ? r.lv : "?"], ["Your kills", g.kills], ["Rival's kills", r.seen ? r.kills : "?"]);
@@ -45370,206 +45790,17 @@ void main() {
     }
   };
 
-  // src/seeded.js
-  var SEED_MAX = 10;
-  var NAME_MAX = 10;
-  var SEED_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  var BOARDS_KEPT = 40;
-  var RIVALS_KEPT = 8;
-  var NO_NAME = "PLAYER";
-  var PREFIX = "ML1";
-  var SCORE = {
-    KILL: 10,
-    LEVEL: 250,
-    // per level gained
-    BOSS: 5e3,
-    CLOCK: 20,
-    // per second left on the stage timer when its boss falls
-    WIN: 1e4
-    // once, for the third boss
-  };
-  var heroById = (id) => CHARACTERS.find((c2) => c2.id === id);
-  var whole = (v) => Number.isFinite(+v) && +v > 0 ? Math.floor(+v) : 0;
-  function cleanSeed(text) {
-    return String(text == null ? "" : text).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, SEED_MAX);
-  }
-  function cleanName(text) {
-    return String(text == null ? "" : text).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, NAME_MAX);
-  }
-  function randomSeed(rnd = Math.random) {
-    let s2 = "";
-    for (let i = 0; i < 6; i++) s2 += SEED_LETTERS[Math.floor(rnd() * SEED_LETTERS.length) % SEED_LETTERS.length];
-    return s2;
-  }
-  function seedNumber(seed) {
-    return mixSeed(24301, cleanSeed(seed));
-  }
-  function makeSeedRun(cfg) {
-    const seed = cleanSeed(cfg && cfg.seed) || randomSeed();
-    const hero = cfg && heroById(cfg.hero) ? cfg.hero : CHARACTERS[0].id;
-    return { seed, n: seedNumber(seed), hero, threat: threatIndex(cfg ? cfg.threat : void 0), draws: {}, bonus: 0, counted: false, ladder: [] };
-  }
-  function seedDice(sr, kind) {
-    const n = sr.draws[kind] = (sr.draws[kind] || 0) + 1;
-    return mulberry32(mixSeed(sr.n, `${kind}:${n}`));
-  }
-  function seedWorld(sr, n) {
-    return new World(1 + mixSeed(sr.n, "stage:" + n) % 999983, n % THEMES.length).generate();
-  }
-  function clockBonus(stageTime) {
-    return Math.max(0, Math.ceil(GAME.STAGE_TIME - stageTime)) * SCORE.CLOCK;
-  }
-  function scoreOf(r) {
-    const bosses = whole(r.bosses);
-    return whole(r.kills) * SCORE.KILL + Math.max(0, whole(r.level) - 1) * SCORE.LEVEL + bosses * SCORE.BOSS + whole(r.bonus) + (bosses >= THEMES.length ? SCORE.WIN : 0);
-  }
-  function scoreText() {
-    const n = (v) => v.toLocaleString("en-US");
-    return `${SCORE.KILL} a kill, ${SCORE.LEVEL} a level, ${n(SCORE.BOSS)} a boss plus ${SCORE.CLOCK} for every second left on the stage timer when it falls, and ${n(SCORE.WIN)} for the third boss.`;
-  }
-  var b36 = (v) => whole(v).toString(36).toUpperCase();
-  var checkOf = (body) => (mixSeed(5065777, body) % 60466176).toString(36).toUpperCase().padStart(5, "0");
-  var CODE_RE = /ML1-([A-Z0-9]{1,10})-([A-Z]{1,12})-([0-9])-([A-Z0-9]{1,9})-([A-Z0-9]{1,6})-([A-Z0-9]{1,7})-([A-Z0-9]{1,4})-([A-Z0-9]{1,6})-([A-Z0-9]{1,10})-([A-Z0-9]{5})/;
-  function encodeChallenge(c2) {
-    const body = [PREFIX, cleanSeed(c2.seed), String(c2.hero).toUpperCase(), threatIndex(c2.threat), b36(c2.score), b36(c2.level), b36(c2.kills), b36(c2.bosses), b36(c2.secs), cleanName(c2.name) || NO_NAME].join("-");
-    return `${body}-${checkOf(body)}`;
-  }
-  function decodeChallenge(text) {
-    const up = String(text == null ? "" : text).toUpperCase().replace(/[‐-―−]/g, "-");
-    let found = false;
-    for (const s2 of [up, up.replace(/\s+/g, "")]) {
-      const m = CODE_RE.exec(s2);
-      if (!m) continue;
-      found = true;
-      if (checkOf(m[0].slice(0, -6)) !== m[10]) continue;
-      const hero = heroById(m[2].toLowerCase());
-      if (!hero) throw new Error(`That code is for a hero this version of the game does not have (${m[2]}).`);
-      if (+m[3] >= THREAT.length) throw new Error("That code names a threat level this version of the game does not have.");
-      const num4 = (i) => parseInt(m[i], 36);
-      return { seed: m[1], hero: hero.id, threat: +m[3], score: num4(4), level: num4(5), kills: num4(6), bosses: num4(7), secs: num4(8), name: m[9] };
-    }
-    if (found) throw new Error("That code has a mistake in it: at least one character is wrong or missing. Check it against the one you were sent.");
-    throw new Error(`That is not a challenge code. One starts with ${PREFIX}- and has eleven parts.`);
-  }
-  function resultText(r) {
-    return `level ${r.level} \xB7 ${r.kills.toLocaleString("en-US")} kill${r.kills === 1 ? "" : "s"} \xB7 ${r.bosses} boss${r.bosses === 1 ? "" : "es"} \xB7 ${fmtTime(r.secs)}`;
-  }
-  function challengeFile(c2) {
-    const hero = heroById(c2.hero) || CHARACTERS[0];
-    const name = cleanName(c2.name) || NO_NAME;
-    const what = `seed ${cleanSeed(c2.seed)} as ${hero.name}, threat ${THREAT[threatIndex(c2.threat)].name}`;
-    return [
-      "MegaLock challenge",
-      "",
-      c2.score > 0 ? `${name} scored ${whole(c2.score).toLocaleString("en-US")} on ${what}` : `${name} sends ${what}`,
-      ...c2.score > 0 ? [`(${resultText(c2)})`] : [],
-      "",
-      encodeChallenge(c2),
-      "",
-      "To take it on: start MegaLock, press Seeded run on the title screen, and paste the line above into the box there (or open this file from it).",
-      ""
-    ].join("\r\n");
-  }
-  function challengeFileName(c2) {
-    return `megalock-${cleanSeed(c2.seed)}-${cleanName(c2.name) || NO_NAME}${c2.score > 0 ? "-" + whole(c2.score) : ""}.txt`.toLowerCase();
-  }
-  var boardKey = (seed, hero, threat) => `${seed}.${hero}.${threat}`;
-  function defaultSeeded() {
-    return { name: "", last: null, boards: {} };
-  }
-  var cleanResult = (r) => r && typeof r === "object" ? { score: whole(r.score), level: Math.max(1, whole(r.level)), kills: whole(r.kills), bosses: whole(r.bosses), secs: whole(r.secs) } : null;
-  function cleanPick(p) {
-    if (!p || typeof p !== "object") return null;
-    const seed = cleanSeed(p.seed);
-    if (!seed || !heroById(p.hero)) return null;
-    return { seed, hero: p.hero, threat: threatIndex(p.threat) };
-  }
-  function normalizeSeeded(saved) {
-    const out = defaultSeeded();
-    if (!saved || typeof saved !== "object") return out;
-    out.name = cleanName(saved.name);
-    out.last = cleanPick(saved.last);
-    if (saved.boards && typeof saved.boards === "object") {
-      for (const b of Object.values(saved.boards)) {
-        const pick = cleanPick(b);
-        if (!pick) continue;
-        const rivals = (Array.isArray(b.rivals) ? b.rivals : []).map((r) => ({ name: cleanName(r && r.name), ...cleanResult(r) })).filter((r) => r.name && r.score !== void 0);
-        rivals.sort((x, y) => y.score - x.score);
-        out.boards[boardKey(pick.seed, pick.hero, pick.threat)] = { ...pick, at: whole(b.at), runs: whole(b.runs), mine: cleanResult(b.mine), rivals: rivals.slice(0, RIVALS_KEPT) };
-      }
-    }
-    prune(out);
-    return out;
-  }
-  function boardFor(store, pick, make = false) {
-    const key = boardKey(pick.seed, pick.hero, pick.threat);
-    let b = store.boards[key];
-    if (!b && make) b = store.boards[key] = { seed: pick.seed, hero: pick.hero, threat: pick.threat, at: 0, runs: 0, mine: null, rivals: [] };
-    return b || null;
-  }
-  function prune(store) {
-    const keys = Object.keys(store.boards);
-    if (keys.length <= BOARDS_KEPT) return;
-    keys.sort((a, b) => store.boards[b].at - store.boards[a].at);
-    for (const k of keys.slice(BOARDS_KEPT)) delete store.boards[k];
-  }
-  function recordResult(store, sr, result, now = 0) {
-    const b = boardFor(store, sr, true);
-    b.at = now;
-    if (!sr.counted) {
-      sr.counted = true;
-      b.runs++;
-    }
-    if (sr.before === void 0) sr.before = b.mine ? b.mine.score : null;
-    const best = !b.mine || result.score > b.mine.score;
-    if (best) b.mine = cleanResult(result);
-    store.last = { seed: sr.seed, hero: sr.hero, threat: sr.threat };
-    prune(store);
-    return { best: sr.before === null || result.score > sr.before, before: sr.before };
-  }
-  function addRival(store, c2, now = 0) {
-    const b = boardFor(store, c2, true);
-    b.at = now;
-    const name = cleanName(c2.name) || NO_NAME;
-    if (c2.score > 0) {
-      const have = b.rivals.find((r) => r.name === name);
-      if (!have) b.rivals.push({ name, ...cleanResult(c2) });
-      else if (c2.score > have.score) Object.assign(have, cleanResult(c2));
-      b.rivals.sort((x, y) => y.score - x.score);
-      b.rivals.length = Math.min(b.rivals.length, RIVALS_KEPT);
-    }
-    prune(store);
-    return b;
-  }
-  function boardRows(board, myName = "") {
-    if (!board) return [];
-    const rows = board.rivals.map((r) => ({ ...r, me: false }));
-    if (board.mine) rows.push({ name: cleanName(myName) || "YOU", ...board.mine, me: true });
-    return rows.sort((a, b) => b.score - a.score || (a.me ? -1 : 1));
-  }
-  function ladderOf(board) {
-    const rows = boardRows(board).filter((r) => r.score > 0);
-    return rows.map((r) => ({ name: r.me ? "YOUR BEST" : r.name, score: r.score, me: r.me })).reverse();
-  }
-  function nextRung(ladder, score) {
-    for (const r of ladder) if (r.score >= score) return r;
-    return null;
-  }
-  function recentBoards(store) {
-    return Object.values(store.boards).sort((a, b) => b.at - a.at);
-  }
-
   // src/ui.js
   var $ = (id) => document.getElementById(id);
   var esc = (s2) => String(s2).replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
   var hex = (n) => "#" + n.toString(16).padStart(6, "0");
   var cardHex = (ch) => hex(ch.look.card === void 0 ? ch.look.body : ch.look.card);
-  var num3 = (v) => Math.round(v).toLocaleString("en-US");
+  var num4 = (v) => Math.round(v).toLocaleString("en-US");
   var BIND_HELP = "Click a key to change it, + to add another, \xD7 to remove it. Esc always pauses and cannot be changed.";
   var MAP_SIZE = 184;
   var MAP_RANGE = 95;
   var TRAY_GUARD = 250;
-  var MARKERS = { chest: "#ffc83a", charge: "#6ee7ff", magnet: "#4fb0ff", greed: "#ffe27a", challenge: "#ff5a5a", idol: "#63d86b", peddler: "#ffffff", gate: "#c77dff" };
+  var MARKERS = { chest: "#ffc83a", charge: "#6ee7ff", magnet: "#4fb0ff", greed: "#ffe27a", challenge: "#ff5a5a", idol: "#63d86b", peddler: "#ffffff", gate: "#c77dff", statue: "#fff0b0" };
   function threatHtml(sel, off, attr, extra = "") {
     return '<div class="threat"><div class="tlv">' + THREAT.map((t, i) => `<button class="tbtn${i === sel ? " sel" : ""}" ${attr}="${i}" style="--tc:${t.color}"${off ? " disabled" : ""}>${esc(t.name)}</button>`).join("") + `</div><div class="note">${esc(threatText(sel))}${extra ? " " + esc(extra) : ""}</div></div>`;
   }
@@ -46107,8 +46338,8 @@ void main() {
         const sc = g.seedScore();
         const next = nextRung(sr.ladder, sc);
         this.set("sdh-seed", `SEED ${sr.seed}`);
-        this.set("sdh-score", num3(sc));
-        this.set("sdh-next", next ? `${next.name} ${num3(next.score)} \xB7 ${num3(next.score - sc)} behind` : sr.ladder.length ? "Top of the board" : "First score on this seed");
+        this.set("sdh-score", num4(sc));
+        this.set("sdh-next", next ? `${next.name} ${num4(next.score)} \xB7 ${num4(next.score - sc)} behind` : sr.ladder.length ? "Top of the board" : "First score on this seed");
         this.flag("sdh", "top", !next && sr.ladder.length > 0);
       }
       const ab = g.ability;
@@ -46332,7 +46563,7 @@ void main() {
           c2.closePath();
         } else if (o.type === "chest") c2.rect(x - 3.2, y - 3.2, 6.4, 6.4);
         else if (o.type === "pot") continue;
-        else c2.arc(x, y, isLeg ? 5.2 : 3.6, 0, TAU);
+        else c2.arc(x, y, isLeg ? 5.2 : o.type === "statue" ? 2.2 : 3.6, 0, TAU);
         c2.strokeStyle = "rgba(0,0,0,.7)";
         c2.lineWidth = 2.4;
         c2.stroke();
@@ -46611,13 +46842,14 @@ void main() {
         ["XP gain", p(s2.xp)],
         ["Pickup range", p(s2.pickup)],
         ["Ability recharge", p(1 / s2.abilityCd)],
-        ["Rerolls / banishes", `${g.run.rerolls} / ${g.run.banishes}`]
+        ["Rerolls / banishes", `${g.run.rerolls} / ${g.run.banishes}`],
+        ["Golden statues", g.statuesFound()]
       ];
       if (!g.practice) {
         const sc = g.director.scale();
         rows.push(["Threat", threatOf(g).name], ["Enemy health", "\xD7" + sc.hp.toFixed(2)], ["Enemy damage", "\xD7" + sc.dmg.toFixed(2)]);
       }
-      if (g.seeded) rows.push(["Seed", g.seeded.seed], ["Score", num3(g.seedScore())]);
+      if (g.seeded) rows.push(["Seed", g.seeded.seed], ["Score", num4(g.seedScore())]);
       return rows.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join("");
     }
     dmgRows() {
@@ -46675,7 +46907,7 @@ void main() {
       $("end-sub").textContent = sub;
       const rows = [
         ["Character", g.run.character.name],
-        ...g.seeded ? [["Seed", g.seeded.seed], ...g.run.dev ? [] : [["Score", num3(g.seedScore())]]] : [],
+        ...g.seeded ? [["Seed", g.seeded.seed], ...g.run.dev ? [] : [["Score", num4(g.seedScore())]]] : [],
         ["Stage reached", g.stage + 1 + (g.loop ? ` (loop ${g.loop + 1})` : "")],
         ["Threat", `${threatOf(g).name} \xB7 shards \xD7${Math.round(g.threatPay() * 100) / 100}`],
         ["Time", fmtTime(g.runTime)],
@@ -46719,10 +46951,10 @@ void main() {
       const hero = CHARACTERS.find((h) => h.id === c2.hero) || CHARACTERS[0];
       const sc = sd.result.score;
       const lines = [];
-      for (const r of sd.beaten.slice().reverse()) lines.push(`<div class="ok">Beat ${esc(r.name)} (${num3(r.score)}) by ${num3(sc - r.score)}.</div>`);
-      if (sd.ahead) lines.push(`<div>${sd.ahead.score === sc ? "Level with" : num3(sd.ahead.score - sc) + " short of"} ${esc(sd.ahead.name)} (${num3(sd.ahead.score)}).</div>`);
-      if (sd.before !== null) lines.push(sd.best ? `<div>Your best here was ${num3(sd.before)}.</div>` : `<div>Your best here is still ${num3(c2.score)}.</div>`);
-      box.innerHTML = `<div class="panel scorebox"><h4>Seed ${esc(c2.seed)} \xB7 ${esc(hero.name)} \xB7 ${esc(THREAT[threatIndex(c2.threat)].name)}</h4><div class="sc-top"><b>${num3(sc)}</b>${sd.best ? `<span>${sd.before === null ? "First score on this seed" : "New best"}</span>` : ""}</div><div class="sc-lines">${lines.join("")}</div><div class="sd-field"><label for="end-name">Your name</label><input class="sd-in" id="end-name" type="text" maxlength="${NAME_MAX}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="PLAYER" value="${esc(store.name)}"></div><div class="sd-code" id="end-code"></div><div class="row"><button class="btn small" id="end-copy">Copy challenge code</button><button class="btn ghost small" id="end-save">Save as file</button></div><div class="note">${sd.best ? "The code carries this score." : `The code carries your best on this seed, ${num3(c2.score)}.`} Send it to a friend: they paste it under Seeded run on the title screen and get the same seed, hero and threat, with your score to beat.</div></div>`;
+      for (const r of sd.beaten.slice().reverse()) lines.push(`<div class="ok">Beat ${esc(r.name)} (${num4(r.score)}) by ${num4(sc - r.score)}.</div>`);
+      if (sd.ahead) lines.push(`<div>${sd.ahead.score === sc ? "Level with" : num4(sd.ahead.score - sc) + " short of"} ${esc(sd.ahead.name)} (${num4(sd.ahead.score)}).</div>`);
+      if (sd.before !== null) lines.push(sd.best ? `<div>Your best here was ${num4(sd.before)}.</div>` : `<div>Your best here is still ${num4(c2.score)}.</div>`);
+      box.innerHTML = `<div class="panel scorebox"><h4>Seed ${esc(c2.seed)} \xB7 ${esc(hero.name)} \xB7 ${esc(THREAT[threatIndex(c2.threat)].name)}</h4><div class="sc-top"><b>${num4(sc)}</b>${sd.best ? `<span>${sd.before === null ? "First score on this seed" : "New best"}</span>` : ""}</div><div class="sc-lines">${lines.join("")}</div><div class="sd-field"><label for="end-name">Your name</label><input class="sd-in" id="end-name" type="text" maxlength="${NAME_MAX}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="PLAYER" value="${esc(store.name)}"></div><div class="sd-code" id="end-code"></div><div class="row"><button class="btn small" id="end-copy">Copy challenge code</button><button class="btn ghost small" id="end-save">Save as file</button></div><div class="note">${sd.best ? "The code carries this score." : `The code carries your best on this seed, ${num4(c2.score)}.`} Send it to a friend: they paste it under Seeded run on the title screen and get the same seed, hero and threat, with your score to beat.</div></div>`;
       const show = () => $("end-code").textContent = encodeChallenge({ ...c2, name: store.name });
       show();
       this.nameField($("end-name"), show);
@@ -46804,7 +47036,7 @@ void main() {
       this.seedPick = { seed: c2.seed, hero: c2.hero, threat: c2.threat };
       const hero = CHARACTERS.find((h) => h.id === c2.hero);
       const what = `seed ${c2.seed} as ${hero.name}, threat ${THREAT[c2.threat].name}`;
-      this.seedMsg(c2.score > 0 ? `Loaded. ${c2.name} scored ${num3(c2.score)} on ${what} (${resultText(c2)}). Press Start to take it on.` : `Loaded. ${c2.name} sends ${what}, with no score yet. Press Start to set one.`);
+      this.seedMsg(c2.score > 0 ? `Loaded. ${c2.name} scored ${num4(c2.score)} on ${what} (${resultText(c2)}). Press Start to take it on.` : `Loaded. ${c2.name} sends ${what}, with no score yet. Press Start to set one.`);
       $("sd-code").value = "";
       g.audio.play("shrine", 0.6);
       this.renderSeeded();
@@ -46895,18 +47127,18 @@ void main() {
       $("sd-boardname").textContent = p.seed ? `Scores on ${where}` : "Scores";
       const board = p.seed ? boardFor(store, p) : null;
       const rows = boardRows(board, store.name);
-      $("sd-board").innerHTML = rows.length ? '<table class="board">' + rows.map((r, i) => `<tr${r.me ? ' class="me"' : ""}><td>${i + 1}</td><td>${esc(r.name)}${r.me && r.name !== "YOU" ? " <small>you</small>" : ""}</td><td>${num3(r.score)}</td><td>${esc(resultText(r))}</td></tr>`).join("") + "</table>" : `<div class="note" style="margin:0">${p.seed ? "Nobody has a score here yet. A score counts for the seed, the hero and the threat together: change one and it is another board." : "Type a seed, or leave it empty to be given one when the run starts."}</div>`;
+      $("sd-board").innerHTML = rows.length ? '<table class="board">' + rows.map((r, i) => `<tr${r.me ? ' class="me"' : ""}><td>${i + 1}</td><td>${esc(r.name)}${r.me && r.name !== "YOU" ? " <small>you</small>" : ""}</td><td>${num4(r.score)}</td><td>${esc(resultText(r))}</td></tr>`).join("") + "</table>" : `<div class="note" style="margin:0">${p.seed ? "Nobody has a score here yet. A score counts for the seed, the hero and the threat together: change one and it is another board." : "Type a seed, or leave it empty to be given one when the run starts."}</div>`;
       const mine = board && board.mine;
       const c2 = this.seedChallenge();
       $("sd-mycode").textContent = p.seed ? encodeChallenge(c2) : "";
       $("sd-copy").disabled = $("sd-save").disabled = !p.seed;
-      $("sd-codenote").textContent = !p.seed ? "Type a seed first." : mine ? `This code carries your best on this board, ${num3(mine.score)}. A friend pastes it into the box on this screen in their game and plays the same seed, hero and threat with your score to beat.` : "You have no score on this board yet, so this code passes on the seed, hero and threat alone. Play it first to send a score to beat.";
+      $("sd-codenote").textContent = !p.seed ? "Type a seed first." : mine ? `This code carries your best on this board, ${num4(mine.score)}. A friend pastes it into the box on this screen in their game and plays the same seed, hero and threat with your score to beat.` : "You have no score on this board yet, so this code passes on the seed, hero and threat alone. Play it first to send a score to beat.";
       const list = recentBoards(store);
       $("sd-list").innerHTML = list.length ? list.map((b) => {
         const h = CHARACTERS.find((ch) => ch.id === b.hero) || CHARACTERS[0];
         const on = b.seed === p.seed && b.hero === p.hero && b.threat === p.threat;
         const top = b.rivals[0];
-        return `<button class="sd-row${on ? " sel" : ""}" data-seed="${b.seed}" data-hero="${b.hero}" data-threat="${b.threat}"><b>${esc(b.seed)}</b><span>${esc(h.name)} \xB7 ${esc(THREAT[b.threat].name)}</span><em>${b.mine ? "best " + num3(b.mine.score) : "not played"}${top ? ` \xB7 ${esc(top.name)} ${num3(top.score)}` : ""}</em></button>`;
+        return `<button class="sd-row${on ? " sel" : ""}" data-seed="${b.seed}" data-hero="${b.hero}" data-threat="${b.threat}"><b>${esc(b.seed)}</b><span>${esc(h.name)} \xB7 ${esc(THREAT[b.threat].name)}</span><em>${b.mine ? "best " + num4(b.mine.score) : "not played"}${top ? ` \xB7 ${esc(top.name)} ${num4(top.score)}` : ""}</em></button>`;
       }).join("") : '<div class="note" style="margin:0">None yet.</div>';
     }
     // ---------------------------------------------------------------- versus: in the match
@@ -46918,13 +47150,14 @@ void main() {
       this.flag("vs", "on", !!mode);
       this.flag("vs", "war", mode === "war");
       this.flag("vs", "coop", mode === "coop");
+      this.flag("vs", "score", mode === "score");
       this.set("vs-count", mode && vs.frozen ? String(Math.max(1, Math.ceil(vs.t))) : "");
       if (!mode) return;
       const r = vs.rival;
       this.set("vs-foename", mode === "coop" ? "ALLY" : "RIVAL");
       this.flag("vs-mybar", "down", g.downed);
       this.flag("vs-foebar", "down", mode === "coop" && r.down);
-      this.set("vs-note", mode === "coop" ? vs.coop.note() : "");
+      if (mode !== "score") this.set("vs-note", mode === "coop" ? vs.coop.note() : "");
       const [a, b] = vs.score;
       this.set("vs-head", MODES[mode].name.toUpperCase() + (mode === "race" ? ` \xB7 FIRST TO ${MODES.race.need}` : ""));
       if (mode === "race") {
@@ -46951,6 +47184,8 @@ void main() {
         this.flag("vs-foebar", "idle", false);
         this.set("vs-mytxt", g.downed ? "DOWN" : `LV ${g.level} \xB7 ${g.kills} kills`);
         this.set("vs-foetxt", !r.seen ? "waiting\u2026" : r.down ? `DOWN \xB7 ${far} m away` : `LV ${r.lv} \xB7 ${r.kills} kills \xB7 ${far} m`);
+      } else if (mode === "score") {
+        this.vsScoreHud(g, vs, r);
       } else {
         this.set("vs-mypips", "");
         this.set("vs-foepips", "\u25C6".repeat(r.charges) + "\u25C7".repeat(WAR.CHARGES - r.charges));
@@ -46970,21 +47205,41 @@ void main() {
         this.set("vs-next", vs.charges > 0 ? `${key}  send ${ATTACKS[vs.charges].name}` : `Kill to charge. ${ATTACKS[1].name} at 1, ${ATTACKS[2].name} at 2, ${ATTACKS[3].name} at 3.`);
       }
     }
-    /** The result of a match, on the end screen. `info` is Versus.summary(): { sub, rows, linked }. */
+    /** The High Score Challenge panel: the bars are each hero's health, the pips the bosses down, the lines the scores. */
+    vsScoreHud(g, vs, r) {
+      const mine = vs.runScore();
+      const pips = (n) => "\u25CF".repeat(n) + "\u25CB".repeat(Math.max(0, SCORE_STAGES - n));
+      const where = (over, stage) => over === "clear" ? "complete" : over ? "fell" : `stage ${stage + 1}`;
+      this.set("vs-mypips", pips(vs.bosses));
+      this.set("vs-foepips", r.seen ? pips(r.bosses) : "");
+      this.width("vs-mybar", vs.final ? 0 : clamp2(g.hp / g.stats.maxHp, 0, 1));
+      this.width("vs-foebar", r.over ? 0 : r.hp);
+      this.flag("vs-mybar", "idle", false);
+      this.flag("vs-foebar", "idle", false);
+      this.set("vs-mytxt", `${num4(mine)} \xB7 ${where(vs.final && vs.final.how, g.stage)} \xB7 LV ${g.level}`);
+      this.set("vs-foetxt", r.seen ? `${num4(r.score)} \xB7 ${where(r.over, r.stage)} \xB7 LV ${r.lv}` : "waiting\u2026");
+      const gap = mine - r.score;
+      let note = "";
+      if (r.seen && r.over && !vs.final) note = gap > 0 ? `Past your rival's final ${num4(r.score)}` : `Your rival's run is over on ${num4(r.score)}. Pass it to win: ${num4(-gap)} to go.`;
+      else if (r.seen) note = gap > 0 ? `You lead by ${num4(gap)}` : gap < 0 ? `You trail by ${num4(-gap)}` : "Level on score";
+      this.set("vs-note", note);
+    }
+    /** The result of a match, on the end screen. `info` is Versus.summary(): { sub, rows, linked }; `won` is null for a draw. */
     openVsEnd(won, info) {
       const g = this.g;
       $("end-reward").innerHTML = '<div class="note" style="margin:0">Versus matches are not recorded and pay no shards.</div>';
       this.endSeeded(null);
       const t = $("end-title");
-      t.textContent = won ? "VICTORY" : "DEFEAT";
-      t.className = won ? "win" : "lose";
+      t.textContent = info.title || (won === null ? "DRAW" : won ? "VICTORY" : "DEFEAT");
+      t.className = won ? "win" : won === null ? "" : "lose";
       $("end-sub").textContent = info.sub;
       $("end-stats").innerHTML = info.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
       $("end-dmg").innerHTML = this.dmgRows();
       const box = $("end-foot");
       box.innerHTML = "";
       const foot = [{ label: "Title", ghost: info.linked, onClick: () => g.toTitle() }];
-      if (info.linked) foot.unshift({ label: "Back to lobby", onClick: () => g.vsLobby() });
+      if (info.waiting) foot[0] = { label: "Forfeit match", ghost: true, onClick: () => g.toTitle() };
+      else if (info.linked) foot.unshift({ label: "Back to lobby", onClick: () => g.vsLobby() });
       for (const f2 of foot) {
         const b = document.createElement("button");
         b.className = "btn" + (f2.ghost ? " ghost" : "");
@@ -46993,6 +47248,18 @@ void main() {
         box.appendChild(b);
       }
       this.show("end");
+    }
+    /**
+     * A High Score Challenge run is over and the rival's is not: the end screen with a Forfeit button,
+     * then (not `first`) only its lines and numbers, kept up with the rival's score until the match is decided.
+     */
+    vsWait(info, first) {
+      if (first || this.current !== "end") {
+        this.openVsEnd(info.clear, info);
+        return;
+      }
+      $("end-sub").textContent = info.sub;
+      $("end-stats").innerHTML = info.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
     }
     // ---------------------------------------------------------------- versus: linking up and the lobby
     /** The multiplayer screen: the lobby if another player is linked, the ways to link up otherwise. */
@@ -47173,7 +47440,7 @@ void main() {
       const who = vs.other;
       const status = !vs.them.here ? `Waiting for your ${who}\u2019s game\u2026` : vs.me.ready && vs.them.ready ? "Starting\u2026" : vs.me.ready ? `Waiting for your ${who} to ready up.` : vs.them.ready ? `Your ${who} is ready.` : "Pick a hero, then ready up.";
       const rules = vs.mode === "coop" ? "Every hero is open. Your Workshop upgrades count, and the run is recorded and pays shards like a run of your own." : "Every hero is open in a match, Workshop upgrades are off for both players, and a match is not recorded and pays no shards.";
-      box.innerHTML = `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? " sel" : ""}" data-mode="${m.id}"${vs.host ? "" : " disabled"}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join("")}</div><div class="note" style="margin-top:6px">${vs.host ? "You are the host: you pick the mode." : "The host picks the mode."} ${rules}</div>` + (vs.mode === "coop" ? `<div class="panel" style="margin-top:14px"><h4>Threat</h4>${threatHtml(threatIndex(vs.threat), !vs.host, "data-vthreat", vs.host ? "You pick it, and can change it during the run from the run menu." : "The host picks it, and can change it during the run.")}</div>` : "") + `<div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` + CHARACTERS.map((ch) => {
+      box.innerHTML = `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? " sel" : ""}" data-mode="${m.id}"${vs.host ? "" : " disabled"}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join("")}</div><div class="note" style="margin-top:6px">${vs.host ? "You are the host: you pick the mode." : "The host picks the mode."} ${rules}${vs.mode === "score" ? " " + esc("The score, as in a seeded run: " + scoreText()) : ""}</div>` + (vs.mode === "coop" ? `<div class="panel" style="margin-top:14px"><h4>Threat</h4>${threatHtml(threatIndex(vs.threat), !vs.host, "data-vthreat", vs.host ? "You pick it, and can change it during the run from the run menu." : "The host picks it, and can change it during the run.")}</div>` : "") + `<div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` + CHARACTERS.map((ch) => {
         const w = WEAPON_BY_ID[ch.weapon];
         return `<button class="char${ch.id === me.id ? " sel" : ""}" data-hero="${ch.id}" style="--cc:${cardHex(ch)}"${vs.me.ready ? " disabled" : ""}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
       }).join("") + `</div><div class="note">${esc(me.blurb)}</div></div><div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? " ok" : ""}">${vs.them.ready ? "Ready" : vs.them.here ? "Choosing" : "Linking"}</span></h4>${about(foe)}</div></div><div class="row"><button class="btn big${vs.me.ready ? " ghost" : ""}" id="vs-ready">${vs.me.ready ? "Not ready" : "Ready"}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
@@ -47214,8 +47481,8 @@ void main() {
   }
   var SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4, 8];
   var POWERS = ["magnet", "blast", "tonic", "frenzy", "heart"];
-  var PLACEABLE = { chest: "Chest (costs gold)", prize: "Prize chest", charge: "Rally shrine", magnet: "Magnet shrine", greed: "Gilded idol", challenge: "Challenge shrine", idol: "Old idol", peddler: "Peddler" };
-  var PLACE_NAMES = { chest: "Chest", charge: "Rally shrine", magnet: "Magnet shrine", greed: "Gilded idol", challenge: "Challenge shrine", idol: "Old idol", peddler: "Peddler", gate: "Boss gate" };
+  var PLACEABLE = { chest: "Chest (costs gold)", prize: "Prize chest", charge: "Rally shrine", magnet: "Magnet shrine", greed: "Gilded idol", challenge: "Challenge shrine", idol: "Old idol", peddler: "Peddler", statue: "Golden statue" };
+  var PLACE_NAMES = { chest: "Chest", charge: "Rally shrine", magnet: "Magnet shrine", greed: "Gilded idol", challenge: "Challenge shrine", idol: "Old idol", peddler: "Peddler", gate: "Boss gate", statue: "Golden statue" };
   var VIEW = [
     { id: "overlay", label: "Readout", key: "F2", tip: "Frame times, draw calls, counts, position and difficulty, top left during play." },
     { id: "boxes", label: "Collision boxes", tip: "Outlines every collision box, the bounce pads and the edge of the map." },
@@ -48575,6 +48842,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         tomes: [],
         items: [],
         boons: {},
+        statues: {},
+        // golden statues found, by buff id (data.js: STATUE_BUFFS)
         bosses: 0,
         stages: 0,
         // portals taken
@@ -48794,13 +49063,26 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.zones.clear();
       if (loot) this.pickups.magnetAll();
     }
-    /** The match is over. `info` is Versus.summary(): { sub, rows, linked }. */
+    /** The match is over. `info` is Versus.summary(): { sub, rows, linked }. `won` is null for a draw. */
     vsEnd(won, info) {
       this.state = "dead";
       this.wantPlay = false;
       this.input.unlock();
       this.ui.setResumeHint(false);
       this.ui.openVsEnd(won, info);
+    }
+    /**
+     * High Score Challenge: this player's run is over and the rival's is not. The end screen comes up
+     * (`first`) and then follows the rival's score until the match is decided. `info` is Versus.waitInfo().
+     */
+    vsWait(info, first) {
+      if (first) {
+        this.state = "dead";
+        this.wantPlay = false;
+        this.input.unlock();
+        this.ui.setResumeHint(false);
+      }
+      this.ui.vsWait(info, first);
     }
     /** From the result screen back to the lobby, the link kept. */
     vsLobby() {
@@ -48975,7 +49257,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.cam.yaw = 0;
       this.cam.pitch = -0.2;
       for (const w of this.run.weapons) w.lx = void 0;
-      if (!this.practice && !this.duel) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, "#ffffff");
+      if (!this.practice && (!this.duel || this.vsMode === "score")) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, "#ffffff");
     }
     nextStageName() {
       return THEMES[(this.stage + 1) % THEMES.length].name;
@@ -48985,13 +49267,15 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         this.versus.coop.portal();
         return;
       }
+      const scoreRun = this.vsMode === "score";
+      if (scoreRun && this.versus.phase !== "play") return;
       let next = this.stage + 1;
       if (next >= THEMES.length) {
         next = 0;
         this.loop++;
       }
       this.run.stages++;
-      this.loadStage(next);
+      this.loadStage(next, scoreRun ? this.versus.world(next) : null);
       this.heal(this.stats.maxHp * 0.35);
       this.audio.play("pad", 0.8);
     }
@@ -49265,7 +49549,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       for (let i = 0; i < 20; i++) this.pickups.dropGold(e.x, e.y + 1, e.z, 6 + this.stage * 4);
       if (this.duel) {
         this.versus.onBossDead();
-        return;
+        if (this.vsMode !== "score" || this.versus.phase !== "play") return;
       }
       if (this.coop) this.versus.coop.getUp("The boss is down.");
       this.objects.add("chest", e.x + 3, this.world.heightAt(e.x + 3, e.z), e.z, { free: true });
@@ -49482,6 +49766,19 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         this.ui.toast(POWER_NAMES[kind], "#" + POWER_COLORS[kind].toString(16).padStart(6, "0"), "", icon(POWER_ICON[kind]));
         this.audio.play("power", 0.8);
       }
+    }
+    /** A golden statue's buff (one of STATUE_BUFFS), kept for the rest of the run. */
+    takeStatue(buff) {
+      const st = this.run.statues || (this.run.statues = {});
+      st[buff.id] = (st[buff.id] || 0) + 1;
+      this.applyStats();
+      this.ui.toast(`Golden statue: +1% ${buff.label}`, "#ffc83a", "", icon(buff.icon, "\u2726"));
+    }
+    /** How many golden statues have been broken this run. */
+    statuesFound() {
+      let n = 0;
+      for (const id in this.run.statues || {}) n += this.run.statues[id];
+      return n;
     }
     giveItem(def) {
       const have = this.run.items.find((i) => i.def === def);

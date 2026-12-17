@@ -328,6 +328,7 @@ class Game {
       tomes: [],
       items: [],
       boons: {},
+      statues: {}, // golden statues found, by buff id (data.js: STATUE_BUFFS)
       bosses: 0,
       stages: 0, // portals taken
       topSpeed: 0,
@@ -345,7 +346,7 @@ class Game {
     // the threat level in force: the one picked on the title screen, unless the match says otherwise
     this.threat = bare ? THREAT_DEFAULT : threatIndex(this.settings ? this.settings.threat : undefined);
     this.practice = false;
-    this.vsMode = null; // 'race' or 'war' while the run is a versus match, 'coop' while it is a co-op run
+    this.vsMode = null; // 'race', 'war' or 'score' while the run is a versus match, 'coop' while it is a co-op run
     this.seeded = null; // the seed, dice and score of a seeded run (seeded.js); null in any other
     this.ability = makeAbility(character.ability);
     this.guardT = 0;
@@ -560,13 +561,27 @@ class Game {
     if (loot) this.pickups.magnetAll();
   }
 
-  /** The match is over. `info` is Versus.summary(): { sub, rows, linked }. */
+  /** The match is over. `info` is Versus.summary(): { sub, rows, linked }. `won` is null for a draw. */
   vsEnd(won, info) {
     this.state = 'dead';
     this.wantPlay = false;
     this.input.unlock();
     this.ui.setResumeHint(false);
     this.ui.openVsEnd(won, info);
+  }
+
+  /**
+   * High Score Challenge: this player's run is over and the rival's is not. The end screen comes up
+   * (`first`) and then follows the rival's score until the match is decided. `info` is Versus.waitInfo().
+   */
+  vsWait(info, first) {
+    if (first) {
+      this.state = 'dead';
+      this.wantPlay = false;
+      this.input.unlock();
+      this.ui.setResumeHint(false);
+    }
+    this.ui.vsWait(info, first);
   }
 
   /** From the result screen back to the lobby, the link kept. */
@@ -763,7 +778,8 @@ class Game {
     this.cam.yaw = 0;
     this.cam.pitch = -0.2;
     for (const w of this.run.weapons) w.lx = undefined;
-    if (!this.practice && !this.duel) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, '#ffffff');
+    // a high score run is a run: it names its stages (the first one's banner is the match's)
+    if (!this.practice && (!this.duel || this.vsMode === 'score')) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, '#ffffff');
   }
 
   nextStageName() {
@@ -775,13 +791,16 @@ class Game {
       this.versus.coop.portal(); // both players go together
       return;
     }
+    // a high score run takes its stages from the match seed, so both players get the same maps; once it is over it stays put
+    const scoreRun = this.vsMode === 'score';
+    if (scoreRun && this.versus.phase !== 'play') return;
     let next = this.stage + 1;
     if (next >= THEMES.length) {
       next = 0;
       this.loop++;
     }
     this.run.stages++;
-    this.loadStage(next);
+    this.loadStage(next, scoreRun ? this.versus.world(next) : null);
     this.heal(this.stats.maxHp * 0.35);
     this.audio.play('pad', 0.8);
   }
@@ -1087,9 +1106,10 @@ class Game {
     for (let i = 0; i < 40; i++) this.pickups.dropXp(e.x + (Math.random() - 0.5) * 8, e.y + 1, e.z + (Math.random() - 0.5) * 8, 4 + this.level);
     for (let i = 0; i < 20; i++) this.pickups.dropGold(e.x, e.y + 1, e.z, 6 + this.stage * 4);
     if (this.duel) {
-      // the kill takes the round: no chests, no portal, the match moves both players on
+      // a race: the kill takes the round, so no chests and no portal; the match moves both players on.
+      // A high score run: the boss scores, and the run goes on as any run does, unless that was its third.
       this.versus.onBossDead();
-      return;
+      if (this.vsMode !== 'score' || this.versus.phase !== 'play') return;
     }
     if (this.coop) this.versus.coop.getUp('The boss is down.');
     this.objects.add('chest', e.x + 3, this.world.heightAt(e.x + 3, e.z), e.z, { free: true });
@@ -1325,6 +1345,21 @@ class Game {
       this.ui.toast(POWER_NAMES[kind], '#' + POWER_COLORS[kind].toString(16).padStart(6, '0'), '', icon(POWER_ICON[kind]));
       this.audio.play('power', 0.8);
     }
+  }
+
+  /** A golden statue's buff (one of STATUE_BUFFS), kept for the rest of the run. */
+  takeStatue(buff) {
+    const st = this.run.statues || (this.run.statues = {});
+    st[buff.id] = (st[buff.id] || 0) + 1;
+    this.applyStats();
+    this.ui.toast(`Golden statue: +1% ${buff.label}`, '#ffc83a', '', icon(buff.icon, '✦'));
+  }
+
+  /** How many golden statues have been broken this run. */
+  statuesFound() {
+    let n = 0;
+    for (const id in this.run.statues || {}) n += this.run.statues[id];
+    return n;
   }
 
   giveItem(def) {

@@ -652,6 +652,92 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   }
 }
 
+// ---------------------------------------------------------------- golden statues
+{
+  const THREE = await import('three');
+  const { Interactables, STATUE } = await import('../src/objects.js');
+  const { STATUE_BUFFS, STATUE_BY_ID, statueBuff } = await import('../src/data.js');
+  const { World } = await import('../src/world.js');
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  const base = baseStats();
+
+  check('every statue buff names a real stat and has an icon', STATUE_BUFFS.every((b) => b.stat in base && hasIcon(b.icon)) && new Set(STATUE_BUFFS.map((b) => b.id)).size === STATUE_BUFFS.length);
+  // a sweep of rolls across [0, 1): every buff turns up, as often as its weight says
+  const seen = {};
+  const N = 12000;
+  for (let i = 0; i < N; i++) {
+    const b = statueBuff((i + 0.5) / N);
+    seen[b.id] = (seen[b.id] || 0) + 1;
+  }
+  const weights = STATUE_BUFFS.reduce((n, b) => n + b.weight, 0);
+  check('each statue buff turns up as often as its weight says', STATUE_BUFFS.every((b) => Math.abs((seen[b.id] || 0) / N - b.weight / weights) < 0.001), JSON.stringify(seen));
+  check('damage, attack speed, move speed and max HP come up twice as often as the rest', ['damage', 'attackSpeed', 'moveSpeed', 'health'].every((id) => STATUE_BY_ID[id].weight === 2 * STATUE_BY_ID.crit.weight));
+  check('a roll out of range still finds a buff', [-1, 0, 1, 2, NaN, undefined].every((r) => STATUE_BUFFS.includes(statueBuff(r))));
+
+  // the stat sheet
+  const plain = computeStats(runOf('rook', { level: 5 }));
+  const got = computeStats(runOf('rook', { level: 5, statues: { damage: 3, attackSpeed: 2, moveSpeed: 1, health: 4, crit: 1, ability: 5, size: 1, xp: 2 } }));
+  check('each statue is worth 1% of its stat', near(got.damage, plain.damage + 0.03) && near(got.attackSpeed, plain.attackSpeed + 0.02) && near(got.moveSpeed, plain.moveSpeed + 0.01) && near(got.crit, plain.crit + 0.01) && near(got.size, plain.size + 0.01) && near(got.xp, plain.xp + 0.02) && near(got.abilityCd, plain.abilityCd - 0.05));
+  const heart = { def: ITEMS.find((i) => i.id === 'heart'), count: 1 };
+  check('max HP statues add a share of max HP, items and tomes counted', near(got.maxHp, plain.maxHp * 1.04) && near(computeStats(runOf('rook', { statues: { health: 2 }, items: [heart] })).maxHp, (125 + 40) * 1.02));
+  check('a run with no statues is as it was', computeStats(runOf('rook')).maxHp === 125 && computeStats(runOf('rook', { statues: {} })).maxHp === 125);
+
+  // running into them: a stand-in game around the real Interactables
+  const g = { pc: { pos: { x: 0, y: 0, z: 0 } }, downed: false, taken: [], audio: { play() {} }, fx: { burst() {}, ring() {} }, input: { label: (a) => a }, ui: { toast() {} }, takeStatue: (b) => g.taken.push(b.id) };
+  const it = new Interactables(g, new THREE.Scene());
+  const at = (x, z, y = 0) => {
+    Object.assign(g.pc.pos, { x, y, z });
+    it.update(1 / 60);
+  };
+  const low = it.add('statue', 0, 0, 0, { roll: 0.3 });
+  const high = it.add('statue', 40, 5, 0, { roll: 0.9 }); // on an arch top, 5 m up
+  at(1.7, 0);
+  check('a statue a step away is left standing, and asks for no key', !low.used && it.promptFor(low) === null && it.focus !== low && g.taken.length === 0);
+  at(STATUE.REACH - 0.2, 0, 0.4);
+  check('running into one breaks it for the buff the map rolled', low.used && !low.mesh.parent && g.taken.join() === statueBuff(0.3).id);
+  at(0, 0);
+  check('and it gives that only once', g.taken.length === 1);
+  at(40, 0, 0);
+  check('the one on top of an arch is not reached from under it', !high.used);
+  g.downed = true;
+  at(40, 0, 5);
+  check('a downed hero breaks nothing', !high.used);
+  g.downed = false;
+  it.update(1 / 60);
+  check('the one on top is reached on top', high.used && g.taken.join() === [statueBuff(0.3).id, statueBuff(0.9).id].join());
+  const loose = it.add('statue', -40, 0, 0);
+  at(-40, 0);
+  check('one put down with no roll still holds a buff', loose.used && g.taken.length === 3 && !!STATUE_BY_ID[g.taken[2]]);
+
+  // the game's side: the buff counts at once, and the toast says what it was and how much there is
+  const had = globalThis.window;
+  globalThis.window = { addEventListener() {} };
+  const { Game } = await import('../src/main.js');
+  globalThis.window = had;
+  const game = Object.create(Game.prototype);
+  const toasts = [];
+  Object.assign(game, { level: 1, run: runOf('moss', { statues: {} }), pc: { mods: {} }, ui: { toast: (t, c, sub) => toasts.push(`${t} | ${sub}`) } });
+  game.stats = computeStats(game.run);
+  game.hp = 50;
+  game.takeStatue(STATUE_BY_ID.health);
+  game.takeStatue(STATUE_BY_ID.health);
+  game.takeStatue(STATUE_BY_ID.moveSpeed);
+  check('a statue raises the stat on the spot, and the health it adds comes filled', game.statuesFound() === 3 && near(game.stats.maxHp, 115 * 1.02) && near(game.pc.mods.speed, 1.01) && near(game.hp, 50 + 115 * 0.02), `hp ${game.hp}`);
+  check('its toast says what it gave, and nothing more', toasts[1] === 'Golden statue: +1% max HP | ', toasts[1]);
+
+  // the maps
+  const maps = [[7, 0], [977, 1], [31337, 2], [5, 0]].map(([seed, th]) => [new World(seed, th).generate(), new World(seed, th).generate()]);
+  const statuesOf = (w) => w.sites.filter((s) => s.type === 'statue');
+  check('every map has its golden statues, and a seed always gives the same ones with the same buffs', maps.every(([a, b]) => {
+    const sa = statuesOf(a);
+    const sb = statuesOf(b);
+    return sa.length >= 12 && sa.length === sb.length && sa.every((s, i) => s.x === sb[i].x && s.z === sb[i].z && s.y === sb[i].y && s.roll === sb[i].roll && s.roll >= 0 && s.roll < 1);
+  }), maps.map(([a]) => statuesOf(a).length).join(','));
+  check('each stands on the ground or a ledge, never in a wall', maps.every(([a]) => statuesOf(a).every((s) => Math.abs(a.surfaceAt(s.x, s.z, s.y + 0.5) - s.y) < 0.05 && !a.pointInBox(s.x, s.y + 0.8, s.z, 0.3))));
+  check('some wait on top of the arches', maps.every(([a]) => statuesOf(a).filter((s) => s.y - a.heightAt(s.x, s.z) > 3).length >= 3));
+  check('they are spread out', maps.every(([a]) => statuesOf(a).every((s, i, all) => all.every((t, j) => i === j || Math.hypot(s.x - t.x, s.z - t.z) > 8))));
+}
+
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);
 console.log(`\n${results.length - failed}/${results.length} passed`);
 process.exit(failed ? 1 : 0);

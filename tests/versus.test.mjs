@@ -1,8 +1,10 @@
 // Headless checks for the 1v1 versus modes: who takes a round, the shared dice, the Horde War
-// meter, the match codes, and two whole matches played between two stand-in games joined in
-// memory. No page, no renderer, no network. Run with: npm test
+// meter, who has a High Score Challenge, the match codes, and whole matches played between two
+// stand-in games joined in memory. No page, no renderer, no network. Run with: npm test
 
-import { Versus, MODES, WAR, ATTACKS, PROTO, decide, mixSeed, styleMul, chargeCost, killPoints, attackWave } from '../src/versus.js';
+import { Versus, MODES, WAR, ATTACKS, PROTO, SCORE_STAGES, decide, decideScore, runText, mixSeed, styleMul, chargeCost, killPoints, attackWave } from '../src/versus.js';
+import { scoreOf, clockBonus, SCORE } from '../src/seeded.js';
+import { THEMES } from '../src/world.js';
 import { loopbackPair, LocalLink, RtcLink, Meet, makeCode, readCode, CODE_LENGTH } from '../src/net.js';
 import { CHARACTER_BY_ID, baseStats, xpForLevel } from '../src/data.js';
 import { makeWeapon, WEAPON_BY_ID } from '../src/weapons.js';
@@ -41,6 +43,24 @@ function check(name, cond, detail) {
     }
   }
   check('both games always name the same winner', agree);
+}
+
+// ---------------------------------------------------------------- who has a High Score Challenge
+{
+  const going = (score) => ({ score, over: false });
+  const over = (score) => ({ score, over: true });
+  check('two runs still going: nobody has it yet, whoever leads', decideScore(going(900), going(100)) === null && decideScore(going(0), going(0)) === null);
+  check('a run that is over is not beaten until the other passes it', decideScore(over(500), going(400)) === null && decideScore(over(500), going(500)) === null);
+  check('passing a run that is over takes the match at once', decideScore(over(500), going(510)) === 'them' && decideScore(going(510), over(500)) === 'me');
+  check('two runs over: the higher score wins', decideScore(over(800), over(700)) === 'me' && decideScore(over(700), over(800)) === 'them');
+  check('two runs over on the same score are a draw', decideScore(over(640), over(640)) === 'draw');
+  const flip = { me: 'them', them: 'me', draw: 'draw', null: null };
+  const facts = [going(0), going(300), going(500), over(0), over(300), over(500)];
+  let agree = true;
+  for (const a of facts) for (const b of facts) if (decideScore(a, b) !== flip[decideScore(b, a)]) agree = false;
+  check('both games always read the same facts the same way', agree);
+  check('a high score run is the three stages', SCORE_STAGES === 3 && MODES.score.need === 1 && MODES.score.name === 'High Score Challenge');
+  check('how a run stands reads plainly', runText('clear', 2) === 'All three bosses' && runText('down', 1) === 'Fell on stage 2' && runText('', 0) === 'Stage 1, still going');
 }
 
 // ---------------------------------------------------------------- shared dice and maps
@@ -453,6 +473,12 @@ function fakeGame() {
       this.state = 'dead';
       this.ended = { won, info };
     },
+    waits: [],
+    vsWait(info, first) {
+      if (first) this.state = 'dead';
+      this.waits.push({ info, first });
+    },
+    stage: 0,
   };
   g.versus = new Versus(g);
   return g;
@@ -665,6 +691,123 @@ function table() {
   check('both get the result', A.ended.won === true && B.ended.won === false && A.ended.info.rows.some((r) => r[0] === 'Attacks sent' && r[1] === 2) && B.ended.info.rows.some((r) => r[0] === 'Attacks taken' && r[1] === 3));
 }
 
+// ---------------------------------------------------------------- a High Score Challenge: passing a run that is over
+{
+  const { A, B, la, run, ready } = table();
+  const a = A.versus;
+  const b = B.versus;
+  ready('score');
+  check('a high score match starts frozen on its first stage, under its own banner', a.mode === 'score' && b.mode === 'score' && a.frozen && b.frozen && A.log.includes('stage:0') && A.ui.banners.includes('HIGH SCORE CHALLENGE'));
+  run(3.2);
+  check('both runs are let go together, on the same map', a.phase === 'play' && b.phase === 'play' && A.world.seed === B.world.seed && A.world.theme === B.world.theme);
+  check('the later stages are the same for both too, in order', a.world(1).seed === b.world(1).seed && A.world.theme === THEMES[0] && a.world(1).theme === THEMES[1] && b.world(2).theme === THEMES[2]);
+  A.kills = 30;
+  B.kills = 100;
+  B.level = 5;
+  run(0.2);
+  check('each hears the other’s score as it climbs', a.rival.score === 2000 && b.rival.score === 300 && a.runScore() === scoreOf({ kills: 30, level: 1, bosses: 0, bonus: 0 }), `${a.rival.score} / ${b.rival.score}`);
+  check('leading is not winning while both runs are going', a.phase === 'play' && b.phase === 'play' && !a.decided && !b.decided);
+
+  b.onDeath();
+  check('a fall ends that run on the score it had', b.phase === 'done' && b.final.score === 2000 && b.final.how === 'down' && b.running && b.safe && !b.decided && B.ui.banners.includes('YOU FELL'));
+  B.level = 9; // what the hero picks up after the fall does not count
+  B.kills = 400;
+  b.onDeath();
+  la.pump();
+  check('the rival hears the run is over, and on what', a.rival.over === 'down' && a.rival.score === 2000 && a.rival.lv === 5 && a.rival.kills === 100);
+  check('the one still going has not won yet', a.phase === 'play' && !a.decided);
+  run(3.6); // the moment of the fall, then the end screen and at least one refresh of it (every quarter second)
+  const waits = B.waits;
+  check('after a few seconds the fallen player gets the end screen', B.state === 'dead' && waits.length > 1 && waits[0].first && !waits[1].first && waits[0].info.title === 'YOU FELL' && !waits[0].info.clear && waits[0].info.waiting);
+  check('which follows the rival’s run, and the final score holds', /still going on 300/.test(waits[waits.length - 1].info.sub) && b.runScore() === 2000 && a.rival.score === 2000 && a.rival.lv === 5);
+  A.kills = 200; // 2,000: level with it, not past it
+  run(0.6);
+  check('drawing level with a run that is over is not passing it', a.phase === 'play' && b.phase === 'done' && /level with it/.test(B.waits[B.waits.length - 1].info.sub));
+  A.kills = 201;
+  run(0.1);
+  check('passing it takes the match there and then', a.phase === 'inter' && a.results[0] === 'me' && a.safe && A.ui.banners.includes('YOU PASSED THEM'));
+  run(0.1);
+  check('the waiting player is told at once', B.ended && B.ended.won === false && b.phase === 'over' && /passed your final 2,000/.test(B.ended.info.sub), B.ended && B.ended.info.sub);
+  check('the field is cleared for the one who passed, who sees the moment first', A.log.includes('swept:false') && !A.ended);
+  run(3.2);
+  check('then gets the win', A.ended && A.ended.won === true && /passed your rival's final 2,000/.test(A.ended.info.sub), A.ended && A.ended.info.sub);
+  const row = (info, k) => (info.rows.find((r) => r[0] === k) || [])[1];
+  check('the result sets the two runs side by side', row(A.ended.info, 'Your score') === '2,010' && row(A.ended.info, "Rival's score") === '2,000' && row(A.ended.info, "Rival's run") === 'Fell on stage 1' && row(B.ended.info, 'Your level') === 5);
+  b.again();
+  a.again();
+  la.pump();
+  a.setReady(true);
+  b.setReady(true);
+  la.pump();
+  la.pump();
+  check('a rematch starts a fresh run on both sides', a.phase === 'count' && b.phase === 'count' && a.mode === 'score' && a.bosses === 0 && a.bonus === 0 && a.final === null && b.final === null && !b.waiting && a.rival.over === '' && b.rival.score === 0);
+}
+
+// ---------------------------------------------------------------- a High Score Challenge: a complete run against a fall
+{
+  const { A, B, la, run, ready } = table();
+  const a = A.versus;
+  const b = B.versus;
+  ready('score');
+  run(3.7);
+  check('on the same stage the rival is drawn', a.ghost.show && b.ghost.show);
+  A.stageTime = 100;
+  a.onBossDead();
+  check('a boss scores, and so does the stage clock it left', a.bosses === 1 && a.bonus === clockBonus(100) && clockBonus(100) > 0 && a.runScore() === SCORE.BOSS + clockBonus(100) && a.phase === 'play' && A.ui.toasts.some((t) => /score/.test(t)));
+  A.stage = 1; // through the portal
+  A.stageTime = 0;
+  run(0.3);
+  check('on different stages it is not', !a.ghost.show && !b.ghost.show && b.rival.stage === 1 && b.rival.bosses === 1);
+  A.stageTime = 200;
+  a.onBossDead();
+  A.stage = 2;
+  A.stageTime = 450;
+  A.kills = 120;
+  a.onBossDead();
+  const full = scoreOf({ kills: 120, level: 1, bosses: 3, bonus: clockBonus(100) + clockBonus(200) + clockBonus(450) });
+  check('the third boss completes the run, with the bonus for it', a.phase === 'done' && a.final.how === 'clear' && a.final.score === full && full >= SCORE_STAGES * SCORE.BOSS + SCORE.WIN && A.ui.banners.includes('RUN COMPLETE'));
+  a.onBossDead();
+  a.onDeath();
+  check('nothing after the end of a run counts', a.bosses === 3 && a.final.how === 'clear' && a.runScore() === full);
+  la.pump();
+  check('the rival hears the run is complete', b.rival.over === 'clear' && b.rival.score === full && b.phase === 'play');
+  B.kills = 50;
+  run(3.2);
+  check('the finished player waits under a title of its own', A.waits.length > 0 && A.waits[0].info.title === 'RUN COMPLETE' && A.waits[0].info.clear && !a.decided);
+  b.onDeath();
+  check('the rival falls short: both runs are over, so it is decided', b.phase === 'inter' && b.results[0] === 'them');
+  la.pump();
+  run(0.1);
+  check('the waiting winner is told at once', A.ended && A.ended.won === true && new RegExp(`Your ${full.toLocaleString('en-US')} beat your rival's 500`).test(A.ended.info.sub), A.ended && A.ended.info.sub);
+  check('the one who fell sees the fall a moment first', !B.ended);
+  run(3.2);
+  check('then the defeat', B.ended && B.ended.won === false && (B.ended.info.rows.find((r) => r[0] === "Rival's run") || [])[1] === 'All three bosses');
+}
+
+// ---------------------------------------------------------------- a High Score Challenge: a draw, and a rival who leaves
+{
+  let t = table();
+  t.ready('score');
+  t.run(3.2);
+  t.A.kills = t.B.kills = 40;
+  t.A.versus.onDeath();
+  t.B.versus.onDeath();
+  t.la.pump();
+  t.run(3.5);
+  check('two runs over on the same score are a draw on both sides', t.A.ended && t.B.ended && t.A.ended.won === null && t.B.ended.won === null && /Both runs ended on 400/.test(t.A.ended.info.sub));
+
+  t = table();
+  t.ready('score');
+  t.run(3.2);
+  t.B.kills = 10;
+  t.B.versus.onDeath();
+  t.run(3.5);
+  check('a run that is over keeps the link alive while it waits', t.B.versus.phase === 'done' && t.B.versus.waiting && t.A.versus.silent < 1);
+  t.A.versus.leave();
+  t.la.pump();
+  check('a rival who leaves while you wait hands you the match', t.B.ended && t.B.ended.won === true && /left/.test(t.B.ended.info.sub) && /Your score was 100/.test(t.B.ended.info.sub));
+}
+
 // ---------------------------------------------------------------- a rival who goes away
 {
   let t = table();
@@ -818,6 +961,49 @@ function table() {
   solo.loop = 0;
   check('the same run outside a match does pay', solo.finishRecords(false).gain > 0 && solo.save.records.runs === 1);
   check('xp still levels the hero in a match', (a.gainXp(xpForLevel(a.level) * 3), a.pendingLevels > 0));
+
+  // a High Score Challenge is a run: a boss opens the way on, the third ends it, and so does a fall
+  const scoreStand = (seed) => {
+    const g = stand('rook', seed);
+    g.vsMode = 'score';
+    g.versus.mode = 'score';
+    g.pc.vel = { x: 0, y: 0, z: 0 };
+    g.world = { heightAt: () => 0 };
+    g.made = [];
+    g.portals = 0;
+    g.objects = { taggedKill() {}, add: (type) => g.made.push(type), openPortal: () => g.portals++ };
+    g.enemies = { died() {}, list: [], removeBoss() {} };
+    g.loads = [];
+    g.loadStage = (i, w) => {
+      g.loads.push({ i, w });
+      g.stage = i;
+    };
+    return g;
+  };
+  const hs = scoreStand(5);
+  const boss = { x: 0, y: 0, z: 0, h: 6, def: { name: 'Test boss' } };
+  check('a high score match rolls the match’s dice and leaves the Workshop out', hs.duel && hs.dice('level2') !== hs.rnd && hs.run.revives === 0);
+  hs.stageTime = 120;
+  hs.bossDead(boss);
+  check('its boss leaves chests and opens the portal, as in any run', hs.versus.bosses === 1 && hs.run.bosses === 1 && hs.made.filter((t) => t === 'chest').length === 2 && hs.portals === 1 && hs.versus.phase === 'play' && hs.endTimer === 0);
+  hs.nextStage();
+  check('the portal leads to the next stage of the match’s own maps', hs.loads.length === 1 && hs.loads[0].i === 1 && hs.loads[0].w && hs.loads[0].w.seed === hs.versus.world(1).seed && hs.run.stages === 1);
+  hs.stage = 2;
+  hs.versus.bosses = 2;
+  hs.made.length = 0;
+  hs.portals = 0;
+  hs.bossDead(boss);
+  check('the third boss ends the run: no chests, no portal, no win screen of its own', hs.versus.phase === 'done' && hs.versus.final.how === 'clear' && hs.made.length === 0 && hs.portals === 0 && hs.endTimer === 0);
+  hs.nextStage();
+  check('a run that is over goes through no portal', hs.loads.length === 1);
+  const fall = scoreStand(6);
+  fall.kills = 12;
+  fall.hp = 10;
+  fall.die();
+  check('a fall ends the run on its score and goes to the match, not the death screen', fall.versus.phase === 'done' && fall.versus.final.how === 'down' && fall.versus.final.score === 120 && fall.state === 'play');
+  fall.hp = 50;
+  fall.hurtPlayer(30, null);
+  check('nothing hurts once the run is over', fall.hp === 50);
 }
 
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);

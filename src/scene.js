@@ -1094,7 +1094,7 @@ export class SceneBuilder {
       if (b.type === 'rock') rect(b.minX, b.maxX, b.minZ, b.maxZ, 2.4, 0.7, 0.2);
       else rect(b.minX, b.maxX, b.minZ, b.maxZ, 4.5, 1, tall > 1 ? 0.3 : 0.12);
     }
-    const siteDirt = { gate: 8, charge: 5.5, peddler: 4.5, challenge: 4.5, magnet: 3, greed: 3, idol: 3, chest: 2.4 };
+    const siteDirt = { gate: 8, charge: 5.5, peddler: 4.5, challenge: 4.5, magnet: 3, greed: 3, idol: 3, chest: 2.4, statue: 1.6 };
     for (const s of world.sites) {
       const r = siteDirt[s.type];
       if (r && !s.high) rect(s.x, s.x, s.z, s.z, r, 0.95, 0);

@@ -221,7 +221,7 @@ const scene = new THREE.Scene();
 
 {
   const bad = [];
-  for (const type of ['chest', 'charge', 'magnet', 'greed', 'challenge', 'idol', 'peddler', 'gate', 'pot']) {
+  for (const type of ['chest', 'charge', 'magnet', 'greed', 'challenge', 'idol', 'peddler', 'gate', 'pot', 'statue']) {
     const g = geoFor(type);
     for (const k of ['base', 'float', 'runes']) {
       if (!g[k]) continue;
@@ -233,6 +233,7 @@ const scene = new THREE.Scene();
   }
   check('every prop sculpts into sound geometry', !bad.length, bad.join('; '));
   check('pots are cheap enough to scatter', trisOf(geoFor('pot').base) <= 800, `${trisOf(geoFor('pot').base)} triangles`);
+  check('golden statues are no dearer than a chest', trisOf(geoFor('statue').base) <= 5000, `${trisOf(geoFor('statue').base)} triangles`);
   check('the gate keeps its runes as a separate piece', !!geoFor('gate').runes && trisOf(geoFor('gate').runes) > 0);
 }
 

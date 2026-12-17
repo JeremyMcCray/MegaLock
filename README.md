@@ -78,6 +78,12 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
   the time runs out (the clock is also under the stage timer). Get there in time and that shrine's boons roll at a better rarity, and better
   again for every leg you make in a row, so the sixth shrine of a clean run is the jackpot. Run
   out of time and the chain starts over, but every shrine still pays a boon.
+- Golden statues stand all over every map, sixteen to a stage: on top of the arches, in the
+  corners of ruins and out in the open (small pale dots on the minimap). Run into one and it
+  shatters for a small buff that lasts the run: +1% damage, attack speed, move speed or max HP
+  (these four come up most), or +1% crit chance, ability recharge, size or XP gain. A map holds
+  the same statues with the same buffs for everybody who plays it. The pause menu counts how many
+  you have found.
 - Find the boss gate (purple triangle, pinned to the minimap rim), press F, kill the boss, step
   through the portal. Three stages. When the 10 minute stage timer runs out, the final swarm starts.
 
@@ -172,7 +178,7 @@ file on a stick). Press **Seeded run** on the title screen.
 ### Multiplayer (co-op and 1v1)
 
 Two players, each on their own computer: side by side in one stage in **Co-op**, or each fighting
-their own horde in their own copy of the stage in the two 1v1 modes. Press **Multiplayer** on the
+their own horde in their own copy of the stage in the three 1v1 modes. Press **Multiplayer** on the
 title screen.
 
 **Linking up.** One five letter code, once per session:
@@ -256,8 +262,26 @@ spend what you have banked on the other player:
 All of them grow with the match clock, and a charge costs more as the match goes on. A fourth
 charge sends the big one by itself. What a rival sends drops XP when killed, and nothing else.
 
+**High Score Challenge.** One full run each, and the higher score wins. Both players get the same
+three maps and are offered the same cards, as in a Seed Race, but each plays at their own pace:
+find the gate, kill the boss, loot the chests and take the portal, stage after stage, as in a run
+of your own. The score is a seeded run's: 10 a kill, 250 a level, 5,000 a boss plus 20 for every
+second left on the stage timer when it falls, and 10,000 for the third boss.
+
+- **A run is over** when the hero falls or the third boss does. Its score is final from that
+  moment.
+- **The match is decided** when both runs are over (the higher score wins; the same score is a
+  draw), or as soon as a player still going passes the final score of a run that is over. Scores
+  only go up, so that player has won, and their run stops there.
+- **While you wait.** A player whose run is over gets the end screen, which follows the rival's
+  score as it climbs until the match is decided. Leaving from there forfeits the match.
+
+The panel at the top left shows both scores, each player's stage and bosses (the dots), and how
+far ahead or behind you are. Your rival shows as a see-through figure only while you are both on
+the same stage.
+
 **Rules that differ from a normal run.** In every mode the clock never stops: the pause key opens
-a menu, and cards and the shop are dealt with while the horde keeps coming. In the two 1v1 modes
+a menu, and cards and the shop are dealt with while the horde keeps coming. In the three 1v1 modes
 Workshop upgrades are off for both players, the threat level is always Standard, a match is not
 recorded and pays no shards, and
 leaving, closing the page or losing the connection for 12 seconds gives the match to the other
@@ -271,7 +295,7 @@ npm run build      # bundles src/main.js -> game.js (what index.html loads)
 npm run watch      # rebuild on change
 npm test           # 38 scripted movement checks, then 127 checks of upgrades, unlocks, evolutions,
                    # stats, key bindings, held keys, the practice course, the card tray's
-                   # queue, the shrine circuit and the newest heroes' weapons and abilities, then 60 checks of
+                   # queue, the shrine circuit, golden statues and the newest heroes' weapons and abilities, then 60 checks of
                    # the dev toolkit's commands, then 112 checks of versus (two stand-in games
                    # linked in memory play a full Seed Race and a full Horde War; who wins a
                    # round, shared cards and maps, match codes, a rival who leaves or goes
@@ -327,15 +351,15 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `src/meta.js` | What outlives a run: shards, the Workshop upgrades (`META_UPGRADES`), hero unlocks. Pure logic. |
 | `src/seeded.js` | Seeded runs. Pure logic: seeds, the dice and maps a seed fixes (`seedDice`, `seedWorld`), the score (`SCORE`, `scoreOf`), challenge codes (`encodeChallenge`, `decodeChallenge`; the format is at the top) and the boards kept in the save. The game calls into it from `main.js` (search for `seeded`); the screen is in `ui.js` (`openSeeded`, `endSeeded`). |
 | `src/combat.js` | Projectiles (yours and theirs) and ground zones (flames, mines, vortices, groves, bomblets, boss shockwaves). |
-| `src/objects.js` | Gems, gold, power-ups, chests, shrines, idol, peddler, pots, the boss gate. |
-| `src/data.js` | Rarities, characters (with their ability and how they unlock), tomes, items, shrine boons, stat math, XP curve. |
+| `src/objects.js` | Gems, gold, power-ups, chests, shrines, idol, peddler, pots, golden statues, the boss gate. |
+| `src/data.js` | Rarities, characters (with their ability and how they unlock), tomes, items, shrine boons, golden statue buffs (`STATUE_BUFFS`), stat math, XP curve. |
 | `src/fx.js` | Immediate-mode instancing batch (and the models it draws: gems, coins, shots, the axe, arrows), particles, lightning, rings, damage numbers. |
 | `src/playermodel.js` | Procedural hero rig and its pose logic. |
 | `src/ui.js` + `index.html` | HUD, minimap, the card tray, menus. CSS lives in `index.html`. |
 | `src/audio.js` | WebAudio synthesised sound effects. |
 | `src/input.js` | Keys, mouse, pointer lock, key bindings. The actions and their default keys are the `ACTIONS` table at the top; the player's own bindings are saved in `localStorage`. |
 | `src/coop.js` | Co-op. Pure logic: hits on the partner's enemies, deaths, the boss's owner, down and revive, the portal count, leaving. The enemy mirroring itself (`snapshot`, `applySnapshot`, `updateRemote`) is in `enemies.js`. The messages are listed at the top. The game calls into it from `main.js` (search for `coop`). |
-| `src/versus.js` | The lobby and link handling for every two-player mode, and the 1v1 modes. Pure logic: the lobby, the countdown, rounds and who wins them (`decide`), the Horde War meter and attacks (`WAR`, `ATTACKS`), the rival's ghost, the shared dice (`Versus.dice`) and maps. The messages the two games exchange are listed at the top. The game calls into it from `main.js` (search for `versus.` and `vsMode`). |
+| `src/versus.js` | The lobby and link handling for every two-player mode, and the 1v1 modes. Pure logic: the lobby, the countdown, rounds and who wins them (`decide`), the Horde War meter and attacks (`WAR`, `ATTACKS`), who has a High Score Challenge (`decideScore`; the score itself is `scoreOf` in `seeded.js`), the rival's ghost, the shared dice (`Versus.dice`) and maps. The messages the two games exchange are listed at the top. The game calls into it from `main.js` (search for `versus.` and `vsMode`). |
 | `src/net.js` | The link between two games: `RtcLink` (a WebRTC data channel; the two games find each other by a five letter match code through `Meet`, a meeting point on public MQTT brokers), `LocalLink` (two windows of one browser) and `loopbackPair()` (in memory, for the tests). |
 | `src/dev.js` | The dev toolkit: cheats, the panel, the readout, hotkeys and the `MEGALOCK.dev` console commands. Off unless the page is opened with `?dev`. See Dev toolkit below. |
 | `src/main.js` | `Game`: run state, frame loop, hit/kill/hurt, level-ups and the queue of card offers (`offer`, `nextOffer`), shops, stage flow. The graphics levels are the `QUALITY` table at the top. |
@@ -348,8 +372,9 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 Tests call `step` directly with the rAF loop stopped.
 
 In a versus match each player simulates only their own stage. Ten times a second each game sends
-the other a small message (position, health, level, kills, boss health), and single messages for
-an attack sent and for a round won or lost. `step` keeps the simulation running behind the pause
+the other a small message (position, health, level, kills, boss health; in a High Score Challenge
+also the score, the stage and whether the run is over), and single messages for an attack sent
+and for a round won or lost. `step` keeps the simulation running behind the pause
 menu and the shop (`Game.simLive`), and a timer steps it while the page is hidden.
 
 Co-op has no host simulation either. Each game runs the director and the AI for the enemies
@@ -391,8 +416,8 @@ What the panel holds:
   The four weapon and four tome slots still apply.
 - **Enemies.** Spawn any type in any number in front of the camera, as elites with a chosen
   modifier or as harmless dummies; summon or kill any of the three bosses; kill all; clear the field.
-- **Pickups and objects.** Use any power-up, drop gems or coins, place a chest, shrine, idol or
-  the peddler in front of you.
+- **Pickups and objects.** Use any power-up, drop gems or coins, place a chest, shrine, idol,
+  golden statue or the peddler in front of you.
 - **World.** A new run as any hero (locked ones too, without unlocking them) on any stage, the
   practice course, move the current run to another stage, rebuild a stage from a seed, teleport to
   the start, the boss gate or the nearest chest or shrine, summon the boss, open the portal, win.

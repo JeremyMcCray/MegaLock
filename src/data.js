@@ -54,6 +54,7 @@ export function baseStats() {
     momentum: 0, // +damage per m/s above 8
     overclock: 0, // +attack speed per m/s above 8
     abilityCd: 1, // multiplier on the hero ability's cooldown
+    maxHpPct: 0, // max HP is raised by this fraction of itself, after everything else (golden statues)
   };
 }
 
@@ -105,6 +106,30 @@ export const BOONS = [
   { stat: 'staminaRegen', v: 0.1, fmt: pct, label: 'Stamina regen' },
   { stat: 'jump', v: 0.05, fmt: pct, label: 'Jump height' },
 ];
+
+// Golden statues are scattered over every map. Running into one shatters it for one of these,
+// for the rest of the run. Every one is worth 1%; `run.statues` counts how many of each were
+// found. The first four come up twice as often as the rest. `icon` is the tome or item that
+// does the same job.
+export const STATUE_BUFFS = [
+  { id: 'damage', stat: 'damage', v: 0.01, label: 'damage', icon: 'might', weight: 2 },
+  { id: 'attackSpeed', stat: 'attackSpeed', v: 0.01, label: 'attack speed', icon: 'haste', weight: 2 },
+  { id: 'moveSpeed', stat: 'moveSpeed', v: 0.01, label: 'move speed', icon: 'swift', weight: 2 },
+  { id: 'health', stat: 'maxHpPct', v: 0.01, label: 'max HP', icon: 'vitality', weight: 2 },
+  { id: 'crit', stat: 'crit', v: 0.01, label: 'crit chance', icon: 'focus', weight: 1 },
+  { id: 'ability', stat: 'abilityCd', v: -0.01, label: 'ability recharge', icon: 'battery', weight: 1 },
+  { id: 'size', stat: 'size', v: 0.01, label: 'size', icon: 'reach', weight: 1 },
+  { id: 'xp', stat: 'xp', v: 0.01, label: 'XP gain', icon: 'insight', weight: 1 },
+];
+export const STATUE_BY_ID = Object.fromEntries(STATUE_BUFFS.map((b) => [b.id, b]));
+const STATUE_WEIGHT = STATUE_BUFFS.reduce((n, b) => n + b.weight, 0);
+
+/** The buff a statue holds, from a number in [0, 1) that the map rolled for it (anything else is clamped into range). */
+export function statueBuff(roll) {
+  let r = (roll > 0 ? Math.min(roll, 0.999999) : 0) * STATUE_WEIGHT;
+  for (const b of STATUE_BUFFS) if ((r -= b.weight) < 0) return b;
+  return STATUE_BUFFS[STATUE_BUFFS.length - 1];
+}
 
 // Items come from chests, idols and the peddler. No slot limit. `on` hooks are wired up in game.js.
 export const ITEMS = [
@@ -287,6 +312,8 @@ export function computeStats(run) {
     if (!it.def.stats) continue;
     for (const k in it.def.stats) s[k] += it.def.stats[k] * it.count;
   }
+  if (run.statues) for (const id in run.statues) if (STATUE_BY_ID[id]) s[STATUE_BY_ID[id].stat] += STATUE_BY_ID[id].v * run.statues[id];
+  s.maxHp *= 1 + s.maxHpPct;
   s.slideFriction = Math.max(0.25, s.slideFriction);
   s.attackSpeed = Math.max(0.2, s.attackSpeed);
   s.abilityCd = Math.max(0.4, s.abilityCd);

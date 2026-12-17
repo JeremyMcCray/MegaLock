@@ -9,7 +9,7 @@ import { GAME, THREAT, threatIndex, threatOf, threatText } from './config.js';
 import { fmtTime, clamp, TAU } from './util.js';
 import { ACTIONS, ACTION_BY_ID, keyName } from './input.js';
 import { icon } from './icons.js';
-import { MODES, ATTACKS, WAR, styleMul } from './versus.js';
+import { MODES, ATTACKS, WAR, SCORE_STAGES, styleMul } from './versus.js';
 import { RtcLink, LocalLink, rtcSupported, localSupported, readCode, CODE_LENGTH } from './net.js';
 import { SEED_MAX, NAME_MAX, cleanSeed, cleanName, randomSeed, scoreText, encodeChallenge, decodeChallenge, challengeFile, challengeFileName, resultText, boardFor, addRival, boardRows, nextRung, recentBoards } from './seeded.js';
 
@@ -24,7 +24,7 @@ const BIND_HELP = 'Click a key to change it, + to add another, × to remove it. 
 const MAP_SIZE = 184; // CSS pixels; the canvas itself is drawn at device resolution
 const MAP_RANGE = 95; // metres from the centre of the minimap to its rim
 const TRAY_GUARD = 250; // ms a new set of tray cards ignores the pick keys, so a second tap meant for the last set takes nothing
-const MARKERS = { chest: '#ffc83a', charge: '#6ee7ff', magnet: '#4fb0ff', greed: '#ffe27a', challenge: '#ff5a5a', idol: '#63d86b', peddler: '#ffffff', gate: '#c77dff' };
+const MARKERS = { chest: '#ffc83a', charge: '#6ee7ff', magnet: '#4fb0ff', greed: '#ffe27a', challenge: '#ff5a5a', idol: '#63d86b', peddler: '#ffffff', gate: '#c77dff', statue: '#fff0b0' };
 
 /**
  * The threat picker: one button per level, and under them what the chosen one changes. `attr` is
@@ -863,7 +863,7 @@ export class UI {
         c.closePath();
       } else if (o.type === 'chest') c.rect(x - 3.2, y - 3.2, 6.4, 6.4);
       else if (o.type === 'pot') continue;
-      else c.arc(x, y, isLeg ? 5.2 : 3.6, 0, TAU);
+      else c.arc(x, y, isLeg ? 5.2 : o.type === 'statue' ? 2.2 : 3.6, 0, TAU);
       c.strokeStyle = 'rgba(0,0,0,.7)';
       c.lineWidth = 2.4;
       c.stroke();
@@ -1164,6 +1164,7 @@ export class UI {
       ['Pickup range', p(s.pickup)],
       ['Ability recharge', p(1 / s.abilityCd)],
       ['Rerolls / banishes', `${g.run.rerolls} / ${g.run.banishes}`],
+      ['Golden statues', g.statuesFound()],
     ];
     if (!g.practice) {
       // what the horde is multiplied by right now: the stage clock, the threat level, curses and idols together
@@ -1515,13 +1516,14 @@ export class UI {
     this.flag('vs', 'on', !!mode);
     this.flag('vs', 'war', mode === 'war');
     this.flag('vs', 'coop', mode === 'coop');
+    this.flag('vs', 'score', mode === 'score');
     this.set('vs-count', mode && vs.frozen ? String(Math.max(1, Math.ceil(vs.t))) : '');
     if (!mode) return;
     const r = vs.rival;
     this.set('vs-foename', mode === 'coop' ? 'ALLY' : 'RIVAL');
     this.flag('vs-mybar', 'down', g.downed);
     this.flag('vs-foebar', 'down', mode === 'coop' && r.down);
-    this.set('vs-note', mode === 'coop' ? vs.coop.note() : '');
+    if (mode !== 'score') this.set('vs-note', mode === 'coop' ? vs.coop.note() : ''); // a high score panel writes its own
     const [a, b] = vs.score;
     this.set('vs-head', MODES[mode].name.toUpperCase() + (mode === 'race' ? ` · FIRST TO ${MODES.race.need}` : ''));
     if (mode === 'race') {
@@ -1550,6 +1552,8 @@ export class UI {
       this.flag('vs-foebar', 'idle', false);
       this.set('vs-mytxt', g.downed ? 'DOWN' : `LV ${g.level} · ${g.kills} kills`);
       this.set('vs-foetxt', !r.seen ? 'waiting…' : r.down ? `DOWN · ${far} m away` : `LV ${r.lv} · ${r.kills} kills · ${far} m`);
+    } else if (mode === 'score') {
+      this.vsScoreHud(g, vs, r);
     } else {
       // the bar is health, the pips are banked charges
       this.set('vs-mypips', '');
@@ -1571,21 +1575,43 @@ export class UI {
     }
   }
 
-  /** The result of a match, on the end screen. `info` is Versus.summary(): { sub, rows, linked }. */
+  /** The High Score Challenge panel: the bars are each hero's health, the pips the bosses down, the lines the scores. */
+  vsScoreHud(g, vs, r) {
+    const mine = vs.runScore();
+    const pips = (n) => '●'.repeat(n) + '○'.repeat(Math.max(0, SCORE_STAGES - n));
+    const where = (over, stage) => (over === 'clear' ? 'complete' : over ? 'fell' : `stage ${stage + 1}`);
+    this.set('vs-mypips', pips(vs.bosses));
+    this.set('vs-foepips', r.seen ? pips(r.bosses) : '');
+    this.width('vs-mybar', vs.final ? 0 : clamp(g.hp / g.stats.maxHp, 0, 1));
+    this.width('vs-foebar', r.over ? 0 : r.hp);
+    this.flag('vs-mybar', 'idle', false);
+    this.flag('vs-foebar', 'idle', false);
+    this.set('vs-mytxt', `${num(mine)} · ${where(vs.final && vs.final.how, g.stage)} · LV ${g.level}`);
+    this.set('vs-foetxt', r.seen ? `${num(r.score)} · ${where(r.over, r.stage)} · LV ${r.lv}` : 'waiting…');
+    const gap = mine - r.score;
+    let note = '';
+    if (r.seen && r.over && !vs.final) note = gap > 0 ? `Past your rival's final ${num(r.score)}` : `Your rival's run is over on ${num(r.score)}. Pass it to win: ${num(-gap)} to go.`;
+    else if (r.seen) note = gap > 0 ? `You lead by ${num(gap)}` : gap < 0 ? `You trail by ${num(-gap)}` : 'Level on score';
+    this.set('vs-note', note);
+  }
+
+  /** The result of a match, on the end screen. `info` is Versus.summary(): { sub, rows, linked }; `won` is null for a draw. */
   openVsEnd(won, info) {
     const g = this.g;
     $('end-reward').innerHTML = '<div class="note" style="margin:0">Versus matches are not recorded and pay no shards.</div>';
     this.endSeeded(null);
     const t = $('end-title');
-    t.textContent = won ? 'VICTORY' : 'DEFEAT';
-    t.className = won ? 'win' : 'lose';
+    // a High Score Challenge run that is over while the match is not names its own title (Versus.waitInfo)
+    t.textContent = info.title || (won === null ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT');
+    t.className = won ? 'win' : won === null ? '' : 'lose';
     $('end-sub').textContent = info.sub;
     $('end-stats').innerHTML = info.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
     $('end-dmg').innerHTML = this.dmgRows();
     const box = $('end-foot');
     box.innerHTML = '';
     const foot = [{ label: 'Title', ghost: info.linked, onClick: () => g.toTitle() }];
-    if (info.linked) foot.unshift({ label: 'Back to lobby', onClick: () => g.vsLobby() });
+    if (info.waiting) foot[0] = { label: 'Forfeit match', ghost: true, onClick: () => g.toTitle() };
+    else if (info.linked) foot.unshift({ label: 'Back to lobby', onClick: () => g.vsLobby() });
     for (const f of foot) {
       const b = document.createElement('button');
       b.className = 'btn' + (f.ghost ? ' ghost' : '');
@@ -1594,6 +1620,19 @@ export class UI {
       box.appendChild(b);
     }
     this.show('end');
+  }
+
+  /**
+   * A High Score Challenge run is over and the rival's is not: the end screen with a Forfeit button,
+   * then (not `first`) only its lines and numbers, kept up with the rival's score until the match is decided.
+   */
+  vsWait(info, first) {
+    if (first || this.current !== 'end') {
+      this.openVsEnd(info.clear, info);
+      return;
+    }
+    $('end-sub').textContent = info.sub;
+    $('end-stats').innerHTML = info.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
   }
 
   // ---------------------------------------------------------------- versus: linking up and the lobby
@@ -1800,7 +1839,7 @@ export class UI {
     const rules = vs.mode === 'coop' ? 'Every hero is open. Your Workshop upgrades count, and the run is recorded and pays shards like a run of your own.' : 'Every hero is open in a match, Workshop upgrades are off for both players, and a match is not recorded and pays no shards.';
     box.innerHTML =
       `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? ' sel' : ''}" data-mode="${m.id}"${vs.host ? '' : ' disabled'}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join('')}</div>` +
-      `<div class="note" style="margin-top:6px">${vs.host ? 'You are the host: you pick the mode.' : 'The host picks the mode.'} ${rules}</div>` +
+      `<div class="note" style="margin-top:6px">${vs.host ? 'You are the host: you pick the mode.' : 'The host picks the mode.'} ${rules}${vs.mode === 'score' ? ' ' + esc('The score, as in a seeded run: ' + scoreText()) : ''}</div>` +
       (vs.mode === 'coop' ? `<div class="panel" style="margin-top:14px"><h4>Threat</h4>${threatHtml(threatIndex(vs.threat), !vs.host, 'data-vthreat', vs.host ? 'You pick it, and can change it during the run from the run menu.' : 'The host picks it, and can change it during the run.')}</div>` : '') +
       `<div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` +
       CHARACTERS.map((ch) => {

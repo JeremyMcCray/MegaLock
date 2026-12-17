@@ -1,15 +1,26 @@
-// Two players on one link: the lobby, and the match and its modes. In the two 1v1 modes each player
-// simulates their own arena; the two games only exchange small messages (a position ten times a
-// second, "I killed the boss", "here come six lancers"), so there is no horde to keep in step
-// across the wire. Co-op puts both players in one arena; this file runs its lobby, its countdown
-// and its link, and coop.js the rest.
+// Two players on one link: the lobby, and the match and its modes. In the three 1v1 modes each
+// player simulates their own arena; the two games only exchange small messages (a position ten
+// times a second, "I killed the boss", "here come six lancers"), so there is no horde to keep in
+// step across the wire. Co-op puts both players in one arena; this file runs its lobby, its
+// countdown and its link, and coop.js the rest.
 //
 //   Seed Race  Both players get the same maps and the same card rolls. Killing the stage boss
 //              takes the round, dying gives it away. Best of three stages.
 //   Horde War  One stage, no boss gate. Kills bank charges, faster while fast or airborne, and
 //              the charges are spent on trouble for the other arena. Last one alive wins.
+//   High Score Challenge
+//              One full run each, on the same maps with the same card rolls: three stages and
+//              their bosses, each player at their own pace, portals and all. Scored like a seeded
+//              run (seeded.js: scoreOf). A run is over at a death or at the third boss; the higher
+//              score takes the match once both are over, or as soon as a run still going passes
+//              the final score of one that is not.
 //   Co-op      One stage and one horde for both, stage after stage, like a run of your own. The
 //              host picks its threat level (config.js: THREAT), in the lobby and during the run.
+//
+// What the two games say to each other in a match: `st` ten times a second (position, health,
+// level, kills, boss health; in a High Score Challenge also `sc` the score, `stg` the stage, `bo`
+// the bosses killed and, once the run is over, `fin`: 'down' or 'clear'), `out` (a round's
+// outcome), `atk` (a Horde War attack sent), `threat` (co-op), `bye`, and coop.js's own.
 //
 // Pure logic: no page and no three.js here. The link comes from net.js; the screens are in ui.js.
 
@@ -17,10 +28,11 @@ import { mulberry32, mixSeed, clamp, TAU } from './util.js';
 import { CHARACTERS } from './data.js';
 import { THREAT_DEFAULT, threatIndex } from './config.js';
 import { World, THEMES } from './world.js';
+import { scoreOf, clockBonus } from './seeded.js';
 import { Coop } from './coop.js';
 
 /** Both sides must speak the same version of the messages below. */
-export const PROTO = 3;
+export const PROTO = 4;
 
 export const MODES = {
   coop: {
@@ -41,7 +53,41 @@ export const MODES = {
     need: 1,
     desc: 'One stage each, no boss gate. Kills bank attack charges, faster while you are fast or in the air. Spend them to send lancers, a warded elite or a volatile pack to your rival. Last one alive wins.',
   },
+  score: {
+    id: 'score',
+    name: 'High Score Challenge',
+    need: 1,
+    desc: 'One full run each on the same maps with the same card rolls: three stages, three bosses, at your own pace. Kills, levels, bosses and a quick boss kill all score. Your run ends when you fall or the third boss does, and the higher score takes the match.',
+  },
 };
+
+// ---------------------------------------------------------------- High Score Challenge
+
+/** Stages in a High Score Challenge run: one pass, a boss on each, and the run is complete. */
+export const SCORE_STAGES = THEMES.length;
+
+/**
+ * Who has a High Score Challenge, from each side's { score, over }. A score only goes up, so a run
+ * that is over is beaten the moment the other passes it, whether or not the other run is over yet.
+ * Both games run this on the same facts the other way round and so agree: a run's final score is
+ * sent exactly, and a score still going is only ever heard late, so never above what it really is.
+ * Returns 'me', 'them', 'draw' or null while it is still open.
+ */
+export function decideScore(mine, theirs) {
+  if (mine.over && theirs.over) return mine.score > theirs.score ? 'me' : mine.score < theirs.score ? 'them' : 'draw';
+  if (mine.over && theirs.score > mine.score) return 'them';
+  if (theirs.over && mine.score > theirs.score) return 'me';
+  return null;
+}
+
+const num = (v) => Math.round(v).toLocaleString('en-US');
+
+/** How a High Score Challenge run stands, for the panel and the result: `over` is '', 'down' or 'clear'. */
+export function runText(over, stage) {
+  if (over === 'clear') return 'All three bosses';
+  if (over === 'down') return `Fell on stage ${stage + 1}`;
+  return `Stage ${stage + 1}, still going`;
+}
 
 // ---------------------------------------------------------------- Horde War numbers
 
@@ -121,6 +167,7 @@ export class Versus {
     this.g = game;
     this.link = null;
     // off: no link. lobby: linked, choosing. count: the 3-2-1 before a round. play: a round is on.
+    // done: (High Score Challenge) this player's run is over and the rival's is not, so the match is not decided yet.
     // inter: a round is decided, the next one (or the result) is a few seconds off. over: result screen.
     this.phase = 'off';
     this.host = false;
@@ -130,7 +177,7 @@ export class Versus {
     this.them = { hero: 'rook', ready: false, here: false };
     this.seed = 0;
     this.round = 0;
-    this.results = []; // per round: 'me' or 'them'
+    this.results = []; // per round: 'me' or 'them'; a High Score Challenge can also end in a 'draw'
     this.mine = null; // this round's outcome on each side (see decide)
     this.theirs = null;
     this.t = 0; // countdown and break clock
@@ -145,6 +192,12 @@ export class Versus {
     this.sent = 0;
     this.taken = 0;
     this.sweep = null; // a round was just decided: the field is cleared at the top of the next frame
+    // High Score Challenge
+    this.bosses = 0; // stage bosses killed this run
+    this.bonus = 0; // score banked for the stage clock left at each boss kill (seeded.js: clockBonus)
+    this.final = null; // { score, how, stage } once this player's run is over; how: 'down' or 'clear'
+    this.waiting = false; // the end screen is up, following the rival's run until the match is decided
+    this.waitT = 0;
     this.coop = new Coop(this); // the co-op mode's own state (coop.js)
     // the rival as last heard from, and the smoothed figure drawn in the world. In co-op the "rival" is the partner.
     this.rival = this.freshRival();
@@ -152,14 +205,15 @@ export class Versus {
   }
 
   freshRival() {
-    return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: 'RUN', age: 0, seen: false, down: false, rev: 0 };
+    // score, stage, bosses and over (a High Score Challenge run: '' while it is going, else 'down' or 'clear')
+    return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: 'RUN', age: 0, seen: false, down: false, rev: 0, score: 0, stage: 0, bosses: 0, over: '' };
   }
 
   // ---------------------------------------------------------------- what the game asks
 
   /** A match is under way: the clock does not stop for a menu. */
   get running() {
-    return this.phase === 'count' || this.phase === 'play' || this.phase === 'inter';
+    return this.phase === 'count' || this.phase === 'play' || this.phase === 'done' || this.phase === 'inter';
   }
 
   /** The 3-2-1 before a round: nothing moves. */
@@ -183,6 +237,7 @@ export class Versus {
   }
 
   get decided() {
+    if (this.mode === 'score') return !!this.results[0];
     const [a, b] = this.score;
     const need = MODES[this.mode].need;
     return a >= need || b >= need;
@@ -199,12 +254,19 @@ export class Versus {
     return mulberry32(mixSeed(this.seed, `${kind}:${n}`));
   }
 
-  /** The map of a round, built from the match seed. */
+  /** The map of a round, built from the match seed. In a High Score Challenge, the map of a stage of the run. */
   world(round) {
     const seed = 1 + (mixSeed(this.seed, 'stage:' + round) % 999983);
-    // a race walks the three stages in order; a war picks one of them by the seed
+    // a race and a high score run walk the three stages in order; a war picks one of them by the seed
     const theme = this.mode === 'war' ? mixSeed(this.seed, 'theme') % THEMES.length : round % THEMES.length;
     return new World(seed, theme).generate();
+  }
+
+  /** This player's High Score Challenge score: as it stands while the run is going, as it ended once it is over. */
+  runScore() {
+    if (this.final) return this.final.score;
+    const g = this.g;
+    return scoreOf({ kills: g.kills, level: g.level, bosses: this.bosses, bonus: this.bonus });
   }
 
   // ---------------------------------------------------------------- lobby
@@ -428,6 +490,16 @@ export class Versus {
     r.time = +m.time || 0;
     r.age = 0;
     r.seen = true;
+    if (this.mode !== 'score') return;
+    // a run that is over stays over, on the score it ended with
+    if (!r.over) r.score = Math.max(r.score, Math.round(+m.sc) || 0);
+    r.stage = clamp(Math.round(+m.stg) || 0, 0, SCORE_STAGES - 1);
+    r.bosses = clamp(Math.round(+m.bo) || 0, 0, SCORE_STAGES);
+    if (!r.over && (m.fin === 'down' || m.fin === 'clear')) {
+      r.over = m.fin;
+      r.score = Math.max(0, Math.round(+m.sc) || 0);
+    }
+    this.judge();
   }
 
   // ---------------------------------------------------------------- match flow
@@ -444,6 +516,10 @@ export class Versus {
     this.taken = 0;
     this.incoming.length = 0;
     this.sweep = null;
+    this.bosses = 0;
+    this.bonus = 0;
+    this.final = null;
+    this.waiting = false;
     this.coop.reset();
     this.rival = this.freshRival();
     this.me.ready = false;
@@ -467,6 +543,7 @@ export class Versus {
     g.vsStage(round, this.world(round), first);
     const md = MODES[this.mode];
     if (md.coop) g.ui.banner('CO-OP', 'Stay close: kills near you pay you both, and a fallen hero gets up when the other stands by them.', '#ffffff');
+    else if (this.mode === 'score') g.ui.banner('HIGH SCORE CHALLENGE', 'One run each on the same maps. Kill, level up and take the bosses fast: the higher score when both runs are over wins.', '#ffffff');
     else g.ui.banner(this.mode === 'race' ? `ROUND ${round + 1}` : md.name.toUpperCase(), this.mode === 'race' ? 'Find the gate, kill the boss. First kill takes the round.' : `Outlast your rival. ${g.input.label('send')} sends what you have banked.`, '#ffffff');
   }
 
@@ -520,6 +597,17 @@ export class Versus {
         this.spawnAttack(a.tier);
       }
       if (this.mode === 'coop') this.coop.update(dt); // may end the run or load the next stage
+      if (this.mode === 'score') this.judge(); // this player may have just passed a rival whose run is over
+    } else if (this.phase === 'done') {
+      // the run is over: a few seconds on the moment it ended, then the end screen, following the rival's run
+      this.t -= dt;
+      this.waitT -= dt;
+      if (this.t <= 0 && this.waitT <= 0) {
+        const first = !this.waiting;
+        this.waiting = true;
+        this.waitT = 0.25;
+        g.vsWait(this.waitInfo(), first);
+      }
     } else if (this.phase === 'inter') {
       this.t -= dt;
       if (this.t <= 0) {
@@ -535,7 +623,7 @@ export class Versus {
     const boss = g.enemies.boss;
     const gate = g.objects.gate;
     const coop = this.mode === 'coop';
-    this.send({
+    const msg = {
       t: 'st',
       dn: coop && this.coop.down ? 1 : 0,
       rev: coop ? r2(this.coop.revive) : 0,
@@ -550,7 +638,15 @@ export class Versus {
       gate: gate ? Math.round(Math.hypot(gate.x - pc.pos.x, gate.z - pc.pos.z)) : -1,
       ch: this.charges,
       time: r2(g.stageTime),
-    });
+    };
+    if (this.mode === 'score') {
+      const f = this.final; // a run that is over is sent as it ended
+      msg.sc = this.runScore();
+      msg.stg = f ? f.stage : g.stage || 0;
+      msg.bo = this.bosses;
+      if (f) Object.assign(msg, { fin: f.how, lv: f.level, k: f.kills });
+    }
+    this.send(msg);
     if (coop && this.phase === 'play') this.coop.sendHorde();
   }
 
@@ -559,7 +655,8 @@ export class Versus {
     const r = this.rival;
     const gh = this.ghost;
     r.age += dt;
-    gh.show = r.seen && r.age < 3;
+    // in a High Score Challenge the two runs move through the stages apart: the rival is drawn only on the same one
+    gh.show = r.seen && r.age < 3 && (this.mode !== 'score' || (!r.over && !this.final && r.stage === (this.g.stage || 0)));
     if (!gh.show) return;
     const lead = Math.min(r.age, 0.25);
     const tx = r.x + r.vx * lead;
@@ -583,11 +680,95 @@ export class Versus {
   /** The game's hooks: the stage boss fell, or the hero did. */
   onBossDead() {
     if (this.mode === 'race') this.outcome('claim');
+    else if (this.mode === 'score' && this.phase === 'play') {
+      // the boss scores, and so does the stage clock it left; the third one completes the run
+      const g = this.g;
+      this.bosses++;
+      const bonus = clockBonus(g.stageTime);
+      this.bonus += bonus;
+      if (bonus > 0) g.ui.toast(`+${num(bonus)} score`, '#35e0c8', 'For the time left on the stage timer.');
+      if (this.bosses >= SCORE_STAGES) this.endRun('clear');
+    }
   }
 
   onDeath() {
     if (this.mode === 'coop') this.coop.goDown();
+    else if (this.mode === 'score') this.endRun('down');
     else this.outcome('down');
+  }
+
+  // ---------------------------------------------------------------- how a High Score Challenge ends
+
+  /** This player's run is over, by a fall or by the third boss. Its score stands from here. */
+  endRun(how) {
+    if (this.mode !== 'score' || this.phase !== 'play' || this.final) return;
+    const g = this.g;
+    this.final = { score: this.runScore(), how, stage: g.stage || 0, level: g.level, kills: g.kills };
+    this.phase = 'done';
+    this.t = LAST_BREAK;
+    this.waitT = 0;
+    this.waiting = false;
+    this.incoming.length = 0;
+    this.sweep = { loot: false };
+    this.sendState(); // the rival hears it now, not a tick later
+    const r = this.rival;
+    const where = !r.seen ? '' : r.over ? ` Your rival's run ended on ${num(r.score)}.` : ` Your rival is still going on ${num(r.score)}.`;
+    g.ui.banner(how === 'clear' ? 'RUN COMPLETE' : 'YOU FELL', `Final score ${num(this.final.score)}.${where}`, how === 'clear' ? '#c8ff3e' : '#ff5a5a');
+    g.audio.play(how === 'clear' ? 'levelup' : 'roar', 0.8);
+    this.judge();
+  }
+
+  /** Settle the match if what is known settles it (see decideScore). Runs whenever either score moves on. */
+  judge() {
+    if (this.mode !== 'score' || (this.phase !== 'play' && this.phase !== 'done')) return;
+    const r = this.rival;
+    const who = decideScore({ score: this.runScore(), over: !!this.final }, { score: r.score, over: !!r.over });
+    if (who) this.settle(who);
+  }
+
+  settle(who) {
+    const g = this.g;
+    const playing = this.phase === 'play';
+    this.results[0] = who;
+    this.phase = 'inter';
+    // a run still going stops on the pass, shown for a few seconds; the moment a run ended is shown out, and the end screen moves on at once
+    this.t = playing ? LAST_BREAK : this.waiting ? 0 : Math.max(0, this.t);
+    if (!playing) return;
+    // only a run still going can pass the other: this player has won
+    this.incoming.length = 0;
+    this.sweep = { loot: false };
+    g.ui.banner('YOU PASSED THEM', `${num(this.runScore())} beats your rival's final ${num(this.rival.score)}.`, '#c8ff3e');
+    g.audio.play('levelup', 0.8);
+  }
+
+  /** What the end screen shows while this player's run is over and the rival's is not. */
+  waitInfo() {
+    const r = this.rival;
+    const mine = this.final.score;
+    const gap = mine - r.score;
+    const clear = this.final.how === 'clear';
+    const sub = !r.seen
+      ? `Your final score is ${num(mine)}. Waiting to hear from your rival.`
+      : `Your final score is ${num(mine)}. Your rival is still going on ${num(r.score)}, ${gap > 0 ? `${num(gap)} short of it` : 'level with it'}. They have to pass it before their run ends.`;
+    return { title: clear ? 'RUN COMPLETE' : 'YOU FELL', clear, sub, rows: this.scoreRows(), linked: !!this.link, waiting: true };
+  }
+
+  /** The two runs side by side, for the end screen. */
+  scoreRows() {
+    const g = this.g;
+    const r = this.rival;
+    const mine = this.final || { score: this.runScore(), how: '', stage: g.stage || 0, level: g.level, kills: g.kills };
+    return [
+      ['Mode', MODES.score.name],
+      ['Your score', num(mine.score)],
+      ["Rival's score", r.seen ? num(r.score) : '?'],
+      ['Your run', runText(mine.how, mine.stage)],
+      ["Rival's run", r.seen ? runText(r.over, r.stage) : '?'],
+      ['Your level', mine.level],
+      ["Rival's level", r.seen ? r.lv : '?'],
+      ['Your kills', mine.kills],
+      ["Rival's kills", r.seen ? r.kills : '?'],
+    ];
   }
 
   outcome(kind) {
@@ -628,18 +809,27 @@ export class Versus {
 
   finish() {
     const [a, b] = this.score;
-    const won = a > b;
+    const won = a === b ? null : a > b; // null: a draw, which only a High Score Challenge can end in
     this.phase = 'over';
     this.ghost.show = false;
     this.g.vsEnd(won, this.summary(won, ''));
   }
 
-  /** What the result screen shows. */
+  /** What the result screen shows. `won` is null for a draw. */
   summary(won, why) {
     const g = this.g;
     const r = this.rival;
     const [a, b] = this.score;
     const md = MODES[this.mode];
+    if (this.mode === 'score') {
+      const mine = this.final ? this.final.score : this.runScore();
+      let sub = why;
+      if (sub) sub += ` Your score was ${num(mine)}.`;
+      else if (won === null) sub = `Both runs ended on ${num(mine)}.`;
+      else if (won) sub = this.final ? `Your ${num(mine)} beat your rival's ${num(r.score)}.` : `You passed your rival's final ${num(r.score)} with your run still going.`;
+      else sub = r.over ? `Your rival's ${num(r.score)} beat your ${num(mine)}.` : `Your rival passed your final ${num(mine)} with their run still going.`;
+      return { sub, rows: this.scoreRows(), linked: !!this.link };
+    }
     const rows = [['Mode', md.name]];
     if (this.mode === 'race') rows.push(['Rounds', `${a} : ${b}`]);
     rows.push(['Your level', g.level], ["Rival's level", r.seen ? r.lv : '?'], ['Your kills', g.kills], ["Rival's kills", r.seen ? r.kills : '?']);

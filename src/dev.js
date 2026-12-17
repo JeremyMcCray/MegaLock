@@ -39,8 +39,8 @@ export function newCheats() {
 const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4, 8];
 const POWERS = ['magnet', 'blast', 'tonic', 'frenzy', 'heart'];
 // what `place` can put down; 'prize' is a chest that costs nothing and offers three items
-const PLACEABLE = { chest: 'Chest (costs gold)', prize: 'Prize chest', charge: 'Rally shrine', magnet: 'Magnet shrine', greed: 'Gilded idol', challenge: 'Challenge shrine', idol: 'Old idol', peddler: 'Peddler' };
-const PLACE_NAMES = { chest: 'Chest', charge: 'Rally shrine', magnet: 'Magnet shrine', greed: 'Gilded idol', challenge: 'Challenge shrine', idol: 'Old idol', peddler: 'Peddler', gate: 'Boss gate' };
+const PLACEABLE = { chest: 'Chest (costs gold)', prize: 'Prize chest', charge: 'Rally shrine', magnet: 'Magnet shrine', greed: 'Gilded idol', challenge: 'Challenge shrine', idol: 'Old idol', peddler: 'Peddler', statue: 'Golden statue' };
+const PLACE_NAMES = { chest: 'Chest', charge: 'Rally shrine', magnet: 'Magnet shrine', greed: 'Gilded idol', challenge: 'Challenge shrine', idol: 'Old idol', peddler: 'Peddler', gate: 'Boss gate', statue: 'Golden statue' };
 const VIEW = [
   { id: 'overlay', label: 'Readout', key: 'F2', tip: 'Frame times, draw calls, counts, position and difficulty, top left during play.' },
   { id: 'boxes', label: 'Collision boxes', tip: 'Outlines every collision box, the bounce pads and the edge of the map.' },

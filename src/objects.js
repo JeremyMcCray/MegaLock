@@ -1,11 +1,11 @@
 // Things lying around the map: XP gems, gold, power-ups, and the interactables
-// (chests, shrines, idols, the peddler, pots, the boss gate).
+// (chests, shrines, idols, the peddler, pots, golden statues, the boss gate).
 
 import * as THREE from 'three';
 import { GEO, P, part, merge, lathe, sculpt, ell, cap, rbox, rcyl, torus, tube, both } from './geo.js';
 import { lit, glow, ink, outline, hooks, GLOW_ATTR, CONTACT } from './gfx.js';
 import { TAU, clamp } from './util.js';
-import { BOONS, RARITIES, rollItem, rollRarity } from './data.js';
+import { BOONS, RARITIES, rollItem, rollRarity, statueBuff } from './data.js';
 import { weightedPick } from './util.js';
 
 const GEM_CAP = 650;
@@ -510,6 +510,33 @@ export function geoFor(type) {
       ];
       break;
     }
+    case 'statue': {
+      // a little golden votary on a stone plinth, arms raised to the gem that holds its gift
+      const gold = 0xe8a222;
+      const goldLt = 0xffd45a;
+      const goldDk = 0xb8761a;
+      opts = { cell: 0.06, k: 0.03 };
+      out.base = [
+        rbox(stoneDk, 0, -0.15, 0, 0.42, 0.45, 0.42, { round: 0.06, shade: [0.7, 1.05] }),
+        rbox(stone, 0, 0.34, 0, 0.47, 0.06, 0.47, { round: 0.04, top: stoneLt }),
+        rbox(goldDk, 0, 0.12, 0, 0.43, 0.035, 0.43, { paint: true, pad: 0.012 }),
+        rcyl(goldDk, 0, 0.43, 0, 0.34, 0.04, { round: 0.025, k: 0.01, kc: 0.01, top: gold }),
+        // robe, head and a pointed hood
+        cap(gold, 0, 0.5, 0, 0, 1.06, 0, 0.29, 0.16, { top: goldLt, shade: [0.68, 1.18], glow: 0.12 }),
+        torus(goldDk, 0, 0.52, 0, 0.27, 0.045),
+        ell(gold, 0, 1.27, 0.02, 0.16, 0.17, 0.16, { top: goldLt, glow: 0.12 }),
+        cap(goldDk, 0, 1.3, -0.04, 0, 1.56, -0.12, 0.155, 0.03),
+        ell(0x7a4a0a, 0, 1.25, 0.14, 0.1, 0.09, 0.05, { cut: true, k: 0.02 }),
+        ...both((s) => ell(0xfff6c8, s * 0.05, 1.27, 0.12, 0.026, 0.022, 0.016, { detail: true, glow: 2 })),
+        // arms raised in a V, hands cupped under the gem
+        ...both((s) => tube(gold, [[s * 0.14, 0.98, 0.02], [s * 0.31, 1.22, 0.06], [s * 0.2, 1.52, 0.06]], [0.07, 0.06, 0.05], { top: goldLt })),
+        ...both((s) => ell(goldLt, s * 0.17, 1.57, 0.06, 0.065, 0.06, 0.06)),
+      ];
+      // the gem bobs down between the cupped hands
+      out.float = [P(GEO.oct, 0xffd45a, 0, 0, 0, 0.2, 0.32, 0.2, { top: 0xffffff })];
+      out.floatY = 1.8;
+      break;
+    }
     default:
       // pot: thrown on a wheel
       out.base = [
@@ -555,6 +582,9 @@ export const RALLY = {
   FLOOR: [0, 0, 1, 1, 2, 3], // the lowest rarity a boon can roll, by legs in the chain
   REACH: 6, // metres above or below the shrine's foot that still count as through it (the hoop tops out at 5.6)
 };
+
+/** Golden statues: how close (across the ground) and how far above or below one still runs into it. [TUNED] */
+export const STATUE = { REACH: 1.35, HEIGHT: 2 };
 
 /** Seconds allowed for a leg of this many metres. */
 export const rallyPar = (dist) => dist / RALLY.SPEED + RALLY.GRACE;
@@ -655,6 +685,7 @@ export class Interactables {
     }
     if (type === 'chest' && !o.high && !o.free) o.cost = true;
     if (type === 'gate') this.gate = o;
+    if (type === 'statue') o.roll = site.roll ?? Math.random(); // one put down by hand rolls its own buff
     this.list.push(o);
     return o;
   }
@@ -694,6 +725,12 @@ export class Interactables {
         // a rally shrine is run through, not stood in: a hero coming over it off a kicker still counts
         if (d < o.r && Math.abs(pl.y - o.y) < RALLY.REACH && !g.downed) {
           this.reach(o);
+          continue;
+        }
+      } else if (o.type === 'statue') {
+        // a golden statue shatters when you run into it, like a pot
+        if (d < STATUE.REACH && Math.abs(pl.y - o.y) < STATUE.HEIGHT && !g.downed) {
+          this.breakStatue(o);
           continue;
         }
       }
@@ -801,6 +838,19 @@ export class Interactables {
     if (r < 0.07) g.pickups.dropPower(p.x, p.y, p.z, weightedPick(Math.random, ['magnet', 'blast', 'tonic', 'frenzy'], (k) => (k === 'tonic' ? 2 : 1)));
     else if (r < 0.55) for (let i = 0; i < 3; i++) g.pickups.dropGold(p.x, p.y, p.z, 2 + Math.floor(Math.random() * 3));
     else for (let i = 0; i < 4; i++) g.pickups.dropXp(p.x, p.y, p.z, 1 + Math.floor(g.level / 6));
+  }
+
+  /** A golden statue was run into: it shatters, and its buff is the hero's for the rest of the run. */
+  breakStatue(o) {
+    const g = this.g;
+    o.used = true;
+    this.group.remove(o.mesh);
+    g.fx.burst(o.x, o.y + 1, o.z, 0xffd24a, 22, 6, 0.6);
+    g.fx.burst(o.x, o.y + o.floatY, o.z, 0xfff2c0, 10, 4, 0.5, 4, 2, 0.3);
+    g.fx.ring(o.x, o.y + 0.2, o.z, 0.6, 3.2, 0.35, 0xffc23a);
+    g.audio.play('pot', 0.4, 1.3);
+    g.audio.play('statue', 0.7);
+    g.takeStatue(statueBuff(o.roll));
   }
 
   interact() {
@@ -926,6 +976,9 @@ export class Interactables {
         const pulse = 1.3 + Math.sin(time * 3 + o.x) * 0.1;
         batch.add('zring', o.x, o.y + 0.15, o.z, pulse, 1, pulse, 0, 0, 0, c);
         batch.add('beam', o.x, o.y + 0.8, o.z, 0.9, 5.5, 0.9, 0, 0, 0, o.cost ? BEAM_CHEST : BEAM_PRIZE);
+      } else if (o.type === 'statue') {
+        // a warm pool of light at its foot, so the gold catches the eye from a way off
+        batch.add('zsoft', o.x, o.y + 0.12, o.z, 1.3, 1, 1.3, 0, 0, 0, 0xffb830);
       } else if (o.type === 'gate') {
         batch.add('zring', o.x, o.y + 0.5, o.z, 5.2, 1, 5.2, 0, time * 0.4, 0, o.portal ? 0xb97aff : 0xb03a48);
         // the one thing every run has to find: a pillar of light you can see from across the crater

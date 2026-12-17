@@ -299,7 +299,7 @@ for (const grp of groups) {
   } else if (grp === 'props') {
     const { geoFor } = await import('../src/objects.js');
     const tiles = [];
-    for (const type of ['chest', 'charge', 'magnet', 'greed', 'challenge', 'idol', 'peddler', 'gate', 'pot']) {
+    for (const type of ['chest', 'charge', 'magnet', 'greed', 'challenge', 'idol', 'peddler', 'gate', 'pot', 'statue']) {
       const g = await timed(type, () => geoFor(type));
       const items = [{ geometry: g.base }];
       if (g.float) items.push({ geometry: g.float, matrix: new THREE.Matrix4().makeTranslation(0, g.floatY, g.floatZ || 0), glow: 1 });

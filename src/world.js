@@ -445,12 +445,16 @@ export class World {
       });
     }
 
-    // --- arches: run under, mantle over
+    // golden statues, gathered here and put down last (see the end of this function)
+    const statues = [];
+
+    // --- arches: run under, mantle over (a golden statue waits on top)
     for (let i = 0; i < 5; i++) {
       structure(7, 26, maxR, (x, z, y) => {
         const alongX = rnd.chance(0.5);
         const s = 3.4;
         const H = rnd.range(3.6, 4.6);
+        statues.push({ x, z, y: y + H + 1, high: true });
         if (alongX) {
           this.addBox(x - s - 0.8, x - s + 0.8, y - 3, y + H, z - 0.8, z + 0.8);
           this.addBox(x + s - 0.8, x + s + 0.8, y - 3, y + H, z - 0.8, z + 0.8);
@@ -463,10 +467,11 @@ export class World {
       });
     }
 
-    // --- ruins: broken walls of mixed heights around a slab
+    // --- ruins: broken walls of mixed heights around a slab (every other one keeps a golden statue in its corner)
     for (let i = 0; i < 9; i++) {
       structure(8, 22, maxR, (x, z, y) => {
         const hs = [1.1, 2.1, 3.2, 4.4];
+        if (i % 2 === 0) statues.push({ x: x - 3.2, z: z - 3.2 });
         this.addBox(x - 5, x + 5, y - 3, y + rnd.pick(hs), z - 5, z - 4.1);
         this.addBox(x - 5, x - 4.1, y - 3, y + rnd.pick(hs), z - 4.1, z + rnd.range(0, 5));
         if (rnd.chance(0.7)) this.addBox(x + 4.1, x + 5, y - 3, y + rnd.pick(hs), z - 4.1, z + rnd.range(-1, 4));
@@ -555,6 +560,24 @@ export class World {
       if (this.pointInBox(x, this.heightAt(x, z) + 0.5, z, 0.6)) continue;
       this.sites.push({ type: 'pot', x, z, y: this.heightAt(x, z) });
     }
+
+    // --- golden statues: the ones on arches and in ruins, and a few more out in the open. They
+    // roll their own dice and come last, so the rest of a seed's map is the same as before they
+    // existed. Each carries `roll`, which picks its buff (data.js: statueBuff); the same map
+    // holds the same buffs for everybody who plays it.
+    const srnd = mulberry32(this.seed * 104729 + 71);
+    for (let i = 0, made = 0; i < 60 && made < 6; i++) {
+      const a = srnd() * TAU;
+      const d = Math.sqrt(srnd.range((24 / maxR) ** 2, 1)) * maxR;
+      const x = Math.round(Math.cos(a) * d * 10) / 10;
+      const z = Math.round(Math.sin(a) * d * 10) / 10;
+      if (placed.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + 1.5) ** 2)) continue;
+      if (statues.some((s) => (s.x - x) ** 2 + (s.z - z) ** 2 < 30 ** 2)) continue;
+      if (this.pointInBox(x, this.heightAt(x, z) + 0.8, z, 0.9)) continue;
+      statues.push({ x, z });
+      made++;
+    }
+    for (const s of statues) this.sites.push({ type: 'statue', x: s.x, z: s.z, y: s.high ? s.y : this.heightAt(s.x, s.z), high: !!s.high, roll: srnd() });
 
     this.spawn = { x: 0, y: this.heightAt(0, 0), z: 0 };
     return this;
