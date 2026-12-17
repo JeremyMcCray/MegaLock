@@ -711,12 +711,11 @@ export class PlayerModel {
     if (r.quiff) {
       // the pompadour follows the same rise and fall as the jacket, but on a loose spring: the take-off
       // squashes it down over the brow, the fall throws it up, and it flops and bounces on landing
-      // (it squashes no further than -0.2 and droops no further than -0.35, or the roll covers his eyes)
-      const want = clamp(-v.y / 5.6, -0.2, 1.375);
+      const want = clamp(-v.y / 28, -0.1, 0.275);
       const h = Math.min(dt, 1 / 30);
       this.quiffV += ((want - this.quiffA) * 380 - this.quiffV * 11) * h;
       const a = this.quiffA + this.quiffV * h;
-      this.quiffA = clamp(a, -0.35, 1.5);
+      this.quiffA = clamp(a, -0.175, 0.375);
       if (this.quiffA !== a) this.quiffV = 0;
       r.quiff.rotation.x = -this.quiffA;
     }

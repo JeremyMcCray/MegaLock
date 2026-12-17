@@ -196,7 +196,7 @@ const scene = new THREE.Scene();
     const settled = q.rotation.x;
     check(
       "Shank's quiff squashes on the take-off, lifts in the fall, flops past rest on landing and settles",
-      Math.abs(rest) < 0.01 && squash > 0.15 && lift > 1 && flop > 0.1 && Math.abs(settled) < 0.02,
+      Math.abs(rest) < 0.01 && squash > 0.07 && lift > 0.15 && lift < 0.35 && flop > 0.05 && Math.abs(settled) < 0.02,
       `rest ${rest.toFixed(3)}, squash ${squash.toFixed(2)}, lift ${lift.toFixed(2)}, flop ${flop.toFixed(2)}, settled ${settled.toFixed(3)}`,
     );
     const others = CHARACTERS.filter((c) => c.id !== 'shank').map((c) => {

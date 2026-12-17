@@ -43376,11 +43376,11 @@ void main() {
       r.shinR.rotation.x = p.kneeR;
       r.tail.rotation.x = Math.max(0.05, p.tail + Math.sin(this.time * 9) * 0.05 * clamp2(hs / 8, 0, 1.4) - p.lean);
       if (r.quiff) {
-        const want2 = clamp2(-v.y / 5.6, -0.2, 1.375);
+        const want2 = clamp2(-v.y / 28, -0.1, 0.275);
         const h = Math.min(dt, 1 / 30);
         this.quiffV += ((want2 - this.quiffA) * 380 - this.quiffV * 11) * h;
         const a = this.quiffA + this.quiffV * h;
-        this.quiffA = clamp2(a, -0.35, 1.5);
+        this.quiffA = clamp2(a, -0.175, 0.375);
         if (this.quiffA !== a) this.quiffV = 0;
         r.quiff.rotation.x = -this.quiffA;
       }
