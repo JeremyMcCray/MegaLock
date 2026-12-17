@@ -42947,9 +42947,7 @@ void main() {
           P(GEO.box, c2.hair, -0.177, 0.15, 0.05, 0.035, 0.27, 0.15),
           P(GEO.box, c2.hair, 0.177, 0.3, -0.02, 0.035, 0.14, 0.26),
           P(GEO.box, c2.hair, -0.177, 0.3, -0.02, 0.035, 0.14, 0.26),
-          // the quiff: a slab raked up toward the front, a roll across its lip, swept to a point at the back
-          P(GEO.box, c2.hair, 0, 0.485, 0.07, 0.35, 0.19, 0.4, { top: tone(c2.hair, 2.4) }, -0.32),
-          P(GEO.cyl, c2.hair, 0, 0.555, 0.265, 0.25, 0.35, 0.25, { top: tone(c2.hair, 2.6) }, 0, 0, Math.PI / 2),
+          // the quiff (quiffParts) is swept to a point at the back
           P(GEO.box, c2.hair, 0, 0.43, -0.16, 0.33, 0.11, 0.17, null, 0.35),
           P(GEO.box, c2.hair, 0.085, 0.264, 0.17, 0.11, 0.04, 0.03),
           P(GEO.box, c2.hair, -0.085, 0.264, 0.17, 0.11, 0.04, 0.03),
@@ -43013,6 +43011,16 @@ void main() {
         );
     }
     return p;
+  }
+  var QUIFF_AT = [0, 0.42, -0.1];
+  function quiffParts(c2) {
+    return [
+      // a slab raked up toward the front, and a roll across its lip
+      P(GEO.box, c2.hair, 0, 0.065, 0.17, 0.35, 0.19, 0.4, { top: tone(c2.hair, 2.4) }, -0.32),
+      P(GEO.cyl, c2.hair, 0, 0.135, 0.365, 0.25, 0.35, 0.25, { top: tone(c2.hair, 2.6) }, 0, 0, Math.PI / 2),
+      // hidden in the scalp at rest; it fills the gap under the slab when the quiff lifts
+      P(GEO.box, c2.hair, 0, -0.06, 0.14, 0.34, 0.18, 0.18)
+    ];
   }
   function upperArmParts(c2, kind, s2) {
     if (kind === "pomp") return [P(GEO.box, c2.shirt, s2 * 0.015, -0.03, 0, 0.23, 0.19, 0.25, { top: tone(c2.shirt, 1.05) }), T(c2.skin, s2 * 0.01, -0.19, 0, 0.145, 0.19, 0.26, 0.15, 0.2, { shade: [0.9, 1.05] })];
@@ -43121,6 +43129,8 @@ void main() {
       this.fx = fx;
       this.wisp = 0;
       this.slung = false;
+      this.quiffA = 0;
+      this.quiffV = 0;
       this.group = new Group();
       this.mat = lit({ key: "hero", toon: false, flat: true, ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(0.5, 1.9), post: RIM(0.55, 2.6) + HEADLIGHT(1.2) }) });
       scene.add(this.group);
@@ -43158,6 +43168,14 @@ void main() {
       const head = new Group();
       head.position.y = 0.58;
       head.add(mk(headParts(c2, face)));
+      let quiff = null;
+      if (face === "pomp") {
+        quiff = new Group();
+        quiff.position.fromArray(QUIFF_AT);
+        quiff.add(mk(quiffParts(c2)));
+        head.add(quiff);
+      }
+      this.quiffA = this.quiffV = 0;
       const tail = new Group();
       tail.position.fromArray(TAIL_AT[kind]);
       tail.add(mk(tailParts(c2, kind)));
@@ -43190,7 +43208,7 @@ void main() {
       const [legR, shinR] = leg(-1);
       body.add(chest);
       g.add(body);
-      this.rig = { body, chest, head, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR };
+      this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR };
       if (this.slung) {
         Object.assign(this.pose, SLUNG);
         armL.rotation.set(-SLUNG.armL, 0, SLUNG.sprL);
@@ -43357,6 +43375,15 @@ void main() {
       r.shinL.rotation.x = p.kneeL;
       r.shinR.rotation.x = p.kneeR;
       r.tail.rotation.x = Math.max(0.05, p.tail + Math.sin(this.time * 9) * 0.05 * clamp2(hs / 8, 0, 1.4) - p.lean);
+      if (r.quiff) {
+        const want2 = clamp2(-v.y / 5.6, -0.2, 1.375);
+        const h = Math.min(dt, 1 / 30);
+        this.quiffV += ((want2 - this.quiffA) * 380 - this.quiffV * 11) * h;
+        const a = this.quiffA + this.quiffV * h;
+        this.quiffA = clamp2(a, -0.35, 1.5);
+        if (this.quiffA !== a) this.quiffV = 0;
+        r.quiff.rotation.x = -this.quiffA;
+      }
       this.group.position.set(x, y, z);
       this.group.rotation.y = fy + Math.PI;
       if (this.wisp && this.fx && this.group.visible && Math.random() < dt * 16) {

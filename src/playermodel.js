@@ -240,9 +240,7 @@ function headParts(c, kind) {
         P(GEO.box, c.hair, -0.177, 0.15, 0.05, 0.035, 0.27, 0.15),
         P(GEO.box, c.hair, 0.177, 0.3, -0.02, 0.035, 0.14, 0.26),
         P(GEO.box, c.hair, -0.177, 0.3, -0.02, 0.035, 0.14, 0.26),
-        // the quiff: a slab raked up toward the front, a roll across its lip, swept to a point at the back
-        P(GEO.box, c.hair, 0, 0.485, 0.07, 0.35, 0.19, 0.4, { top: tone(c.hair, 2.4) }, -0.32),
-        P(GEO.cyl, c.hair, 0, 0.555, 0.265, 0.25, 0.35, 0.25, { top: tone(c.hair, 2.6) }, 0, 0, Math.PI / 2),
+        // the quiff (quiffParts) is swept to a point at the back
         P(GEO.box, c.hair, 0, 0.43, -0.16, 0.33, 0.11, 0.17, null, 0.35),
         P(GEO.box, c.hair, 0.085, 0.264, 0.17, 0.11, 0.04, 0.03),
         P(GEO.box, c.hair, -0.085, 0.264, 0.17, 0.11, 0.04, 0.03),
@@ -306,6 +304,20 @@ function headParts(c, kind) {
       );
   }
   return p;
+}
+
+// The pompadour's quiff is its own piece so it can bounce. It hinges at the back of the crown
+// (head space), and the parts below are placed around that hinge.
+const QUIFF_AT = [0, 0.42, -0.1];
+
+function quiffParts(c) {
+  return [
+    // a slab raked up toward the front, and a roll across its lip
+    P(GEO.box, c.hair, 0, 0.065, 0.17, 0.35, 0.19, 0.4, { top: tone(c.hair, 2.4) }, -0.32),
+    P(GEO.cyl, c.hair, 0, 0.135, 0.365, 0.25, 0.35, 0.25, { top: tone(c.hair, 2.6) }, 0, 0, Math.PI / 2),
+    // hidden in the scalp at rest; it fills the gap under the slab when the quiff lifts
+    P(GEO.box, c.hair, 0, -0.06, 0.14, 0.34, 0.18, 0.18),
+  ];
 }
 
 // `s` is +1 for the left arm (the model's +X), -1 for the right
@@ -429,6 +441,9 @@ export class PlayerModel {
     this.fx = fx;
     this.wisp = 0;
     this.slung = false;
+    // the quiff's spring: how far it is lifted (radians, + is up and back) and how fast it is moving
+    this.quiffA = 0;
+    this.quiffV = 0;
     this.group = new THREE.Group();
     // the hero keeps its faceted build: plain shading, each face lit on its own, no ink line
     this.mat = lit({ key: 'hero', toon: false, flat: true, ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(0.5, 1.9), post: RIM(0.55, 2.6) + HEADLIGHT(1.2) }) });
@@ -468,6 +483,14 @@ export class PlayerModel {
     const head = new THREE.Group();
     head.position.y = 0.58;
     head.add(mk(headParts(c, face)));
+    let quiff = null;
+    if (face === 'pomp') {
+      quiff = new THREE.Group();
+      quiff.position.fromArray(QUIFF_AT);
+      quiff.add(mk(quiffParts(c)));
+      head.add(quiff);
+    }
+    this.quiffA = this.quiffV = 0;
     const tail = new THREE.Group();
     tail.position.fromArray(TAIL_AT[kind]);
     tail.add(mk(tailParts(c, kind)));
@@ -500,7 +523,7 @@ export class PlayerModel {
     const [legR, shinR] = leg(-1);
     body.add(chest);
     g.add(body);
-    this.rig = { body, chest, head, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR };
+    this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR };
     if (this.slung) {
       // the hand is on the jacket from the first frame, not on its way there
       Object.assign(this.pose, SLUNG);
@@ -685,6 +708,18 @@ export class PlayerModel {
     r.shinR.rotation.x = p.kneeR;
     // cloth streams behind with speed and lifts in a fall, but never swings through the back
     r.tail.rotation.x = Math.max(0.05, p.tail + Math.sin(this.time * 9) * 0.05 * clamp(hs / 8, 0, 1.4) - p.lean);
+    if (r.quiff) {
+      // the pompadour follows the same rise and fall as the jacket, but on a loose spring: the take-off
+      // squashes it down over the brow, the fall throws it up, and it flops and bounces on landing
+      // (it squashes no further than -0.2 and droops no further than -0.35, or the roll covers his eyes)
+      const want = clamp(-v.y / 5.6, -0.2, 1.375);
+      const h = Math.min(dt, 1 / 30);
+      this.quiffV += ((want - this.quiffA) * 380 - this.quiffV * 11) * h;
+      const a = this.quiffA + this.quiffV * h;
+      this.quiffA = clamp(a, -0.35, 1.5);
+      if (this.quiffA !== a) this.quiffV = 0;
+      r.quiff.rotation.x = -this.quiffA;
+    }
     this.group.position.set(x, y, z);
     this.group.rotation.y = fy + Math.PI; // model is built facing +Z, yaw 0 looks down -Z
     if (this.wisp && this.fx && this.group.visible && Math.random() < dt * 16) {

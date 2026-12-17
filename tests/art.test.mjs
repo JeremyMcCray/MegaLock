@@ -165,6 +165,47 @@ const scene = new THREE.Scene();
   const rook = posed('rook', 'RUN');
   check('Shank is built with his left hand up on his jacket, and it stays there on the run and in a dash', run.built < -2.5 && run.left < -2.5 && dash.left < -2.5 && Math.abs(run.up - dash.up) < 0.01 && run.right > -2, `${run.built.toFixed(2)} built, ${run.left.toFixed(2)} running, ${dash.left.toFixed(2)} dashing`);
   check('the other heroes swing both arms', rook.built === 0 && rook.left > -2);
+
+  // Shank's pompadour bounces through a jump the way his jacket does
+  {
+    const pm = new PlayerModel(new THREE.Group());
+    pm.setCharacter(CHARACTERS.find((c) => c.id === 'shank'));
+    const q = pm.rig.quiff;
+    const pc = { vel: { x: 0, y: 0, z: 0 }, state: 'RUN', mantle: null, slamming: false };
+    const step = () => pm.update(1 / 60, pc, 0, 0, 0, 0);
+    for (let i = 0; i < 60; i++) step();
+    const rest = q.rotation.x;
+    let squash = 0;
+    let lift = 0;
+    let flop = 0;
+    pc.state = 'AIR';
+    pc.vel.y = 7.7;
+    while (pc.vel.y > -7.7) {
+      step();
+      if (pc.vel.y > 0) squash = Math.max(squash, q.rotation.x); // front of the quiff tipped down
+      else lift = Math.max(lift, -q.rotation.x); // tipped up and back
+      pc.vel.y -= 20.3 / 60;
+    }
+    pc.state = 'RUN';
+    pc.vel.y = 0;
+    for (let i = 0; i < 30; i++) {
+      step();
+      flop = Math.max(flop, q.rotation.x);
+    }
+    for (let i = 0; i < 60; i++) step();
+    const settled = q.rotation.x;
+    check(
+      "Shank's quiff squashes on the take-off, lifts in the fall, flops past rest on landing and settles",
+      Math.abs(rest) < 0.01 && squash > 0.15 && lift > 1 && flop > 0.1 && Math.abs(settled) < 0.02,
+      `rest ${rest.toFixed(3)}, squash ${squash.toFixed(2)}, lift ${lift.toFixed(2)}, flop ${flop.toFixed(2)}, settled ${settled.toFixed(3)}`,
+    );
+    const others = CHARACTERS.filter((c) => c.id !== 'shank').map((c) => {
+      const m = new PlayerModel(new THREE.Group());
+      m.setCharacter(c);
+      return m.rig.quiff;
+    });
+    check('only Shank has a quiff to bounce', others.every((x) => x === null));
+  }
 }
 
 {
