@@ -234,7 +234,8 @@ export const CHARACTERS = [
   },
   // `look.body` is Shank's jacket and Jinwoo's coat. `shirt` is what is worn under an open jacket,
   // `slung` keeps the left hand up on a jacket carried over that shoulder, and `card` is the colour
-  // of the hero's card in the menus where the body colour would not read.
+  // of the hero's card in the menus where the body colour would not read. `holds` names weapons the
+  // model already has in its hands, so they are not worn on the figure as well (gear.js).
   {
     id: 'shank',
     name: 'Shank',
@@ -244,7 +245,7 @@ export const CHARACTERS = [
     blurb: 'Does his best work at arm’s length. Sturdy, and hits 0.8% harder every level.',
     base: { maxHp: 120 },
     perLevel: { damage: 0.008 },
-    look: { body: 0x6b4428, trim: 0x1c1c22, skin: 0xe0a882, head: 'pomp', legs: 0xc8322e, boots: 0x1c1c22, accent: 0xe9dcc0, hair: 0x16161c, metal: 0x8e99ad, shirt: 0xf2efe6, card: 0xc8322e, slung: true },
+    look: { body: 0x6b4428, trim: 0x1c1c22, skin: 0xe0a882, head: 'pomp', legs: 0xc8322e, boots: 0x1c1c22, accent: 0xe9dcc0, hair: 0x16161c, metal: 0x8e99ad, shirt: 0xf2efe6, card: 0xc8322e, slung: true, holds: ['shotgun'] },
   },
   {
     id: 'jinwoo',
@@ -255,7 +256,7 @@ export const CHARACTERS = [
     blurb: 'Fast, sharp and thin-skinned. Starts with 10% crit chance; +2% crit damage every level.',
     base: { maxHp: 85, crit: 0.1 },
     perLevel: { critDmg: 0.02 },
-    look: { body: 0x24222f, trim: 0x4a4266, skin: 0xe6cdb8, head: 'fringe', legs: 0x17161d, boots: 0x0f0f14, accent: 0x9a5cff, hair: 0x0d0d12, metal: 0xc9cfe0, card: 0x3b2c78, wisp: 0x6a3fd0 },
+    look: { body: 0x24222f, trim: 0x4a4266, skin: 0xe6cdb8, head: 'fringe', legs: 0x17161d, boots: 0x0f0f14, accent: 0x9a5cff, hair: 0x0d0d12, metal: 0xc9cfe0, card: 0x3b2c78, wisp: 0x6a3fd0, holds: ['daggers'] },
   },
   // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
   // them for free (`test` reads the saved records).

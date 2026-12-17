@@ -1,7 +1,7 @@
 // Draws the game's models to PNG contact sheets without a browser or a graphics card: a small
 // software rasteriser with the game's cel bands and an ink line, so shapes can be judged from node.
-//   node tools/modelshots.mjs [group ...] [--out dir] [--size px] [--yaw deg] [--only id,id] [--rough n]
-// Groups: heroes enemies bosses trees scatter props fx (default: all).
+//   node tools/modelshots.mjs [group ...] [--out dir] [--size px] [--yaw deg] [--only id,id] [--rough n] [--gear id,id+|all|all+]
+// Groups: heroes gear enemies bosses trees scatter props fx (default: all but gear).
 // One core, a few seconds. Sheets go to <temp dir>/megalock_models unless --out is given.
 
 import fs from 'node:fs';
@@ -23,6 +23,7 @@ const SIZE = +opt('size', 320);
 const YAW = (+opt('yaw', 28) * Math.PI) / 180;
 const ROUGH = +opt('rough', 0) || undefined; // enemies: grid coarseness (default: as in play; 1.8 = the Minimal models)
 const onlyArg = opt('only', '');
+const GEAR = opt('gear', ''); // heroes: weapons to dress them in, e.g. sixgun,stormrod+ (+ is evolved), or 'all'
 const ONLY = onlyArg ? onlyArg.split(',') : null;
 const groups = args.length ? args : ['heroes', 'enemies', 'bosses', 'trees', 'scatter', 'props', 'fx'];
 fs.mkdirSync(OUT, { recursive: true });
@@ -243,15 +244,40 @@ for (const grp of groups) {
     for (const ch of CHARACTERS) {
       if (ONLY && !ONLY.includes(ch.id)) continue;
       const scene = new THREE.Group();
-      const pm = await timed(ch.id, () => {
+      const pm = await timed(ch.id, async () => {
         const m = new PlayerModel(scene);
         m.setCharacter(ch);
+        if (GEAR) {
+          const { GEAR_IDS } = await import('../src/gear.js');
+          const ids = GEAR === 'all' || GEAR === 'all+' ? GEAR_IDS.map((id) => id + (GEAR === 'all+' ? '+' : '')) : GEAR.split(',');
+          m.wear(ids.map((s) => ({ id: s.replace('+', ''), evo: s.endsWith('+') })));
+        }
         return m;
       });
       tiles.push({ name: ch.id, items: gather(pm.group), pitch: 0.12 });
       tiles.push({ name: ch.id + ' back', items: gather(pm.group), yaw: Math.PI - 0.6, pitch: 0.2 });
     }
     sheet('heroes.png', tiles, 4);
+  } else if (grp === 'gear') {
+    // each weapon worn on its own, front and back, plain and evolved; --only picks the heroes to take turns
+    const { PlayerModel } = await import('../src/playermodel.js');
+    const { CHARACTERS } = await import('../src/data.js');
+    const { GEAR_IDS } = await import('../src/gear.js');
+    const heroes = CHARACTERS.filter((c) => !ONLY || ONLY.includes(c.id));
+    const tiles = [];
+    GEAR_IDS.forEach((id, i) => {
+      const ch = heroes[i % heroes.length];
+      for (const evo of [false, true]) {
+        const m = new PlayerModel(new THREE.Group());
+        m.setCharacter(ch);
+        m.held = [];
+        m.wear([{ id, evo }]);
+        const name = `${id}${evo ? '+' : ''} ${ch.id}`;
+        tiles.push({ name, items: gather(m.group), pitch: 0.12 });
+        tiles.push({ name: name + ' back', items: gather(m.group), yaw: Math.PI - 0.6, pitch: 0.2 });
+      }
+    });
+    sheet('gear.png', tiles, 4);
   } else if (grp === 'enemies') {
     const { buildGeo, ENEMY_TYPES } = await import('../src/enemies.js');
     const tiles = [];

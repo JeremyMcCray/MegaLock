@@ -38812,17 +38812,17 @@ void main() {
       }
       case "spitter": {
         const robe = 2068360;
-        const bob = { lift: 0.05, phase: 0 };
+        const bob2 = { lift: 0.05, phase: 0 };
         const parts = [
           cap(robe, 0, 0.36, 0, 0, 1.2, 0, 0.47, 0.17, { top: 5228990, shade: [0.75, 1.1] }),
-          cap(4175018, 0, 1.18, 0, 0, 1.5, 0.05, 0.16, 0.14, { anim: bob }),
-          ell(8382170, 0, 1.58, 0.06, 0.38, 0.34, 0.38, { shade: [0.8, 1.12], anim: bob }),
-          cap(5228990, 0, 1.55, 0.3, 0, 1.55, 0.56, 0.2, 0.2, { anim: bob }),
-          ell(936518, 0, 1.55, 0.7, 0.14, 0.14, 0.2, { cut: true, k: 0.03, anim: bob }),
-          ell(16732058, 0, 1.55, 0.54, 0.11, 0.11, 0.11, { glow: 2.6, detail: true, anim: bob }),
+          cap(4175018, 0, 1.18, 0, 0, 1.5, 0.05, 0.16, 0.14, { anim: bob2 }),
+          ell(8382170, 0, 1.58, 0.06, 0.38, 0.34, 0.38, { shade: [0.8, 1.12], anim: bob2 }),
+          cap(5228990, 0, 1.55, 0.3, 0, 1.55, 0.56, 0.2, 0.2, { anim: bob2 }),
+          ell(936518, 0, 1.55, 0.7, 0.14, 0.14, 0.2, { cut: true, k: 0.03, anim: bob2 }),
+          ell(16732058, 0, 1.55, 0.54, 0.11, 0.11, 0.11, { glow: 2.6, detail: true, anim: bob2 }),
           ...both((s2) => [
-            ell(5228990, s2 * 0.4, 1.8, -0.1, 0.13, 0.27, 0.07, { rot: [0, 0, -s2 * 0.6], solid: true, anim: bob }),
-            ell(862764, s2 * 0.2, 1.76, 0.3, 0.055, 0.07, 0.04, { detail: true, anim: bob })
+            ell(5228990, s2 * 0.4, 1.8, -0.1, 0.13, 0.27, 0.07, { rot: [0, 0, -s2 * 0.6], solid: true, anim: bob2 }),
+            ell(862764, s2 * 0.2, 1.76, 0.3, 0.055, 0.07, 0.04, { detail: true, anim: bob2 })
           ])
         ];
         for (let i = 0; i < 3; i++) {
@@ -40451,7 +40451,8 @@ void main() {
     },
     // `look.body` is Shank's jacket and Jinwoo's coat. `shirt` is what is worn under an open jacket,
     // `slung` keeps the left hand up on a jacket carried over that shoulder, and `card` is the colour
-    // of the hero's card in the menus where the body colour would not read.
+    // of the hero's card in the menus where the body colour would not read. `holds` names weapons the
+    // model already has in its hands, so they are not worn on the figure as well (gear.js).
     {
       id: "shank",
       name: "Shank",
@@ -40461,7 +40462,7 @@ void main() {
       blurb: "Does his best work at arm\u2019s length. Sturdy, and hits 0.8% harder every level.",
       base: { maxHp: 120 },
       perLevel: { damage: 8e-3 },
-      look: { body: 7029800, trim: 1842210, skin: 14723202, head: "pomp", legs: 13120046, boots: 1842210, accent: 15326400, hair: 1447452, metal: 9345453, shirt: 15921126, card: 13120046, slung: true }
+      look: { body: 7029800, trim: 1842210, skin: 14723202, head: "pomp", legs: 13120046, boots: 1842210, accent: 15326400, hair: 1447452, metal: 9345453, shirt: 15921126, card: 13120046, slung: true, holds: ["shotgun"] }
     },
     {
       id: "jinwoo",
@@ -40472,7 +40473,7 @@ void main() {
       blurb: "Fast, sharp and thin-skinned. Starts with 10% crit chance; +2% crit damage every level.",
       base: { maxHp: 85, crit: 0.1 },
       perLevel: { critDmg: 0.02 },
-      look: { body: 2368047, trim: 4866662, skin: 15125944, head: "fringe", legs: 1512989, boots: 986900, accent: 10116351, hair: 855314, metal: 13225952, card: 3878008, wisp: 6963152 }
+      look: { body: 2368047, trim: 4866662, skin: 15125944, head: "fringe", legs: 1512989, boots: 986900, accent: 10116351, hair: 855314, metal: 13225952, card: 3878008, wisp: 6963152, holds: ["daggers"] }
     },
     // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
     // them for free (`test` reads the saved records).
@@ -42720,10 +42721,340 @@ void main() {
     return { def, cd: 0, t: 0, acc: 0, n: 0, stat: { def: { id: id || "ability", icon: "\u2726", name: def ? def.name : "" }, level: 0, dealt: 0, kills: 0, ability: true } };
   }
 
+  // src/gear.js
+  var STEEL = 11845580;
+  var EDGE = 15265526;
+  var GUNMETAL = 4541271;
+  var WOOD = 8014374;
+  var WOOD_DK = 4861466;
+  var LEATHER = 9067051;
+  var LEATHER_DK = 5912608;
+  var BRASS = 14266970;
+  var GOLD = 16762949;
+  var IVORY = 15392710;
+  var HEAD = {
+    helm: { y: 0.44, r: 0.235, halo: 0.68 },
+    cap: { y: 0.43, r: 0.215, halo: 0.62 },
+    antenna: { y: 0.425, r: 0.215, halo: 0.64 },
+    hood: { y: 0.45, r: 0.225, halo: 0.66 },
+    hat: { y: 0.52, r: 0.19, halo: 0.74 },
+    pomp: { y: 0.43, r: 0.215, halo: 0.72 },
+    fringe: { y: 0.46, r: 0.225, halo: 0.7 },
+    brim: { y: 0.45, r: 0.215, halo: 0.68 },
+    mask: { y: 0.43, r: 0.215, halo: 0.68 },
+    veil: { y: 0.47, r: 0.235, halo: 0.74 }
+  };
+  var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26 };
+  var BELT_BACK = { pomp: -0.31 };
+  var SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
+  var _q4 = new Quaternion();
+  var _e5 = new Euler();
+  var _a2 = new Vector3();
+  var _b2 = new Vector3();
+  var UP3 = new Vector3(0, 1, 0);
+  function rod(geo, color, a, b, w, d, opt = null) {
+    _a2.fromArray(a);
+    _b2.fromArray(b).sub(_a2);
+    const len = _b2.length();
+    _q4.setFromUnitVectors(UP3, _b2.normalize());
+    _e5.setFromQuaternion(_q4);
+    return P(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, opt, _e5.x, _e5.y, _e5.z);
+  }
+  var sides = (fn) => [fn(1), fn(-1)];
+  var BUILD = {
+    // a revolver in a holster on a gun belt slung low over the right hip, its grip back for the draw
+    sixgun({ evo }) {
+      const drum2 = evo ? GOLD : STEEL;
+      return [
+        { bone: "body", at: [0, 0, 0], rot: [0, 0, -0.12], parts: [P(GEO.box, LEATHER_DK, 0, 0, 0, 0.54, 0.055, 0.38), P(GEO.box, BRASS, 0, 0, 0.192, 0.08, 0.06, 0.01)] },
+        {
+          bone: "body",
+          at: [-0.3, -0.07, -0.01],
+          rot: [0.1, 0, -0.06],
+          parts: [
+            // the holster, with its loop over the belt and a tie round the thigh
+            T(LEATHER, 0, -0.15, 0.01, 0.07, 0.1, 0.3, 0.1, 0.15),
+            P(GEO.box, LEATHER_DK, 0, 0.02, 0, 0.11, 0.07, 0.15),
+            P(GEO.box, LEATHER_DK, 0.02, -0.27, 0.01, 0.1, 0.03, 0.12),
+            // the gun: cylinder and hammer above the holster's mouth, the grip angled back
+            P(GEO.cyl, drum2, 0, 0.09, 0.01, 0.11, 0.09, 0.11, evo ? { glow: 0.5 } : null),
+            P(GEO.box, GUNMETAL, 0, 0.15, 0, 0.055, 0.05, 0.1),
+            P(GEO.box, GUNMETAL, 0, 0.18, -0.05, 0.03, 0.05, 0.03, null, 0.6),
+            P(GEO.box, evo ? 16183520 : IVORY, 0, 0.21, -0.09, 0.06, 0.15, 0.075, evo ? { glow: 0.4 } : null, -0.75),
+            P(GEO.box, GUNMETAL, 0, 0.11, 0.06, 0.018, 0.06, 0.06)
+          ]
+        }
+      ];
+    },
+    // a band of gold with bolts of lightning standing up from it, resting on whatever the head wears
+    stormrod({ face, evo }) {
+      const h = HEAD[face] || HEAD.helm;
+      const bolt = evo ? 14218495 : 16773242;
+      const glow2 = { glow: evo ? 2.6 : 1.8 };
+      const r = h.r;
+      const p = [P(GEO.torus, GOLD, 0, 0, 0, r * 2, r * 2, 0.55, null, Math.PI / 2)];
+      const n = evo ? 7 : 5;
+      for (let i = 1; i < n; i++) {
+        const a = i / n * Math.PI * 2;
+        const tall = (evo ? 0.15 : 0.12) + 0.03 * Math.abs(Math.sin(a));
+        p.push(P(GEO.cone4, bolt, Math.sin(a) * r, 0.02 + tall / 2, Math.cos(a) * r, 0.065, tall, 0.045, glow2, 0, a - Math.PI / 2, -0.28));
+      }
+      const z = r + 0.012;
+      p.push(
+        rod(GEO.box, bolt, [-0.035, 0.02, z], [0.03, 0.11, z], 0.04, 0.025, glow2),
+        rod(GEO.box, bolt, [0.035, 0.1, z], [-0.035, 0.125, z], 0.04, 0.025, glow2),
+        P(GEO.cone4, bolt, -5e-3, 0.185, z, 0.06, 0.13, 0.025, glow2, 0, 0, 0.45)
+      );
+      return [{ bone: "head", at: [0, h.y, 0], parts: p, trail: { at: [0, 0.16, 0], color: bolt, rate: evo ? 2.5 : 1.2, size: 0.12 } }];
+    },
+    // a double barrel on a strap, slung across the back with its muzzles over the left shoulder
+    shotgun({ evo, back }) {
+      const z = back - 0.035;
+      const band = evo ? GOLD : GUNMETAL;
+      return [
+        {
+          bone: "chest",
+          at: [0, 0.3, z],
+          rot: [0, 0, -0.62],
+          parts: [
+            P(GEO.box, STEEL, 0.029, 0.2, 0, 0.056, 0.5, 0.056),
+            P(GEO.box, STEEL, -0.029, 0.2, 0, 0.056, 0.5, 0.056),
+            P(GEO.box, 1711138, 0.029, 0.452, 0, 0.03, 6e-3, 0.03),
+            P(GEO.box, 1711138, -0.029, 0.452, 0, 0.03, 6e-3, 0.03),
+            P(GEO.box, band, 0, 0.41, 0, 0.122, 0.035, 0.066),
+            P(GEO.box, band, 0, 0.08, 0, 0.122, 0.035, 0.066),
+            P(GEO.box, WOOD, 0, -0.01, 6e-3, 0.09, 0.16, 0.05),
+            P(GEO.box, GUNMETAL, 0, -0.12, 0, 0.1, 0.1, 0.06),
+            P(GEO.box, GUNMETAL, 0, -0.1, -0.038, 0.02, 0.05, 0.03),
+            T(WOOD, 0, -0.32, 0, 0.11, 0.075, 0.3, 0.065, 0.05, { shade: [0.85, 1.05] }),
+            P(GEO.box, WOOD_DK, 0, -0.475, 0, 0.115, 0.03, 0.07)
+          ]
+        },
+        // the strap runs round the body from the right hip to the left shoulder, over the gun
+        { bone: "chest", at: [0, 0.3, (0.19 + z - 0.04) / 2], rot: [0, 0, -0.62], parts: [P(GEO.box, LEATHER_DK, 0, 0, 0, 0.055, 0.72, 0.19 - z + 0.04)] }
+      ];
+    },
+    // a meat cleaver hung handle up from the left hip, edge forward
+    cleaver({ evo }) {
+      const s2 = evo ? 1.2 : 1;
+      const edge = evo ? { glow: 0.9 } : null;
+      return [
+        {
+          bone: "body",
+          at: [0.29, 0.03, -0.07],
+          rot: [-0.18, 0, 0.1],
+          parts: [
+            P(GEO.box, GUNMETAL, -0.015, 0.035, 0.02, 0.05, 0.06, 0.06),
+            P(GEO.box, WOOD, 0, 0.02, 0.02, 0.04, 0.16, 0.042),
+            P(GEO.box, BRASS, 0, 0.06, 0.02, 0.045, 0.012, 0.046),
+            P(GEO.box, GUNMETAL, 0, -0.07, 0.02, 0.046, 0.03, 0.05),
+            P(GEO.box, STEEL, 0, -0.085 - 0.13 * s2, 0.075 * s2, 0.022, 0.27 * s2, 0.15 * s2),
+            P(GEO.box, evo ? 16767400 : EDGE, 0, -0.085 - 0.13 * s2, 0.15 * s2 + 4e-3, 0.024, 0.27 * s2, 0.02, edge),
+            P(GEO.box, 1711138, 0, -0.085 - 0.22 * s2, 0.035 * s2, 0.026, 0.035, 0.035)
+          ]
+        }
+      ];
+    },
+    // a wand pushed through the front of the belt, a live coal at its tip
+    ember({ evo }) {
+      const coal = evo ? 16765530 : 16747050;
+      return [
+        {
+          bone: "chest",
+          at: [0.12, 0.1, 0.19],
+          rot: [0, 0, -0.35],
+          parts: [
+            P(GEO.box, evo ? 9058858 : WOOD_DK, 0, -0.02, 0, 0.035, 0.42, 0.035),
+            P(GEO.box, LEATHER, 0, -0.17, 0, 0.045, 0.1, 0.045),
+            P(GEO.box, LEATHER_DK, 0, -0.085, -8e-3, 0.075, 0.05, 0.035),
+            P(GEO.box, GOLD, 0, 0.19, 0, 0.05, 0.03, 0.05),
+            P(GEO.ico, coal, 0, 0.25, 0, evo ? 0.11 : 0.085, evo ? 0.11 : 0.085, evo ? 0.11 : 0.085, { glow: 2.4 }),
+            P(GEO.cone4, 16771488, 0, evo ? 0.34 : 0.32, 0, 0.05, 0.1, 0.05, { glow: 2.6 })
+          ],
+          trail: { at: [0, 0.3, 0], color: coal, rate: evo ? 4 : 2.5, size: 0.1, rise: 0.8 }
+        }
+      ];
+    },
+    // a ring of light floating over the head
+    halo({ face, evo }) {
+      const h = HEAD[face] || HEAD.helm;
+      const r = evo ? 0.29 : 0.23;
+      const parts = [P(GEO.ring, evo ? 16756778 : 16766810, 0, 0, 0, r * 2, r * 2, 0.9, { glow: 1.8 }, Math.PI / 2 + 0.15)];
+      if (evo) parts.push(P(GEO.ring, 16771488, 0, 0, 0, r * 1.45, r * 1.45, 0.7, { glow: 2.4 }, Math.PI / 2 + 0.15));
+      return [{ bone: "head", at: [0, h.halo, 0], parts, anim: bob(0.018, 2) }];
+    },
+    // three pebbles circling the waist (five, and a second ring the other way, once evolved)
+    orbit({ evo }) {
+      const ring2 = (n, r, sz, tilt) => {
+        const p = [];
+        for (let i = 0; i < n; i++) {
+          const a = i / n * Math.PI * 2;
+          const col2 = [9406586, 10722188, 8025192][i % 3];
+          p.push(P(i % 2 ? GEO.dodec : GEO.ico, col2, Math.cos(a) * r, Math.sin(a * 1) * tilt, Math.sin(a) * r, sz, sz * 0.85, sz, null, a, a * 2, 0));
+        }
+        return p;
+      };
+      const out = [{ bone: "body", at: [0, 0.12, 0], parts: ring2(evo ? 5 : 3, 0.55, 0.15, 0.05), anim: spin(2.2) }];
+      if (evo) out.push({ bone: "body", at: [0, 0.34, 0], parts: ring2(4, 0.68, 0.11, 0.04), anim: spin(-1.5) });
+      return out;
+    },
+    // two hatchets crossed through the belt at the small of the back, heads up and out
+    hatchet({ kind, evo }) {
+      const z = BELT_BACK[kind] || -0.19;
+      const edge = evo ? GOLD : EDGE;
+      const one = (s2) => ({
+        bone: "chest",
+        at: [0, 0.02, z],
+        rot: [0, 0, s2 * -0.75],
+        parts: [
+          P(GEO.box, WOOD, 0, 0, 0, 0.034, 0.4, 0.034),
+          P(GEO.box, WOOD_DK, 0, -0.17, 0, 0.042, 0.06, 0.04),
+          P(GEO.box, STEEL, s2 * 0.05, 0.16, 0, 0.1, 0.085, 0.024),
+          P(GEO.box, edge, s2 * 0.105, 0.16, 0, 0.022, 0.11, 0.026, evo ? { glow: 0.8 } : null),
+          P(GEO.box, GUNMETAL, s2 * -0.025, 0.16, 0, 0.03, 0.05, 0.03)
+        ]
+      });
+      const b = one(-1);
+      b.at = [0, 0.02, z - 0.035];
+      return [one(1), b];
+    },
+    // jets strapped to the boot heels, burning
+    afterburn({ evo }) {
+      const flame = evo ? 10475775 : 16753210;
+      return sides((s2) => ({
+        bone: s2 > 0 ? "shinL" : "shinR",
+        at: [0, -0.3, -0.125],
+        parts: [
+          P(GEO.box, LEATHER_DK, 0, 0.02, 0.125, 0.19, 0.035, 0.2),
+          P(GEO.cyl, STEEL, 0, 0, 0, 0.085, 0.17, 0.085),
+          P(GEO.box, evo ? 4169983 : 16738842, 0, 0.02, -0.043, 0.05, 0.03, 0.01, { glow: 2.2 }),
+          P(GEO.cone8, GUNMETAL, 0, -0.1, 0, 0.075, 0.05, 0.075, null, Math.PI),
+          P(GEO.cone4, flame, 0, -0.165, 0, 0.065, 0.11, 0.065, { glow: 2.4 }, Math.PI)
+        ],
+        trail: { at: [0, -0.18, 0], color: flame, rate: 0, run: evo ? 1.6 : 1.1, size: 0.16, rise: 0.4 }
+      }));
+    },
+    // a pauldron of ice on the left shoulder, shards growing out of it
+    frost({ kind, evo }) {
+      const top = SHOULDER[kind] || 0.05;
+      const ice = { glow: evo ? 0.9 : 0.5 };
+      const p = [
+        P(GEO.ico, 11134207, 0.035, top - 0.01, 0, 0.25, 0.13, 0.25, { glow: 0.25 }),
+        P(GEO.oct, 14284543, 0.07, top + 0.09, 0.02, 0.075, 0.22, 0.075, ice, 0, 0, -0.45),
+        P(GEO.oct, 10476799, 0, top + 0.08, -0.06, 0.065, 0.18, 0.065, ice, -0.4, 0, 0.15),
+        P(GEO.oct, 8374517, 0.12, top + 0.02, -0.03, 0.055, 0.15, 0.055, ice, 0, 0, -1.05),
+        P(GEO.oct, 12578559, 0.04, top + 0.05, 0.08, 0.05, 0.13, 0.05, ice, 0.6, 0, -0.2)
+      ];
+      if (evo) p.push(P(GEO.oct, 15399679, -0.05, top + 0.1, 0.03, 0.06, 0.2, 0.06, { glow: 1.2 }, 0.2, 0, 0.5), P(GEO.oct, 14284543, 0.13, top + 0.1, 0.06, 0.05, 0.17, 0.05, { glow: 1.2 }, 0.4, 0, -0.7));
+      return [{ bone: "armL", at: [0, 0, 0], parts: p }];
+    },
+    // a longbow across the back, the other way from anything else slung there
+    longbow({ evo, back }) {
+      const z = back - 0.03;
+      const limb = evo ? 3836522 : WOOD;
+      const p = [P(GEO.box, WOOD_DK, 0, 0, 0, 0.05, 0.17, 0.045), P(GEO.box, LEATHER, 0, 0, 0, 0.056, 0.09, 0.05)];
+      const pts = [[0, 0.085], [-0.025, 0.2], [-0.06, 0.32], [-0.1, 0.43], [-0.15, 0.52]];
+      for (const s2 of [1, -1]) {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const w = 0.042 - i * 6e-3;
+          p.push(rod(GEO.box, limb, [pts[i][0], s2 * pts[i][1], 0], [pts[i + 1][0], s2 * pts[i + 1][1], 0], w, 0.035));
+        }
+        p.push(P(GEO.box, BRASS, -0.15, s2 * 0.52, 0, 0.035, 0.035, 0.04));
+      }
+      p.push(P(GEO.box, evo ? 13172704 : 15261896, -0.15, 0, 0, 0.012, 1.04, 0.012, evo ? { glow: 2 } : null));
+      return [{ bone: "chest", at: [0, 0.33, z], rot: [0, 0, 0.62], parts: p }];
+    },
+    // a disc mine strapped to the outside of each thigh, its light blinking red
+    mines({ evo }) {
+      const light = evo ? 16756778 : 16724016;
+      return sides((s2) => {
+        const p = [
+          P(GEO.box, LEATHER_DK, 0, 0, 0, 0.2, 0.04, 0.215),
+          P(GEO.cyl12, 3817290, s2 * 0.12, 0, 0, 0.2, 0.055, 0.2, null, 0, 0, Math.PI / 2),
+          P(GEO.cyl12, 5922924, s2 * 0.15, 0, 0, 0.13, 0.012, 0.13, null, 0, 0, Math.PI / 2),
+          P(GEO.box, light, s2 * 0.158, 0, 0, 0.012, 0.035, 0.035, { glow: 2.6 })
+        ];
+        if (evo) for (const dz of [-0.075, 0.075]) p.push(P(GEO.ico, 3817290, s2 * 0.11, -0.085, dz, 0.06, 0.06, 0.06), P(GEO.box, light, s2 * 0.11, -0.05, dz, 0.015, 0.015, 0.015, { glow: 2.4 }));
+        return { bone: s2 > 0 ? "legL" : "legR", at: [0, -0.16, 0], parts: p };
+      });
+    },
+    // a black hole the size of a fist, floating over the left shoulder with its disc turning
+    vortex({ evo }) {
+      const k = evo ? 1.25 : 1;
+      const parts = [
+        P(GEO.ico1, 788244, 0, 0, 0, 0.17 * k, 0.17 * k, 0.17 * k),
+        P(GEO.ring, 10116351, 0, 0, 0, 0.36 * k, 0.36 * k, 0.6, { glow: 1.6 }, Math.PI / 2 + 0.45),
+        P(GEO.ring, 14268671, 0, 0, 0, 0.25 * k, 0.25 * k, 0.5, { glow: 2.2 }, Math.PI / 2 + 0.45)
+      ];
+      if (evo) parts.push(P(GEO.ring, 6963152, 0, 0, 0, 0.52, 0.52, 0.6, { glow: 1.4 }, Math.PI / 2 - 0.3, 0, 0.4));
+      return [{ bone: "chest", at: [0.55, 0.82, -0.2], parts, anim: (o, t, pc) => {
+        o.position.y = pc.at[1] + Math.sin(t * 1.7) * 0.03;
+        o.rotation.y = t * 1.6;
+      } }];
+    },
+    // a bladed ring on the back, between the shoulder blades
+    chakram({ evo, back }) {
+      const k = evo ? 1.3 : 1;
+      const accent = evo ? 16726602 : 4182728;
+      const r = 0.135 * k;
+      const p = [
+        P(GEO.torus, STEEL, 0, 0, 0, r * 2, r * 2, 0.5),
+        P(GEO.torus, accent, 0, 0, -0.012, r * 1.45, r * 1.45, 0.3, { glow: 0.9 }),
+        P(GEO.box, LEATHER_DK, 0, 0, 0.012, r * 1.5, 0.035, 0.025)
+      ];
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2 + 0.2;
+        p.push(P(GEO.cone4, EDGE, Math.cos(a) * (r + 0.035), Math.sin(a) * (r + 0.035), 0, 0.05, 0.075, 0.02, null, 0, 0, a - Math.PI / 2));
+      }
+      return [{ bone: "chest", at: [0, 0.36, back - 0.015], parts: p }];
+    },
+    // a knife in each boot, the grip standing out of the top
+    daggers({ evo }) {
+      const pommel = { glow: evo ? 2.6 : 1.6 };
+      return sides((s2) => {
+        const p = [
+          P(GEO.box, LEATHER_DK, 0, 0.04, 0, 0.17, 0.035, 0.18),
+          P(GEO.box, 2761267, s2 * 0.1, 0, 0, 0.04, 0.22, 0.085),
+          P(GEO.cone4, 2761267, s2 * 0.1, -0.135, 0, 0.04, 0.06, 0.085, null, Math.PI),
+          P(GEO.box, 10116351, s2 * 0.1, 0.12, 0, 0.046, 0.025, 0.1, { glow: 0.6 }),
+          P(GEO.box, 1512989, s2 * 0.1, 0.19, 0, 0.038, 0.12, 0.042),
+          P(GEO.ico, 11832063, s2 * 0.1, 0.26, 0, 0.055, 0.055, 0.055, pommel)
+        ];
+        if (evo) p.push(P(GEO.box, 11832063, s2 * 0.122, 0, 0, 4e-3, 0.19, 0.014, { glow: 2.2 }));
+        return { bone: s2 > 0 ? "shinL" : "shinR", at: [0, -0.14, -5e-3], parts: p };
+      });
+    }
+  };
+  var bob = (amp, rate) => (o, t, pc) => {
+    o.position.y = pc.at[1] + Math.sin(t * rate) * amp;
+  };
+  var spin = (rate) => (o, t) => {
+    o.rotation.y = t * rate;
+  };
+  var STACK = ["chakram", "shotgun", "longbow"];
+  var THICK = { chakram: 0.045, shotgun: 0.065, longbow: 0.05 };
+  var GEAR_IDS = Object.keys(BUILD);
+  function gearPieces(worn, kind, face, held = []) {
+    const out = [];
+    let back = BACK[kind] === void 0 ? -0.25 : BACK[kind];
+    const ids = worn.filter((w) => Object.prototype.hasOwnProperty.call(BUILD, w.id) && !held.includes(w.id));
+    ids.sort((a, b) => STACK.indexOf(a.id) - STACK.indexOf(b.id));
+    const seen = /* @__PURE__ */ new Set();
+    for (const w of ids) {
+      if (seen.has(w.id)) continue;
+      seen.add(w.id);
+      const pieces = BUILD[w.id]({ kind, face, evo: !!w.evo, back });
+      if (THICK[w.id]) back -= THICK[w.id];
+      for (const p of pieces) out.push({ id: w.id, ...p });
+    }
+    return out;
+  }
+
   // src/playermodel.js
   var HIP = 0.88;
   var THIGH = 0.42;
   var _c5 = new Color();
+  var _v = new Vector3();
   var tone = (hex2, k) => _c5.set(hex2).multiplyScalar(k).getHex();
   function palette(look) {
     return {
@@ -42763,10 +43094,7 @@ void main() {
         p.push(
           T(c2.metal, 0, 0.36, 0.035, 0.36, 0.5, 0.26, 0.24, 0.29, { top: tone(c2.metal, 1.15) }),
           P(GEO.oct, c2.trim, 0, 0.38, 0.186, 0.13, 0.15, 0.04),
-          P(GEO.box, c2.trim, 0, 0.498, 0, 0.4, 0.035, 0.3),
-          P(GEO.box, 4863268, 0.25, -0.12, -0.1, 0.05, 0.5, 0.07, null, 0.5),
-          P(GEO.box, c2.trim, 0.25, 0.1, 0.02, 0.07, 0.03, 0.16),
-          P(GEO.box, 4863268, 0.25, 0.16, 0.05, 0.045, 0.12, 0.045, null, 0.5)
+          P(GEO.box, c2.trim, 0, 0.498, 0, 0.4, 0.035, 0.3)
         );
         break;
       case "cap":
@@ -43141,6 +43469,18 @@ void main() {
       this.target = {};
       for (const k of POSE) this.pose[k] = this.target[k] = 0;
       this.rig = null;
+      this.gear = [];
+      this.worn = [];
+      this.kit = [];
+      this.held = [];
+      this.kind = this.face = "";
+    }
+    /** One faceted mesh from parts, in the hero's material. */
+    mesh(parts) {
+      const m = new Mesh(merge(parts, { raw: true }), this.mat);
+      m.castShadow = this.shadows !== false;
+      m.receiveShadow = this.shadows !== false;
+      return m;
     }
     setCharacter(ch) {
       const c2 = palette(ch.look);
@@ -43153,12 +43493,7 @@ void main() {
         const o = g.children.pop();
         o.traverse((m) => m.geometry && m.geometry.dispose());
       }
-      const mk = (parts) => {
-        const m = new Mesh(merge(parts, { raw: true }), this.mat);
-        m.castShadow = true;
-        m.receiveShadow = true;
-        return m;
-      };
+      const mk = (parts) => this.mesh(parts);
       const body = new Group();
       body.position.y = HIP;
       body.add(mk(pelvisParts(c2, kind)));
@@ -43214,6 +43549,49 @@ void main() {
         armL.rotation.set(-SLUNG.armL, 0, SLUNG.sprL);
         foreL.rotation.x = -SLUNG.elbL;
       }
+      this.kind = kind;
+      this.face = face;
+      this.kit = [{ id: ch.weapon, evo: false }];
+      this.held = ch.look.holds || [];
+      this.gear = [];
+      this.worn = null;
+      this.wear(null);
+    }
+    /**
+     * Put on the gear for a set of weapons: a run's weapons ({ def, evo }), or entries { id, evo },
+     * or bare weapon ids. null is the hero's own starting weapon (the title screen, a rival who has
+     * not said). Cheap when nothing has changed, so it can be called every frame. Returns whether
+     * the figure was dressed again.
+     */
+    wear(list) {
+      if (!this.rig) return false;
+      const src = list || this.kit;
+      const w = this.worn;
+      if (w && w.length === src.length) {
+        let same = true;
+        for (let i = 0; i < src.length && same; i++) {
+          const e = src[i];
+          same = w[i].id === (typeof e === "string" ? e : e.def ? e.def.id : e.id) && w[i].evo === (typeof e === "object" && !!e.evo);
+        }
+        if (same) return false;
+      }
+      this.worn = src.map((e) => ({ id: typeof e === "string" ? e : e.def ? e.def.id : e.id, evo: typeof e === "object" && !!e.evo }));
+      for (const p of this.gear) {
+        p.obj.removeFromParent();
+        p.obj.traverse((m) => m.geometry && m.geometry.dispose());
+      }
+      this.gear = [];
+      for (const p of gearPieces(this.worn, this.kind, this.face, this.held)) {
+        const bone = this.rig[p.bone];
+        if (!bone) continue;
+        const obj = new Group();
+        obj.position.fromArray(p.at || [0, 0, 0]);
+        if (p.rot) obj.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
+        obj.add(this.mesh(p.parts));
+        bone.add(obj);
+        this.gear.push({ ...p, at: obj.position.toArray(), obj });
+      }
+      return true;
     }
     /**
      * x,y,z is the interpolated feet position.
@@ -43392,6 +43770,20 @@ void main() {
         const lx = -0.4 + (Math.random() - 0.5) * 0.16;
         const lz = -0.12;
         this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
+      }
+      if (this.gear.length) this.moveGear(dt, hs);
+    }
+    /** The gear that moves on its own (a halo bobbing, stones circling), and what burns or sparks off it. */
+    moveGear(dt, hs) {
+      const fx = this.fx && this.group.visible ? this.fx : null;
+      for (const p of this.gear) {
+        if (p.anim) p.anim(p.obj, this.time, p);
+        const tr = p.trail;
+        if (!tr || !fx) continue;
+        if (Math.random() >= dt * (tr.rate + (tr.run || 0) * Math.max(0, hs - 3))) continue;
+        p.obj.updateWorldMatrix(true, false);
+        _v.fromArray(tr.at).applyMatrix4(p.obj.matrixWorld);
+        fx.puff(_v.x, _v.y, _v.z, tr.color, (Math.random() - 0.5) * 0.3, tr.rise === void 0 ? 0.5 : tr.rise, (Math.random() - 0.5) * 0.3, 0.35, 0, tr.size);
       }
     }
     flash(on) {
@@ -44647,7 +45039,7 @@ void main() {
       this.ghost = { show: false, x: 0, y: 0, z: 0, yaw: 0, state: "RUN", vel: { x: 0, y: 0, z: 0 }, mantle: null, wallNx: 0, wallNz: 0, groundN: { x: 0, y: 1, z: 0 }, slamming: false, fresh: true };
     }
     freshRival() {
-      return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: "RUN", age: 0, seen: false, down: false, rev: 0, score: 0, stage: 0, bosses: 0, over: "" };
+      return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: "RUN", age: 0, seen: false, down: false, rev: 0, score: 0, stage: 0, bosses: 0, over: "", gear: null };
     }
     // ---------------------------------------------------------------- what the game asks
     /** A match is under way: the clock does not stop for a menu. */
@@ -44897,6 +45289,7 @@ void main() {
       r.charges = clamp2(Math.round(+m.ch) || 0, 0, WAR.CHARGES);
       r.down = !!m.dn;
       r.rev = clamp2(+m.rev || 0, 0, 1);
+      if (Array.isArray(m.wp)) r.gear = m.wp.slice(0, 8).filter((s2) => typeof s2 === "string").map((s2) => ({ id: s2.replace(/\+$/, ""), evo: s2.endsWith("+") }));
       r.time = +m.time || 0;
       r.age = 0;
       r.seen = true;
@@ -45037,7 +45430,9 @@ void main() {
         boss: boss && boss.alive ? r23(clamp2(boss.hp / boss.maxHp, 0, 1)) : -1,
         gate: gate ? Math.round(Math.hypot(gate.x - pc.pos.x, gate.z - pc.pos.z)) : -1,
         ch: this.charges,
-        time: r23(g.stageTime)
+        time: r23(g.stageTime),
+        // the weapons held, for the figure to wear: an id each, with + once evolved
+        wp: g.run && g.run.weapons ? g.run.weapons.map((w) => w.def.id + (w.evo ? "+" : "")) : void 0
       };
       if (this.mode === "score") {
         const f2 = this.final;
@@ -49142,6 +49537,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       const solid = this.coop;
       if (m.solid !== solid) {
         m.solid = solid;
+        m.shadows = solid;
         m.mat.transparent = !solid;
         m.mat.opacity = solid ? 1 : 0.5;
         m.mat.depthWrite = solid;
@@ -49159,6 +49555,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         });
       }
       m.group.visible = true;
+      m.wear(this.versus.rival.gear);
       m.update(dt, gh, gh.x, gh.y, gh.z, gh.yaw);
       this.lay(m, solid && this.versus.rival.down);
     }
@@ -50440,6 +50837,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       const px2 = lerp2(pc.prevPos.x, pc.pos.x, a);
       const py2 = lerp2(pc.prevPos.y, pc.pos.y, a);
       const pz2 = lerp2(pc.prevPos.z, pc.pos.z, a);
+      this.model.wear(this.state === "title" ? null : this.run.weapons);
       if (this.state === "title") this.titleShot(dt, px2, py2, pz2);
       else {
         this.model.update(dt, pc, px2, py2, pz2, this.cam.yaw);

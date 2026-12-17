@@ -23,6 +23,8 @@ const { SceneBuilder, treeModels, scatterModel, rockModel, padModel } = await im
 const { Batch } = await import('../src/fx.js');
 const { Enemies, makeBossRig, buildGeo, BOSSES, ENEMY_TYPES } = await import('../src/enemies.js');
 const { PlayerModel } = await import('../src/playermodel.js');
+const { GEAR_IDS } = await import('../src/gear.js');
+const { WEAPONS, WEAPON_BY_ID, makeWeapon, evolveWeapon } = await import('../src/weapons.js');
 const { geoFor } = await import('../src/objects.js');
 const { CHARACTERS } = await import('../src/data.js');
 const { LOOKS } = await import('../src/look.js');
@@ -206,6 +208,106 @@ const scene = new THREE.Scene();
     });
     check('only Shank has a quiff to bounce', others.every((x) => x === null));
   }
+}
+
+{
+  // every weapon the hero holds is worn on the figure (gear.js)
+  const meshes = (pm) => {
+    let n = 0;
+    pm.group.traverse((o) => o.isMesh && n++);
+    return n;
+  };
+  const tris = (pm) => {
+    let n = 0;
+    pm.group.traverse((o) => o.isMesh && (n += trisOf(o.geometry)));
+    return n;
+  };
+  const missing = WEAPONS.filter((w) => !GEAR_IDS.includes(w.id)).map((w) => w.id);
+  check('every weapon has something to wear', !missing.length, missing.join(', '));
+
+  const bad = [];
+  let worst = 0;
+  for (const ch of CHARACTERS) {
+    const pm = new PlayerModel(new THREE.Group());
+    pm.setCharacter(ch);
+    pm.wear([]);
+    const bare = meshes(pm);
+    const base = tris(pm);
+    const cost = [];
+    for (const id of GEAR_IDS) {
+      for (const evo of [false, true]) {
+        pm.wear([{ id, evo }]);
+        const held = (ch.look.holds || []).includes(id);
+        if (!held && meshes(pm) <= bare) bad.push(`${ch.id}: nothing worn for ${id}${evo ? '+' : ''}`);
+        pm.group.traverse((o) => {
+          if (!o.isMesh) return;
+          const f = faults(o.geometry);
+          if (f) bad.push(`${ch.id} ${id}: ${f}`);
+        });
+        if (evo) cost.push(tris(pm) - base);
+      }
+    }
+    // four weapon slots: the four heaviest pieces at once
+    cost.sort((a, b) => b - a);
+    worst = Math.max(worst, base + cost[0] + cost[1] + cost[2] + cost[3]);
+  }
+  check('every piece of gear builds into sound geometry on every hero, plain and evolved', !bad.length, bad.slice(0, 6).join('; '));
+  check('a hero wearing its four heaviest evolved weapons stays inside the 3,000 triangle budget', worst <= 3000, `heaviest ${worst}`);
+
+  // dressed from the run's weapon list, and only again when that list changes
+  const dusty = new PlayerModel(new THREE.Group());
+  dusty.setCharacter(CHARACTERS.find((c) => c.id === 'dusty'));
+  const ids = (pm) => [...new Set(pm.gear.map((p) => p.id))].sort().join();
+  check('a hero is built wearing the weapon it starts with', ids(dusty) === 'sixgun');
+  const run = [makeWeapon(WEAPON_BY_ID.sixgun)];
+  check('the run starting with that weapon changes nothing', dusty.wear(run) === false && dusty.wear(run) === false && ids(dusty) === 'sixgun');
+  run.push(makeWeapon(WEAPON_BY_ID.stormrod), makeWeapon(WEAPON_BY_ID.afterburn));
+  check('taking new weapons puts them on', dusty.wear(run) === true && ids(dusty) === 'afterburn,sixgun,stormrod' && dusty.wear(run) === false);
+  const crown = dusty.gear.find((p) => p.id === 'stormrod');
+  const jets = dusty.gear.filter((p) => p.id === 'afterburn');
+  check('the crown sits on the head and the heel jets ride the shins', crown.obj.parent === dusty.rig.head && jets.length === 2 && jets.some((p) => p.obj.parent === dusty.rig.shinL) && jets.some((p) => p.obj.parent === dusty.rig.shinR));
+  const before = tris(dusty);
+  evolveWeapon(run[1], { flags: {} });
+  check('an evolved weapon is worn in its grander form', dusty.wear(run) === true && tris(dusty) > before);
+  check('the title screen shows the starting weapon again', dusty.wear(null) === true && ids(dusty) === 'sixgun');
+  // rivals send ids: plain strings, and unknown or hostile ones are left off
+  check('a rival’s weapons can be worn from their ids', dusty.wear(['halo', { id: 'mines', evo: true }, { id: 'nonsense' }, { id: '__proto__' }]) === true && ids(dusty) === 'halo,mines');
+
+  // a weapon already in the hero's hands is not worn on the figure as well
+  const shank = new PlayerModel(new THREE.Group());
+  shank.setCharacter(CHARACTERS.find((c) => c.id === 'shank'));
+  shank.wear([makeWeapon(WEAPON_BY_ID.shotgun), makeWeapon(WEAPON_BY_ID.longbow)]);
+  check('Shank does not sling a second shotgun on his back', ids(shank) === 'longbow');
+
+  // back pieces stack: the bow over the shotgun over the chakram, each clear of the one under it
+  const rook = new PlayerModel(new THREE.Group());
+  rook.setCharacter(CHARACTERS.find((c) => c.id === 'rook'));
+  rook.wear(['longbow', 'chakram', 'shotgun']);
+  const z = (id) => rook.gear.find((p) => p.id === id && p.bone === 'chest').obj.position.z;
+  check('slung weapons stack outward from the back', z('chakram') > z('shotgun') && z('shotgun') > z('longbow'), `${z('chakram').toFixed(2)} ${z('shotgun').toFixed(2)} ${z('longbow').toFixed(2)}`);
+
+  // some of it moves on its own
+  rook.wear(['orbit', 'halo']);
+  const stones = rook.gear.find((p) => p.id === 'orbit').obj;
+  const halo = rook.gear.find((p) => p.id === 'halo').obj;
+  const pc = { vel: { x: 0, y: 0, z: 0 }, state: 'RUN', mantle: null, slamming: false };
+  rook.update(1 / 60, pc, 0, 0, 0, 0);
+  const s0 = stones.rotation.y;
+  const h0 = halo.position.y;
+  for (let i = 0; i < 20; i++) rook.update(1 / 60, pc, 0, 0, 0, 0);
+  check('orbit stones circle the waist and the halo bobs', Math.abs(stones.rotation.y - s0) > 0.5 && Math.abs(halo.position.y - h0) > 0.005);
+
+  // heel jets burn harder the faster the hero runs (puffs go through fx.puff)
+  let puffs = 0;
+  const zip = new PlayerModel(new THREE.Group(), { puff: () => puffs++ });
+  zip.setCharacter(CHARACTERS.find((c) => c.id === 'zip'));
+  const still = { vel: { x: 0, y: 0, z: 0 }, state: 'RUN', mantle: null, slamming: false };
+  for (let i = 0; i < 600; i++) zip.update(1 / 60, still, 0, 0, 0, 0);
+  const standing = puffs;
+  puffs = 0;
+  const fast = { vel: { x: 0, y: 0, z: -14 }, state: 'RUN', mantle: null, slamming: false };
+  for (let i = 0; i < 600; i++) zip.update(1 / 60, fast, 0, 0, 0, 0);
+  check('the heel jets only burn on the move', standing === 0 && puffs > 60, `${standing} standing, ${puffs} running`);
 }
 
 {

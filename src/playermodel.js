@@ -1,15 +1,18 @@
 // Procedural low-poly hero: a jointed figure (hips, chest, head, shoulders, elbows, knees, and a
 // cape or scarf) built from tapered boxes and posed every frame from the movement state.
 // Characters differ by palette, headgear and the kit they carry (CHARACTERS[].look in data.js).
+// Every weapon the hero holds is worn on the figure as well (gear.js).
 
 import * as THREE from 'three';
 import { GEO, P, T, merge } from './geo.js';
 import { lit, hooks, GLOW_ATTR, RIM, HEADLIGHT, SEE_THROUGH } from './gfx.js';
 import { clamp, lerp } from './util.js';
+import { gearPieces } from './gear.js';
 
 const HIP = 0.88; // hip joint height when standing
 const THIGH = 0.42;
 const _c = new THREE.Color();
+const _v = new THREE.Vector3();
 const tone = (hex, k) => _c.set(hex).multiplyScalar(k).getHex();
 
 function palette(look) {
@@ -51,14 +54,11 @@ function torsoParts(c, kind) {
     P(GEO.box, tone(c.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15),
   ];
   switch (kind) {
-    case 'helm': // breastplate, crest badge, sword at the hip
+    case 'helm': // breastplate and crest badge (his cleaver hangs at the hip: gear.js)
       p.push(
         T(c.metal, 0, 0.36, 0.035, 0.36, 0.5, 0.26, 0.24, 0.29, { top: tone(c.metal, 1.15) }),
         P(GEO.oct, c.trim, 0, 0.38, 0.186, 0.13, 0.15, 0.04),
         P(GEO.box, c.trim, 0, 0.498, 0, 0.4, 0.035, 0.3),
-        P(GEO.box, 0x4a3524, 0.25, -0.12, -0.1, 0.05, 0.5, 0.07, null, 0.5),
-        P(GEO.box, c.trim, 0.25, 0.1, 0.02, 0.07, 0.03, 0.16),
-        P(GEO.box, 0x4a3524, 0.25, 0.16, 0.05, 0.045, 0.12, 0.045, null, 0.5),
       );
       break;
     case 'cap': // zip-up jacket, scarf, satchel on a strap
@@ -455,6 +455,20 @@ export class PlayerModel {
     this.target = {};
     for (const k of POSE) this.pose[k] = this.target[k] = 0;
     this.rig = null;
+    // what the figure wears for its weapons (gear.js): the pieces on it, and what they were built from
+    this.gear = [];
+    this.worn = [];
+    this.kit = [];
+    this.held = [];
+    this.kind = this.face = '';
+  }
+
+  /** One faceted mesh from parts, in the hero's material. */
+  mesh(parts) {
+    const m = new THREE.Mesh(merge(parts, { raw: true }), this.mat);
+    m.castShadow = this.shadows !== false;
+    m.receiveShadow = this.shadows !== false;
+    return m;
   }
 
   setCharacter(ch) {
@@ -468,12 +482,7 @@ export class PlayerModel {
       const o = g.children.pop();
       o.traverse((m) => m.geometry && m.geometry.dispose());
     }
-    const mk = (parts) => {
-      const m = new THREE.Mesh(merge(parts, { raw: true }), this.mat);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      return m;
-    };
+    const mk = (parts) => this.mesh(parts);
     const body = new THREE.Group(); // pivots at the hips
     body.position.y = HIP;
     body.add(mk(pelvisParts(c, kind)));
@@ -530,6 +539,51 @@ export class PlayerModel {
       armL.rotation.set(-SLUNG.armL, 0, SLUNG.sprL);
       foreL.rotation.x = -SLUNG.elbL;
     }
+    // dressed in the hero's own weapon until told otherwise; one already in hand is not worn again
+    this.kind = kind;
+    this.face = face;
+    this.kit = [{ id: ch.weapon, evo: false }];
+    this.held = ch.look.holds || [];
+    this.gear = [];
+    this.worn = null;
+    this.wear(null);
+  }
+
+  /**
+   * Put on the gear for a set of weapons: a run's weapons ({ def, evo }), or entries { id, evo },
+   * or bare weapon ids. null is the hero's own starting weapon (the title screen, a rival who has
+   * not said). Cheap when nothing has changed, so it can be called every frame. Returns whether
+   * the figure was dressed again.
+   */
+  wear(list) {
+    if (!this.rig) return false;
+    const src = list || this.kit;
+    const w = this.worn;
+    if (w && w.length === src.length) {
+      let same = true;
+      for (let i = 0; i < src.length && same; i++) {
+        const e = src[i];
+        same = w[i].id === (typeof e === 'string' ? e : e.def ? e.def.id : e.id) && w[i].evo === (typeof e === 'object' && !!e.evo);
+      }
+      if (same) return false;
+    }
+    this.worn = src.map((e) => ({ id: typeof e === 'string' ? e : e.def ? e.def.id : e.id, evo: typeof e === 'object' && !!e.evo }));
+    for (const p of this.gear) {
+      p.obj.removeFromParent();
+      p.obj.traverse((m) => m.geometry && m.geometry.dispose());
+    }
+    this.gear = [];
+    for (const p of gearPieces(this.worn, this.kind, this.face, this.held)) {
+      const bone = this.rig[p.bone];
+      if (!bone) continue;
+      const obj = new THREE.Group();
+      obj.position.fromArray(p.at || [0, 0, 0]);
+      if (p.rot) obj.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
+      obj.add(this.mesh(p.parts));
+      bone.add(obj);
+      this.gear.push({ ...p, at: obj.position.toArray(), obj });
+    }
+    return true;
   }
 
   /**
@@ -728,6 +782,22 @@ export class PlayerModel {
       const lx = -0.4 + (Math.random() - 0.5) * 0.16;
       const lz = -0.12;
       this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
+    }
+    if (this.gear.length) this.moveGear(dt, hs);
+  }
+
+  /** The gear that moves on its own (a halo bobbing, stones circling), and what burns or sparks off it. */
+  moveGear(dt, hs) {
+    const fx = this.fx && this.group.visible ? this.fx : null;
+    for (const p of this.gear) {
+      if (p.anim) p.anim(p.obj, this.time, p);
+      const tr = p.trail;
+      if (!tr || !fx) continue;
+      // `rate` puffs a second standing still, and `run` more for every m/s over a walk
+      if (Math.random() >= dt * (tr.rate + (tr.run || 0) * Math.max(0, hs - 3))) continue;
+      p.obj.updateWorldMatrix(true, false);
+      _v.fromArray(tr.at).applyMatrix4(p.obj.matrixWorld);
+      fx.puff(_v.x, _v.y, _v.z, tr.color, (Math.random() - 0.5) * 0.3, tr.rise === undefined ? 0.5 : tr.rise, (Math.random() - 0.5) * 0.3, 0.35, 0, tr.size);
     }
   }
 

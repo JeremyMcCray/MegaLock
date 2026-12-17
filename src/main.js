@@ -617,6 +617,7 @@ class Game {
     const solid = this.coop;
     if (m.solid !== solid) {
       m.solid = solid;
+      m.shadows = solid; // for the gear it puts on later, too
       m.mat.transparent = !solid;
       m.mat.opacity = solid ? 1 : 0.5;
       m.mat.depthWrite = solid;
@@ -634,6 +635,7 @@ class Game {
       });
     }
     m.group.visible = true;
+    m.wear(this.versus.rival.gear); // null until the other game says what it holds: then its hero's own weapon
     m.update(dt, gh, gh.x, gh.y, gh.z, gh.yaw);
     this.lay(m, solid && this.versus.rival.down);
   }
@@ -2030,6 +2032,8 @@ class Game {
     const px = lerp(pc.prevPos.x, pc.pos.x, a);
     const py = lerp(pc.prevPos.y, pc.pos.y, a);
     const pz = lerp(pc.prevPos.z, pc.pos.z, a);
+    // the hero wears every weapon it holds; on the title screen, the one it starts with
+    this.model.wear(this.state === 'title' ? null : this.run.weapons);
     if (this.state === 'title') this.titleShot(dt, px, py, pz);
     else {
       this.model.update(dt, pc, px, py, pz, this.cam.yaw);

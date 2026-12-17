@@ -571,6 +571,12 @@ function table() {
   B.level = 4;
   run(0.5);
   check('the ghost follows the rival', Math.abs(a.ghost.x - 20) < 4 && a.rival.lv === 4 && a.rival.gate === 30, `ghost at ${a.ghost.x.toFixed(1)}`);
+  check('a rival that has not said what it holds is drawn with its own weapon', a.rival.gear === null);
+  B.run = { weapons: [makeWeapon(WEAPON_BY_ID.sixgun), makeWeapon(WEAPON_BY_ID.halo)] };
+  B.run.weapons[1].evo = { name: 'Corona' };
+  run(0.5);
+  check('the weapons the rival holds come with its position, so its figure wears them', JSON.stringify(a.rival.gear) === JSON.stringify([{ id: 'sixgun', evo: false }, { id: 'halo', evo: true }]), JSON.stringify(a.rival.gear));
+  delete B.run;
 
   run(40);
   a.onBossDead();

@@ -206,7 +206,8 @@ export class Versus {
 
   freshRival() {
     // score, stage, bosses and over (a High Score Challenge run: '' while it is going, else 'down' or 'clear')
-    return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: 'RUN', age: 0, seen: false, down: false, rev: 0, score: 0, stage: 0, bosses: 0, over: '' };
+    // gear: the weapons the rival holds, [{ id, evo }], so its figure wears them (null until heard)
+    return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: 'RUN', age: 0, seen: false, down: false, rev: 0, score: 0, stage: 0, bosses: 0, over: '', gear: null };
   }
 
   // ---------------------------------------------------------------- what the game asks
@@ -487,6 +488,7 @@ export class Versus {
     r.charges = clamp(Math.round(+m.ch) || 0, 0, WAR.CHARGES);
     r.down = !!m.dn;
     r.rev = clamp(+m.rev || 0, 0, 1);
+    if (Array.isArray(m.wp)) r.gear = m.wp.slice(0, 8).filter((s) => typeof s === 'string').map((s) => ({ id: s.replace(/\+$/, ''), evo: s.endsWith('+') }));
     r.time = +m.time || 0;
     r.age = 0;
     r.seen = true;
@@ -638,6 +640,8 @@ export class Versus {
       gate: gate ? Math.round(Math.hypot(gate.x - pc.pos.x, gate.z - pc.pos.z)) : -1,
       ch: this.charges,
       time: r2(g.stageTime),
+      // the weapons held, for the figure to wear: an id each, with + once evolved
+      wp: g.run && g.run.weapons ? g.run.weapons.map((w) => w.def.id + (w.evo ? '+' : '')) : undefined,
     };
     if (this.mode === 'score') {
       const f = this.final; // a run that is over is sent as it ended

@@ -1,0 +1,387 @@
+// What a hero wears for each weapon they hold: every weapon is a thing on the figure (a revolver
+// in a hip holster, a crown of lightning, a double barrel slung across the back) put on when the
+// weapon is taken and kept for the run. An evolved weapon is worn in a grander form.
+//
+// Pieces are built in the hero's faceted style (geo.js parts, merged raw) and hang from the
+// figure's joints (playermodel.js), so they move with the body: a holster rides the hips, boot
+// knives swing with the shins. Every weapon has its own place on the figure, so all four slots
+// can be worn at once without two pieces landing on the same spot.
+
+import * as THREE from 'three';
+import { GEO, P, T } from './geo.js';
+
+// the gear's own colours: a weapon looks the same whoever carries it
+const STEEL = 0xb4bfcc;
+const EDGE = 0xe8eef6;
+const GUNMETAL = 0x454b57;
+const WOOD = 0x7a4a26;
+const WOOD_DK = 0x4a2e1a;
+const LEATHER = 0x8a5a2b;
+const LEATHER_DK = 0x5a3820;
+const BRASS = 0xd9b25a;
+const GOLD = 0xffc845;
+const IVORY = 0xeadfc6;
+
+// Where things sit on each figure. All in metres, in the space of the joint named.
+// Head space, by headgear: the height and radius of a crown resting on it, and the height a halo floats at.
+const HEAD = {
+  helm: { y: 0.44, r: 0.235, halo: 0.68 },
+  cap: { y: 0.43, r: 0.215, halo: 0.62 },
+  antenna: { y: 0.425, r: 0.215, halo: 0.64 },
+  hood: { y: 0.45, r: 0.225, halo: 0.66 },
+  hat: { y: 0.52, r: 0.19, halo: 0.74 },
+  pomp: { y: 0.43, r: 0.215, halo: 0.72 },
+  fringe: { y: 0.46, r: 0.225, halo: 0.7 },
+  brim: { y: 0.45, r: 0.215, halo: 0.68 },
+  mask: { y: 0.43, r: 0.215, halo: 0.68 },
+  veil: { y: 0.47, r: 0.235, halo: 0.74 },
+};
+// Chest space, by outfit: how far back the gear on the back has to sit to clear what is already
+// there (cape, quiver, bedroll, battery pack, jacket), and the same for the small of the back.
+const BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26 };
+const BELT_BACK = { pomp: -0.31 };
+// Upper-arm space, by outfit: the top of the shoulder (pauldrons and padding sit higher).
+const SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
+
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** A box from point a to point b (its length along the line), `w` wide and `d` deep. */
+function rod(geo, color, a, b, w, d, opt = null) {
+  _a.fromArray(a);
+  _b.fromArray(b).sub(_a);
+  const len = _b.length();
+  _q.setFromUnitVectors(UP, _b.normalize());
+  _e.setFromQuaternion(_q);
+  return P(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, opt, _e.x, _e.y, _e.z);
+}
+
+/** A piece for each side of the figure: fn(1) for the left (the model's +X), fn(-1) for the right. */
+const sides = (fn) => [fn(1), fn(-1)];
+
+// ---------------------------------------------------------------- the pieces
+// Each builder gets { kind, face, evo, back } and returns pieces: { bone, at, rot, parts, anim, trail }.
+// `bone` is a joint of the figure's rig; `at` and `rot` place the piece in that joint's space;
+// `anim(obj, t, piece)` moves it every frame; `trail` puffs from a point on it (in its own space).
+
+const BUILD = {
+  // a revolver in a holster on a gun belt slung low over the right hip, its grip back for the draw
+  sixgun({ evo }) {
+    const drum = evo ? GOLD : STEEL;
+    return [
+      { bone: 'body', at: [0, 0.0, 0], rot: [0, 0, -0.12], parts: [P(GEO.box, LEATHER_DK, 0, 0, 0, 0.54, 0.055, 0.38), P(GEO.box, BRASS, 0, 0, 0.192, 0.08, 0.06, 0.01)] },
+      {
+        bone: 'body',
+        at: [-0.3, -0.07, -0.01],
+        rot: [0.1, 0, -0.06],
+        parts: [
+          // the holster, with its loop over the belt and a tie round the thigh
+          T(LEATHER, 0, -0.15, 0.01, 0.07, 0.1, 0.3, 0.1, 0.15),
+          P(GEO.box, LEATHER_DK, 0, 0.02, 0, 0.11, 0.07, 0.15),
+          P(GEO.box, LEATHER_DK, 0.02, -0.27, 0.01, 0.1, 0.03, 0.12),
+          // the gun: cylinder and hammer above the holster's mouth, the grip angled back
+          P(GEO.cyl, drum, 0, 0.09, 0.01, 0.11, 0.09, 0.11, evo ? { glow: 0.5 } : null),
+          P(GEO.box, GUNMETAL, 0, 0.15, 0, 0.055, 0.05, 0.1),
+          P(GEO.box, GUNMETAL, 0, 0.18, -0.05, 0.03, 0.05, 0.03, null, 0.6),
+          P(GEO.box, evo ? 0xf6f0e0 : IVORY, 0, 0.21, -0.09, 0.06, 0.15, 0.075, evo ? { glow: 0.4 } : null, -0.75),
+          P(GEO.box, GUNMETAL, 0, 0.11, 0.06, 0.018, 0.06, 0.06),
+        ],
+      },
+    ];
+  },
+
+  // a band of gold with bolts of lightning standing up from it, resting on whatever the head wears
+  stormrod({ face, evo }) {
+    const h = HEAD[face] || HEAD.helm;
+    const bolt = evo ? 0xd8f4ff : 0xfff07a;
+    const glow = { glow: evo ? 2.6 : 1.8 };
+    const r = h.r;
+    const p = [P(GEO.torus, GOLD, 0, 0, 0, r * 2, r * 2, 0.55, null, Math.PI / 2)];
+    const n = evo ? 7 : 5;
+    for (let i = 1; i < n; i++) {
+      // the points lean out, tallest at the sides
+      const a = (i / n) * Math.PI * 2;
+      const tall = (evo ? 0.15 : 0.12) + 0.03 * Math.abs(Math.sin(a));
+      p.push(P(GEO.cone4, bolt, Math.sin(a) * r, 0.02 + tall / 2, Math.cos(a) * r, 0.065, tall, 0.045, glow, 0, a - Math.PI / 2, -0.28));
+    }
+    // over the brow, a zig-zag bolt
+    const z = r + 0.012;
+    p.push(
+      rod(GEO.box, bolt, [-0.035, 0.02, z], [0.03, 0.11, z], 0.04, 0.025, glow),
+      rod(GEO.box, bolt, [0.035, 0.1, z], [-0.035, 0.125, z], 0.04, 0.025, glow),
+      P(GEO.cone4, bolt, -0.005, 0.185, z, 0.06, 0.13, 0.025, glow, 0, 0, 0.45),
+    );
+    return [{ bone: 'head', at: [0, h.y, 0], parts: p, trail: { at: [0, 0.16, 0], color: bolt, rate: evo ? 2.5 : 1.2, size: 0.12 } }];
+  },
+
+  // a double barrel on a strap, slung across the back with its muzzles over the left shoulder
+  shotgun({ evo, back }) {
+    const z = back - 0.035;
+    const band = evo ? GOLD : GUNMETAL;
+    return [
+      {
+        bone: 'chest',
+        at: [0, 0.3, z],
+        rot: [0, 0, -0.62],
+        parts: [
+          P(GEO.box, STEEL, 0.029, 0.2, 0, 0.056, 0.5, 0.056),
+          P(GEO.box, STEEL, -0.029, 0.2, 0, 0.056, 0.5, 0.056),
+          P(GEO.box, 0x1a1c22, 0.029, 0.452, 0, 0.03, 0.006, 0.03),
+          P(GEO.box, 0x1a1c22, -0.029, 0.452, 0, 0.03, 0.006, 0.03),
+          P(GEO.box, band, 0, 0.41, 0, 0.122, 0.035, 0.066),
+          P(GEO.box, band, 0, 0.08, 0, 0.122, 0.035, 0.066),
+          P(GEO.box, WOOD, 0, -0.01, 0.006, 0.09, 0.16, 0.05),
+          P(GEO.box, GUNMETAL, 0, -0.12, 0, 0.1, 0.1, 0.06),
+          P(GEO.box, GUNMETAL, 0, -0.1, -0.038, 0.02, 0.05, 0.03),
+          T(WOOD, 0, -0.32, 0, 0.11, 0.075, 0.3, 0.065, 0.05, { shade: [0.85, 1.05] }),
+          P(GEO.box, WOOD_DK, 0, -0.475, 0, 0.115, 0.03, 0.07),
+        ],
+      },
+      // the strap runs round the body from the right hip to the left shoulder, over the gun
+      { bone: 'chest', at: [0, 0.3, (0.19 + z - 0.04) / 2], rot: [0, 0, -0.62], parts: [P(GEO.box, LEATHER_DK, 0, 0, 0, 0.055, 0.72, 0.19 - z + 0.04)] },
+    ];
+  },
+
+  // a meat cleaver hung handle up from the left hip, edge forward
+  cleaver({ evo }) {
+    const s = evo ? 1.2 : 1;
+    const edge = evo ? { glow: 0.9 } : null;
+    return [
+      {
+        bone: 'body',
+        at: [0.29, 0.03, -0.07],
+        rot: [-0.18, 0, 0.1],
+        parts: [
+          P(GEO.box, GUNMETAL, -0.015, 0.035, 0.02, 0.05, 0.06, 0.06),
+          P(GEO.box, WOOD, 0, 0.02, 0.02, 0.04, 0.16, 0.042),
+          P(GEO.box, BRASS, 0, 0.06, 0.02, 0.045, 0.012, 0.046),
+          P(GEO.box, GUNMETAL, 0, -0.07, 0.02, 0.046, 0.03, 0.05),
+          P(GEO.box, STEEL, 0, -0.085 - 0.13 * s, 0.075 * s, 0.022, 0.27 * s, 0.15 * s),
+          P(GEO.box, evo ? 0xffd9a8 : EDGE, 0, -0.085 - 0.13 * s, 0.15 * s + 0.004, 0.024, 0.27 * s, 0.02, edge),
+          P(GEO.box, 0x1a1c22, 0, -0.085 - 0.22 * s, 0.035 * s, 0.026, 0.035, 0.035),
+        ],
+      },
+    ];
+  },
+
+  // a wand pushed through the front of the belt, a live coal at its tip
+  ember({ evo }) {
+    const coal = evo ? 0xffd25a : 0xff8a2a;
+    return [
+      {
+        bone: 'chest',
+        at: [0.12, 0.1, 0.19],
+        rot: [0, 0, -0.35],
+        parts: [
+          P(GEO.box, evo ? 0x8a3a2a : WOOD_DK, 0, -0.02, 0, 0.035, 0.42, 0.035),
+          P(GEO.box, LEATHER, 0, -0.17, 0, 0.045, 0.1, 0.045),
+          P(GEO.box, LEATHER_DK, 0, -0.085, -0.008, 0.075, 0.05, 0.035),
+          P(GEO.box, GOLD, 0, 0.19, 0, 0.05, 0.03, 0.05),
+          P(GEO.ico, coal, 0, 0.25, 0, evo ? 0.11 : 0.085, evo ? 0.11 : 0.085, evo ? 0.11 : 0.085, { glow: 2.4 }),
+          P(GEO.cone4, 0xffe9a0, 0, evo ? 0.34 : 0.32, 0, 0.05, 0.1, 0.05, { glow: 2.6 }),
+        ],
+        trail: { at: [0, 0.3, 0], color: coal, rate: evo ? 4 : 2.5, size: 0.1, rise: 0.8 },
+      },
+    ];
+  },
+
+  // a ring of light floating over the head
+  halo({ face, evo }) {
+    const h = HEAD[face] || HEAD.helm;
+    const r = evo ? 0.29 : 0.23;
+    const parts = [P(GEO.ring, evo ? 0xffb02a : 0xffd75a, 0, 0, 0, r * 2, r * 2, 0.9, { glow: 1.8 }, Math.PI / 2 + 0.15)];
+    if (evo) parts.push(P(GEO.ring, 0xffe9a0, 0, 0, 0, r * 1.45, r * 1.45, 0.7, { glow: 2.4 }, Math.PI / 2 + 0.15));
+    return [{ bone: 'head', at: [0, h.halo, 0], parts, anim: bob(0.018, 2) }];
+  },
+
+  // three pebbles circling the waist (five, and a second ring the other way, once evolved)
+  orbit({ evo }) {
+    const ring = (n, r, sz, tilt) => {
+      const p = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const col = [0x8f887a, 0xa39b8c, 0x7a7468][i % 3];
+        p.push(P(i % 2 ? GEO.dodec : GEO.ico, col, Math.cos(a) * r, Math.sin(a * 1) * tilt, Math.sin(a) * r, sz, sz * 0.85, sz, null, a, a * 2, 0));
+      }
+      return p;
+    };
+    const out = [{ bone: 'body', at: [0, 0.12, 0], parts: ring(evo ? 5 : 3, 0.55, 0.15, 0.05), anim: spin(2.2) }];
+    if (evo) out.push({ bone: 'body', at: [0, 0.34, 0], parts: ring(4, 0.68, 0.11, 0.04), anim: spin(-1.5) });
+    return out;
+  },
+
+  // two hatchets crossed through the belt at the small of the back, heads up and out
+  hatchet({ kind, evo }) {
+    const z = BELT_BACK[kind] || -0.19;
+    const edge = evo ? GOLD : EDGE;
+    const one = (s) => ({
+      bone: 'chest',
+      at: [0, 0.02, z],
+      rot: [0, 0, s * -0.75],
+      parts: [
+        P(GEO.box, WOOD, 0, 0, 0, 0.034, 0.4, 0.034),
+        P(GEO.box, WOOD_DK, 0, -0.17, 0, 0.042, 0.06, 0.04),
+        P(GEO.box, STEEL, s * 0.05, 0.16, 0, 0.1, 0.085, 0.024),
+        P(GEO.box, edge, s * 0.105, 0.16, 0, 0.022, 0.11, 0.026, evo ? { glow: 0.8 } : null),
+        P(GEO.box, GUNMETAL, s * -0.025, 0.16, 0, 0.03, 0.05, 0.03),
+      ],
+    });
+    // the second one sits a hair further out, so the handles cross instead of meeting
+    const b = one(-1);
+    b.at = [0, 0.02, z - 0.035];
+    return [one(1), b];
+  },
+
+  // jets strapped to the boot heels, burning
+  afterburn({ evo }) {
+    const flame = evo ? 0x9fd8ff : 0xffa23a;
+    return sides((s) => ({
+      bone: s > 0 ? 'shinL' : 'shinR',
+      at: [0, -0.3, -0.125],
+      parts: [
+        P(GEO.box, LEATHER_DK, 0, 0.02, 0.125, 0.19, 0.035, 0.2),
+        P(GEO.cyl, STEEL, 0, 0, 0, 0.085, 0.17, 0.085),
+        P(GEO.box, evo ? 0x3fa0ff : 0xff6a1a, 0, 0.02, -0.043, 0.05, 0.03, 0.01, { glow: 2.2 }),
+        P(GEO.cone8, GUNMETAL, 0, -0.1, 0, 0.075, 0.05, 0.075, null, Math.PI),
+        P(GEO.cone4, flame, 0, -0.165, 0, 0.065, 0.11, 0.065, { glow: 2.4 }, Math.PI),
+      ],
+      trail: { at: [0, -0.18, 0], color: flame, rate: 0, run: evo ? 1.6 : 1.1, size: 0.16, rise: 0.4 },
+    }));
+  },
+
+  // a pauldron of ice on the left shoulder, shards growing out of it
+  frost({ kind, evo }) {
+    const top = SHOULDER[kind] || 0.05;
+    const ice = { glow: evo ? 0.9 : 0.5 };
+    const p = [
+      P(GEO.ico, 0xa9e4ff, 0.035, top - 0.01, 0, 0.25, 0.13, 0.25, { glow: 0.25 }),
+      P(GEO.oct, 0xd9f6ff, 0.07, top + 0.09, 0.02, 0.075, 0.22, 0.075, ice, 0, 0, -0.45),
+      P(GEO.oct, 0x9fdcff, 0.0, top + 0.08, -0.06, 0.065, 0.18, 0.065, ice, -0.4, 0, 0.15),
+      P(GEO.oct, 0x7fc8f5, 0.12, top + 0.02, -0.03, 0.055, 0.15, 0.055, ice, 0, 0, -1.05),
+      P(GEO.oct, 0xbfeeff, 0.04, top + 0.05, 0.08, 0.05, 0.13, 0.05, ice, 0.6, 0, -0.2),
+    ];
+    if (evo) p.push(P(GEO.oct, 0xeafaff, -0.05, top + 0.1, 0.03, 0.06, 0.2, 0.06, { glow: 1.2 }, 0.2, 0, 0.5), P(GEO.oct, 0xd9f6ff, 0.13, top + 0.1, 0.06, 0.05, 0.17, 0.05, { glow: 1.2 }, 0.4, 0, -0.7));
+    return [{ bone: 'armL', at: [0, 0, 0], parts: p }];
+  },
+
+  // a longbow across the back, the other way from anything else slung there
+  longbow({ evo, back }) {
+    const z = back - 0.03;
+    const limb = evo ? 0x3a8a6a : WOOD;
+    const p = [P(GEO.box, WOOD_DK, 0, 0, 0, 0.05, 0.17, 0.045), P(GEO.box, LEATHER, 0, 0, 0, 0.056, 0.09, 0.05)];
+    // each limb is four straight pieces bent back from the grip to a tip
+    const pts = [[0, 0.085], [-0.025, 0.2], [-0.06, 0.32], [-0.1, 0.43], [-0.15, 0.52]];
+    for (const s of [1, -1]) {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const w = 0.042 - i * 0.006;
+        p.push(rod(GEO.box, limb, [pts[i][0], s * pts[i][1], 0], [pts[i + 1][0], s * pts[i + 1][1], 0], w, 0.035));
+      }
+      p.push(P(GEO.box, BRASS, -0.15, s * 0.52, 0, 0.035, 0.035, 0.04));
+    }
+    p.push(P(GEO.box, evo ? 0xc8ffe0 : 0xe8e0c8, -0.15, 0, 0, 0.012, 1.04, 0.012, evo ? { glow: 2 } : null));
+    return [{ bone: 'chest', at: [0, 0.33, z], rot: [0, 0, 0.62], parts: p }];
+  },
+
+  // a disc mine strapped to the outside of each thigh, its light blinking red
+  mines({ evo }) {
+    const light = evo ? 0xffb02a : 0xff3030;
+    return sides((s) => {
+      const p = [
+        P(GEO.box, LEATHER_DK, 0, 0, 0, 0.2, 0.04, 0.215),
+        P(GEO.cyl12, 0x3a3f4a, s * 0.12, 0, 0, 0.2, 0.055, 0.2, null, 0, 0, Math.PI / 2),
+        P(GEO.cyl12, 0x5a606c, s * 0.15, 0, 0, 0.13, 0.012, 0.13, null, 0, 0, Math.PI / 2),
+        P(GEO.box, light, s * 0.158, 0, 0, 0.012, 0.035, 0.035, { glow: 2.6 }),
+      ];
+      if (evo) for (const dz of [-0.075, 0.075]) p.push(P(GEO.ico, 0x3a3f4a, s * 0.11, -0.085, dz, 0.06, 0.06, 0.06), P(GEO.box, light, s * 0.11, -0.05, dz, 0.015, 0.015, 0.015, { glow: 2.4 }));
+      return { bone: s > 0 ? 'legL' : 'legR', at: [0, -0.16, 0], parts: p };
+    });
+  },
+
+  // a black hole the size of a fist, floating over the left shoulder with its disc turning
+  vortex({ evo }) {
+    const k = evo ? 1.25 : 1;
+    const parts = [
+      P(GEO.ico1, 0x0c0714, 0, 0, 0, 0.17 * k, 0.17 * k, 0.17 * k),
+      P(GEO.ring, 0x9a5cff, 0, 0, 0, 0.36 * k, 0.36 * k, 0.6, { glow: 1.6 }, Math.PI / 2 + 0.45),
+      P(GEO.ring, 0xd9b8ff, 0, 0, 0, 0.25 * k, 0.25 * k, 0.5, { glow: 2.2 }, Math.PI / 2 + 0.45),
+    ];
+    if (evo) parts.push(P(GEO.ring, 0x6a3fd0, 0, 0, 0, 0.52, 0.52, 0.6, { glow: 1.4 }, Math.PI / 2 - 0.3, 0, 0.4));
+    return [{ bone: 'chest', at: [0.55, 0.82, -0.2], parts, anim: (o, t, pc) => {
+      o.position.y = pc.at[1] + Math.sin(t * 1.7) * 0.03;
+      o.rotation.y = t * 1.6;
+    } }];
+  },
+
+  // a bladed ring on the back, between the shoulder blades
+  chakram({ evo, back }) {
+    const k = evo ? 1.3 : 1;
+    const accent = evo ? 0xff3a4a : 0x3fd2c8;
+    const r = 0.135 * k;
+    const p = [
+      P(GEO.torus, STEEL, 0, 0, 0, r * 2, r * 2, 0.5),
+      P(GEO.torus, accent, 0, 0, -0.012, r * 1.45, r * 1.45, 0.3, { glow: 0.9 }),
+      P(GEO.box, LEATHER_DK, 0, 0, 0.012, r * 1.5, 0.035, 0.025),
+    ];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.2;
+      p.push(P(GEO.cone4, EDGE, Math.cos(a) * (r + 0.035), Math.sin(a) * (r + 0.035), 0, 0.05, 0.075, 0.02, null, 0, 0, a - Math.PI / 2));
+    }
+    return [{ bone: 'chest', at: [0, 0.36, back - 0.015], parts: p }];
+  },
+
+  // a knife in each boot, the grip standing out of the top
+  daggers({ evo }) {
+    const pommel = { glow: evo ? 2.6 : 1.6 };
+    return sides((s) => {
+      const p = [
+        P(GEO.box, LEATHER_DK, 0, 0.04, 0, 0.17, 0.035, 0.18),
+        P(GEO.box, 0x2a2233, s * 0.1, 0, 0, 0.04, 0.22, 0.085),
+        P(GEO.cone4, 0x2a2233, s * 0.1, -0.135, 0, 0.04, 0.06, 0.085, null, Math.PI),
+        P(GEO.box, 0x9a5cff, s * 0.1, 0.12, 0, 0.046, 0.025, 0.1, { glow: 0.6 }),
+        P(GEO.box, 0x17161d, s * 0.1, 0.19, 0, 0.038, 0.12, 0.042),
+        P(GEO.ico, 0xb48aff, s * 0.1, 0.26, 0, 0.055, 0.055, 0.055, pommel),
+      ];
+      if (evo) p.push(P(GEO.box, 0xb48aff, s * 0.122, 0, 0, 0.004, 0.19, 0.014, { glow: 2.2 }));
+      return { bone: s > 0 ? 'shinL' : 'shinR', at: [0, -0.14, -0.005], parts: p };
+    });
+  },
+};
+
+const bob = (amp, rate) => (o, t, pc) => {
+  o.position.y = pc.at[1] + Math.sin(t * rate) * amp;
+};
+const spin = (rate) => (o, t) => {
+  o.rotation.y = t * rate;
+};
+
+// back pieces stack outward in this order, each resting on the one before
+const STACK = ['chakram', 'shotgun', 'longbow'];
+const THICK = { chakram: 0.045, shotgun: 0.065, longbow: 0.05 };
+
+/** Every weapon id that has something to wear. */
+export const GEAR_IDS = Object.keys(BUILD);
+
+/**
+ * The pieces for a set of worn weapons, `[{ id, evo }]`, on a figure whose outfit is `kind` and
+ * headgear `face`. Weapons in `held` are already in the figure's hands and are not worn again;
+ * ids with no gear are skipped.
+ */
+export function gearPieces(worn, kind, face, held = []) {
+  const out = [];
+  let back = BACK[kind] === undefined ? -0.25 : BACK[kind];
+  const ids = worn.filter((w) => Object.prototype.hasOwnProperty.call(BUILD, w.id) && !held.includes(w.id));
+  // the back pieces in their stacking order, then everything else in the order taken
+  ids.sort((a, b) => STACK.indexOf(a.id) - STACK.indexOf(b.id));
+  const seen = new Set();
+  for (const w of ids) {
+    if (seen.has(w.id)) continue;
+    seen.add(w.id);
+    const pieces = BUILD[w.id]({ kind, face, evo: !!w.evo, back });
+    if (THICK[w.id]) back -= THICK[w.id];
+    for (const p of pieces) out.push({ id: w.id, ...p });
+  }
+  return out;
+}

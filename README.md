@@ -63,6 +63,15 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
 - **Evolutions.** Every weapon has an evolved form. Get the weapon to level 7 while holding its
   paired tome and the evolution is offered at the next level-up. The cards say which tome each
   weapon wants; the pause screen lists all of them.
+- **Your hero wears its weapons.** Every weapon taken goes on the figure and stays for the run: the
+  Sixgun in a holster on the hip, the Storm Rod as a crown of lightning, Heavy Blast as a double
+  barrel slung across the back, the Longbow over it, Hatchets crossed through the belt, Trip Mines
+  strapped to the thighs, Shadow Fang as knives in the boots, Afterburn as jets on the heels that
+  burn as you run, Frost Nova as a pauldron of ice, Orbit Stones circling the waist, Singularity
+  floating over the left shoulder, a Halo over the head, the Cleaver at the hip, the Ember Wand
+  through the belt and the Chakram between the shoulder blades. An evolved weapon is worn in a
+  grander form. Shank's shotgun and Jinwoo's daggers are already in their hands, so those two are
+  not worn twice. A co-op partner or a rival is drawn wearing theirs.
 - **Banish.** With level-up cards in the tray, press B and then the number of a new weapon or tome:
   it is never offered again this run and you get three fresh cards. B again cancels. One banish and
   three rerolls per run to start with.
@@ -299,9 +308,9 @@ npm test           # 38 scripted movement checks, then 127 checks of upgrades, u
                    # the dev toolkit's commands, then 112 checks of versus (two stand-in games
                    # linked in memory play a full Seed Race and a full Horde War; who wins a
                    # round, shared cards and maps, match codes, a rival who leaves or goes
-                   # quiet), then 23 checks of the art: every model sculpts
-                   # into sound geometry within its triangle budget, every material finds its
-                   # patch points in the three.js shaders, then 114 checks of co-op (two
+                   # quiet), then 40 checks of the art: every model sculpts
+                   # into sound geometry within its triangle budget, the hero wears what it holds,
+                   # every material finds its patch points in the three.js shaders, then 114 checks of co-op (two
                    # stand-in games share a horde and a boss, go down and get each other up,
                    # take the portal together, wipe, and carry on alone when one leaves),
                    # then 58 checks of how the horde scales (the threat levels, the
@@ -312,9 +321,10 @@ npm test           # 38 scripted movement checks, then 127 checks of upgrades, u
                    # from one to the other)
                    # (node, no browser)
 node tests/fuzz.test.mjs 16 300     # random-input fuzz on 16 generated maps, 300 s each
-node tools/modelshots.mjs [heroes enemies bosses trees scatter props fx]
+node tools/modelshots.mjs [heroes gear enemies bosses trees scatter props fx]
                    # contact sheets of the models, drawn in node (no browser, no graphics card)
                    # -> <temp dir>/megalock_models; --yaw degrees  --size pixels  --rough 1.8 (Minimal's creatures)
+                   # gear: each weapon worn on its own; heroes --gear sixgun,halo+ (+ evolved, or all) dresses them
 python3 tools/smoke.py --secs 300 --bot fight          # headless bot run (needs playwright + chromium)
 python3 tools/shots.py                                  # staged screenshots -> <temp dir>/megalock_shots
 python3 tools/realflow.py                               # real clicks/keys/pointer-lock path
@@ -355,6 +365,7 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `src/data.js` | Rarities, characters (with their ability and how they unlock), tomes, items, shrine boons, golden statue buffs (`STATUE_BUFFS`), stat math, XP curve. |
 | `src/fx.js` | Immediate-mode instancing batch (and the models it draws: gems, coins, shots, the axe, arrows), particles, lightning, rings, damage numbers. |
 | `src/playermodel.js` | Procedural hero rig and its pose logic. |
+| `src/gear.js` | What the hero wears for each weapon it holds, and where on the figure each piece hangs. |
 | `src/ui.js` + `index.html` | HUD, minimap, the card tray, menus. CSS lives in `index.html`. |
 | `src/audio.js` | WebAudio synthesised sound effects. |
 | `src/input.js` | Keys, mouse, pointer lock, key bindings. The actions and their default keys are the `ACTIONS` table at the top; the player's own bindings are saved in `localStorage`. |
