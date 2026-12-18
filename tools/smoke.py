@@ -1,11 +1,11 @@
 """Headless smoke test: loads the bundled game, plays it with a simple bot, takes screenshots.
 
-Usage: python3 tools/smoke.py [--secs 60] [--char rook|...|practice] [--bot hop|walk|stand] [--shots 30,60] [--eval "js"]
+Usage: python3 tools/smoke.py [--secs 60] [--char rook|...|practice] [--bot hop|walk|fight|kite|stand] [--shots 30,60] [--eval "js"]
   --shots  game-times (seconds) at which to save <out>/t<sec>.png
   --out    where screenshots go (default: <temp dir>/megalock_shots)
   --eval   JS run once before the bot starts (window.MEGALOCK is `g`), e.g. to grant weapons
 The rAF loop is stopped and frames are stepped by hand, so the run takes seconds. Draws on the graphics card by default (see _gl.py)."""
-import sys, json, time, pathlib, argparse, tempfile
+import json, time, pathlib, argparse, tempfile
 from playwright.sync_api import sync_playwright
 from _gl import GL_ARGS
 

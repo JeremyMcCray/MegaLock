@@ -238,24 +238,3 @@ export function groundShade(g, y0, y1, dark = 0.72) {
   }
   return g;
 }
-
-/** Push each vertex along a seeded pseudo-random offset; turns clean primitives into rocks and foliage. */
-export function jitter(g, amount, seed = 1) {
-  const pos = g.attributes.position;
-  const h = (x, y, z) => {
-    const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed * 19.19) * 43758.5453;
-    return s - Math.floor(s);
-  };
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    // quantise first so duplicated vertices of a non-indexed mesh move together and faces stay closed
-    const qx = Math.round(x * 200);
-    const qy = Math.round(y * 200);
-    const qz = Math.round(z * 200);
-    pos.setXYZ(i, x + (h(qx, qy, qz) - 0.5) * 2 * amount, y + (h(qy, qz, qx) - 0.5) * 2 * amount, z + (h(qz, qx, qy) - 0.5) * 2 * amount);
-  }
-  pos.needsUpdate = true;
-  return g;
-}

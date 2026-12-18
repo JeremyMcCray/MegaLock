@@ -595,6 +595,29 @@ export const SKINS = {
       },
     },
   ],
+  aaron: [
+    {
+      id: 'steamwright',
+      name: 'Steamwright',
+      blurb: 'Out of uniform and down in the engine room: an oxblood leather jacket over a linen shirt, canvas trousers, a green sash, copper canisters polished to a shine and brass goggles pushed up on his brow.',
+      look: { body: 0x7a2e24, trim: 0x2a1c16, legs: 0xc8b48c, boots: 0x231a15, shirt: 0xe9dcc0, sash: 0x2e5a44, metal: 0xc9874a, badge: 0xd9b25a, steel: 0x5a3a22, hair: 0x24150e, iris: 0x3fd6b8, card: 0x7a2e24 },
+      // the goggles: a strap round his head over the hair, and two brass-rimmed lenses tipped up on
+      // his brow, joined by a bridge
+      head(c, base) {
+        const p = base();
+        const brass = 0xd9b25a;
+        p.push(P(GEO.box, tone(c.trim, 1.3), 0, 0.355, -0.01, 0.44, 0.045, 0.4));
+        for (const s of [1, -1]) {
+          p.push(
+            P(GEO.cyl, brass, s * 0.085, 0.36, 0.195, 0.12, 0.05, 0.12, { top: tone(brass, 1.2) }, Math.PI / 2 - 0.45),
+            P(GEO.cyl, 0x9fe3ff, s * 0.085, 0.371, 0.218, 0.085, 0.012, 0.085, { glow: 0.6 }, Math.PI / 2 - 0.45),
+          );
+        }
+        p.push(P(GEO.box, brass, 0, 0.36, 0.205, 0.05, 0.022, 0.03));
+        return p;
+      },
+    },
+  ],
 };
 
 // where the warts sit on the toadstool's cap: how far out from its middle, how high above its rim,

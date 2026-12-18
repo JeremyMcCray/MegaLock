@@ -109,6 +109,17 @@ function decal(kind, additive, opacity = 1, flat = false) {
  * Immediate-mode instancing: every frame call begin(), add() for each thing to draw, then end().
  * Projectiles, pickups, zones and orbiters all draw through this, so none of them own meshes.
  */
+const _au = new THREE.Vector3();
+const _aq = new THREE.Quaternion();
+const _ae = new THREE.Euler();
+/** A part stretched from point a to point b (its height along the line), `w` wide and `d` deep. */
+function along(geo, color, a, b, w, d) {
+  _au.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const len = _au.length();
+  _ae.setFromQuaternion(_aq.setFromUnitVectors(new THREE.Vector3(0, 1, 0), _au.normalize()));
+  return part(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, _ae.x, _ae.y, _ae.z);
+}
+
 export class Batch {
   constructor(scene) {
     this.scene = scene;
@@ -441,6 +452,27 @@ export class Batch {
     this.def('boulder', lump(0x6d665c, 0.5, 8, [0.65, 1.15]), solid, 40, true, line);
     // Scrawl's crayon: one straight stretch of a waxy line, a unit box along z, tinted per stroke
     this.def('wax', merge([part(GEO.box, 0xffffff, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.55, shade: [0.85, 1.05] })], { raw: true }), solid, 720);
+    // Aaron's anchor line: one straight stretch of the line (a unit box along z, tinted per stretch)
+    this.def('cable', merge([part(GEO.box, 0xffffff, 0, 0, 0, 1, 1, 1, 0, 0, 0, { shade: [0.8, 1.05] })], { raw: true }), solid, 48);
+    // and its anchor, point first along +z with the point at the origin, so it sits where it bit:
+    // a spike, three barbs swept back from behind it, a shaft and the eye the line is tied to
+    {
+      const steel = 0xc9d2dc;
+      const dark = 0x5d6672;
+      const p = [
+        part(GEO.cone4, steel, 0, 0, -0.02, 0.1, 0.16, 0.1, Math.PI / 2, 0, Math.PI / 4),
+        part(GEO.box, dark, 0, 0, -0.13, 0.12, 0.12, 0.08),
+        along(GEO.box, dark, [0, 0, -0.16], [0, 0, -0.4], 0.055, 0.055),
+        part(GEO.torus, steel, 0, 0, -0.44, 0.13, 0.13, 0.5, 0, Math.PI / 2, 0),
+      ];
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
+        const c = Math.cos(a);
+        const s = Math.sin(a);
+        p.push(along(GEO.cone4, steel, [c * 0.05, s * 0.05, -0.12], [c * 0.19, s * 0.19, -0.3], 0.06, 0.03));
+      }
+      this.def('anchor', merge(p, { raw: true }), solid, 4, true, line);
+    }
     // a puff of the fight cloud: a lumpy ball of paper with an ink line round it, tinted per puff
     this.def('scuff', lump(0xffffff, 0.46, 5, [0.8, 1.08]), solid, 64, true, line);
     // Snik's poison dart flies point first along -z: a sliver of bone with a glowing green tip and a

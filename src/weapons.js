@@ -1123,6 +1123,73 @@ export const WEAPONS = [
       g.fx.burst(e.x, e.y + e.h * 0.5, e.z, GREEN, 10, 3, 0.5, 2, 1.5, 0.3);
     },
   },
+  // ------------------------------------------------------------------ Twin Blades
+  // Aaron's: a long blade in each hand. Each cut sweeps an arc toward its enemy, and the faster
+  // he is moving (up, down or along, so a swing on his anchor line counts) the harder it hits and
+  // the farther it reaches (BLADE_SLOW to BLADE_FAST m/s: up to twice as hard, a third farther).
+  // Whirlwind: past BLADE_SPIN m/s every cut is a full turn, hitting all round him.
+  {
+    id: 'blades',
+    name: 'Twin Blades',
+    icon: '✕',
+    desc: 'A long blade in each hand: two quick cuts at the nearest enemy. The faster you are moving, the harder they hit and the farther they reach, up to twice as hard at 20 m/s. Extra projectiles add cuts at the next enemies.',
+    base: { damage: 8, cooldown: 0.7, count: 1, size: 1, knock: 2 },
+    ups: [U.dmg(1.8), U.cd(0.93), U.size(0.12), U.count(0.3)],
+    update(w, g, dt) {
+      if (w.queue > 0) {
+        w.qt -= dt;
+        if (w.qt <= 0) {
+          this.cut(w, g, w.qi++);
+          w.queue--;
+          w.qt = 0.08;
+        }
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      const R = BLADE_REACH * sizeOf(w, g) * (1 + 0.33 * speedUp(g));
+      const list = targets(g, countOf(w, g), R * 1.4);
+      if (!list[0]) {
+        w.t = 0.1;
+        return;
+      }
+      w.t = cdOf(w, g);
+      w.aims = list;
+      w.queue = list.length * 2; // a cut from each hand at each
+      w.qi = 0;
+      w.qt = 0;
+    },
+    cut(w, g, i) {
+      const p = g.pc.pos;
+      const k = speedUp(g);
+      const R = BLADE_REACH * sizeOf(w, g) * (1 + 0.33 * k);
+      const e0 = w.aims && w.aims[i >> 1];
+      const hand = i & 1 ? -1 : 1;
+      let dx = -Math.sin(g.cam.yaw);
+      let dz = -Math.cos(g.cam.yaw);
+      if (e0 && e0.alive) {
+        const l = Math.hypot(e0.x - p.x, e0.z - p.z) || 1;
+        dx = (e0.x - p.x) / l;
+        dz = (e0.z - p.z) / l;
+      }
+      const spin = w.evo && Math.hypot(g.pc.vel.x, g.pc.vel.y, g.pc.vel.z) > BLADE_SPIN;
+      const dmg = dmgOf(w, g) * (1 + k);
+      g.enemies.forRadius(p.x, p.z, R, (e, d) => {
+        if (Math.abs(e.y - p.y) > 3.2) return;
+        const n = d > 0.01 ? 1 / d : 0;
+        const ex = (e.x - p.x) * n;
+        const ez = (e.z - p.z) * n;
+        if (!spin && d > 1.2 && ex * dx + ez * dz < 0.3) return;
+        g.hitEnemy(e, dmg, w, ex, ez, w.s.knock);
+      });
+      const yaw = Math.atan2(-dx, -dz);
+      const col = w.evo ? 0x8ff5e0 : 0xe8f4ff;
+      if (spin) {
+        // a full turn: four arcs round him
+        for (let j = 0; j < 4; j++) g.fx.slash(p.x, p.y + 1, p.z, yaw + (j * Math.PI) / 2, R, col, hand * 0.5);
+      } else g.fx.slash(p.x, p.y + 1, p.z, yaw, R, col, hand * 0.7);
+      g.audio.play('swing', 0.24, 1.35 + k * 0.3);
+    },
+  },
 ];
 
 // Riptide: how far a wave rolls (m, at size 1), how fast (m/s), half its width (m, at size 1), and
@@ -1163,6 +1230,15 @@ const DART_GAP = 0.05;
 const DOSE = 0.35;
 const PLAGUE_R = 2.6;
 
+// Twin Blades: how far a cut reaches (m, at size 1 and standing still), the speeds between which
+// it grows from its own damage to twice that (m/s), and how fast Whirlwind has to be going to spin
+const BLADE_REACH = 3.2;
+const BLADE_SLOW = 7;
+const BLADE_FAST = 20;
+const BLADE_SPIN = 12;
+/** How far between BLADE_SLOW and BLADE_FAST the hero is going: 0..1. */
+const speedUp = (g) => clamp((Math.hypot(g.pc.vel.x, g.pc.vel.y, g.pc.vel.z) - BLADE_SLOW) / (BLADE_FAST - BLADE_SLOW), 0, 1);
+
 // Divine Dogs: seconds a wolf takes to come up out of the shadow, to leap, and to sink after the bite
 const WOLF_RISE = 0.12;
 const WOLF_LEAP = 0.22;
@@ -1192,6 +1268,7 @@ export const EVOLUTIONS = {
   dogs: { tome: 'barbs', name: 'Moonless Pack', desc: 'Bigger wolves, and every bite tears into everything packed round the enemy bitten.', mul: { damage: 1.25, size: 1.15 } },
   crayon: { tome: 'insight', name: 'Masterstroke', desc: 'Bolder, heavier lines, and each one ends in a tangle of scribble that cuts everything round it.', mul: { damage: 1.25, size: 1.15 } },
   blowpipe: { tome: 'curse', name: 'Blightspitter', desc: 'Heavier darts and heavier doses, and anything that dies poisoned bursts in a green cloud that poisons everything round it.', mul: { damage: 1.3 } },
+  blades: { tome: 'ward', name: 'Whirlwind', desc: 'Heavier, wider cuts, and moving faster than 12 m/s every cut is a full turn that hits everything round you.', mul: { damage: 1.25, size: 1.1 } },
   riptide: { tome: 'vigor', name: 'Rogue Wave', desc: 'A taller, wider wave of ice-cold water that rolls 60% farther and slows everything it hits by half for 2 s.', mul: { damage: 1.2, size: 1.15 } },
 };
 

@@ -40,13 +40,14 @@ const HEAD = {
   scribble: { y: 0.46, r: 0.23, halo: 0.78 },
   shaggy: { y: 0.47, r: 0.235, halo: 0.8 },
   goblin: { y: 0.43, r: 0.21, halo: 0.74 },
+  tousled: { y: 0.46, r: 0.225, halo: 0.72 },
 };
 // Head space, by headgear: how far out from the middle of the head the right ear is, under
 // whatever covers it, for something tucked behind it.
-const EAR = { helm: 0.25, hood: 0.25, brim: 0.22, mask: 0.235, shaggy: 0.235, goblin: 0.21 };
+const EAR = { helm: 0.25, hood: 0.25, brim: 0.22, mask: 0.235, shaggy: 0.235, goblin: 0.21, tousled: 0.225 };
 // Chest space, by outfit: how far back the gear on the back has to sit to clear what is already
 // there (cape, quiver, bedroll, battery pack, jacket), and the same for the small of the back.
-const BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3 };
+const BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3, tousled: -0.2 };
 const BELT_BACK = { pomp: -0.31 };
 // Upper-arm space, by outfit: the top of the shoulder (pauldrons and padding sit higher).
 const SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
@@ -387,6 +388,26 @@ const BUILD = {
     ];
     if (evo) p.push(P(GEO.torus, 0xbff0ff, 0, 0.07, 0, 0.2, 0.2, 0.8, { glow: 1.2 }, Math.PI / 2), P(GEO.cone4, sea, 0.13, 0.12, -0.02, 0.08, 0.16, 0.06, { glow: 0.7 }, -0.2, 0, -0.35));
     return [{ bone: 'foreL', at: [0, -0.19, 0], parts: p, trail: { at: [0.16, 0.12, 0.03], color: evo ? 0xd6f6ff : 0x9fe0f8, rate: evo ? 3 : 1.4, size: 0.09, rise: 0.4 } }];
+  },
+
+  // a long blade in a sheath down the back of each thigh, its grip up by the hip; evolved, the
+  // sheaths are bound in glowing teal
+  blades({ evo }) {
+    const band = evo ? 0x2fc4a8 : BRASS;
+    const glow = evo ? { glow: 0.9 } : null;
+    return sides((s) => ({
+      bone: s > 0 ? 'legL' : 'legR',
+      at: [s * 0.04, -0.21, -0.14],
+      rot: [0.1, 0, 0],
+      parts: [
+        P(GEO.box, LEATHER_DK, 0, -0.04, 0, 0.035, 0.42, 0.075),
+        P(GEO.cone4, LEATHER_DK, 0, -0.27, 0, 0.035, 0.05, 0.075, null, Math.PI),
+        P(GEO.box, band, 0, 0.12, 0, 0.042, 0.03, 0.082, glow),
+        P(GEO.box, band, 0, -0.18, 0, 0.042, 0.03, 0.082, glow),
+        P(GEO.box, STEEL, 0, 0.18, 0, 0.032, 0.035, 0.11),
+        P(GEO.box, 0x2a2d34, 0, 0.245, 0, 0.03, 0.1, 0.035),
+      ],
+    }));
   },
 
   // a bracer of poison darts strapped round the right forearm, their red fluff up toward the elbow

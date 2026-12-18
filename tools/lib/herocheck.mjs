@@ -63,10 +63,10 @@ export const HEAD_KINDS = () => {
   const body = tableKeys('src/playermodel.js', 'BODY') || new Set();
   return { outfit: tail, alias: body, gearHead: tableKeys('src/gear.js', 'HEAD') || new Set(), gearBack: tableKeys('src/gear.js', 'BACK') || new Set() };
 };
-/** The art test's triangle budgets: 3,000 a hero unless TRIS_OF says otherwise. */
+/** The art test's triangle budgets: HERO_TRIS (10,000) a hero unless TRIS_OF says otherwise. */
 export function budgets() {
   const t = src('tests/art.test.mjs');
-  const base = +((/const HERO_TRIS = ([\d_]+)/.exec(t) || [0, '3000'])[1].replace(/_/g, ''));
+  const base = +((/const HERO_TRIS = ([\d_]+)/.exec(t) || [0, '10000'])[1].replace(/_/g, ''));
   const per = {};
   const m = /const TRIS_OF = \{([^}]*)\}/.exec(t);
   if (m) for (const [, k, v] of m[1].matchAll(/(\w+)\s*:\s*([\d_]+)/g)) per[k] = +v.replace(/_/g, '');

@@ -31657,6 +31657,50 @@ void main() {
     // --- pads ---
     PAD_VY: 17
   };
+  var TETHER = {
+    RANGE: 60,
+    // metres the anchor flies before it gives up and is wound back
+    FLY: 120,
+    // m/s the anchor flies at
+    AT: 1,
+    // the line leaves the gear this high over the feet (m)
+    MIN: 3,
+    // the line winds in no shorter than this (m)
+    REEL: 11,
+    // m/s the line winds in at
+    YANK: 10,
+    // when it bites, the hero is moving toward the anchor at least this fast (m/s)
+    SNAP: 0.1,
+    // a line stretched past its length pulls back the stretch over this many seconds
+    PULL_MAX: 30,
+    // and never faster than this (m/s)
+    LIFT: 0.25,
+    // a line pulling up at least this steeply (the sine of its angle) lifts the hero off the ground
+    DRAG_START: 24,
+    // on the line, the soft speed cap starts here (m/s) instead of at MOVE.DRAG_START
+    MAX_SPEED: 28,
+    // and no faster than this (m/s) at all: winding in a swing speeds it up (a spinning skater pulling the arms in), and unchecked a short line whips him round at 60
+    SWING_DAMP: 0.12,
+    // a share of the swing lost each second, so a hero left hanging comes to rest
+    // the steam tank
+    STEAM: 100,
+    // a full tank
+    SHOT: 10,
+    // steam the gear spends to fire the anchor
+    BURST: 8,
+    // m/s a press of Dash adds, the way the hero steers
+    BURST_COST: 15,
+    JET_DELAY: 0.15,
+    // Dash held this long after the burst becomes a steady jet...
+    JET: 24,
+    // ...of this many m/s every second
+    JET_COST: 32,
+    // steam a second
+    REFILL: 7,
+    // steam a second the tank refills while the hero is off the line
+    KILL: 1.5
+    // steam for every kill, on the line or off it (an elite is worth four, a boss twenty)
+  };
   var GAME = {
     TICK: 1 / 120,
     // fixed physics step; air strafe gain depends on tick rate, so it is never variable
@@ -31916,6 +31960,46 @@ void main() {
     }
   ];
   var BOX_GRID = 8;
+  var RAY_SEG = 4;
+  var RAY_STEP = 0.5;
+  var _n = { x: 0, y: 0, z: 0 };
+  function slab(b, ox, oy, oz, dx, dy, dz, n) {
+    let t0 = -Infinity;
+    let t1 = Infinity;
+    let axis = 0;
+    let side = 0;
+    const o = [ox, oy, oz];
+    const d = [dx, dy, dz];
+    const lo = [b.minX, b.minY, b.minZ];
+    const hi = [b.maxX, b.maxY, b.maxZ];
+    for (let a = 0; a < 3; a++) {
+      if (Math.abs(d[a]) < 1e-9) {
+        if (o[a] < lo[a] || o[a] > hi[a]) return Infinity;
+        continue;
+      }
+      let ta = (lo[a] - o[a]) / d[a];
+      let tb = (hi[a] - o[a]) / d[a];
+      let s2 = -1;
+      if (ta > tb) {
+        const x = ta;
+        ta = tb;
+        tb = x;
+        s2 = 1;
+      }
+      if (ta > t0) {
+        t0 = ta;
+        axis = a;
+        side = s2;
+      }
+      if (tb < t1) t1 = tb;
+      if (t0 > t1) return Infinity;
+    }
+    if (t0 < 0) return Infinity;
+    n.x = axis === 0 ? side : 0;
+    n.y = axis === 1 ? side : 0;
+    n.z = axis === 2 ? side : 0;
+    return t0;
+  }
   var World = class {
     constructor(seed = 1, themeIndex = 0) {
       this.seed = seed;
@@ -32192,6 +32276,67 @@ void main() {
         if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && b.maxY > y && b.maxY <= fromY) y = b.maxY;
       }
       return y;
+    }
+    // ---------------------------------------------------------------- rays
+    /** The ground as it is drawn at (x, z). A crater draws it where it collides. */
+    shownHeightAt(x, z) {
+      return this.heightAt(x, z);
+    }
+    /**
+     * The first thing a ray from (ox, oy, oz) along the unit vector (dx, dy, dz) runs into within
+     * `max` metres: a box or the ground (as it is drawn: shownHeightAt). Fills `out` with { t, x, y, z, nx, ny, nz, box } (box is null
+     * for the ground) and returns true; false if it meets nothing. Boxes are met exactly; the ground
+     * is stepped along every RAY_STEP metres and then narrowed down, so a ray that only grazes a sharp
+     * crest can pass through it. A box the ray starts inside is not met.
+     */
+    ray(ox, oy, oz, dx, dy, dz, max, out) {
+      let best = max;
+      let found = false;
+      for (let s2 = 0; s2 < best; s2 += RAY_SEG) {
+        const e = Math.min(s2 + RAY_SEG, best);
+        const m = (s2 + e) / 2;
+        const list = this.queryBoxes(ox + dx * m, oz + dz * m, (e - s2) / 2 + 0.1);
+        for (let i = 0; i < list.length; i++) {
+          const t = slab(list[i], ox, oy, oz, dx, dy, dz, _n);
+          if (t < best) {
+            best = t;
+            found = true;
+            out.box = list[i];
+            out.nx = _n.x;
+            out.ny = _n.y;
+            out.nz = _n.z;
+          }
+        }
+      }
+      let prev = 0;
+      for (let t = RAY_STEP; prev < best; t += RAY_STEP) {
+        const tt = Math.min(t, best);
+        if (oy + dy * tt > this.shownHeightAt(ox + dx * tt, oz + dz * tt)) {
+          prev = tt;
+          continue;
+        }
+        let lo = prev;
+        let hi = tt;
+        for (let i = 0; i < 10; i++) {
+          const mid = (lo + hi) / 2;
+          if (oy + dy * mid > this.shownHeightAt(ox + dx * mid, oz + dz * mid)) lo = mid;
+          else hi = mid;
+        }
+        best = hi;
+        found = true;
+        out.box = null;
+        this.normalAt(ox + dx * hi, oz + dz * hi, _n);
+        out.nx = _n.x;
+        out.ny = _n.y;
+        out.nz = _n.z;
+        break;
+      }
+      if (!found) return false;
+      out.t = best;
+      out.x = ox + dx * best;
+      out.y = oy + dy * best;
+      out.z = oz + dz * best;
+      return true;
     }
     // ---------------------------------------------------------------- generation
     generate() {
@@ -32617,6 +32762,9 @@ void main() {
       this.wz = 0;
       this.hasInput = false;
       this.inp = null;
+      this.tether = null;
+      this.venting = false;
+      this.ventHold = 0;
     }
     teleport(x, y, z) {
       this.pos.x = this.prevPos.x = x;
@@ -32625,6 +32773,8 @@ void main() {
       this.vel.x = this.vel.y = this.vel.z = 0;
       this.mantle = null;
       this.dashT = -1;
+      this.tether = null;
+      this.venting = false;
     }
     get hspeed() {
       return Math.hypot(this.vel.x, this.vel.z);
@@ -32636,8 +32786,9 @@ void main() {
     }
     /**
      * Advance one fixed tick.
-     * inp: { mx, mz, yaw, jump, jumpPressed, crouch, crouchPressed, dashPressed, autoHop }
-     * mz = +1 is forward, mx = +1 is right. yaw 0 looks down -Z.
+     * inp: { mx, mz, yaw, pitch, jump, jumpPressed, crouch, crouchPressed, dash, dashPressed, autoHop }
+     * mz = +1 is forward, mx = +1 is right. yaw 0 looks down -Z; pitch is the camera's (+ looks up).
+     * `dash` (held) and `pitch` only matter on the anchor line.
      */
     step(dt, inp) {
       const p = this.pos;
@@ -32685,7 +32836,14 @@ void main() {
         if (!this.onGround && this.crouchTap < MOVE.DOUBLE_TAP) this.tryDownDash();
         this.crouchTap = 0;
       }
-      if (inp.dashPressed && this.dashT < 0) this.tryDash(wx, wz, hasInput, fx, fz);
+      if (this.tether && this.dashT >= 0) {
+        this.dashT = -1;
+        this.dashJumpWindow = false;
+      }
+      if (inp.dashPressed && this.dashT < 0) {
+        if (this.tether) this.vent(inp, 0);
+        else this.tryDash(wx, wz, hasInput, fx, fz);
+      }
       this.handleJump(inp, wx, wz, hasInput);
       if (this.dashT >= 0) {
         this.stepDash(dt, inp);
@@ -32708,8 +32866,10 @@ void main() {
           }
         }
       }
+      if (this.tether) this.stepTether(dt, inp);
+      else this.venting = false;
       const hs = Math.hypot(v.x, v.z);
-      const drag = this.mods.dragStart;
+      const drag = this.tether ? Math.max(this.mods.dragStart, TETHER.DRAG_START) : this.mods.dragStart;
       if (hs > drag) {
         const over = hs - drag;
         const k = Math.max(0, hs - MOVE.DRAG_K * over * over * dt) / hs;
@@ -33097,6 +33257,164 @@ void main() {
         }
       }
     }
+    // ------------------------------------------------------------ the anchor line (Aaron)
+    /**
+     * The anchor has bitten at (x, y, z): the line is on, as long as it is now, and yanks the hero
+     * toward it. The gear catches him, so his air jump and air dash come back as after a landing.
+     * `tank` is the steam ({ steam }) that Dash vents while the line is on.
+     */
+    hook(x, y, z, tank) {
+      const p = this.pos;
+      const v = this.vel;
+      const dx = this.world.wrapDx(x - p.x);
+      const dy = y - (p.y + TETHER.AT);
+      const dz = z - p.z;
+      const d = Math.hypot(dx, dy, dz) || 1;
+      this.tether = { x, y, z, len: d, d, tank };
+      this.dashT = -1;
+      this.dashJumpWindow = false;
+      this.slamming = false;
+      this.airJumpsUsed = 0;
+      this.airDashesUsed = 0;
+      this.downDashUsed = 0;
+      this.ventHold = 0;
+      const vin = (v.x * dx + v.y * dy + v.z * dz) / d;
+      if (vin < TETHER.YANK) {
+        const a = (TETHER.YANK - vin) / d;
+        v.x += a * dx;
+        v.y += a * dy;
+        v.z += a * dz;
+      }
+      if (this.onGround && dy / d > TETHER.LIFT) this.leaveGround();
+    }
+    /** Let go of the line, keeping every bit of speed it gave. False if there was none. */
+    unhook() {
+      if (!this.tether) return false;
+      this.tether = null;
+      this.venting = false;
+      this.ventHold = 0;
+      return true;
+    }
+    leaveGround() {
+      this.onGround = false;
+      this.airTime = MOVE.COYOTE;
+      this.jumped = true;
+      this.sliding = false;
+    }
+    /**
+     * One tick on the line. It is a rope: it never pushes, only pulls, so the hero swings round the
+     * anchor and closer to it but never further away. The part of his velocity carrying him past the
+     * line's length goes, and a little more takes up any stretch. The line takes in its own slack,
+     * so it is never longer than he is from the anchor, and it winds in on its own, pulling him
+     * toward the anchor, down to T.MIN.
+     */
+    stepTether(dt, inp) {
+      const t = this.tether;
+      const v = this.vel;
+      t.len = Math.min(t.len, Math.max(this.lineD(), TETHER.MIN));
+      t.len = Math.max(Math.min(t.len, TETHER.MIN), t.len - TETHER.REEL * dt);
+      if (inp.dash) {
+        this.ventHold += dt;
+        if (this.ventHold >= TETHER.JET_DELAY) this.vent(inp, dt);
+      } else {
+        this.ventHold = 0;
+        this.venting = false;
+      }
+      this.pull(dt);
+      const sp = Math.hypot(v.x, v.y, v.z);
+      if (sp > TETHER.MAX_SPEED) {
+        const k = TETHER.MAX_SPEED / sp;
+        v.x *= k;
+        v.y *= k;
+        v.z *= k;
+      }
+    }
+    /** How far the gear, where the line leaves the hero, is from the anchor. */
+    lineD() {
+      const t = this.tether;
+      const p = this.pos;
+      return Math.hypot(this.world.wrapDx(t.x - p.x), t.y - (p.y + TETHER.AT), t.z - p.z);
+    }
+    /** The line pulling, if it is taut: see stepTether. */
+    pull(dt) {
+      const t = this.tether;
+      const p = this.pos;
+      const v = this.vel;
+      const dx = this.world.wrapDx(t.x - p.x);
+      const dy = t.y - (p.y + TETHER.AT);
+      const dz = t.z - p.z;
+      const d = Math.hypot(dx, dy, dz);
+      t.d = d;
+      if (d < 1e-3 || d <= t.len) return;
+      const ux = dx / d;
+      const uy = dy / d;
+      const uz = dz / d;
+      let vin = v.x * ux + v.y * uy + v.z * uz;
+      if (!this.onGround && !this.venting) {
+        const k = 1 - TETHER.SWING_DAMP * dt;
+        v.x = v.x * k + vin * ux * (1 - k);
+        v.y = v.y * k + vin * uy * (1 - k);
+        v.z = v.z * k + vin * uz * (1 - k);
+      }
+      const want = Math.min((d - t.len) / TETHER.SNAP, TETHER.PULL_MAX);
+      if (vin < want) {
+        vin = want - vin;
+        v.x += vin * ux;
+        v.y += vin * uy;
+        v.z += vin * uz;
+      }
+      if (this.onGround && uy > TETHER.LIFT) this.leaveGround();
+    }
+    /**
+     * Vent steam from the gear: with dt 0 the burst of a press of Dash, otherwise dt seconds of the
+     * jet. It drives the hero the way he steers: forward is where the camera looks, tipped up or
+     * down with it; with no keys held, on along the way he is already going. False if the tank
+     * cannot pay for it.
+     */
+    vent(inp, dt) {
+      const tank = this.tether.tank;
+      const burst = dt === 0;
+      const cost = burst ? TETHER.BURST_COST : TETHER.JET_COST * dt;
+      if (!tank || tank.steam < cost) {
+        if (burst) this.emit("denied");
+        this.venting = false;
+        return false;
+      }
+      tank.steam -= cost;
+      const v = this.vel;
+      const pitch = inp.pitch || 0;
+      const cp = Math.cos(pitch);
+      const sp = Math.sin(pitch);
+      const sy = Math.sin(inp.yaw);
+      const cy = Math.cos(inp.yaw);
+      let x;
+      let y;
+      let z;
+      if (inp.mx || inp.mz) {
+        x = -sy * cp * inp.mz + cy * inp.mx;
+        y = sp * inp.mz;
+        z = -cy * cp * inp.mz - sy * inp.mx;
+      } else if (Math.hypot(v.x, v.y, v.z) > 2) {
+        x = v.x;
+        y = v.y;
+        z = v.z;
+      } else {
+        x = -sy * cp;
+        y = sp;
+        z = -cy * cp;
+      }
+      const l = Math.hypot(x, y, z) || 1;
+      const add = (burst ? TETHER.BURST : TETHER.JET * dt) / l;
+      v.x += x * add;
+      v.y += y * add;
+      v.z += z * add;
+      if (this.onGround && y / l > 0.2) this.leaveGround();
+      if (burst) {
+        this.ventHold = 0;
+        this.emit("vent", { dx: x / l, dy: y / l, dz: z / l });
+      } else this.venting = true;
+      return true;
+    }
     // ------------------------------------------------------------ mantle
     tryMantle(nx, nz, box) {
       if (this.mantleCd > 0 || !box || !this.hasInput) return false;
@@ -33315,6 +33633,7 @@ void main() {
     /** Short label for the HUD / debugging. */
     get state() {
       if (this.mantle) return "MANTLE";
+      if (this.tether && !this.onGround) return "SWING";
       if (this.dashT >= 0) return this.dashAir ? "AIR DASH" : "DASH";
       if (this.sliding) return "SLIDE";
       if (this.surfing) return "SURF";
@@ -35746,7 +36065,7 @@ void main() {
   var _s2 = new Vector3();
   var _p2 = new Vector3();
   var _c3 = new Color();
-  var _n = { x: 0, y: 1, z: 0 };
+  var _n2 = { x: 0, y: 1, z: 0 };
   var MAX_KICK = 9;
   var KICK_REACH = 11;
   var GROUND_TONE = (
@@ -36556,7 +36875,7 @@ void main() {
       const w = 0.055 + b % 3 * 0.012;
       const lean = 0.22 + b % 3 * 0.09;
       const h = 0.7 + b * 7 % 5 * 0.075;
-      const v = (along2, side, y) => pos.push(ca * (off + along2) - sa * side, y, sa * (off + along2) + ca * side);
+      const v = (along3, side, y) => pos.push(ca * (off + along3) - sa * side, y, sa * (off + along3) + ca * side);
       const o = pos.length / 3;
       v(0, -w, 0);
       v(0, w, 0);
@@ -37257,15 +37576,15 @@ void main() {
           const f2 = clamp2(0.5 + dens.fbm(x / 24 + si * 37, z / 24 - si * 19, 2) * 0.95, 0, 1);
           if (f2 < sc.clump + (rnd() - 0.5) * 0.16) continue;
           if (d < 3.6) continue;
-          world.normalAt(x, z, _n);
-          if (_n.y < rule.minNy) continue;
+          world.normalAt(x, z, _n2);
+          if (_n2.y < rule.minNy) continue;
           const soil = this.gridAt(this.dirt, x, z);
           if (rule.plant && (soil > 0.36 || this.gridAt(this.cover, x, z) < 0.5)) continue;
           const y = world.heightAt(x, z);
           if (world.pointInBox(x, y + 0.3, z, 0.3)) continue;
           const size = lerp2(sc.size[0], sc.size[1], rnd() * rnd());
           const sq = lerp2(rule.squash[0], rule.squash[1], rnd());
-          _e3.set(Math.atan2(_n.z, _n.y) * rule.tilt, rnd() * TAU, -Math.atan2(_n.x, _n.y) * rule.tilt, "XZY");
+          _e3.set(Math.atan2(_n2.z, _n2.y) * rule.tilt, rnd() * TAU, -Math.atan2(_n2.x, _n2.y) * rule.tilt, "XZY");
           _m5.compose(_p2.set(x, y - rule.sink * size, z), _q2.setFromEuler(_e3), _s2.set(size * (rule.plant ? 1 : sq), size * (rule.plant ? sq : 1), size));
           mesh.setMatrixAt(nPlaced, _m5);
           const col2 = palette2[Math.floor(rnd() * palette2.length)];
@@ -37988,6 +38307,31 @@ void main() {
       }
       return out;
     }
+    // ---------------------------------------------------------------- rays
+    /** The ground as it is drawn: past the edge of play, the ledge at the foot of the wall (ledgeDrop). */
+    shownHeightAt(x, z) {
+      return this.heightAt(x, z) - ledgeDrop(Math.abs(z));
+    }
+    /** World.ray, and the inner faces of the walls that hold the ring's edges, up to their tops. */
+    ray(ox, oy, oz, dx, dy, dz, max, out) {
+      let found = super.ray(ox, oy, oz, dx, dy, dz, max, out);
+      if (Math.abs(dz) > 1e-6) {
+        const s2 = dz > 0 ? 1 : -1;
+        const t = (s2 * HALO.WALL - oz) / dz;
+        const y = oy + dy * t;
+        if (t > 0 && t < (found ? out.t : max) && y <= HALO.WALL_TOP) {
+          found = true;
+          out.t = t;
+          out.x = ox + dx * t;
+          out.y = y;
+          out.z = s2 * HALO.WALL;
+          out.nx = out.ny = 0;
+          out.nz = -s2;
+          out.box = null;
+        }
+      }
+      return found;
+    }
     // ---------------------------------------------------------------- generation
     generate() {
       const rnd = this.rnd;
@@ -38154,8 +38498,8 @@ void main() {
       for (let i = 0; i < many(9); i++) {
         const p = place2(10, 20);
         if (!p) continue;
-        const along2 = rnd.chance(0.8);
-        const ang = (along2 ? rnd.chance(0.5) ? 0 : Math.PI : rnd.chance(0.5) ? Math.PI / 2 : -Math.PI / 2) + rnd.range(-0.35, 0.35);
+        const along3 = rnd.chance(0.8);
+        const ang = (along3 ? rnd.chance(0.5) ? 0 : Math.PI : rnd.chance(0.5) ? Math.PI / 2 : -Math.PI / 2) + rnd.range(-0.35, 0.35);
         this.stampKicker(p.x, p.z, ang, rnd.range(10, 14), 7.5, rnd.range(2.6, 3.8));
       }
       const site = (type, radius, extra) => {
@@ -38225,6 +38569,13 @@ void main() {
     }
   };
   var lapsOf = (x, x0) => (x - x0) / HALO.L;
+  function ledgeDrop(az) {
+    const R0 = HALO.PLAY_HALF - HALO.RIM;
+    const SAFE = HALO.PLAY_HALF + 0.75;
+    if (az <= SAFE) return 0;
+    const q = (az - R0) ** 2 * 0.22;
+    return q - Math.min(q, (SAFE - R0) ** 2 * 0.22 + 1.2);
+  }
   function gateSiteFor(world, dir, x) {
     const s2 = world.gateSites[dir < 0 ? 1 : 0];
     return { x: world.near(s2.x, x), y: s2.y, z: s2.z };
@@ -38237,7 +38588,7 @@ void main() {
   var _s3 = new Vector3();
   var _p3 = new Vector3();
   var _c4 = new Color();
-  var _n2 = { x: 0, y: 1, z: 0 };
+  var _n3 = { x: 0, y: 1, z: 0 };
   var CHUNK = 24;
   var SECTORS = 11;
   var SECTOR_L = HALO.L / SECTORS;
@@ -38357,16 +38708,10 @@ void main() {
     const R0 = P2 - HALO.RIM;
     b.gridWorld = world;
     const vis = b.vis = new Float32Array(world.heights);
-    const SAFE = P2 + 0.75;
-    const ledge = (SAFE - R0) ** 2 * 0.22 + 1.2;
     for (let j = 0; j < nz; j++) {
-      const az = Math.abs(-ZH + j * c2);
-      if (az <= SAFE) continue;
-      const q = (az - R0) ** 2 * 0.22;
-      for (let i = 0; i < nx; i++) {
-        const k = j * nx + i;
-        vis[k] = vis[k] - q + Math.min(q, ledge);
-      }
+      const drop = ledgeDrop(Math.abs(-ZH + j * c2));
+      if (drop <= 0) continue;
+      for (let i = 0; i < nx; i++) vis[j * nx + i] -= drop;
     }
     const ceil = b.ceil = new Float32Array(N);
     const sd = look.sun.dir;
@@ -38677,15 +39022,15 @@ void main() {
           const f2 = clamp2(0.5 + dens.fbm(x / 24 + si * 37, z / 24 - si * 19, 2) * 0.95, 0, 1);
           if (f2 < sc.clump + (rnd() - 0.5) * 0.16) continue;
           if (Math.abs(world.wrapDx(x)) < 5) continue;
-          world.normalAt(x, z, _n2);
-          if (_n2.y < rule.minNy) continue;
+          world.normalAt(x, z, _n3);
+          if (_n3.y < rule.minNy) continue;
           const soil = gridAt(world, b.dirt, x, z);
           if (rule.plant && (soil > 0.36 || gridAt(world, b.cover, x, z) < 0.5)) continue;
           const y = world.heightAt(x, z);
           if (world.pointInBox(x, y + 0.3, z, 0.3)) continue;
           const size = lerp2(sc.size[0], sc.size[1], rnd() * rnd());
           const sq = lerp2(rule.squash[0], rule.squash[1], rnd());
-          _e4.set(Math.atan2(_n2.z, _n2.y) * rule.tilt, rnd() * TAU, -Math.atan2(_n2.x, _n2.y) * rule.tilt, "XZY");
+          _e4.set(Math.atan2(_n3.z, _n3.y) * rule.tilt, rnd() * TAU, -Math.atan2(_n3.x, _n3.y) * rule.tilt, "XZY");
           _m6.compose(_p3.set(x, y - rule.sink * size, z), _q3.setFromEuler(_e4), _s3.set(size * (rule.plant ? 1 : sq), size * (rule.plant ? sq : 1), size));
           mesh.setMatrixAt(placed2, _m6);
           const col2 = palette2[Math.floor(rnd() * palette2.length)];
@@ -38920,6 +39265,15 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
 ` : "outgoingLight *= 0.8 + 0.5 * dk;\n"
       })
     });
+  }
+  var _au = new Vector3();
+  var _aq = new Quaternion();
+  var _ae = new Euler();
+  function along(geo, color, a, b, w, d) {
+    _au.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const len = _au.length();
+    _ae.setFromQuaternion(_aq.setFromUnitVectors(new Vector3(0, 1, 0), _au.normalize()));
+    return part(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, _ae.x, _ae.y, _ae.z);
   }
   var Batch = class {
     constructor(scene) {
@@ -39238,6 +39592,24 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       this.def("orb", ball2(16727950, 0.31, 0.31, 0.31, 2), hot, 200);
       this.def("boulder", lump(7169628, 0.5, 8, [0.65, 1.15]), solid, 40, true, line);
       this.def("wax", merge([part(GEO.box, 16777215, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.55, shade: [0.85, 1.05] })], { raw: true }), solid, 720);
+      this.def("cable", merge([part(GEO.box, 16777215, 0, 0, 0, 1, 1, 1, 0, 0, 0, { shade: [0.8, 1.05] })], { raw: true }), solid, 48);
+      {
+        const steel2 = 13226716;
+        const dark = 6121074;
+        const p = [
+          part(GEO.cone4, steel2, 0, 0, -0.02, 0.1, 0.16, 0.1, Math.PI / 2, 0, Math.PI / 4),
+          part(GEO.box, dark, 0, 0, -0.13, 0.12, 0.12, 0.08),
+          along(GEO.box, dark, [0, 0, -0.16], [0, 0, -0.4], 0.055, 0.055),
+          part(GEO.torus, steel2, 0, 0, -0.44, 0.13, 0.13, 0.5, 0, Math.PI / 2, 0)
+        ];
+        for (let i = 0; i < 3; i++) {
+          const a = i / 3 * Math.PI * 2 + Math.PI / 2;
+          const c2 = Math.cos(a);
+          const s2 = Math.sin(a);
+          p.push(along(GEO.cone4, steel2, [c2 * 0.05, s2 * 0.05, -0.12], [c2 * 0.19, s2 * 0.19, -0.3], 0.06, 0.03));
+        }
+        this.def("anchor", merge(p, { raw: true }), solid, 4, true, line);
+      }
       this.def("scuff", lump(16777215, 0.46, 5, [0.8, 1.08]), solid, 64, true, line);
       this.def(
         "dart",
@@ -41920,6 +42292,40 @@ void main() {
         holds: ["blowpipe"]
       }
     },
+    // Aaron is a soldier in a cropped military jacket (`body`) over a white shirt (`shirt`), white
+    // trousers (`legs`), a brown `sash` round his waist and tall leather `boots`, with the crossed
+    // swords on a shield sewn on his jacket (`badge` its colour, `steel` the swords'). `iris` is the
+    // green of his eyes. The gear on his hips (`metal`) shoots his anchor line and vents its steam
+    // (abilities.js: anchor), and he holds a long blade in each hand. `tall` scales the whole figure.
+    {
+      id: "aaron",
+      name: "Aaron Hunter",
+      title: "Anchor Scout",
+      weapon: "blades",
+      ability: "anchor",
+      blurb: "Never on the ground for long. Steers 20% better in the air, and every level the speed he carries adds a little more to his damage.",
+      base: { maxHp: 100, airAccel: 1.2 },
+      perLevel: { momentum: 4e-4 },
+      look: {
+        head: "tousled",
+        body: 11831900,
+        trim: 5913124,
+        skin: 15713184,
+        legs: 15658212,
+        boots: 4861726,
+        accent: 3130536,
+        hair: 3876120,
+        shirt: 16052714,
+        sash: 8013352,
+        metal: 10135220,
+        badge: 15853256,
+        steel: 9345707,
+        iris: 2275484,
+        card: 9069632,
+        tall: 1.05,
+        holds: ["blades"]
+      }
+    },
     // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
     // them for free (`test` reads the saved records).
     {
@@ -43790,10 +44196,10 @@ void main() {
           const steps = Math.max(3, Math.ceil(len / SCRAWL_STEP));
           const pts = [];
           for (let k = 0; k <= steps; k++) {
-            const along2 = 0.5 + (len - 0.5) * k / steps;
+            const along3 = 0.5 + (len - 0.5) * k / steps;
             const swing = k === 0 ? 0 : (k % 2 ? 1 : -1) * SCRAWL_SWING * size * (0.7 + Math.random() * 0.6);
-            const y = y0 + (y1 - y0) * Math.min(1, along2 / d) + (Math.random() - 0.5) * 0.2;
-            pts.push(p.x + ux * along2 - uz * swing, y, p.z + uz * along2 + ux * swing);
+            const y = y0 + (y1 - y0) * Math.min(1, along3 / d) + (Math.random() - 0.5) * 0.2;
+            pts.push(p.x + ux * along3 - uz * swing, y, p.z + uz * along3 + ux * swing);
           }
           lines.push(scrawlLine(pts, size, CRAYONS[i % CRAYONS.length], ux, uz));
         }
@@ -43948,8 +44354,8 @@ void main() {
           if (v.hit.has(e.id) || Math.abs(e.y - v.y) > 3) return;
           const ex = e.x - v.x;
           const ez = e.z - v.z;
-          const along2 = ex * v.dx + ez * v.dz;
-          if (along2 > e.r + 0.4 || along2 < -(step + e.r + 0.4) || Math.abs(ex * v.dz - ez * v.dx) > v.half + e.r * 0.6) return;
+          const along3 = ex * v.dx + ez * v.dz;
+          if (along3 > e.r + 0.4 || along3 < -(step + e.r + 0.4) || Math.abs(ex * v.dz - ez * v.dx) > v.half + e.r * 0.6) return;
           v.hit.add(e.id);
           g.hitEnemy(e, dmg, w, v.dx, v.dz, w.s.knock);
           if (chill2) {
@@ -44061,6 +44467,72 @@ void main() {
         g.fx.ring(e.x, e.y + 0.3, e.z, 0.3, R, 0.35, GREEN);
         g.fx.burst(e.x, e.y + e.h * 0.5, e.z, GREEN, 10, 3, 0.5, 2, 1.5, 0.3);
       }
+    },
+    // ------------------------------------------------------------------ Twin Blades
+    // Aaron's: a long blade in each hand. Each cut sweeps an arc toward its enemy, and the faster
+    // he is moving (up, down or along, so a swing on his anchor line counts) the harder it hits and
+    // the farther it reaches (BLADE_SLOW to BLADE_FAST m/s: up to twice as hard, a third farther).
+    // Whirlwind: past BLADE_SPIN m/s every cut is a full turn, hitting all round him.
+    {
+      id: "blades",
+      name: "Twin Blades",
+      icon: "\u2715",
+      desc: "A long blade in each hand: two quick cuts at the nearest enemy. The faster you are moving, the harder they hit and the farther they reach, up to twice as hard at 20 m/s. Extra projectiles add cuts at the next enemies.",
+      base: { damage: 8, cooldown: 0.7, count: 1, size: 1, knock: 2 },
+      ups: [U.dmg(1.8), U.cd(0.93), U.size(0.12), U.count(0.3)],
+      update(w, g, dt) {
+        if (w.queue > 0) {
+          w.qt -= dt;
+          if (w.qt <= 0) {
+            this.cut(w, g, w.qi++);
+            w.queue--;
+            w.qt = 0.08;
+          }
+        }
+        w.t -= dt;
+        if (w.t > 0) return;
+        const R = BLADE_REACH * sizeOf(w, g) * (1 + 0.33 * speedUp(g));
+        const list = targets(g, countOf(w, g), R * 1.4);
+        if (!list[0]) {
+          w.t = 0.1;
+          return;
+        }
+        w.t = cdOf(w, g);
+        w.aims = list;
+        w.queue = list.length * 2;
+        w.qi = 0;
+        w.qt = 0;
+      },
+      cut(w, g, i) {
+        const p = g.pc.pos;
+        const k = speedUp(g);
+        const R = BLADE_REACH * sizeOf(w, g) * (1 + 0.33 * k);
+        const e0 = w.aims && w.aims[i >> 1];
+        const hand = i & 1 ? -1 : 1;
+        let dx = -Math.sin(g.cam.yaw);
+        let dz = -Math.cos(g.cam.yaw);
+        if (e0 && e0.alive) {
+          const l = Math.hypot(e0.x - p.x, e0.z - p.z) || 1;
+          dx = (e0.x - p.x) / l;
+          dz = (e0.z - p.z) / l;
+        }
+        const spin2 = w.evo && Math.hypot(g.pc.vel.x, g.pc.vel.y, g.pc.vel.z) > BLADE_SPIN;
+        const dmg = dmgOf(w, g) * (1 + k);
+        g.enemies.forRadius(p.x, p.z, R, (e, d) => {
+          if (Math.abs(e.y - p.y) > 3.2) return;
+          const n = d > 0.01 ? 1 / d : 0;
+          const ex = (e.x - p.x) * n;
+          const ez = (e.z - p.z) * n;
+          if (!spin2 && d > 1.2 && ex * dx + ez * dz < 0.3) return;
+          g.hitEnemy(e, dmg, w, ex, ez, w.s.knock);
+        });
+        const yaw = Math.atan2(-dx, -dz);
+        const col2 = w.evo ? 9434592 : 15267071;
+        if (spin2) {
+          for (let j = 0; j < 4; j++) g.fx.slash(p.x, p.y + 1, p.z, yaw + j * Math.PI / 2, R, col2, hand * 0.5);
+        } else g.fx.slash(p.x, p.y + 1, p.z, yaw, R, col2, hand * 0.7);
+        g.audio.play("swing", 0.24, 1.35 + k * 0.3);
+      }
     }
   ];
   var RIP_RANGE = 14;
@@ -44083,6 +44555,11 @@ void main() {
   var DART_GAP = 0.05;
   var DOSE = 0.35;
   var PLAGUE_R = 2.6;
+  var BLADE_REACH = 3.2;
+  var BLADE_SLOW = 7;
+  var BLADE_FAST = 20;
+  var BLADE_SPIN = 12;
+  var speedUp = (g) => clamp2((Math.hypot(g.pc.vel.x, g.pc.vel.y, g.pc.vel.z) - BLADE_SLOW) / (BLADE_FAST - BLADE_SLOW), 0, 1);
   var WOLF_RISE = 0.12;
   var WOLF_LEAP = 0.22;
   var WOLF_SINK = 0.24;
@@ -44106,6 +44583,7 @@ void main() {
     dogs: { tome: "barbs", name: "Moonless Pack", desc: "Bigger wolves, and every bite tears into everything packed round the enemy bitten.", mul: { damage: 1.25, size: 1.15 } },
     crayon: { tome: "insight", name: "Masterstroke", desc: "Bolder, heavier lines, and each one ends in a tangle of scribble that cuts everything round it.", mul: { damage: 1.25, size: 1.15 } },
     blowpipe: { tome: "curse", name: "Blightspitter", desc: "Heavier darts and heavier doses, and anything that dies poisoned bursts in a green cloud that poisons everything round it.", mul: { damage: 1.3 } },
+    blades: { tome: "ward", name: "Whirlwind", desc: "Heavier, wider cuts, and moving faster than 12 m/s every cut is a full turn that hits everything round you.", mul: { damage: 1.25, size: 1.1 } },
     riptide: { tome: "vigor", name: "Rogue Wave", desc: "A taller, wider wave of ice-cold water that rolls 60% farther and slows everything it hits by half for 2 s.", mul: { damage: 1.2, size: 1.15 } }
   };
   function makeWeapon(def) {
@@ -44871,8 +45349,8 @@ void main() {
             if (v.hit.has(e.id) || Math.abs(e.y - v.y) > 3) return;
             const ex = e.x - v.x;
             const ez = e.z - v.z;
-            const along2 = ex * v.dx + ez * v.dz;
-            if (along2 > e.r + 0.4 || along2 < -(step + e.r + 0.4) || Math.abs(ex * v.dz - ez * v.dx) > v.half + e.r * 0.6) return;
+            const along3 = ex * v.dx + ez * v.dz;
+            if (along3 > e.r + 0.4 || along3 < -(step + e.r + 0.4) || Math.abs(ex * v.dz - ez * v.dx) > v.half + e.r * 0.6) return;
             v.hit.add(e.id);
             g.hitEnemy(e, dmg, ab.stat, v.dx, v.dz, 6);
             chill(e, 1.5);
@@ -44964,6 +45442,188 @@ void main() {
         }
       }
     },
+    // ------------------------------------------------------------------ Aaron Hunter
+    // The anchor line. The gear on his hips shoots an anchor where the crosshair points (down the
+    // camera's line of sight, `sight`), which flies out spearing whatever it passes and bites into the
+    // first wall, roof or ground it meets. From then the line is on (player.js: hook, stepTether): it
+    // winds him in and lets him swing round the anchor, until the ability is pressed again
+    // (`release`). The gear's steam tank (`ab.tank`) pays for each shot and for every burst and jet
+    // Dash vents while he is on the line; it refills while he is off it, and with every kill. Flying
+    // past enemies fast on the line, his blades cut them. `ab.line` is the anchor out of the gear:
+    // { x0, y0, z0 (where it was shot from), dx, dy, dz, dist (to where it bites), run (how far it has
+    // flown), bit, back (being wound in), x, y, z (where it is), nx, ny, nz (the face it bit) }.
+    anchor: {
+      id: "anchor",
+      name: "Anchor Line",
+      cd: 1.5,
+      desc: "Shoot an anchor where you aim. It bites into the wall, roof or ground it hits and the line winds you in, swinging, until you press again. On the line, Dash vents steam from the gear instead: a burst, and a jet while held. The steam refills off the line and with kills. Flying fast past enemies on the line cuts them.",
+      use(g, ab) {
+        const st = gear(g, ab);
+        if (st.tank.steam < TETHER.SHOT) return false;
+        const p = g.pc.pos;
+        const sx = p.x;
+        const sy = p.y + TETHER.AT;
+        const sz = p.z;
+        const eye = sight(g, _sight);
+        let tx = eye.x + eye.dx * TETHER.RANGE;
+        let ty = eye.y + eye.dy * TETHER.RANGE;
+        let tz = eye.z + eye.dz * TETHER.RANGE;
+        let bites = g.world.ray(eye.x, eye.y, eye.z, eye.dx, eye.dy, eye.dz, TETHER.RANGE, _hit2);
+        if (bites) {
+          tx = _hit2.x;
+          ty = _hit2.y;
+          tz = _hit2.z;
+        }
+        let dx = tx - sx;
+        let dy = ty - sy;
+        let dz = tz - sz;
+        let dist = Math.hypot(dx, dy, dz) || 1;
+        dx /= dist;
+        dy /= dist;
+        dz /= dist;
+        if (g.world.ray(sx, sy, sz, dx, dy, dz, Math.min(dist - 0.05, TETHER.RANGE), _hit22)) {
+          bites = true;
+          dist = _hit22.t;
+          Object.assign(_hit2, _hit22);
+        }
+        st.tank.steam -= TETHER.SHOT;
+        st.line = { x0: sx, y0: sy, z0: sz, dx, dy, dz, dist: Math.min(dist, TETHER.RANGE), bites, run: 0, bit: false, back: false, x: sx, y: sy, z: sz, nx: bites ? _hit2.nx : 0, ny: bites ? _hit2.ny : 1, nz: bites ? _hit2.nz : 0, hit: /* @__PURE__ */ new Set() };
+        ab.t = LINE_LIVE;
+        g.audio.play("hook", 0.7);
+        g.audio.play("steam", 0.3, 1.4);
+        g.fx.burst(sx, sy, sz, STEAM, 6, 3, 0.35, -1, 1, 0.3);
+      },
+      /** A press while the anchor is out: let go of it (and wind it in). */
+      release(g, ab) {
+        const st = gear(g, ab);
+        const l = st.line;
+        if (!l || l.back) return false;
+        letGo(g, st);
+        g.audio.play("swing", 0.4, 0.7);
+        return true;
+      },
+      tick(g, ab, dt) {
+        const st = gear(g, ab);
+        const l = st.line;
+        if (!l) {
+          ab.t = 0;
+          return;
+        }
+        const pc = g.pc;
+        const p = pc.pos;
+        if (l.back) {
+          const hx = p.x - l.x;
+          const hy = p.y + TETHER.AT - l.y;
+          const hz = p.z - l.z;
+          const d = Math.hypot(hx, hy, hz);
+          const step = TETHER.FLY * 1.5 * dt;
+          if (d <= step + 0.5) {
+            st.line = null;
+            ab.t = 0;
+            return;
+          }
+          l.x += hx / d * step;
+          l.y += hy / d * step;
+          l.z += hz / d * step;
+          return;
+        }
+        if (!l.bit) {
+          const was = l.run;
+          l.run = Math.min(l.dist, l.run + TETHER.FLY * dt);
+          l.x = l.x0 + l.dx * l.run;
+          l.y = l.y0 + l.dy * l.run;
+          l.z = l.z0 + l.dz * l.run;
+          spear(g, ab, l, was);
+          if (l.run < l.dist) return;
+          if (!l.bites) {
+            l.back = true;
+            g.audio.play("denied", 0.3);
+            return;
+          }
+          l.bit = true;
+          l.x += l.nx * 0.05;
+          l.y += l.ny * 0.05;
+          l.z += l.nz * 0.05;
+          pc.hook(l.x, l.y, l.z, st.tank);
+          g.fx.burst(l.x, l.y, l.z, 16773320, 10, 5, 0.3, 6, 1.5, 0.2);
+          g.fx.dust(l.x, l.y, l.z, 5, 0.8, 0.6, 0.4, 0.45);
+          g.audio.play("latch", 0.8);
+          return;
+        }
+        cuts(g, ab, st);
+        if (pc.venting) {
+          if (Math.random() < dt * 40) {
+            const v = pc.vel;
+            const sp = Math.hypot(v.x, v.y, v.z) || 1;
+            g.fx.puff(p.x - v.x / sp * 0.3, p.y + 0.9, p.z - v.z / sp * 0.3, STEAM, -(v.x / sp) * 3, 0.4, -(v.z / sp) * 3, 0.45, 0, 0.32);
+          }
+          st.hiss -= dt;
+          if (st.hiss <= 0) {
+            st.hiss = 0.12;
+            g.audio.play("steam", 0.18, 1.1);
+          }
+        }
+      },
+      /** Every frame: the steam refills off the line, and the line comes off when it has to. */
+      upkeep(g, ab, dt) {
+        const st = gear(g, ab);
+        const l = st.line;
+        if (l && l.bit && !l.back && (!g.pc.tether || g.downed || g.cheats && g.cheats.noclip)) letGo(g, st);
+        if (!g.pc.tether) st.tank.steam = Math.min(TETHER.STEAM, st.tank.steam + TETHER.REFILL * dt);
+      },
+      onKill(g, ab, e) {
+        const st = gear(g, ab);
+        st.tank.steam = Math.min(TETHER.STEAM, st.tank.steam + TETHER.KILL * (e.boss ? 20 : e.elite ? 4 : 1));
+      },
+      gauge(g, ab) {
+        const st = gear(g, ab);
+        return { k: st.tank.steam / TETHER.STEAM, live: !!g.pc.tether, low: st.tank.steam < TETHER.SHOT };
+      },
+      draw(g, ab, batch) {
+        const l = ab.line;
+        if (!l || ab.world !== g.world) return;
+        const pc = g.pc;
+        const a = g.simLive && g.simLive() ? clamp2(g.acc / GAME.TICK, 0, 1) : 1;
+        const sx = pc.prevPos.x + (pc.pos.x - pc.prevPos.x) * a;
+        const sy = pc.prevPos.y + (pc.pos.y - pc.prevPos.y) * a + TETHER.AT;
+        const sz = pc.prevPos.z + (pc.pos.z - pc.prevPos.z) * a;
+        const t = pc.tether;
+        const d = Math.hypot(l.x - sx, l.y - sy, l.z - sz);
+        const sag = l.bit && t ? Math.min(3, Math.sqrt(Math.max(0, t.len * t.len - d * d)) * 0.5) : 0;
+        const n = sag > 0.05 ? 6 : 1;
+        let px2 = sx;
+        let py2 = sy;
+        let pz2 = sz;
+        for (let i = 1; i <= n; i++) {
+          const u = i / n;
+          const x = sx + (l.x - sx) * u;
+          const y = sy + (l.y - sy) * u - sag * 4 * u * (1 - u);
+          const z = sz + (l.z - sz) * u;
+          const dx = x - px2;
+          const dy = y - py2;
+          const dz = z - pz2;
+          const len = Math.hypot(dx, dy, dz);
+          if (len > 1e-3) batch.add("cable", (x + px2) / 2, (y + py2) / 2, (z + pz2) / 2, 0.045, 0.045, len, -Math.asin(clamp2(dy / len, -1, 1)), Math.atan2(dx, dz), 0, CABLE);
+          px2 = x;
+          py2 = y;
+          pz2 = z;
+        }
+        let ax = l.dx;
+        let ay = l.dy;
+        let az = l.dz;
+        if (l.back) {
+          ax = l.x - sx;
+          ay = l.y - sy;
+          az = l.z - sz;
+        } else if (l.bit) {
+          ax = -l.nx;
+          ay = -l.ny;
+          az = -l.nz;
+        }
+        const al = Math.hypot(ax, ay, az) || 1;
+        batch.add("anchor", l.x, l.y, l.z, 1, 1, 1, -Math.asin(clamp2(ay / al, -1, 1)), Math.atan2(ax, az), 0, l.bit ? 16777215 : 15266047);
+      }
+    },
     // ------------------------------------------------------------------ Snik & Tusk
     // Tusk bucks Snik up off his back. How high over the saddle Snik is (`ab.perch`) goes to the
     // figure (main.js) and to Spit Darts, which spits from up there too (venom.js: perchOf). While he
@@ -45020,6 +45680,89 @@ void main() {
       }
     }
   };
+  var LINE_LIVE = 1e6;
+  var STEAM = 15922938;
+  var CABLE = 3817290;
+  var CUT_SPEED = 10;
+  var CUT_R = 2.2;
+  var CUT_AGAIN = 0.4;
+  var _sight = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: -1 };
+  var _hit2 = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, box: null };
+  var _hit22 = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, box: null };
+  function gear(g, ab) {
+    if (!ab.tank) ab.tank = { steam: TETHER.STEAM };
+    if (ab.world !== g.world) {
+      ab.world = g.world;
+      ab.line = null;
+      ab.cut = /* @__PURE__ */ new Map();
+      ab.hiss = 0;
+    }
+    return ab;
+  }
+  function sight(g, out) {
+    const cam = g.cam;
+    const p = g.pc.pos;
+    const pitch = cam.pitch || 0;
+    const cp = Math.cos(pitch);
+    out.dx = -Math.sin(cam.yaw) * cp;
+    out.dy = Math.sin(pitch);
+    out.dz = -Math.cos(cam.yaw) * cp;
+    out.x = p.x + Math.cos(cam.yaw) * 0.55;
+    out.y = p.y + (cam.eyeY || MOVE.EYE) + 0.35;
+    out.z = p.z - Math.sin(cam.yaw) * 0.55;
+    return out;
+  }
+  function letGo(g, st) {
+    g.pc.unhook();
+    if (st.line) st.line.back = true;
+  }
+  function spear(g, ab, l, was) {
+    const a = was;
+    const b = l.run;
+    if (b <= a) return;
+    const mx = l.x0 + l.dx * ((a + b) / 2);
+    const mz = l.z0 + l.dz * ((a + b) / 2);
+    const dmg = power(g, 14, 2.2);
+    g.enemies.forRadius(mx, mz, (b - a) / 2 + 1.5, (e) => {
+      if (l.hit.has(e.id)) return;
+      const ex = e.x - l.x0;
+      const ey = e.y + e.h * 0.5 - l.y0;
+      const ez = e.z - l.z0;
+      const along3 = clamp2(ex * l.dx + ey * l.dy + ez * l.dz, a, b);
+      const ox = ex - l.dx * along3;
+      const oy = ey - l.dy * along3;
+      const oz = ez - l.dz * along3;
+      if (Math.hypot(ox, oz) > e.r + 0.5 || Math.abs(oy) > e.h * 0.5 + 0.5) return;
+      l.hit.add(e.id);
+      g.hitEnemy(e, dmg, ab.stat, l.dx, l.dz, 3);
+      g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 16773320, 4, 4, 0.2, 4, 1, 0.18);
+    });
+  }
+  function cuts(g, ab, st) {
+    const pc = g.pc;
+    const v = pc.vel;
+    const sp = Math.hypot(v.x, v.y, v.z);
+    if (sp < CUT_SPEED) return;
+    const p = pc.pos;
+    const R = CUT_R * Math.sqrt(g.stats.size);
+    const dmg = power(g, 8, 1.4) * Math.min(2, sp / 14);
+    const now = g.time;
+    if (st.cut.size > 400) st.cut.clear();
+    const yaw = Math.atan2(-v.x, -v.z);
+    let any = false;
+    g.enemies.forRadius(p.x, p.z, R, (e) => {
+      if (Math.abs(e.y + e.h * 0.5 - (p.y + 0.9)) > e.h * 0.5 + 1.6) return;
+      const last = st.cut.get(e.id);
+      if (last !== void 0 && now - last < CUT_AGAIN) return;
+      st.cut.set(e.id, now);
+      g.hitEnemy(e, dmg, ab.stat, v.x / sp, v.z / sp, 3);
+      any = true;
+    });
+    if (any) {
+      g.fx.slash(p.x, p.y + 0.9, p.z, yaw, R, 15267071, Math.random() < 0.5 ? 0.6 : -0.6);
+      g.audio.play("swing", 0.3, 1.5);
+    }
+  }
   var ICE_LIFE = 6;
   var ICE_MELT = 0.6;
   var ICE_LEAD = 18;
@@ -45076,10 +45819,10 @@ void main() {
     if (tr && st.trails.includes(tr)) {
       const ax = p.x - tr.x0;
       const az = p.z - tr.z0;
-      const along2 = ax * tr.dx + az * tr.dz;
-      const keep = along2 > tr.len - WAKE_LEAD - 1 && along2 < WAKE_LEN && Math.abs(ax * tr.dz - az * tr.dx) < tr.half * WAKE_DRIFT && Math.abs(ground - (tr.y + tr.dy * along2)) < WAKE_STEP;
+      const along3 = ax * tr.dx + az * tr.dz;
+      const keep = along3 > tr.len - WAKE_LEAD - 1 && along3 < WAKE_LEN && Math.abs(ax * tr.dz - az * tr.dx) < tr.half * WAKE_DRIFT && Math.abs(ground - (tr.y + tr.dy * along3)) < WAKE_STEP;
       if (keep) {
-        tr.len = Math.max(tr.len, along2 + WAKE_LEAD);
+        tr.len = Math.max(tr.len, along3 + WAKE_LEAD);
         return;
       }
     }
@@ -45109,8 +45852,8 @@ void main() {
   function onTrail(tr, x, z, pad, melt = 1) {
     const ax = x - tr.x0;
     const az = z - tr.z0;
-    const along2 = ax * tr.dx + az * tr.dz;
-    if (along2 < -0.3 || along2 > tr.len + 0.3) return false;
+    const along3 = ax * tr.dx + az * tr.dz;
+    if (along3 < -0.3 || along3 > tr.len + 0.3) return false;
     return Math.abs(ax * tr.dz - az * tr.dx) <= tr.half * melt + pad;
   }
   function chill(e, t) {
@@ -45231,10 +45974,11 @@ void main() {
     spiky: { y: 0.47, r: 0.235, halo: 0.9 },
     scribble: { y: 0.46, r: 0.23, halo: 0.78 },
     shaggy: { y: 0.47, r: 0.235, halo: 0.8 },
-    goblin: { y: 0.43, r: 0.21, halo: 0.74 }
+    goblin: { y: 0.43, r: 0.21, halo: 0.74 },
+    tousled: { y: 0.46, r: 0.225, halo: 0.72 }
   };
-  var EAR = { helm: 0.25, hood: 0.25, brim: 0.22, mask: 0.235, shaggy: 0.235, goblin: 0.21 };
-  var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3 };
+  var EAR = { helm: 0.25, hood: 0.25, brim: 0.22, mask: 0.235, shaggy: 0.235, goblin: 0.21, tousled: 0.225 };
+  var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3, tousled: -0.2 };
   var BELT_BACK = { pomp: -0.31 };
   var SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
   var _q5 = new Quaternion();
@@ -45544,6 +46288,25 @@ void main() {
       if (evo) p.push(P(GEO.torus, 12579071, 0, 0.07, 0, 0.2, 0.2, 0.8, { glow: 1.2 }, Math.PI / 2), P(GEO.cone4, sea, 0.13, 0.12, -0.02, 0.08, 0.16, 0.06, { glow: 0.7 }, -0.2, 0, -0.35));
       return [{ bone: "foreL", at: [0, -0.19, 0], parts: p, trail: { at: [0.16, 0.12, 0.03], color: evo ? 14087935 : 10477816, rate: evo ? 3 : 1.4, size: 0.09, rise: 0.4 } }];
     },
+    // a long blade in a sheath down the back of each thigh, its grip up by the hip; evolved, the
+    // sheaths are bound in glowing teal
+    blades({ evo }) {
+      const band = evo ? 3130536 : BRASS;
+      const glow2 = evo ? { glow: 0.9 } : null;
+      return sides((s2) => ({
+        bone: s2 > 0 ? "legL" : "legR",
+        at: [s2 * 0.04, -0.21, -0.14],
+        rot: [0.1, 0, 0],
+        parts: [
+          P(GEO.box, LEATHER_DK, 0, -0.04, 0, 0.035, 0.42, 0.075),
+          P(GEO.cone4, LEATHER_DK, 0, -0.27, 0, 0.035, 0.05, 0.075, null, Math.PI),
+          P(GEO.box, band, 0, 0.12, 0, 0.042, 0.03, 0.082, glow2),
+          P(GEO.box, band, 0, -0.18, 0, 0.042, 0.03, 0.082, glow2),
+          P(GEO.box, STEEL, 0, 0.18, 0, 0.032, 0.035, 0.11),
+          P(GEO.box, 2764084, 0, 0.245, 0, 0.03, 0.1, 0.035)
+        ]
+      }));
+    },
     // a bracer of poison darts strapped round the right forearm, their red fluff up toward the elbow
     // and their green tips down at the wrist; evolved, the tips glow and a vial of venom hangs off it,
     // dripping
@@ -45604,17 +46367,17 @@ void main() {
   var UP4 = new Vector3(0, 1, 0);
   var tone = (hex2, k) => _c6.set(hex2).multiplyScalar(k).getHex();
   var lerp3 = (a, b, k) => a + (b - a) * k;
-  function along(geo, color, a, b, w, d, opt = null) {
+  function along2(geo, color, a, b, w, d, opt = null) {
     _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const len = _v.length();
     _e7.setFromQuaternion(_q6.setFromUnitVectors(UP4, _v.normalize()));
     return P(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, opt, _e7.x, _e7.y, _e7.z);
   }
-  var bar = (color, a, b, w, d, opt) => along(GEO.box, color, a, b, w, d, opt);
-  var blob = (color, a, b, w, d, opt) => along(GEO.ico, color, a, b, w, d, opt);
+  var bar = (color, a, b, w, d, opt) => along2(GEO.box, color, a, b, w, d, opt);
+  var blob = (color, a, b, w, d, opt) => along2(GEO.ico, color, a, b, w, d, opt);
   function cone(color, at, dir, len, w, d = w * 0.8, opt = null) {
     _v.fromArray(dir).normalize();
-    return along(GEO.cone4, color, at, [at[0] + _v.x * len, at[1] + _v.y * len, at[2] + _v.z * len], w, d, opt);
+    return along2(GEO.cone4, color, at, [at[0] + _v.x * len, at[1] + _v.y * len, at[2] + _v.z * len], w, d, opt);
   }
   function place(parts, x, y, z, rx = 0, ry = 0, rz = 0, k = 1) {
     _m8.compose(_p5.set(x, y, z), _q6.setFromEuler(_e7.set(rx, ry, rz)), _s5.set(k, k, k));
@@ -46133,6 +46896,29 @@ void main() {
           return [{ bone: "head", at: [0, 0.4, 0], parts: [], trail: { at: [0, 0, 0], color: 16753210, rate: 2.5, run: 0.25, rise: 0.9, life: 0.7, size: 0.08 } }];
         }
       }
+    ],
+    aaron: [
+      {
+        id: "steamwright",
+        name: "Steamwright",
+        blurb: "Out of uniform and down in the engine room: an oxblood leather jacket over a linen shirt, canvas trousers, a green sash, copper canisters polished to a shine and brass goggles pushed up on his brow.",
+        look: { body: 8007204, trim: 2759702, legs: 13153420, boots: 2300437, shirt: 15326400, sash: 3037764, metal: 13207370, badge: 14266970, steel: 5913122, hair: 2364686, iris: 4183736, card: 8007204 },
+        // the goggles: a strap round his head over the hair, and two brass-rimmed lenses tipped up on
+        // his brow, joined by a bridge
+        head(c2, base) {
+          const p = base();
+          const brass = 14266970;
+          p.push(P(GEO.box, tone(c2.trim, 1.3), 0, 0.355, -0.01, 0.44, 0.045, 0.4));
+          for (const s2 of [1, -1]) {
+            p.push(
+              P(GEO.cyl, brass, s2 * 0.085, 0.36, 0.195, 0.12, 0.05, 0.12, { top: tone(brass, 1.2) }, Math.PI / 2 - 0.45),
+              P(GEO.cyl, 10478591, s2 * 0.085, 0.371, 0.218, 0.085, 0.012, 0.085, { glow: 0.6 }, Math.PI / 2 - 0.45)
+            );
+          }
+          p.push(P(GEO.box, brass, 0, 0.36, 0.205, 0.05, 0.022, 0.03));
+          return p;
+        }
+      }
     ]
   };
   var TOADSTOOL_SPOTS = [
@@ -46479,6 +47265,26 @@ void main() {
     if (kind === "fringe") p.push(T(c2.body, 0, -0.02, 0.01, 0.5, 0.44, 0.22, 0.33, 0.29, { shade: [0.8, 1] }));
     if (kind === "spiky") p.push(T(c2.body, 0, 0, 5e-3, 0.45, 0.42, 0.16, 0.31, 0.29, { shade: [0.8, 1] }));
     if (kind === "goblin") p.push(P(GEO.box, c2.leather, 0, -0.07, 0.13, 0.17, 0.2, 0.025, null, -0.15), P(GEO.box, c2.accent, 0, -0.07, -0.13, 0.19, 0.18, 0.025, null, 0.15));
+    if (kind === "tousled") {
+      const sash = c2.sash || c2.leather;
+      const dark = tone3(c2.metal, 0.55);
+      p.push(
+        P(GEO.box, sash, 0, 0.1, 0, 0.43, 0.11, 0.3, { shade: [0.85, 1.05] }),
+        P(GEO.box, tone3(sash, 0.8), 0, 0.1, 0, 0.44, 0.025, 0.31),
+        P(GEO.ico, tone3(sash, 1.15), 0.16, 0.1, 0.1, 0.1, 0.1, 0.08),
+        P(GEO.box, dark, 0, 0.04, -0.17, 0.2, 0.13, 0.09),
+        P(GEO.box, c2.metal, 0, 0.04, -0.218, 0.14, 0.08, 0.012)
+      );
+      for (const side of [1, -1]) {
+        p.push(
+          P(GEO.cyl, c2.metal, side * 0.13, 0.04, -0.18, 0.11, 0.06, 0.11, { top: tone3(c2.metal, 1.2) }, 0, 0, Math.PI / 2),
+          P(GEO.cyl, c2.metal, side * 0.265, -0.01, -0.07, 0.11, 0.4, 0.11, { top: tone3(c2.metal, 1.25), shade: [0.8, 1.1] }, Math.PI / 2 - 0.22),
+          P(GEO.cyl, dark, side * 0.265, 0.025, 0.09, 0.125, 0.04, 0.125, null, Math.PI / 2 - 0.22),
+          P(GEO.cone4, dark, side * 0.265, -0.06, -0.3, 0.06, 0.07, 0.06, null, -Math.PI / 2 - 0.22),
+          P(GEO.box, c2.trim, side * 0.2, 0.02, -0.06, 0.1, 0.03, 0.05)
+        );
+      }
+    }
     if (kind === "shaggy") {
       p.push(P(GEO.box, tone3(c2.legs, 0.8), 0, 0.09, 0, 0.4, 0.06, 0.27), P(GEO.box, c2.trim, 0.025, 0.04, 0.138, 0.014, 0.08, 0.01), P(GEO.box, c2.trim, -0.025, 0.035, 0.138, 0.014, 0.07, 0.01));
       for (const s2 of [1, -1]) p.push(P(GEO.box, c2.accent, s2 * 0.197, -0.03, 0, 0.012, 0.3, 0.12));
@@ -46493,7 +47299,7 @@ void main() {
       T(open ? tone3(c2.shirt, 0.92) : c2.body, 0, 0.345, 0, 0.43 - slim, 0.58 - slim * 2, 0.3, 0.28, 0.33, { top: open ? c2.shirt : c2.bodyLt }),
       P(GEO.box, tone3(c2.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15)
     ];
-    if (kind !== "spiky" && kind !== "scribble" && kind !== "shaggy" && kind !== "goblin") p.push(P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
+    if (kind !== "spiky" && kind !== "scribble" && kind !== "shaggy" && kind !== "goblin" && kind !== "tousled") p.push(P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
     switch (kind) {
       case "helm":
         p.push(
@@ -46646,6 +47452,30 @@ void main() {
             stroke(2763312, [-0.075, 0.535, 0.1], [-0.012, 0.47, front(0.47) + 6e-3], 0.012, 0.012),
             P(GEO.cone4, 16052194, 0, 0.435, front(0.435) + 0.012, 0.045, 0.075, 0.02, null, Math.PI)
           )
+        );
+        break;
+      }
+      case "tousled": {
+        const shirt = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * ((y - 0.195) / 0.3)) / 2;
+        const jacket = (y) => (0.31 + 0.045 * ((y - 0.235) / 0.27)) / 2;
+        const lean = Math.atan(0.0225 / 0.27);
+        p.push(
+          T(c2.body, 0, 0.37, -4e-3, 0.455, 0.575, 0.27, 0.31, 0.355, { top: c2.bodyLt }),
+          P(GEO.box, c2.bodyDk, 0, 0.243, -0.03, 0.462, 0.026, 0.25),
+          // the shirt showing down the open front, and the lapels either side of it
+          P(GEO.box, c2.shirt, 0, 0.36, jacket(0.36) + 2e-3, 0.12, 0.25, 0.012, null, lean),
+          P(GEO.box, c2.bodyDk, 0.078, 0.41, jacket(0.41) + 6e-3, 0.055, 0.17, 0.012, null, lean, 0, 0.32),
+          P(GEO.box, c2.bodyDk, -0.078, 0.41, jacket(0.41) + 6e-3, 0.055, 0.17, 0.012, null, lean, 0, -0.32),
+          // the collar, turned down round the neck
+          P(GEO.box, c2.bodyLt, 0, 0.515, -0.05, 0.32, 0.055, 0.2),
+          P(GEO.box, c2.bodyLt, 0.1, 0.5, 0.09, 0.1, 0.05, 0.1, null, -0.3, 0, -0.35),
+          P(GEO.box, c2.bodyLt, -0.1, 0.5, 0.09, 0.1, 0.05, 0.1, null, -0.3, 0, 0.35),
+          // the harness straps
+          P(GEO.box, c2.trim, 0.09, 0.13, shirt(0.13) + 4e-3, 0.035, 0.24, 0.012),
+          P(GEO.box, c2.trim, -0.09, 0.13, shirt(0.13) + 4e-3, 0.035, 0.24, 0.012),
+          P(GEO.box, c2.trim, 0.09, 0.13, -shirt(0.13) - 4e-3, 0.035, 0.24, 0.012),
+          P(GEO.box, c2.trim, -0.09, 0.13, -shirt(0.13) - 4e-3, 0.035, 0.24, 0.012),
+          ...named("badge", ...badgeParts(c2, 0, 0.375, -jacket(0.375) - 4e-3, 1, -1), ...badgeParts(c2, 0.135, 0.405, jacket(0.405) + 4e-3, 0.5, 1, true))
         );
         break;
       }
@@ -46914,6 +47744,28 @@ void main() {
         for (const [at, dir, len, w] of SHAG) p.push(tuft(c2.hair, at, dir, len, w));
         break;
       }
+      case "tousled": {
+        const iris = c2.iris || 2275484;
+        for (const s2 of [1, -1]) {
+          p.push(
+            P(GEO.box, 16052714, s2 * 0.085, 0.2, 0.166, 0.088, 0.072, 0.02),
+            P(GEO.box, iris, s2 * 0.08, 0.198, 0.173, 0.052, 0.066, 0.012, { glow: 0.55 }),
+            P(GEO.box, c2.eye, s2 * 0.08, 0.196, 0.178, 0.022, 0.034, 8e-3),
+            P(GEO.box, 16777215, s2 * 0.08 + 0.013, 0.212, 0.18, 0.013, 0.013, 6e-3, { glow: 1.2 }),
+            P(GEO.box, c2.hair, s2 * 0.088, 0.25, 0.172, 0.105, 0.026, 0.022, null, 0, 0, s2 * 0.22)
+          );
+        }
+        nose();
+        p.push(
+          P(GEO.box, tone3(c2.skin, 0.66), 0, 0.078, 0.158, 0.075, 0.018, 0.02),
+          P(GEO.box, c2.hair, 0, 0.21, -0.115, 0.39, 0.34, 0.16),
+          T(c2.hair, 0, 0.405, -0.01, 0.42, 0.38, 0.12, 0.41, 0.35, { shade: [0.86, 1.04] }),
+          P(GEO.box, c2.hair, 0.18, 0.27, -0.02, 0.04, 0.2, 0.28),
+          P(GEO.box, c2.hair, -0.18, 0.27, -0.02, 0.04, 0.2, 0.28)
+        );
+        for (const [at, dir, len, w] of MESSY) p.push(tuft(c2.hair, at, dir, len, w));
+        break;
+      }
       case "goblin":
         return goblinHeadParts(c2);
       default:
@@ -46972,6 +47824,46 @@ void main() {
     [[0.06, 0.32, -0.21], [0.4, -0.5, -0.8], 0.18, 0.13],
     [[-0.08, 0.33, -0.21], [-0.2, -0.4, -0.9], 0.18, 0.13]
   ];
+  var MESSY = [
+    [[-0.13, 0.37, 0.165], [-0.25, -1, 0.35], 0.13, 0.11],
+    [[-0.05, 0.38, 0.17], [0.1, -1, 0.42], 0.15, 0.12],
+    [[0.04, 0.37, 0.17], [-0.15, -1, 0.35], 0.1, 0.11],
+    [[0.125, 0.38, 0.16], [0.3, -1, 0.35], 0.14, 0.11],
+    [[0.19, 0.34, 0.05], [0.25, -1, 0.12], 0.17, 0.11],
+    [[0.19, 0.33, -0.06], [0.3, -1, -0.15], 0.15, 0.1],
+    [[-0.19, 0.34, 0.05], [-0.25, -1, 0.12], 0.18, 0.11],
+    [[-0.19, 0.33, -0.06], [-0.3, -1, -0.15], 0.14, 0.1],
+    [[0.06, 0.44, 0.08], [0.5, 0.3, 0.7], 0.12, 0.13],
+    [[-0.08, 0.45, 0.04], [-0.7, 0.35, 0.45], 0.12, 0.13],
+    [[0.11, 0.44, -0.08], [0.75, 0.3, -0.4], 0.11, 0.13],
+    [[-0.06, 0.45, -0.11], [-0.35, 0.35, -0.8], 0.12, 0.13],
+    [[0.01, 0.46, -0.01], [0.15, 0.55, -0.6], 0.09, 0.13],
+    [[0.07, 0.17, -0.19], [0.2, -1, -0.35], 0.14, 0.12],
+    [[-0.07, 0.17, -0.19], [-0.2, -1, -0.35], 0.14, 0.12]
+  ];
+  function badgeParts(c2, x, y, z, k, facing, small = false) {
+    const f2 = facing;
+    const badge = c2.badge || 15853256;
+    const rim = tone3(c2.body, 0.45);
+    const steel = c2.steel || 9345707;
+    const p = small ? [] : [P(GEO.box, rim, x, y + 0.012 * k, z, 0.17 * k, 0.14 * k, 8e-3), P(GEO.cone4, rim, x, y - 0.077 * k, z, 0.17 * k, 0.075 * k, 8e-3, null, 0, 0, Math.PI)];
+    p.push(
+      P(GEO.box, badge, x, y + 0.012 * k, z + f2 * 4e-3, 0.145 * k, 0.12 * k, 8e-3),
+      P(GEO.cone4, badge, x, y - 0.07 * k, z + f2 * 4e-3, 0.145 * k, 0.06 * k, 8e-3, null, 0, 0, Math.PI)
+    );
+    for (const s2 of [1, -1]) {
+      const a = s2 * 0.62;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const at = (d) => [x - sa * d * k, y + ca * d * k, z + f2 * 9e-3];
+      const blade2 = at(0.025);
+      const guard = at(-0.06);
+      const grip = at(-0.085);
+      p.push(P(GEO.box, steel, blade2[0], blade2[1], blade2[2], 0.018 * k, 0.17 * k, 6e-3, null, 0, 0, a));
+      if (!small) p.push(P(GEO.box, rim, guard[0], guard[1], guard[2] + f2 * 2e-3, 0.06 * k, 0.014 * k, 6e-3, null, 0, 0, a), P(GEO.box, rim, grip[0], grip[1], grip[2] + f2 * 2e-3, 0.016 * k, 0.04 * k, 6e-3, null, 0, 0, a));
+    }
+    return p;
+  }
   function stroke(color, a, b, w, d) {
     _v3.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const len = _v3.length();
@@ -47088,6 +47980,7 @@ void main() {
     if (kind === "pomp") return [P(GEO.box, c2.shirt, s2 * 0.015, -0.03, 0, 0.23, 0.19, 0.25, { top: tone3(c2.shirt, 1.05) }), T(c2.skin, s2 * 0.01, -0.19, 0, 0.145, 0.19, 0.26, 0.15, 0.2, { shade: [0.9, 1.05] })];
     if (kind === "scribble") return [P(GEO.ico, c2.trim, 0, -0.01, 0, 0.11, 0.11, 0.11), T(c2.trim, 0, -0.16, 0, 0.07, 0.075, 0.3, 0.07, 0.075)];
     if (kind === "goblin") return [P(GEO.box, c2.body, 0, -0.025, 0, 0.15, 0.11, 0.16, { top: c2.bodyLt }), P(GEO.box, c2.leather, s2 * 0.02, 0.025, 0, 0.12, 0.03, 0.13, null, 0, 0, s2 * 0.2), T(c2.skin, 0, -0.17, 0, 0.075, 0.095, 0.28, 0.08, 0.1, { shade: [0.9, 1.05] })];
+    if (kind === "tousled") return [P(GEO.box, c2.bodyLt, 0, -0.03, 0, 0.17, 0.14, 0.185), T(c2.body, 0, -0.17, 0, 0.115, 0.14, 0.28, 0.12, 0.15)];
     if (kind === "spiky") return [P(GEO.box, c2.body, 0, -0.03, 0, 0.16, 0.14, 0.18, { top: c2.bodyLt }), T(c2.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.15)];
     const p = [P(GEO.box, c2.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c2.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
     if (kind === "helm") p.push(T(c2.metal, s2 * 0.03, 0.01, 0, 0.26, 0.2, 0.13, 0.27, 0.22, { top: tone3(c2.metal, 1.15) }), P(GEO.box, c2.trim, s2 * 0.03, -0.06, 0, 0.27, 0.03, 0.28));
@@ -47129,6 +48022,17 @@ void main() {
           P(GEO.box, c2.accent, 0, -0.215, 0, 0.12, 0.035, 0.12),
           P(GEO.box, c2.skin, 0, -0.29, 5e-3, 0.11, 0.11, 0.12)
         ];
+      case "tousled":
+        return [
+          T(c2.body, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12),
+          P(GEO.box, c2.bodyDk, 0, -0.215, 0, 0.125, 0.04, 0.125),
+          P(GEO.box, c2.skin, 0, -0.285, 5e-3, 0.105, 0.105, 0.115, { shade: [0.9, 1.05] }),
+          P(GEO.box, 2764084, 0, -0.29, 0, 0.06, 0.07, 0.24),
+          P(GEO.box, c2.metal, 0, -0.295, 0.14, 0.035, 0.1, 0.03),
+          P(GEO.box, BLADE_STEEL, 0, -0.305, 0.49, 0.014, 0.07, 0.66, { glow: 0.15, shade: [0.85, 1.15] }),
+          P(GEO.box, 16777215, 0, -0.338, 0.49, 0.016, 8e-3, 0.66, { glow: 0.5 }),
+          P(GEO.cone4, BLADE_STEEL, 0, -0.305, 0.86, 0.014, 0.09, 0.07, { glow: 0.15 }, Math.PI / 2)
+        ];
       case "goblin":
         return [
           T(c2.skin, 0, -0.12, 0, 0.065, 0.08, 0.24, 0.07, 0.085),
@@ -47153,6 +48057,7 @@ void main() {
     }
   }
   var GRIP = [0, -0.29, 0];
+  var BLADE_STEEL = 14015974;
   function gunParts(c2) {
     return [
       P(GEO.box, 5913122, 0, -0.01, -0.07, 0.05, 0.085, 0.16),
@@ -47201,6 +48106,14 @@ void main() {
       for (const [x, z] of [[0.05, 0.05], [-0.05, 0.05], [0.06, -0.05], [-0.05, -0.06]]) p.push(P(GEO.cone4, c2.legs, x, -0.39, z, 0.06, 0.07, 0.05, null, Math.PI));
       return p;
     }
+    if (kind === "tousled") {
+      return [
+        T(c2.legs, 0, -0.21, 0, 0.14, 0.18, THIGH, 0.15, 0.2, { shade: [0.85, 1.05] }),
+        P(GEO.box, c2.trim, 0, -0.11, 0, 0.17, 0.026, 0.205, null, 0.12),
+        P(GEO.box, c2.trim, 0, -0.29, 0, 0.158, 0.026, 0.19, null, -0.1),
+        P(GEO.box, c2.trim, 0, -0.2, 0.093, 0.03, 0.17, 0.012)
+      ];
+    }
     if (kind === "shaggy") {
       const p = [
         T(c2.legs, 0, -0.13, 0, 0.19, 0.21, 0.28, 0.2, 0.23, { shade: [0.85, 1.05] }),
@@ -47235,6 +48148,16 @@ void main() {
       for (const x of [-0.035, 0, 0.035]) p2.push(P(GEO.cone4, 2761752, x, -0.4, 0.235 + (x ? 0 : 0.04), 0.022, 0.05, 0.02, null, Math.PI / 2));
       return p2;
     }
+    if (kind === "tousled") {
+      return [
+        T(c2.boots, 0, -0.2, 0, 0.15, 0.165, 0.36, 0.16, 0.175, { shade: [0.82, 1.1] }),
+        P(GEO.box, tone3(c2.boots, 1.25), 0, -0.035, 0, 0.18, 0.055, 0.19),
+        P(GEO.box, c2.trim, 0, -0.17, 0, 0.165, 0.03, 0.18),
+        P(GEO.box, c2.metal, 0, -0.17, 0.092, 0.035, 0.038, 0.01),
+        P(GEO.box, c2.boots, 0, -0.395, 0.05, 0.155, 0.09, 0.3, { shade: [0.85, 1.05] }),
+        P(GEO.box, tone3(c2.boots, 0.55), 0, -0.432, 0.05, 0.162, 0.026, 0.31)
+      ];
+    }
     if (kind === "shaggy") {
       return [
         T(c2.skin, 0, -0.17, 0, 0.11, 0.13, 0.32, 0.12, 0.14),
@@ -47256,9 +48179,9 @@ void main() {
     return p;
   }
   var BODY = { brim: "cap", mask: "antenna" };
-  var TAIL_AT2 = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
-  var TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8 };
-  var SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06 };
+  var TAIL_AT2 = { tousled: [0.185, 0.01, 0.03], helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
+  var TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8, tousled: 0.75 };
+  var SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06, tousled: 0.02 };
   function tailParts2(c2, kind) {
     switch (kind) {
       case "helm":
@@ -47307,6 +48230,12 @@ void main() {
         ];
       case "spiky":
         return [T(c2.body, 0, -0.08, -8e-3, 0.4, 0.4, 0.16, 0.03, 0.035, { shade: [0.75, 1] })];
+      case "tousled":
+        return [
+          T(c2.sash || c2.leather, 0.015, -0.15, -0.012, 0.075, 0.09, 0.3, 0.022, 0.026, { shade: [0.75, 1.05] }),
+          T(tone3(c2.sash || c2.leather, 0.85), -0.045, -0.12, -4e-3, 0.06, 0.08, 0.24, 0.022, 0.026, { shade: [0.75, 1.05] }),
+          P(GEO.box, tone3(c2.sash || c2.leather, 0.7), 0.015, -0.3, -0.012, 0.08, 0.02, 0.024)
+        ];
       case "shaggy":
         return [T(c2.body, 0, -0.075, -8e-3, 0.46, 0.47, 0.15, 0.03, 0.035, { shade: [0.75, 1] })];
       case "hood":
@@ -47407,7 +48336,7 @@ void main() {
   var _y2 = new Vector3();
   var _z2 = new Vector3();
   var _m9 = new Matrix4();
-  var _n3 = new Matrix4();
+  var _n4 = new Matrix4();
   var _q8 = new Quaternion();
   var _qa = new Quaternion();
   var _qb = new Quaternion();
@@ -47434,7 +48363,7 @@ void main() {
     if (_z2.lengthSq() < 1e-6) _z2.set(-1, 0, 0).addScaledVector(_y2, _y2.x);
     _z2.normalize();
     _x2.crossVectors(_y2, _z2);
-    q.setFromRotationMatrix(_n3.makeBasis(_x2, _y2, _z2).multiply(_m9));
+    q.setFromRotationMatrix(_n4.makeBasis(_x2, _y2, _z2).multiply(_m9));
     return bend;
   }
   var POSE = ["lean", "roll", "twist", "drop", "head", "armL", "armR", "elbL", "elbR", "sprL", "sprR", "legL", "legR", "kneeL", "kneeR", "splay", "tail"];
@@ -47452,6 +48381,7 @@ void main() {
       this.glide = 0;
       this.ride = false;
       this.rideW = 0;
+      this.line = null;
       this.mount = false;
       this.perch = 0;
       this.hogT = {};
@@ -47518,6 +48448,7 @@ void main() {
       for (const k of HOG_POSE) this.hogT[k] = this.hogP[k] = 0;
       const kind = BODY[face] || (TAIL_AT2[face] ? face : "hat");
       const g = this.group;
+      g.scale.setScalar(look.tall || 1);
       while (g.children.length) {
         const o = g.children.pop();
         o.traverse((m) => m.geometry && m.geometry.dispose());
@@ -47693,7 +48624,7 @@ void main() {
       const fast = this.glide > 0 && hs > this.glide;
       const riding = this.carry && (this.ride || st === "SURF" || fast) && !RIDE_FREE.has(st) && !pc.mantle && hs > 1.2;
       let want = camYaw;
-      if ((st === "SLIDE" || st === "DASH" || st === "AIR DASH" || st === "SURF" || hs > 13 || riding) && hs > 1) want = Math.atan2(-v.x, -v.z);
+      if ((st === "SLIDE" || st === "DASH" || st === "AIR DASH" || st === "SURF" || st === "SWING" || hs > 13 || riding) && hs > 1) want = Math.atan2(-v.x, -v.z);
       this.backing = false;
       if (this.mount && hs > 1.5) {
         const go = Math.atan2(-v.x, -v.z);
@@ -47832,6 +48763,25 @@ void main() {
         t.elbL = t.elbR = 0.55 - fall * 0.2;
         t.lean = clamp2(hs / 30, 0, 0.45);
         t.splay = 0.06 + fall * 0.1;
+      }
+      if (st === "SWING" && this.line) {
+        const l = this.line;
+        const ax = l.x - x;
+        const ay = l.y - (y + 1);
+        const az = l.z - z;
+        const d2 = Math.hypot(ax, ay, az) || 1;
+        const up = clamp2(ay / d2, -1, 1);
+        const fast2 = clamp2(hs / 18, 0, 1);
+        t.lean = 0.15 + fast2 * 0.75;
+        t.armL = t.armR = clamp2(Math.PI / 2 + Math.asin(up) * 0.8 + t.lean - 0.25, 0.6, 2.9);
+        t.sprL = t.sprR = 0.28;
+        t.elbL = t.elbR = 0.25;
+        t.legL = -t.lean * 0.9;
+        t.legR = -t.lean * 0.6 + 0.25;
+        t.kneeL = 0.25;
+        t.kneeR = 0.75;
+        t.splay = 0.06;
+        t.head = -t.lean * 0.45 - up * 0.15;
       }
       if (this.slung) Object.assign(t, SLUNG);
       if (this.carry) Object.assign(t, riding ? RIDE : CARRY);
@@ -48282,7 +49232,11 @@ void main() {
     pot: ["square", 400, 150, 0.1, 0.3, 0.9],
     statue: ["sine", 990, 1980, 0.45, 0.5, 0.15],
     power: ["triangle", 660, 1320, 0.3, 0.5, 0],
-    ui: ["triangle", 600, 700, 0.05, 0.25, 0]
+    ui: ["triangle", 600, 700, 0.05, 0.25, 0],
+    // Aaron's gear: the anchor shot out, biting in, and steam venting
+    hook: ["square", 1100, 260, 0.16, 0.28, 0.55],
+    latch: ["square", 220, 70, 0.14, 0.45, 0.6],
+    steam: ["sawtooth", 2600, 1500, 0.3, 0.32, 1]
   };
   var Audio2 = class {
     constructor() {
@@ -48763,6 +49717,7 @@ void main() {
   var fanned = (deg, o, inner = f(ROUND)) => `<g transform="rotate(${deg} 12 23)"${o ? ` opacity="${o}"` : ""}>${inner}</g>`;
   var DAGGER = f("M12 1.5l1.9 3.8V14h-3.8V5.3z") + f("M8.2 14h7.6v1.9H8.2z") + f("M11 15.9h2v3.9h-2z") + c(12, 20.8, 1.4);
   var SHANK = f("M12 2.2l1.9 4.3V13h-3.8V6.5z") + f("M10.8 13.9h2.4v4.8h-2.4z");
+  var LONGBLADE = f("M12 .8l1.3 2.4V15.4h-2.6V3.2z") + f("M8.6 15.4h6.8v1.7H8.6z") + f("M11.1 17.1h1.8v4.4h-1.8z") + cut("M12 3.6v11", 0.8);
   var ICONS = {
     // ---------------------------------------------------------------- weapons
     cleaver: f("M8 3h12a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-8.5L8 9.5z") + cutc(17.8, 6.2, 1.1) + s("M9.5 11L4 20.5", 3),
@@ -48782,6 +49737,8 @@ void main() {
     dogs: f("M3.5 2.5l5.7 5h5.6l5.7-5 .8 8.6-4.6 5.3L12 21.5l-4.7-5.1-4.6-5.3z") + cutf("M6.8 10.6l3.6 1.5-.8 1.5zM17.2 10.6l-3.6 1.5.8 1.5z") + cutc(12, 18.2, 1.3),
     riptide: f("M2 19.5c2.2 0 3.3-1.5 4.6-4.2C8.5 11 10.9 6 15.6 6c3.4 0 5.9 2.3 5.9 5.2 0 2.1-1.4 3.6-3.3 3.6-1.5 0-2.6-1.1-2.6-2.5 0-.9.5-1.6 1.2-2-2.9-.3-4.9 2.3-6.2 5.5-1.1 2.8-1.9 4.2-.7 5.2H2z") + cutc(17.9, 12.1, 1.1) + s("M1.8 22h20.4", 1.6, 0.6),
     // a bone blowpipe with its joints, and a dart leaving the end of it
+    // a long blade from each hand, crossed
+    blades: rot(34, LONGBLADE) + rot(-34, LONGBLADE),
     blowpipe: s("M2.5 20.5L14 12", 3.2) + cut("M6.4 18.2l-1.2-1.7M10.2 15.5L9 13.8", 1.2) + c(15.4, 9.7, 1.7, 0.85) + f("M22 3.5l-6 3.4 1.4 1.9z") + s("M18.4 13.6c1.2.5 2.3.2 3-.7M17.6 16.4c1 .4 1.9.1 2.4-.6", 1.2, 0.55),
     crayon: rot(40, f("M9.6 6.5h4.8v12.5H9.6z") + f("M9.6 6.5L11.2 2h1.6l1.6 4.5z") + cut("M9.6 9.2h4.8M9.6 16.3h4.8", 1.3)) + s("M2.5 21.5c1.4-2.6 2.6.4 4-2s2.6.4 4-2", 1.7, 0.75),
     // ---------------------------------------------------------------- tomes
@@ -48853,6 +49810,9 @@ void main() {
     // a goblin flung up off a boar's back, darts raining down from him
     hoglaunch: f("M3 21.5l1.4-3.6c.9-2 2.9-3.2 5.4-3.2h4c2.3 0 4 1.3 4.7 3.4l.9 3.4z") + cutc(15.6, 17.4, 0.8) + s("M18.2 19.6c1.9-.1 3-1.2 3.3-2.9", 1.5) + c(12, 4.6, 2.3) + s("M10 4.2L6.6 2.8M14 4.2l3.4-1.4", 1.5) + s("M5.8 8.8l-1 2.6M12 8.8v2.8M18.2 8.8l1 2.6", 1.7, 0.75),
     coldsnap: s("M12 1.5v11M7.2 4.3l9.6 5.4M7.2 9.7l9.6-5.4", 1.9) + s("M10.3 2.6L12 4.1l1.7-1.5M10.3 11.4l1.7-1.5 1.7 1.5", 1.3) + f("M1.5 21c2 0 2.5-3.6 5.3-3.6s3.1 3.6 5.2 3.6 2.6-3.6 5.3-3.6 3 3.6 5.2 3.6v1.5h-21z") + s("M1.5 16.2c2 0 2.5-1.8 5.3-1.8s3.1 1.8 5.2 1.8 2.6-1.8 5.3-1.8 3 1.8 5.2 1.8", 1.5, 0.6),
+    // a grappling anchor on its line: three barbs swept up from the point, the shaft, the eye, and
+    // the line running off it, with a puff of steam
+    anchor: s("M12 20.5c-3.6 0-6.2-2.6-6.8-6.4M12 20.5c3.6 0 6.2-2.6 6.8-6.4", 2.1) + f("M3.6 15.6l1.5-4.1 2.4 3z") + f("M20.4 15.6l-1.5-4.1-2.4 3z") + f("M10.7 18.6h2.6l-1.3 3.6z") + s("M12 7.6v12", 2.4) + ring(12, 5.4, 2, 1.7) + s("M13.5 4.1c2.4-1.9 4.7-2.4 7.7-1.9", 1.5, 0.75) + c(5.4, 5.4, 1.6, 0.5) + c(3.4, 8, 1.1, 0.4),
     tenshadows: f("M12 7.5c3.7 0 6.3 2.4 6.3 6.1 0 3.4-2.4 6-4 7.9h-4.6c-1.6-1.9-4-4.5-4-7.9 0-3.7 2.6-6.1 6.3-6.1z") + s("M6.4 10.2C3.4 9.6 1.9 7 2.5 3.6M17.6 10.2c3-.6 4.5-3.2 3.9-6.6", 2.3) + cutc(9.4, 12.8, 1.1) + cutc(14.6, 12.8, 1.1) + cutc(10.6, 18.6, 0.8) + cutc(13.4, 18.6, 0.8),
     // ---------------------------------------------------------------- shared
     shard: f("M12 1.8l6.2 7.2L12 22.2 5.8 9z") + cut("M5.8 9h12.4M12 1.8v20.4", 1.2),
@@ -50781,6 +51741,7 @@ void main() {
         <div id="bossbar"><div id="bossname"></div><div class="bar"><div id="bossghost"></div><div id="bossfill"></div></div></div>
         <div id="cross"></div>
         <div id="stamina"></div>
+        <div id="gauge"><b id="gaugefill"></b></div>
         <div id="prompt"></div>
         <div id="rally"><div class="row"><b id="rally-chain"></b><span id="rally-dist"></span><em id="rally-time"></em></div><div class="bar"><div id="rally-fill"></div></div></div>
         <div id="vitals">
@@ -51335,6 +52296,13 @@ void main() {
       }
       this.flag("stamina", "window", !!pc.dashJumpWindow);
       this.flag("stamina", "low", pc.stamina < 1);
+      const gauge = ab.def && ab.def.gauge ? ab.def.gauge(g, ab) : null;
+      this.flag("gauge", "on", !!gauge);
+      if (gauge) {
+        this.width("gaugefill", gauge.k);
+        this.flag("gauge", "live", !!gauge.live);
+        this.flag("gauge", "low", !!gauge.low);
+      }
       const hs = pc.hspeed;
       const sp = hs.toFixed(1);
       if (this.cache.sp !== sp) {
@@ -55202,6 +56170,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       ti.crouch = on && inp.down("crouch");
       ti.crouchPressed = inp.take("crouch") && on;
       ti.dashPressed = inp.take("dash") && on;
+      ti.dash = on && inp.down("dash");
+      ti.pitch = this.cam.pitch || 0;
       ti.autoHop = this.settings.autoHop;
       if (this.cheats.stamina) pc.stamina = pc.mods.staminaMax;
       if (this.cheats.noclip) {
@@ -55295,6 +56265,14 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         case "denied":
           au.play("denied", 0.5);
           break;
+        case "vent": {
+          au.play("steam", 0.6);
+          for (let i = 0; i < 9; i++) {
+            const k = 4 + Math.random() * 4;
+            fx.puff(p.x - e.dx * 0.3, p.y + 0.9, p.z - e.dz * 0.3, 15922938, -e.dx * k + (Math.random() - 0.5) * 2, -e.dy * k + (Math.random() - 0.5) * 2, -e.dz * k + (Math.random() - 0.5) * 2, 0.5, 0, 0.42);
+          }
+          break;
+        }
       }
     }
     update(dt) {
@@ -55335,7 +56313,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       ab.cd -= dt;
       if (this.cheats.cooldown && ab.cd > 0) ab.cd = 0;
       if (inp.take("ability") && ab.def && !down) {
-        if (ab.cd <= 0 && ab.def.use(this, ab) !== false) {
+        if (ab.def.release && ab.def.release(this, ab)) {
+        } else if (ab.cd <= 0 && ab.def.use(this, ab) !== false) {
           ab.cd = ab.def.cd * s2.abilityCd;
           this.audio.play("power", 0.5, 0.8);
         } else this.audio.play("denied", 0.4);
@@ -55344,6 +56323,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         ab.t -= dt;
         if (ab.def.tick) ab.def.tick(this, ab, dt);
       }
+      if (ab.def && ab.def.upkeep) ab.def.upkeep(this, ab, dt);
       this.guardT -= dt;
       this.overdriveT -= dt;
       const od = this.overdriveT > 0;
@@ -55384,7 +56364,6 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       if (pc.dashT >= 0 && Math.random() < dt * 90) fx.puff(p.x, p.y + 0.4 + Math.random() * 1.2, p.z, this.invulnT > 0 ? 12155647 : 10475775, 0, 0, 0, 0.28);
       if (hs > 13 && Math.random() < dt * (hs - 8) * 3) fx.puff(p.x + (Math.random() - 0.5) * 0.6, p.y + 0.2 + Math.random() * 0.8, p.z + (Math.random() - 0.5) * 0.6, hs > 20 ? 13172542 : 16777215, 0, 0, 0, 0.3);
       if (pc.wallSliding && Math.random() < dt * 30) fx.dust(p.x - pc.wallNx * 0.4, p.y + 1, p.z - pc.wallNz * 0.4, 1, 0.5, 0.2, 0.38, 0.4);
-      this.model.flash(this.hurtFlash > 0.35);
       if (this.endTimer > 0) {
         this.endTimer -= dt;
         if (this.endTimer <= 0) {
@@ -55512,6 +56491,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.model.wear(this.state === "title" ? null : this.run.weapons);
       this.model.ride = this.state !== "title" && !this.downed && !!this.ability.riding;
       this.model.perch = this.state !== "title" && !this.downed ? this.ability.perch || 0 : 0;
+      this.model.line = this.state !== "title" && !this.downed ? pc.tether : null;
       if (this.state === "title") this.titleShot(dt, px2, py2, pz2);
       else {
         this.model.stopIntro();
@@ -55531,6 +56511,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       const playing = this.state !== "title";
       fxp.speed = playing ? clamp2((pc.hspeed - 13) / 16, 0, 1) : 0;
       fxp.hurt = playing ? clamp2(this.hurtFlash * 2, 0, 1) : 0;
+      this.model.flash(playing && this.hurtFlash > 0.35);
       fxp.lowHp = playing && this.downed ? 1 : playing && this.hp > 0 ? clamp2(1 - this.hp / (this.stats.maxHp * 0.3), 0, 1) : 0;
       const batch = this.fx.batch;
       batch.begin();

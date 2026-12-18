@@ -349,6 +349,40 @@ export const CHARACTERS = [
       holds: ['blowpipe'],
     },
   },
+  // Aaron is a soldier in a cropped military jacket (`body`) over a white shirt (`shirt`), white
+  // trousers (`legs`), a brown `sash` round his waist and tall leather `boots`, with the crossed
+  // swords on a shield sewn on his jacket (`badge` its colour, `steel` the swords'). `iris` is the
+  // green of his eyes. The gear on his hips (`metal`) shoots his anchor line and vents its steam
+  // (abilities.js: anchor), and he holds a long blade in each hand. `tall` scales the whole figure.
+  {
+    id: 'aaron',
+    name: 'Aaron Hunter',
+    title: 'Anchor Scout',
+    weapon: 'blades',
+    ability: 'anchor',
+    blurb: 'Never on the ground for long. Steers 20% better in the air, and every level the speed he carries adds a little more to his damage.',
+    base: { maxHp: 100, airAccel: 1.2 },
+    perLevel: { momentum: 0.0004 },
+    look: {
+      head: 'tousled',
+      body: 0xb48a5c,
+      trim: 0x5a3a24,
+      skin: 0xefc3a0,
+      legs: 0xeeece4,
+      boots: 0x4a2f1e,
+      accent: 0x2fc4a8,
+      hair: 0x3b2518,
+      shirt: 0xf4f1ea,
+      sash: 0x7a4628,
+      metal: 0x9aa6b4,
+      badge: 0xf1e6c8,
+      steel: 0x8e9aab,
+      iris: 0x22b89c,
+      card: 0x8a6440,
+      tall: 1.05,
+      holds: ['blades'],
+    },
+  },
   // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
   // them for free (`test` reads the saved records).
   {

@@ -58,6 +58,54 @@ export const THEMES = [
 
 const BOX_GRID = 8;
 
+// World.ray: how long a stretch of the ray is tested against the boxes near it at once, and how
+// far apart it samples the ground (m)
+const RAY_SEG = 4;
+const RAY_STEP = 0.5;
+const _n = { x: 0, y: 0, z: 0 };
+
+/**
+ * Where a ray from (ox, oy, oz) along (dx, dy, dz) enters box b: its distance along the ray, with
+ * the face's outward normal in `n`. Infinity if it misses, or starts inside.
+ */
+function slab(b, ox, oy, oz, dx, dy, dz, n) {
+  let t0 = -Infinity;
+  let t1 = Infinity;
+  let axis = 0;
+  let side = 0;
+  const o = [ox, oy, oz];
+  const d = [dx, dy, dz];
+  const lo = [b.minX, b.minY, b.minZ];
+  const hi = [b.maxX, b.maxY, b.maxZ];
+  for (let a = 0; a < 3; a++) {
+    if (Math.abs(d[a]) < 1e-9) {
+      if (o[a] < lo[a] || o[a] > hi[a]) return Infinity;
+      continue;
+    }
+    let ta = (lo[a] - o[a]) / d[a];
+    let tb = (hi[a] - o[a]) / d[a];
+    let s = -1; // in through the low face, whose normal points down that axis
+    if (ta > tb) {
+      const x = ta;
+      ta = tb;
+      tb = x;
+      s = 1;
+    }
+    if (ta > t0) {
+      t0 = ta;
+      axis = a;
+      side = s;
+    }
+    if (tb < t1) t1 = tb;
+    if (t0 > t1) return Infinity;
+  }
+  if (t0 < 0) return Infinity;
+  n.x = axis === 0 ? side : 0;
+  n.y = axis === 1 ? side : 0;
+  n.z = axis === 2 ? side : 0;
+  return t0;
+}
+
 export class World {
   constructor(seed = 1, themeIndex = 0) {
     this.seed = seed;
@@ -360,6 +408,72 @@ export class World {
       if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && b.maxY > y && b.maxY <= fromY) y = b.maxY;
     }
     return y;
+  }
+
+  // ---------------------------------------------------------------- rays
+
+  /** The ground as it is drawn at (x, z). A crater draws it where it collides. */
+  shownHeightAt(x, z) {
+    return this.heightAt(x, z);
+  }
+
+  /**
+   * The first thing a ray from (ox, oy, oz) along the unit vector (dx, dy, dz) runs into within
+   * `max` metres: a box or the ground (as it is drawn: shownHeightAt). Fills `out` with { t, x, y, z, nx, ny, nz, box } (box is null
+   * for the ground) and returns true; false if it meets nothing. Boxes are met exactly; the ground
+   * is stepped along every RAY_STEP metres and then narrowed down, so a ray that only grazes a sharp
+   * crest can pass through it. A box the ray starts inside is not met.
+   */
+  ray(ox, oy, oz, dx, dy, dz, max, out) {
+    let best = max;
+    let found = false;
+    // boxes: the ray in stretches, each tested against the boxes near it
+    for (let s = 0; s < best; s += RAY_SEG) {
+      const e = Math.min(s + RAY_SEG, best);
+      const m = (s + e) / 2;
+      const list = this.queryBoxes(ox + dx * m, oz + dz * m, (e - s) / 2 + 0.1);
+      for (let i = 0; i < list.length; i++) {
+        const t = slab(list[i], ox, oy, oz, dx, dy, dz, _n);
+        if (t < best) {
+          best = t;
+          found = true;
+          out.box = list[i];
+          out.nx = _n.x;
+          out.ny = _n.y;
+          out.nz = _n.z;
+        }
+      }
+    }
+    // the ground, up to the nearest box
+    let prev = 0;
+    for (let t = RAY_STEP; prev < best; t += RAY_STEP) {
+      const tt = Math.min(t, best);
+      if (oy + dy * tt > this.shownHeightAt(ox + dx * tt, oz + dz * tt)) {
+        prev = tt;
+        continue;
+      }
+      let lo = prev;
+      let hi = tt;
+      for (let i = 0; i < 10; i++) {
+        const mid = (lo + hi) / 2;
+        if (oy + dy * mid > this.shownHeightAt(ox + dx * mid, oz + dz * mid)) lo = mid;
+        else hi = mid;
+      }
+      best = hi;
+      found = true;
+      out.box = null;
+      this.normalAt(ox + dx * hi, oz + dz * hi, _n);
+      out.nx = _n.x;
+      out.ny = _n.y;
+      out.nz = _n.z;
+      break;
+    }
+    if (!found) return false;
+    out.t = best;
+    out.x = ox + dx * best;
+    out.y = oy + dy * best;
+    out.z = oz + dz * best;
+    return true;
   }
 
   // ---------------------------------------------------------------- generation

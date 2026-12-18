@@ -71,10 +71,11 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
   a Halo over the head, the Cleaver at the hip, the Ember Wand
   through the belt, the Chakram between the shoulder blades, Divine Dogs as a wolf of shadow
   curled on the right shoulder, Wax Scrawl as a crayon tucked behind the right ear, Riptide as
-  a band of seawater round the left wrist with a little wave curling off it and Spit Darts as a
-  bracer of poison darts round the right forearm. An evolved weapon is worn in a grander form.
-  Shank's shotgun, Jinwoo's daggers, Scrawl's crayon and Snik's blowpipe are already in their
-  hands, and Megumi's wolves already in his shadow, so those five are not worn twice. A co-op partner or a rival is drawn wearing theirs.
+  a band of seawater round the left wrist with a little wave curling off it, Spit Darts as a
+  bracer of poison darts round the right forearm and Twin Blades as a sheathed blade down the back
+  of each thigh. An evolved weapon is worn in a grander form.
+  Shank's shotgun, Jinwoo's daggers, Scrawl's crayon, Snik's blowpipe and Aaron's blades are
+  already in their hands, and Megumi's wolves already in his shadow, so those six are not worn twice. A co-op partner or a rival is drawn wearing theirs.
 - **Banish.** With level-up cards in the tray, press B and then the number of a new weapon or tome:
   it is never offered again this run and you get three fresh cards. B again cancels. One banish and
   three rerolls per run to start with.
@@ -143,11 +144,11 @@ Three things about the horde hold at every level:
 - **Workshop** (title screen). Spend shards on permanent upgrades that apply to every hero: health,
   damage, speed and so on, plus extra rerolls and banishes, starting gold, more shards per run and
   one revive per run. Refund all gives every shard back, so nothing bought there is a mistake.
-- **Heroes.** Thirteen in all. Eleven are open from the start, Shank (a shotgun up close, a fan of
+- **Heroes.** Fourteen in all. Twelve are open from the start, Shank (a shotgun up close, a fan of
   ricocheting shanks), Jinwoo (twin daggers, shadow soldiers raised where enemies fell), Megumi
   (a pair of shadow wolves that lunge out of his shadow to bite whatever is close, and Ten Shadows:
   an ox, a wolf and a great owl that rise from it and charge in straight lines through the crowd)
-  Scrawl, Kai Frost and Snik & Tusk among them. Megumi keeps his hands locked together in a sign in front of him, letting
+  Scrawl, Kai Frost, Snik & Tusk and Aaron Hunter among them. Megumi keeps his hands locked together in a sign in front of him, letting
   go only to slide, climb or ride a slope. Scrawl is a doodle come off a page of a notebook: a
   sheet of ruled paper for a chest, stick-thin ink limbs, a scribble for hair and a wax crayon in
   his fist. He scribbles jagged lines of crayon out through the nearest enemy, cutting everything
@@ -172,7 +173,20 @@ Three things about the horde hold at every level:
   nearest enemies in mid range: each stings, and its poison hurts again every half second for
   3 s, up to four doses in one enemy. Hog Launch: Tusk bucks and kicks Snik high into the air,
   and for 3 s he spins up there raining lobbed poison darts on every enemy below, then crashes
-  back into the saddle, throwing back whatever is close. Dusty and Kiln each open by a deed (beat a boss, reach level
+  back into the saddle, throwing back whatever is close. Aaron Hunter is a tall, lean soldier with
+  short, messy dark-brown hair and big green eyes, in a light-brown military jacket cropped at the
+  ribs with crossed swords on a shield sewn on its back and over his heart, white trousers, a brown
+  sash and tall leather boots, a long blade in each hand and the gear of his anchor line on his
+  hips. Twin Blades cut twice at the nearest enemy, and the faster he is moving the harder and
+  farther they cut: twice as hard at 20 m/s. Anchor Line shoots an anchor where the crosshair
+  points, up to 60 m away, spearing whatever it passes. It bites into the wall, roof or ground it
+  hits and the line winds him in toward it at 11 m/s, swinging, until the ability key is pressed
+  again; then he flies on with all the speed he had. The line takes in any slack as he goes, so it
+  is never longer than he is from the anchor. While he is on the line, Dash vents steam from the gear instead of dashing: a burst on the press and a steady jet while it is held, the way he steers
+  (forward is where the camera looks, up or down with it) or on along his swing with no key held.
+  The steam bar under the stamina bars pays for each shot and every burst. It refills while he is
+  off the line, and with every kill. Flying fast past enemies on the line cuts them, and on it he
+  goes no faster than 28 m/s. Dusty and Kiln each open by a deed (beat a boss, reach level
   30) or can be bought with shards from the title screen. Pick Shank there (or click him again) and he tucks the
   shotgun into his belt, runs a comb through his pompadour and draws it again with a spin.
 - **Skins.** Every hero has a second look to wear. Pick it from the row of buttons under the
@@ -193,6 +207,7 @@ Three things about the horde hold at every level:
   | Megumi | Summer Festival | An indigo yukata and orange obi, wooden geta, a wolf mask pushed up on the side of his head |
   | Scrawl | Blueprint | White lines on blueprint paper ruled into a grid, a house drawn on his chest, a pencil instead of the crayon |
   | Kai Frost | Aloha | A coral shirt with flowers, shades, a lei, sun-bleached hair and a wooden longboard, carried and ridden as the ice one |
+  | Aaron Hunter | Steamwright | An oxblood leather jacket over a linen shirt, canvas trousers, a green sash, copper canisters and brass goggles pushed up on his brow |
   | Snik & Tusk | Royal Swine | A velvet hood sewn with gold, a tin crown and a gilded blowpipe, on a boar scrubbed pink with gold-capped tusks and a crimson saddle |
   | Dusty | Star Ranger | A space cowboy: white duster, moon boots, a visor glowing under the brim, a marshal's star, spurs that spark |
   | Kiln | Jack-o'-Lantern | A pumpkin head with a carved grin lit from inside, a patched coat, embers drifting up off him |
@@ -374,16 +389,16 @@ player.
 npm install        # three + esbuild
 npm run build      # bundles src/main.js -> game.js (what index.html loads)
 npm run watch      # rebuild on change
-npm test           # 52 scripted movement checks, then 248 checks of upgrades, unlocks, evolutions,
+npm test           # 52 scripted movement checks, then 277 checks of upgrades, unlocks, evolutions,
                    # stats, key bindings, held keys, the practice course, the card tray's
                    # queue, the shrine circuit, golden statues, the skins kept in the save and the newest heroes' weapons and abilities, then 60 checks of
                    # the dev toolkit's commands, then 185 checks of versus (two stand-in games
                    # linked in memory play a full Seed Race and a full Horde War; who wins a
                    # round, shared cards and maps, match codes, the skin each wears, a rival who leaves or goes
-                   # quiet), then 78 checks of the art: every model sculpts
+                   # quiet), then 90 checks of the art: every model sculpts
                    # into sound geometry within its triangle budget, the hero wears what it holds,
                    # every hero in every skin stays in budget and stands on the ground, a skin changes
-                   # only the look, every material finds its patch points in the three.js shaders, then 114 checks of co-op (two
+                   # only the look, every material finds its patch points in the three.js shaders, then 115 checks of co-op (two
                    # stand-in games share a horde and a boss, go down and get each other up,
                    # take the portal together, wipe, and carry on alone when one leaves),
                    # then 58 checks of how the horde scales (the threat levels, the
@@ -392,7 +407,10 @@ npm test           # 52 scripted movement checks, then 248 checks of upgrades, u
                    # maps a seed fixes, the score, challenge codes made and read, the boards
                    # in the save, and two stand-in games playing one seed and passing a code
                    # from one to the other), then a 30-point audit of every hero and checks of the
-                   # toolkit below (tests/heroes.test.mjs)
+                   # toolkit below (tests/heroes.test.mjs), then 49 checks of Aaron's anchor line: the
+                   # rope, the slack it takes in, the steam Dash vents on it, the anchor aimed down the crosshair and let go
+                   # of, the steam tank, the ray it is aimed with on a crater and a ring, and Twin
+                   # Blades at speed (tests/anchor.test.mjs)
                    # (node, no browser)
 node tests/fuzz.test.mjs 16 300     # random-input fuzz on 16 generated maps, 300 s each
 node tools/photo.mjs hero:kai --view all   # pictures on a blank background (see Toolkit for agents below)
@@ -457,7 +475,7 @@ node tools/hero.mjs new bramble --name Bramble --like moss --weapon chakram --wr
 
 `check` covers the data (stats that exist, the look's colours), the weapon (icon, evolution, gear
 or held), the ability (shape, icon, not shared), the figure in every skin (triangle budget from
-`tests/art.test.mjs`, standing on the ground, whole in all 17 poses, wearing every weapon at once),
+`tests/art.test.mjs`, standing on the ground, whole in all 18 poses, wearing every weapon at once),
 the head's entries in the per-head tables of `playermodel.js` and `gear.js`, and play (the ability
 used with no enemies about, then a bot run that must throw nothing and draw nothing broken).
 `npm test` runs it on every hero (`tests/heroes.test.mjs`).
@@ -493,9 +511,9 @@ done();
 
 | File | What it is |
 |---|---|
-| `src/config.js` | Every movement constant, in metres/seconds, each tagged with its source: `[DL]` Deadlock wiki, `[SRC]` Source/Quake convention, `[MB]` Megabonk, `[TUNED]` picked here. Start here to change feel. Also how hard the game is: `THREAT` (the five levels and what each multiplies), `SCALING` (how the horde grows over a stage and from stage to stage) and `HURT` (the grace after a blow and what a crowd does to it). Start here to change difficulty. |
-| `src/player.js` | The movement controller. Pure logic, no three.js. Source friction/accelerate/air-accelerate, plus dash, air dash, dash jump, down dash, air jump, wall jump, wall slide, slide, mantle, pads. Emits events (`jump`, `dashjump`, `land`...) that the game turns into sound, particles and item effects. |
-| `src/world.js` | Map generation and all collision queries. Heightfield terrain + axis-aligned boxes. Pure logic. Also `makeTestWorld()` for the tests and `makePracticeWorld()`, the practice course and its station texts. Code that keeps things inside the map asks the world (`playEdge`, `confine`) rather than measuring a radius, so the same code works on a ring. |
+| `src/config.js` | Every movement constant, in metres/seconds, each tagged with its source: `[DL]` Deadlock wiki, `[SRC]` Source/Quake convention, `[MB]` Megabonk, `[TUNED]` picked here. Start here to change feel. `TETHER` is Aaron's anchor line and its steam. Also how hard the game is: `THREAT` (the five levels and what each multiplies), `SCALING` (how the horde grows over a stage and from stage to stage) and `HURT` (the grace after a blow and what a crowd does to it). Start here to change difficulty. |
+| `src/player.js` | The movement controller. Pure logic, no three.js. Source friction/accelerate/air-accelerate, plus dash, air dash, dash jump, down dash, air jump, wall jump, wall slide, slide, mantle, pads, and Aaron's anchor line (`tether`: `hook`, `unhook`, `stepTether`, and `vent` for the steam Dash blows on it). Emits events (`jump`, `dashjump`, `land`...) that the game turns into sound, particles and item effects. |
+| `src/world.js` | Map generation and all collision queries. Heightfield terrain + axis-aligned boxes. Pure logic. Also `makeTestWorld()` for the tests and `makePracticeWorld()`, the practice course and its station texts. Code that keeps things inside the map asks the world (`playEdge`, `confine`) rather than measuring a radius, so the same code works on a ring. `ray` finds the first box or ground down a line (Aaron's anchor is aimed with it). |
 | `src/ring.js` | Halo World's map. Pure logic. `RingWorld` is a strip `HALO.L` metres long whose two ends are the same place. Positions that move keep counting up as the hero goes round, and every lookup takes x back onto the map; boxes are shifted by whole laps to the copy nearest whoever asks. Also its generator, `lapsOf` and `gateSiteFor`. The ring's size, rim and walls are the `HALO` constants at the top. |
 | `src/haloscene.js` | Halo World's picture, built in place of `SceneBuilder.build` for a ring: the baked maps (which wrap round), the ground in chunks, the walls, props split into sectors so the ones out of view are culled, and the minimap strip. The bending itself is in `gfx.js`. |
 | `src/scene.js` | three.js side of the world: terrain mesh and its shader, structures, trees, grass and ground scatter, the baked terrain shadow, the minimap image, lights, chase camera. |
@@ -507,15 +525,17 @@ done();
 | `src/post.js` | Frame pipeline: HDR multisampled scene target, bloom, tone mapping, grade, vignette, speed streaks, hurt edge. |
 | `src/icons.js` | Inline SVG icons for weapons, tomes, items and the HUD. |
 | `src/enemies.js` | Enemy types, pooled instances, instanced rendering, spawn director, the three bosses, the lancer's charge and the elite modifiers (`AFFIXES`). The director (`Director`, at the bottom) is where the threat level and the curves in `config.js` are applied: `minutes()` is its clock, `scale()` the health and damage multipliers, `update()` the spawn rate, the cap and the elites. |
-| `src/weapons.js` | The 15 auto-firing weapons, the weapon level-up roller and the evolutions (`EVOLUTIONS`: which tome, what changes; the behaviour sits in each weapon's `update` behind `w.evo`). |
-| `src/abilities.js` | The hero abilities, one per character: what each does when used and while it runs. Arise also keeps its shadow soldiers here (`tick` moves them, `draw` shows them, `onKill` notes where enemies fell). |
+| `src/weapons.js` | The 19 auto-firing weapons, the weapon level-up roller and the evolutions (`EVOLUTIONS`: which tome, what changes; the behaviour sits in each weapon's `update` behind `w.evo`). |
+| `src/abilities.js` | The hero abilities, one per character: what each does when used and while it runs. Arise also keeps its shadow soldiers here (`tick` moves them, `draw` shows them, `onKill` notes where enemies fell). An ability that holds on to something until pressed again (Anchor Line) has `release`, which gets the press first whatever the cooldown; `upkeep` runs every frame of a run, and `gauge` puts a bar under the stamina bars (Aaron's steam). The header lists the hooks. |
 | `src/meta.js` | What outlives a run: shards, the Workshop upgrades (`META_UPGRADES`), hero unlocks. Pure logic. |
 | `src/seeded.js` | Seeded runs. Pure logic: seeds, the dice and maps a seed fixes (`seedDice`, `seedWorld`), the score (`SCORE`, `scoreOf`), challenge codes (`encodeChallenge`, `decodeChallenge`; the format is at the top) and the boards kept in the save. The game calls into it from `main.js` (search for `seeded`); the screen is in `ui.js` (`openSeeded`, `endSeeded`). |
 | `src/combat.js` | Projectiles (yours and theirs) and ground zones (flames, mines, groves, bomblets, boss shockwaves). |
+| `src/venom.js` | Poison, for Snik's Spit Darts and Hog Launch. Pure logic: a dart leaves a dose that does its damage a little at a time; doses stack, up to `MAX` on one enemy, and each weapon or ability keeps its own, so the damage table credits the right one. |
 | `src/objects.js` | Gems, gold, power-ups, chests, shrines, idol, peddler, pots, golden statues, the boss gate. |
 | `src/data.js` | Rarities, characters (with their ability and how they unlock), tomes, items, shrine boons, golden statue buffs (`STATUE_BUFFS`), stat math, XP curve. |
 | `src/fx.js` | Immediate-mode instancing batch (and the models it draws: gems, coins, shots, the axe, arrows), particles, lightning, rings, damage numbers. |
 | `src/playermodel.js` | Procedural hero rig and its pose logic. |
+| `src/tusk.js` | Tusk, the boar Snik rides: body and saddle, head, tail and legs, each piece built round the joint it turns on. `playermodel.js` puts them together and moves them. |
 | `src/skins.js` | The heroes' skins (`SKINS`): what each is called, the colours it lays over the hero's own look, and the parts it adds to or takes off the figure, piece by piece (a skin names the piece and gets the hero's own parts to change). The header lists what a skin can set. Which skin each hero wears is kept in the save (`main.js`: `skinFor`, `setSkin`). Start here to add a skin. |
 | `src/gear.js` | What the hero wears for each weapon it holds, and where on the figure each piece hangs. |
 | `src/ui.js` + `index.html` | HUD, minimap, the card tray, menus. CSS lives in `index.html`. |
@@ -524,6 +544,7 @@ done();
 | `src/coop.js` | Co-op. Pure logic: hits on the partner's enemies, deaths, the boss's owner, down and revive, the portal count, leaving. The enemy mirroring itself (`snapshot`, `applySnapshot`, `updateRemote`) is in `enemies.js`. The messages are listed at the top. The game calls into it from `main.js` (search for `coop`). |
 | `src/versus.js` | The lobby and link handling for every two-player mode, and the 1v1 modes. Pure logic: the lobby, the countdown, rounds and who wins them (`decide`), the Horde War meter and attacks (`WAR`, `ATTACKS`), who has a High Score Challenge (`decideScore`; the score itself is `scoreOf` in `seeded.js`), the rival's ghost, the shared dice (`Versus.dice`) and maps. The messages the two games exchange are listed at the top. The game calls into it from `main.js` (search for `versus.` and `vsMode`). |
 | `src/net.js` | The link between two games: `RtcLink` (a WebRTC data channel; the two games find each other by a five letter match code through `Meet`, a meeting point on public MQTT brokers), `LocalLink` (two windows of one browser) and `loopbackPair()` (in memory, for the tests). |
+| `src/util.js` | Small shared helpers with no three.js in them, so the pure-logic files run in node: `clamp`, `lerp`, the seeded random numbers (`mulberry32`, and `mixSeed` to give each use of one seed its own stream), the terrain's value noise (`makeNoise`), `SpatialHash` for "what is near this point", `fmtTime` and `weightedPick`. |
 | `src/dev.js` | The dev toolkit: cheats, the panel, the readout, hotkeys and the `MEGALOCK.dev` console commands. Off unless the page is opened with `?dev`. See Dev toolkit below. |
 | `src/main.js` | `Game`: run state, frame loop, hit/kill/hurt, level-ups and the queue of card offers (`offer`, `nextOffer`), shops, stage flow. The graphics levels are the `QUALITY` table at the top. |
 

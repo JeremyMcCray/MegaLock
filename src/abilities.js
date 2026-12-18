@@ -5,9 +5,14 @@
 //   stat  a weapon-shaped record ({ dealt, kills }) so ability damage shows in the damage table
 // `use` returns false when the ability cannot fire right now (nothing is spent).
 // An ability may also have `draw(g, ab, batch)`, and `onKill(g, ab, enemy)` for every enemy that dies.
+// One that holds on to something until pressed again has `release(g, ab)`: a press goes to it
+// first, whatever the cooldown, and only reaches `use` if it returns false (it held nothing).
+// `upkeep(g, ab, dt)` is called every frame of a run, used or not; `gauge(g, ab)` is a bar for the
+// HUD under the stamina bars: { k (0..1), live, low }.
 
 import { TAU, clamp } from './util.js';
 import { dose, dosed, tickVenom, TICK, GREEN, MOUTH } from './venom.js';
+import { MOVE, TETHER as T, GAME } from './config.js';
 
 /** Damage of an ability hit: a base that grows with the hero's level, times the run's damage bonuses. */
 const power = (g, base, perLevel) => (base + perLevel * g.level) * g.damageMul();
@@ -749,6 +754,201 @@ export const ABILITIES = {
       }
     },
   },
+  // ------------------------------------------------------------------ Aaron Hunter
+  // The anchor line. The gear on his hips shoots an anchor where the crosshair points (down the
+  // camera's line of sight, `sight`), which flies out spearing whatever it passes and bites into the
+  // first wall, roof or ground it meets. From then the line is on (player.js: hook, stepTether): it
+  // winds him in and lets him swing round the anchor, until the ability is pressed again
+  // (`release`). The gear's steam tank (`ab.tank`) pays for each shot and for every burst and jet
+  // Dash vents while he is on the line; it refills while he is off it, and with every kill. Flying
+  // past enemies fast on the line, his blades cut them. `ab.line` is the anchor out of the gear:
+  // { x0, y0, z0 (where it was shot from), dx, dy, dz, dist (to where it bites), run (how far it has
+  // flown), bit, back (being wound in), x, y, z (where it is), nx, ny, nz (the face it bit) }.
+  anchor: {
+    id: 'anchor',
+    name: 'Anchor Line',
+    cd: 1.5,
+    desc: 'Shoot an anchor where you aim. It bites into the wall, roof or ground it hits and the line winds you in, swinging, until you press again. On the line, Dash vents steam from the gear instead: a burst, and a jet while held. The steam refills off the line and with kills. Flying fast past enemies on the line cuts them.',
+    use(g, ab) {
+      const st = gear(g, ab);
+      if (st.tank.steam < T.SHOT) return false; // the steam bar shows it (gauge: low)
+      const p = g.pc.pos;
+      const sx = p.x;
+      const sy = p.y + T.AT;
+      const sz = p.z;
+      // where the crosshair is: the first thing down the camera's line of sight
+      const eye = sight(g, _sight);
+      let tx = eye.x + eye.dx * T.RANGE;
+      let ty = eye.y + eye.dy * T.RANGE;
+      let tz = eye.z + eye.dz * T.RANGE;
+      let bites = g.world.ray(eye.x, eye.y, eye.z, eye.dx, eye.dy, eye.dz, T.RANGE, _hit);
+      if (bites) {
+        tx = _hit.x;
+        ty = _hit.y;
+        tz = _hit.z;
+      }
+      // and the anchor flies to it from the gear, biting into anything in the way first
+      let dx = tx - sx;
+      let dy = ty - sy;
+      let dz = tz - sz;
+      let dist = Math.hypot(dx, dy, dz) || 1;
+      dx /= dist;
+      dy /= dist;
+      dz /= dist;
+      if (g.world.ray(sx, sy, sz, dx, dy, dz, Math.min(dist - 0.05, T.RANGE), _hit2)) {
+        bites = true;
+        dist = _hit2.t;
+        Object.assign(_hit, _hit2);
+      }
+      st.tank.steam -= T.SHOT;
+      st.line = { x0: sx, y0: sy, z0: sz, dx, dy, dz, dist: Math.min(dist, T.RANGE), bites, run: 0, bit: false, back: false, x: sx, y: sy, z: sz, nx: bites ? _hit.nx : 0, ny: bites ? _hit.ny : 1, nz: bites ? _hit.nz : 0, hit: new Set() };
+      ab.t = LINE_LIVE;
+      g.audio.play('hook', 0.7);
+      g.audio.play('steam', 0.3, 1.4);
+      g.fx.burst(sx, sy, sz, STEAM, 6, 3, 0.35, -1, 1, 0.3);
+    },
+    /** A press while the anchor is out: let go of it (and wind it in). */
+    release(g, ab) {
+      const st = gear(g, ab);
+      const l = st.line;
+      if (!l || l.back) return false;
+      letGo(g, st);
+      g.audio.play('swing', 0.4, 0.7);
+      return true;
+    },
+    tick(g, ab, dt) {
+      const st = gear(g, ab);
+      const l = st.line;
+      if (!l) {
+        ab.t = 0;
+        return;
+      }
+      const pc = g.pc;
+      const p = pc.pos;
+      if (l.back) {
+        // wound back in to the gear, fast
+        const hx = p.x - l.x;
+        const hy = p.y + T.AT - l.y;
+        const hz = p.z - l.z;
+        const d = Math.hypot(hx, hy, hz);
+        const step = T.FLY * 1.5 * dt;
+        if (d <= step + 0.5) {
+          st.line = null;
+          ab.t = 0;
+          return;
+        }
+        l.x += (hx / d) * step;
+        l.y += (hy / d) * step;
+        l.z += (hz / d) * step;
+        return;
+      }
+      if (!l.bit) {
+        // flying out: everything it passes is speared
+        const was = l.run;
+        l.run = Math.min(l.dist, l.run + T.FLY * dt);
+        l.x = l.x0 + l.dx * l.run;
+        l.y = l.y0 + l.dy * l.run;
+        l.z = l.z0 + l.dz * l.run;
+        spear(g, ab, l, was);
+        if (l.run < l.dist) return;
+        if (!l.bites) {
+          // nothing there: it gives up at the end of its line
+          l.back = true;
+          g.audio.play('denied', 0.3);
+          return;
+        }
+        // it bites, a hand's width out of the face it hit
+        l.bit = true;
+        l.x += l.nx * 0.05;
+        l.y += l.ny * 0.05;
+        l.z += l.nz * 0.05;
+        pc.hook(l.x, l.y, l.z, st.tank);
+        g.fx.burst(l.x, l.y, l.z, 0xfff0c8, 10, 5, 0.3, 6, 1.5, 0.2);
+        g.fx.dust(l.x, l.y, l.z, 5, 0.8, 0.6, 0.4, 0.45);
+        g.audio.play('latch', 0.8);
+        return;
+      }
+      // on the line: the line is the hero's to swing on (player.js); here, his blades cut whatever
+      // he flies past, and the gear trails the steam it vents
+      cuts(g, ab, st);
+      if (pc.venting) {
+        if (Math.random() < dt * 40) {
+          const v = pc.vel;
+          const sp = Math.hypot(v.x, v.y, v.z) || 1;
+          g.fx.puff(p.x - (v.x / sp) * 0.3, p.y + 0.9, p.z - (v.z / sp) * 0.3, STEAM, -(v.x / sp) * 3, 0.4, -(v.z / sp) * 3, 0.45, 0, 0.32);
+        }
+        st.hiss -= dt;
+        if (st.hiss <= 0) {
+          st.hiss = 0.12;
+          g.audio.play('steam', 0.18, 1.1);
+        }
+      }
+    },
+    /** Every frame: the steam refills off the line, and the line comes off when it has to. */
+    upkeep(g, ab, dt) {
+      const st = gear(g, ab);
+      const l = st.line;
+      // a teleport or a new stage has already taken it off the hero; going down or flying through
+      // walls (the dev toolkit's noclip) lets go of it
+      if (l && l.bit && !l.back && (!g.pc.tether || g.downed || (g.cheats && g.cheats.noclip))) letGo(g, st);
+      if (!g.pc.tether) st.tank.steam = Math.min(T.STEAM, st.tank.steam + T.REFILL * dt);
+    },
+    onKill(g, ab, e) {
+      const st = gear(g, ab);
+      st.tank.steam = Math.min(T.STEAM, st.tank.steam + T.KILL * (e.boss ? 20 : e.elite ? 4 : 1));
+    },
+    gauge(g, ab) {
+      const st = gear(g, ab);
+      return { k: st.tank.steam / T.STEAM, live: !!g.pc.tether, low: st.tank.steam < T.SHOT };
+    },
+    draw(g, ab, batch) {
+      const l = ab.line;
+      if (!l || ab.world !== g.world) return;
+      // from the gear on the figure, where it is drawn this frame
+      const pc = g.pc;
+      const a = g.simLive && g.simLive() ? clamp(g.acc / GAME.TICK, 0, 1) : 1;
+      const sx = pc.prevPos.x + (pc.pos.x - pc.prevPos.x) * a;
+      const sy = pc.prevPos.y + (pc.pos.y - pc.prevPos.y) * a + T.AT;
+      const sz = pc.prevPos.z + (pc.pos.z - pc.prevPos.z) * a;
+      const t = pc.tether;
+      // slack, the line sags under its own weight
+      const d = Math.hypot(l.x - sx, l.y - sy, l.z - sz);
+      const sag = l.bit && t ? Math.min(3, Math.sqrt(Math.max(0, t.len * t.len - d * d)) * 0.5) : 0;
+      const n = sag > 0.05 ? 6 : 1;
+      let px = sx;
+      let py = sy;
+      let pz = sz;
+      for (let i = 1; i <= n; i++) {
+        const u = i / n;
+        const x = sx + (l.x - sx) * u;
+        const y = sy + (l.y - sy) * u - sag * 4 * u * (1 - u);
+        const z = sz + (l.z - sz) * u;
+        const dx = x - px;
+        const dy = y - py;
+        const dz = z - pz;
+        const len = Math.hypot(dx, dy, dz);
+        if (len > 1e-3) batch.add('cable', (x + px) / 2, (y + py) / 2, (z + pz) / 2, 0.045, 0.045, len, -Math.asin(clamp(dy / len, -1, 1)), Math.atan2(dx, dz), 0, CABLE);
+        px = x;
+        py = y;
+        pz = z;
+      }
+      // the anchor: point first where it flies, into the face it bit once it holds
+      let ax = l.dx;
+      let ay = l.dy;
+      let az = l.dz;
+      if (l.back) {
+        ax = l.x - sx;
+        ay = l.y - sy;
+        az = l.z - sz;
+      } else if (l.bit) {
+        ax = -l.nx;
+        ay = -l.ny;
+        az = -l.nz;
+      }
+      const al = Math.hypot(ax, ay, az) || 1;
+      batch.add('anchor', l.x, l.y, l.z, 1, 1, 1, -Math.asin(clamp(ay / al, -1, 1)), Math.atan2(ax, az), 0, l.bit ? 0xffffff : 0xe8f0ff);
+    },
+  },
   // ------------------------------------------------------------------ Snik & Tusk
   // Tusk bucks Snik up off his back. How high over the saddle Snik is (`ab.perch`) goes to the
   // figure (main.js) and to Spit Darts, which spits from up there too (venom.js: perchOf). While he
@@ -808,6 +1008,108 @@ export const ABILITIES = {
     },
   },
 };
+
+// Anchor Line: how long a line out keeps the ability ticking (it is let go of long before), the
+// colours of the steam and the line, and the fly-by cuts: how fast he has to be going on the line,
+// how far round him they reach (m, at size 1), and how soon the same enemy can be cut again (s)
+const LINE_LIVE = 1e6;
+const STEAM = 0xf2f6fa;
+const CABLE = 0x3a3f4a;
+const CUT_SPEED = 10;
+const CUT_R = 2.2;
+const CUT_AGAIN = 0.4;
+const _sight = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: -1 };
+const _hit = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, box: null };
+const _hit2 = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, box: null };
+
+/** The anchor line's state for the stage being played; the steam tank lasts the run. */
+function gear(g, ab) {
+  if (!ab.tank) ab.tank = { steam: T.STEAM };
+  if (ab.world !== g.world) {
+    ab.world = g.world;
+    ab.line = null;
+    ab.cut = new Map();
+    ab.hiss = 0;
+  }
+  return ab;
+}
+
+/**
+ * The line of sight through the crosshair: from the point the chase camera turns round (scene.js:
+ * ChaseCamera.update, which sits a little right of the hero and above his eyes) along the way it
+ * looks. The camera is on this line behind the point, so what is in the middle of the screen is on it.
+ */
+function sight(g, out) {
+  const cam = g.cam;
+  const p = g.pc.pos;
+  const pitch = cam.pitch || 0;
+  const cp = Math.cos(pitch);
+  out.dx = -Math.sin(cam.yaw) * cp;
+  out.dy = Math.sin(pitch);
+  out.dz = -Math.cos(cam.yaw) * cp;
+  out.x = p.x + Math.cos(cam.yaw) * 0.55;
+  out.y = p.y + (cam.eyeY || MOVE.EYE) + 0.35;
+  out.z = p.z - Math.sin(cam.yaw) * 0.55;
+  return out;
+}
+
+/** Let go of the line: off the hero, and the anchor wound back in to the gear. */
+function letGo(g, st) {
+  g.pc.unhook();
+  if (st.line) st.line.back = true;
+}
+
+/** The anchor flying out: it spears every enemy it passes on the way, once each. */
+function spear(g, ab, l, was) {
+  const a = was;
+  const b = l.run;
+  if (b <= a) return;
+  const mx = l.x0 + l.dx * ((a + b) / 2);
+  const mz = l.z0 + l.dz * ((a + b) / 2);
+  const dmg = power(g, 14, 2.2);
+  g.enemies.forRadius(mx, mz, (b - a) / 2 + 1.5, (e) => {
+    if (l.hit.has(e.id)) return;
+    // the nearest point of this stretch of the flight to the enemy's middle
+    const ex = e.x - l.x0;
+    const ey = e.y + e.h * 0.5 - l.y0;
+    const ez = e.z - l.z0;
+    const along = clamp(ex * l.dx + ey * l.dy + ez * l.dz, a, b);
+    const ox = ex - l.dx * along;
+    const oy = ey - l.dy * along;
+    const oz = ez - l.dz * along;
+    if (Math.hypot(ox, oz) > e.r + 0.5 || Math.abs(oy) > e.h * 0.5 + 0.5) return;
+    l.hit.add(e.id);
+    g.hitEnemy(e, dmg, ab.stat, l.dx, l.dz, 3);
+    g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 0xfff0c8, 4, 4, 0.2, 4, 1, 0.18);
+  });
+}
+
+/** On the line and going fast: his blades cut every enemy he flies past (each one again after a moment). */
+function cuts(g, ab, st) {
+  const pc = g.pc;
+  const v = pc.vel;
+  const sp = Math.hypot(v.x, v.y, v.z);
+  if (sp < CUT_SPEED) return;
+  const p = pc.pos;
+  const R = CUT_R * Math.sqrt(g.stats.size);
+  const dmg = power(g, 8, 1.4) * Math.min(2, sp / 14);
+  const now = g.time;
+  if (st.cut.size > 400) st.cut.clear();
+  const yaw = Math.atan2(-v.x, -v.z);
+  let any = false;
+  g.enemies.forRadius(p.x, p.z, R, (e) => {
+    if (Math.abs(e.y + e.h * 0.5 - (p.y + 0.9)) > e.h * 0.5 + 1.6) return;
+    const last = st.cut.get(e.id);
+    if (last !== undefined && now - last < CUT_AGAIN) return;
+    st.cut.set(e.id, now);
+    g.hitEnemy(e, dmg, ab.stat, v.x / sp, v.z / sp, 3);
+    any = true;
+  });
+  if (any) {
+    g.fx.slash(p.x, p.y + 0.9, p.z, yaw, R, 0xe8f4ff, Math.random() < 0.5 ? 0.6 : -0.6);
+    g.audio.play('swing', 0.3, 1.5);
+  }
+}
 
 // Cold Snap: how long the ice lasts and how long it takes to melt, how far and fast its own frozen
 // wave runs and half its width (m, at size 1), how often the ice bites, how much faster Kai moves

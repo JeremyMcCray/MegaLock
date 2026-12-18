@@ -1809,6 +1809,8 @@ class Game {
     ti.crouch = on && inp.down('crouch');
     ti.crouchPressed = inp.take('crouch') && on;
     ti.dashPressed = inp.take('dash') && on;
+    ti.dash = on && inp.down('dash'); // held: on Aaron's anchor line it is a jet of steam
+    ti.pitch = this.cam.pitch || 0;
     ti.autoHop = this.settings.autoHop;
     if (this.cheats.stamina) pc.stamina = pc.mods.staminaMax;
     if (this.cheats.noclip) {
@@ -1903,6 +1905,15 @@ class Game {
       case 'denied':
         au.play('denied', 0.5);
         break;
+      case 'vent': {
+        // Aaron's gear blows a burst of steam out behind him, the other way from where it drives him
+        au.play('steam', 0.6);
+        for (let i = 0; i < 9; i++) {
+          const k = 4 + Math.random() * 4;
+          fx.puff(p.x - e.dx * 0.3, p.y + 0.9, p.z - e.dz * 0.3, 0xf2f6fa, -e.dx * k + (Math.random() - 0.5) * 2, -e.dy * k + (Math.random() - 0.5) * 2, -e.dz * k + (Math.random() - 0.5) * 2, 0.5, 0, 0.42);
+        }
+        break;
+      }
     }
   }
 
@@ -1950,7 +1961,10 @@ class Game {
     ab.cd -= dt;
     if (this.cheats.cooldown && ab.cd > 0) ab.cd = 0;
     if (inp.take('ability') && ab.def && !down) {
-      if (ab.cd <= 0 && ab.def.use(this, ab) !== false) {
+      // an ability holding on to something (Aaron's anchor) lets go of it, cooldown or not
+      if (ab.def.release && ab.def.release(this, ab)) {
+        // let go
+      } else if (ab.cd <= 0 && ab.def.use(this, ab) !== false) {
         ab.cd = ab.def.cd * s.abilityCd;
         this.audio.play('power', 0.5, 0.8);
       } else this.audio.play('denied', 0.4);
@@ -1959,6 +1973,7 @@ class Game {
       ab.t -= dt;
       if (ab.def.tick) ab.def.tick(this, ab, dt);
     }
+    if (ab.def && ab.def.upkeep) ab.def.upkeep(this, ab, dt);
     this.guardT -= dt;
     this.overdriveT -= dt;
     const od = this.overdriveT > 0; // Overdrive
@@ -2005,7 +2020,6 @@ class Game {
     if (pc.dashT >= 0 && Math.random() < dt * 90) fx.puff(p.x, p.y + 0.4 + Math.random() * 1.2, p.z, this.invulnT > 0 ? 0xb97aff : 0x9fd8ff, 0, 0, 0, 0.28);
     if (hs > 13 && Math.random() < dt * (hs - 8) * 3) fx.puff(p.x + (Math.random() - 0.5) * 0.6, p.y + 0.2 + Math.random() * 0.8, p.z + (Math.random() - 0.5) * 0.6, hs > 20 ? 0xc8ff3e : 0xffffff, 0, 0, 0, 0.3);
     if (pc.wallSliding && Math.random() < dt * 30) fx.dust(p.x - pc.wallNx * 0.4, p.y + 1, p.z - pc.wallNz * 0.4, 1, 0.5, 0.2, 0.38, 0.4);
-    this.model.flash(this.hurtFlash > 0.35);
 
     if (this.endTimer > 0) {
       this.endTimer -= dt;
@@ -2145,6 +2159,8 @@ class Game {
     this.model.ride = this.state !== 'title' && !this.downed && !!this.ability.riding;
     // Snik thrown up off Tusk's back (Hog Launch), and how high
     this.model.perch = this.state !== 'title' && !this.downed ? this.ability.perch || 0 : 0;
+    // Aaron on his anchor line: where it is bitten in
+    this.model.line = this.state !== 'title' && !this.downed ? pc.tether : null;
     if (this.state === 'title') this.titleShot(dt, px, py, pz);
     else {
       this.model.stopIntro(); // a flourish is for the title screen
@@ -2164,6 +2180,10 @@ class Game {
     const playing = this.state !== 'title';
     fxp.speed = playing ? clamp((pc.hspeed - 13) / 16, 0, 1) : 0;
     fxp.hurt = playing ? clamp(this.hurtFlash * 2, 0, 1) : 0;
+    // the hero glows red for a moment when hit. Set here, every frame, and not in the run's step:
+    // a killing blow turns it on and then the step stops running, so the title screen would
+    // otherwise show the hero still red.
+    this.model.flash(playing && this.hurtFlash > 0.35);
     fxp.lowHp = playing && this.downed ? 1 : playing && this.hp > 0 ? clamp(1 - this.hp / (this.stats.maxHp * 0.3), 0, 1) : 0;
 
     const batch = this.fx.batch;

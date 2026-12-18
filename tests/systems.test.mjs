@@ -118,7 +118,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
 {
   const m = defaultMeta();
   const locked = CHARACTERS.filter((c) => c.unlock);
-  check('two heroes start locked, eleven open', locked.length === 2 && m.heroes.length === 11, `${locked.length} locked, ${m.heroes.length} open`);
+  check('two heroes start locked, twelve open', locked.length === 2 && m.heroes.length === 12, `${locked.length} locked, ${m.heroes.length} open`);
   check('locked heroes are locked', locked.every((c) => !heroUnlocked(m, c)) && heroUnlocked(m, CHARACTER_BY_ID.rook));
   check('a hero costs shards', !buyHero(m, CHARACTER_BY_ID.dusty));
   m.shards = CHARACTER_BY_ID.dusty.unlock.cost;
@@ -1440,6 +1440,33 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('each stands on the ground or a ledge, never in a wall', maps.every(([a]) => statuesOf(a).every((s) => Math.abs(a.surfaceAt(s.x, s.z, s.y + 0.5) - s.y) < 0.05 && !a.pointInBox(s.x, s.y + 0.8, s.z, 0.3))));
   check('some wait on top of the arches', maps.every(([a]) => statuesOf(a).filter((s) => s.y - a.heightAt(s.x, s.z) > 3).length >= 3));
   check('they are spread out', maps.every(([a]) => statuesOf(a).every((s, i, all) => all.every((t, j) => i === j || Math.hypot(s.x - t.x, s.z - t.z) > 8))));
+}
+
+// ---------------------------------------------------------------- the hurt flash
+{
+  // A blow turns the hero red for a moment. A killing blow turns it on and then ends the run, so the
+  // run's own step never runs again to turn it off: the title screen must not keep the hero red.
+  // The real Game's hurtPlayer, die, toTitle and sync, on the shared stand-in game.
+  const { makeGame, sink, noop } = await import('../tools/lib/headless.mjs');
+  const { Game } = await import('../src/main.js');
+  const g = await makeGame({ seed: 7 });
+  g.startRun('rook');
+  g.state = 'play';
+  let red = null;
+  g.model = sink({ flash: (on) => (red = on) });
+  // what sync draws into is not under test
+  Object.assign(g, { camera: sink(), builder: sink(), post: { fx: {} }, fx: sink({ batch: sink() }), titleShot: noop, lay: noop, syncGhost: noop });
+  g.cam.update = noop;
+  g.enemies.draw = g.enemies.render = noop;
+  const frame = () => Game.prototype.sync.call(g, 1 / 60);
+
+  g.hp = 1;
+  g.hurtPlayer(50, null);
+  frame();
+  check('a killing blow ends the run with the hero red', g.state === 'dead' && red === true, `state ${g.state}, red ${red}`);
+  g.toTitle();
+  frame();
+  check('and back on the title screen the hero is not red any more', g.state === 'title' && red === false, `state ${g.state}, red ${red}`);
 }
 
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { mulberry32, clamp, lerp, smooth, makeNoise, TAU } from './util.js';
 import { SHARED, lit, outline, makeCeilTexture, setAtmosphere, setRing, RING } from './gfx.js';
 import { ringLookFor } from './look.js';
-import { HALO } from './ring.js';
+import { HALO, ledgeDrop } from './ring.js';
 import { MAX_KICK, KICK_REACH, SCATTER_RULES, scatterModel, treeModels } from './scene.js';
 
 const _m = new THREE.Matrix4();
@@ -163,16 +163,10 @@ function bake(b, world, look) {
   const vis = (b.vis = new Float32Array(world.heights));
 
   // --- past the boundary the collision surface keeps climbing: draw a ledge at the foot of the wall
-  const SAFE = P + 0.75;
-  const ledge = (SAFE - R0) ** 2 * 0.22 + 1.2;
   for (let j = 0; j < nz; j++) {
-    const az = Math.abs(-ZH + j * c);
-    if (az <= SAFE) continue;
-    const q = (az - R0) ** 2 * 0.22;
-    for (let i = 0; i < nx; i++) {
-      const k = j * nx + i;
-      vis[k] = vis[k] - q + Math.min(q, ledge);
-    }
+    const drop = ledgeDrop(Math.abs(-ZH + j * c));
+    if (drop <= 0) continue;
+    for (let i = 0; i < nx; i++) vis[j * nx + i] -= drop;
   }
 
   // --- sun ceiling: march from every cell toward the sun; the walls stop the march at their top

@@ -92,6 +92,7 @@ export class UI {
         <div id="bossbar"><div id="bossname"></div><div class="bar"><div id="bossghost"></div><div id="bossfill"></div></div></div>
         <div id="cross"></div>
         <div id="stamina"></div>
+        <div id="gauge"><b id="gaugefill"></b></div>
         <div id="prompt"></div>
         <div id="rally"><div class="row"><b id="rally-chain"></b><span id="rally-dist"></span><em id="rally-time"></em></div><div class="bar"><div id="rally-fill"></div></div></div>
         <div id="vitals">
@@ -695,6 +696,15 @@ export class UI {
     }
     this.flag('stamina', 'window', !!pc.dashJumpWindow);
     this.flag('stamina', 'low', pc.stamina < 1);
+    // a gauge the hero's ability keeps, under the stamina bars (Aaron's steam: it glows while he is
+    // on his anchor line, and turns orange when there is not enough left to fire it)
+    const gauge = ab.def && ab.def.gauge ? ab.def.gauge(g, ab) : null;
+    this.flag('gauge', 'on', !!gauge);
+    if (gauge) {
+      this.width('gaugefill', gauge.k);
+      this.flag('gauge', 'live', !!gauge.live);
+      this.flag('gauge', 'low', !!gauge.low);
+    }
 
     const hs = pc.hspeed;
     const sp = hs.toFixed(1);

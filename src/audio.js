@@ -35,6 +35,10 @@ const DEFS = {
   statue: ['sine', 990, 1980, 0.45, 0.5, 0.15],
   power: ['triangle', 660, 1320, 0.3, 0.5, 0],
   ui: ['triangle', 600, 700, 0.05, 0.25, 0],
+  // Aaron's gear: the anchor shot out, biting in, and steam venting
+  hook: ['square', 1100, 260, 0.16, 0.28, 0.55],
+  latch: ['square', 220, 70, 0.14, 0.45, 0.6],
+  steam: ['sawtooth', 2600, 1500, 0.3, 0.32, 1],
 };
 
 export class Audio {

@@ -28,7 +28,7 @@ fix where there is an obvious one. Ordered by how much it matters.
 | The co-op screens (the lobby's third mode, the ALLY panel and its note, the downed pose, the revive ring, the red minimap diamond, the run menu, the BOTH DOWN screen) | The panel code is not reached by any test: the stand-in UI accepts any call. It builds | Everything: how they look, and whether they throw |
 | `tests/seeded.test.mjs` (eighth part of `npm test`): 110 checks of seeded runs. Seeds cleaned and made up; the same seed rolling the same dice and building the same maps, stage after stage and into a loop; the score and that it never falls; challenge codes written and read back for every hero and threat, found inside a message or a saved file, with every single wrong character caught; the boards in the save (a best, a worse run, rivals, a damaged save, old boards dropped). Then two stand-in games on the real `Game` methods play one seed: the Workshop left out, a locked hero open, the same level-up cards, boons and prize chest, the same next stage, the clock bonus, death and the board, a code carried from one to the other, the ladder of scores to pass, a restart, a run left from the pause menu, a dev run with no score, an ordinary run afterwards untouched | All pass | Anything in a browser: see section 10. Whether the score rewards the right things |
 | The seeded run screens (the title button, the Seeded run screen, the score panel in play, the score box on the end screen) | The real `UI` class and the real `Game` methods were run once in node against a page built by jsdom from the real `index.html`: 56 checks through real clicks, typing and key events. Typing a seed with the rest of the screen redrawing under it, the hero and threat pickers, a bad code and a good one, a challenge file opened, the panel's lines while behind and ahead, the pause menu's locked threat, the end screen's lines for a first score, a rival beaten and a worse run, Copy against a stand-in clipboard, Save as file as far as the text and the file name handed to the browser. That script was not kept | **Never seen in a browser.** jsdom lays nothing out: how any of it looks, at any window size, is unknown. The real clipboard and the real download from a page opened from disk (`file://`) were not tried |
-| The skins (`src/skins.js`): the thirteen figures, and the row of skin buttons on the title screen's nameplate and under Your hero in the multiplayer lobby | Every hero in every skin passes the art checks in `npm test` (sound geometry, the faceted style, inside its triangle budget with its four heaviest evolved weapons (3,000; Snik & Tusk 50,000), standing on the ground, holding what the hero holds). The figures were judged from `tools/modelshots.mjs skins` sheets, standing still, front and back, bare and with a crown, a halo and three weapons on the back. The buttons: the real `UI` class and the real `Game` methods were run once in node against a page built by jsdom from the real `index.html`, 15 checks through real clicks (a pick kept per hero and shown with the flourish, a locked hero dressed ahead, the lobby sending the skin, the partner's skin named, a ready player's buttons shut). That script was not kept | **Never seen in a browser or in motion.** How the button row looks beside the hero, at any window size; the figures running, sliding and riding: the Wind-Up key turning, the spores and embers, Zip on his wheels and Megumi on geta. Below 900 px wide the nameplate is hidden, and the title screen's skin buttons with it |
+| The skins (`src/skins.js`): the thirteen figures, and the row of skin buttons on the title screen's nameplate and under Your hero in the multiplayer lobby | Every hero in every skin passes the art checks in `npm test` (sound geometry, the faceted style, inside its triangle budget with its four heaviest evolved weapons (10,000; Snik & Tusk 50,000), standing on the ground, holding what the hero holds). The figures were judged from `tools/modelshots.mjs skins` sheets, standing still, front and back, bare and with a crown, a halo and three weapons on the back. The buttons: the real `UI` class and the real `Game` methods were run once in node against a page built by jsdom from the real `index.html`, 15 checks through real clicks (a pick kept per hero and shown with the flourish, a locked hero dressed ahead, the lobby sending the skin, the partner's skin named, a ready player's buttons shut). That script was not kept | **Never seen in a browser or in motion.** How the button row looks beside the hero, at any window size; the figures running, sliding and riding: the Wind-Up key turning, the spores and embers, Zip on his wheels and Megumi on geta. Below 900 px wide the nameplate is hidden, and the title screen's skin buttons with it |
 | `tools/realflow.py`: real clicks, key events, pointer lock, pause/resume, level-up by key and click, in headless Chromium | Works | Other browsers; a real mouse |
 | `tools/bindflow.py`: key bindings through the real panel (add, replace, remove, take from another action, mouse button, wheel, Esc cancel, reload, reset), in headless Chromium | 34 checks pass | Fullscreen keyboard lock; side mouse buttons; other browsers |
 | Screenshots of title, play, level-up, pause, boss, final swarm, all three stages | Looked at, fixed what was wrong | Motion, animation, sound |
@@ -192,8 +192,8 @@ Specific suspects:
   nor `tools/modelshots.mjs` has been run with him: **nobody has looked at the figure, the crayon
   lines or the fight cloud at all**. The node checks prove what Wax Scrawl and Fight Cloud hit,
   that the crayon is in his right fist with its tip forward, that his arms are thin, and that he
-  stays inside the triangle budget wearing four heavy weapons (2,824 of 3,000; he is the heaviest
-  hero at 1,220 bare). Untested by eye: whether the rule lines, margin and doodled star sit on the
+  stays inside the triangle budget wearing four heavy weapons (2,824, when the budget was 3,000;
+  it is now 10,000). Untested by eye: whether the rule lines, margin and doodled star sit on the
   chest's surface or sink into it, whether the scribbled hair reads as hair, the paper strip
   flapping behind him, the lines drawing themselves out (75 m/s) and thinning away, and the
   cloud's puffs, flailing limbs (a new set every 0.12 s) and whirling motion lines. Every number
@@ -256,8 +256,8 @@ Specific suspects:
   watched moving at speed in the game, nor from the chase camera, nor with the dart (a new
   projectile mesh, `dart`) flying. They are the one hero with a triangle budget of their own:
   about 6,000 bare and 7,600 wearing four heavy weapons, of the 50,000 they were given against
-  everyone else's 3,000, as two figures in one. Every number is a first guess: Spit Darts three
-  darts of 5 every 1.2 s at the nearest enemies within 16 m, each dose 35% of the dart every
+  everyone else's 10,000 (3,000 when they were made), as two figures in one. Every number is a
+  first guess: Spit Darts three darts of 5 every 1.2 s at the nearest enemies within 16 m, each dose 35% of the dart every
   0.5 s for 3 s, at most four doses in one enemy (Blightspitter, on the Tome of Curses, 30% more
   and a 2.6 m cloud of poison from anything that dies with it); Hog Launch 3.8 m up for 3 s
   (longer with duration), 12 darts of 6 + 0.6 a level every 0.25 s at the least-poisoned enemies
@@ -271,6 +271,34 @@ Specific suspects:
   in use. A co-op partner sees the damage numbers and nothing else, and a partner or rival drawn
   as Snik never leaves the saddle: how high he is is not sent. Tusk is drawn bigger than the
   hero's collision, which is the same as everyone's.
+- **Aaron Hunter** (`config.js` TETHER, `player.js`, `world.js` and `ring.js` (`ray`),
+  `abilities.js`, `weapons.js`, `data.js`, `playermodel.js`, `gear.js`, `skins.js`, `fx.js`,
+  `icons.js`, `audio.js`, `ui.js`, `index.html`) has never been played or seen in a browser, and
+  no Python tool has been run with him. **The anchor line has never been felt with a mouse**: how
+  it aims, how hard it yanks and winds (11 m/s, down to 3 m), how the swing carries, how the steam
+  burst and jet steer, and whether 28 m/s on the line is too fast for the chase camera. The node
+  checks (`tests/anchor.test.mjs`) prove the rope only pulls, holds its length, takes in its own
+  slack, winds in, swings and dies away; that Dash vents steam on it and dashes off it; that the anchor bites where the
+  crosshair's line of sight meets a wall, roof or the ground (on a ring too, and on the ledge the
+  ring draws past its edge rather than the rim it collides with), comes back from the open sky,
+  is let go of by a second press whatever the cooldown, and comes off for a new stage, a teleport
+  or going down; that the steam pays and refills as it should, and that Twin Blades cut twice as
+  hard at 20 m/s. The figure, the Steamwright skin and the poses (with a `swing` pose added to the
+  photo tool) were judged from `tools/photo.mjs` pictures only. The line and the anchor (new batch
+  models, `cable` and `anchor`), the steam bar and the hiss have not been seen or heard. Every
+  number is a first guess: Twin Blades 8 a cut, two at a time every 0.7 s, up to twice as hard and
+  a third farther between 7 and 20 m/s (Whirlwind, on the Tome of Wards: 25% heavier, 10% wider,
+  a full turn above 12 m/s); Anchor Line a 1.5 s cooldown, 60 m of reach, 14 + 2.2 a level to
+  whatever the anchor passes, and fly-by cuts of 8 + 1.4 a level (up to twice that with speed)
+  above 10 m/s on the line; a tank of 100 steam, 10 a shot, 15 a burst, 32 a second of jet,
+  refilled at 7 a second off the line and 1.5 a kill. His bonuses are 20% better air control and
+  0.04% more damage per m/s over 8 for every level.
+- **Aaron's line** is straight and goes through anything between him and the anchor: it never
+  wraps round a corner, and the anchor holds even if the line would cross a wall. The anchor bites
+  boxes and the ground, never an enemy, a tree's crown or a prop that is not a box. A co-op
+  partner or rival drawn as Aaron is shown without his line, and in the air rather than swinging.
+  The bot in `tools/hero.mjs sim` presses the ability whenever it is ready, so half its uses are
+  letting go, and it never steers a swing or vents steam on purpose.
 - **Heavy Blast aims itself** at the nearest enemy, like the Cleaver, and not where the hero
   faces; the figure does not turn to the shot, so a blast can leave over his shoulder.
 - **Shadow soldiers** walk through structures as the horde does, follow only the ground under
@@ -356,9 +384,9 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
 
 ## 4. Megabonk features missing or thinned out
 
-- **Content volume:** 10 characters, 15 weapons (each with one evolution), 22 tomes, 31 items,
+- **Content volume:** 14 characters, 19 weapons (each with one evolution), 22 tomes, 31 items,
   8 enemy types, 3 bosses. Megabonk has roughly 20 characters and 29 weapons.
-- **Meta-progression is thin.** There are shards, 16 Workshop upgrades and three heroes to unlock
+- **Meta-progression is thin.** There are shards, 16 Workshop upgrades and two heroes to unlock
   (`src/meta.js`). There are no quests, no weapon or item unlocks (every weapon, tome and item is
   in the pool from the first run), nothing to earn by beating a threat level beyond its shards
   (no record of the highest one won, no unlock tied to it), no leaderboard, and banish works only
@@ -450,8 +478,8 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
 
 ## 7. Technical debt
 
-- `game.js` is an unminified 1.6 MB bundle that includes all of three.js. Add `--minify` and tree
-  shaking will cut it to roughly a third.
+- `game.js` is an unminified 2.4 MB bundle that includes all of three.js. Adding `--minify` to the
+  build halves it (measured: 1.2 MB).
 - Ctrl is a crouch key and Ctrl+W closes a browser tab. Solved only when the game is started from
   `play.cmd`, which opens it in a Chromium app window (`--app=`): there no key is reserved, and
   `isCloseChord` in `input.js` swallows Ctrl+W and Ctrl+F4. Checked with real key presses in
@@ -470,7 +498,7 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
   is no raw input (Chrome on Linux, for one) nothing filters a jump out.
 - `localStorage` may not persist under `file://` in some browsers; the game then silently plays
   without saving.
-- `Game` in `main.js` is a 1500-line class doing run state, combat resolution, shops and the frame
+- `Game` in `main.js` is a 2100-line class doing run state, combat resolution, shops and the frame
   loop. Splitting out combat and progression would make it testable.
 - Without float render targets `Post` draws straight to the canvas (`post.js`, `hdr` false): no
   bloom, grade or hurt edge. That path has never been run.

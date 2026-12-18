@@ -290,7 +290,10 @@ export class Bot {
       if (this.rnd() < dt * 0.15) inp.edges.add('crouch');
     }
     const ab = g.ability;
-    if (this.useAbility && ab && ab.def && ab.cd <= 0 && g.enemies.nearest(p.x, p.z, 14)) {
+    // an ability whose gauge says it cannot fire (Aaron out of steam) is left alone, unless a press
+    // would let go of what it holds
+    const dry = ab && ab.def && ab.def.gauge && ab.def.gauge(g, ab).low && !(ab.def.release && ab.line && !ab.line.back);
+    if (this.useAbility && ab && ab.def && ab.cd <= 0 && !dry && g.enemies.nearest(p.x, p.z, 14)) {
       inp.edges.add('ability');
       this.uses++;
     }

@@ -67,6 +67,29 @@ function pelvisParts(c, kind) {
   if (kind === 'spiky') p.push(T(c.body, 0, 0.0, 0.005, 0.45, 0.42, 0.16, 0.31, 0.29, { shade: [0.8, 1] }));
   // a goblin's breechcloth: a flap of leather front and back, hanging from a rope belt (torsoParts)
   if (kind === 'goblin') p.push(P(GEO.box, c.leather, 0, -0.07, 0.13, 0.17, 0.2, 0.025, null, -0.15), P(GEO.box, c.accent, 0, -0.07, -0.13, 0.19, 0.18, 0.025, null, 0.15));
+  // Aaron: a brown sash round the waist, knotted at the left hip (its ends hang from the tail), and
+  // the gear: a winch for the anchor line at the small of the back with a reel either side, and a
+  // steam canister along each hip, nozzle back
+  if (kind === 'tousled') {
+    const sash = c.sash || c.leather;
+    const dark = tone(c.metal, 0.55);
+    p.push(
+      P(GEO.box, sash, 0, 0.1, 0, 0.43, 0.11, 0.3, { shade: [0.85, 1.05] }),
+      P(GEO.box, tone(sash, 0.8), 0, 0.1, 0, 0.44, 0.025, 0.31),
+      P(GEO.ico, tone(sash, 1.15), 0.16, 0.1, 0.1, 0.1, 0.1, 0.08),
+      P(GEO.box, dark, 0, 0.04, -0.17, 0.2, 0.13, 0.09),
+      P(GEO.box, c.metal, 0, 0.04, -0.218, 0.14, 0.08, 0.012),
+    );
+    for (const side of [1, -1]) {
+      p.push(
+        P(GEO.cyl, c.metal, side * 0.13, 0.04, -0.18, 0.11, 0.06, 0.11, { top: tone(c.metal, 1.2) }, 0, 0, Math.PI / 2),
+        P(GEO.cyl, c.metal, side * 0.265, -0.01, -0.07, 0.11, 0.4, 0.11, { top: tone(c.metal, 1.25), shade: [0.8, 1.1] }, Math.PI / 2 - 0.22),
+        P(GEO.cyl, dark, side * 0.265, 0.025, 0.09, 0.125, 0.04, 0.125, null, Math.PI / 2 - 0.22),
+        P(GEO.cone4, dark, side * 0.265, -0.06, -0.3, 0.06, 0.07, 0.06, null, -Math.PI / 2 - 0.22),
+        P(GEO.box, c.trim, side * 0.2, 0.02, -0.06, 0.1, 0.03, 0.05),
+      );
+    }
+  }
   // board shorts: a waistband with its drawstring hanging, a stripe down either side
   if (kind === 'shaggy') {
     p.push(P(GEO.box, tone(c.legs, 0.8), 0, 0.09, 0, 0.4, 0.06, 0.27), P(GEO.box, c.trim, 0.025, 0.04, 0.138, 0.014, 0.08, 0.01), P(GEO.box, c.trim, -0.025, 0.035, 0.138, 0.014, 0.07, 0.01));
@@ -84,7 +107,7 @@ function torsoParts(c, kind) {
     P(GEO.box, tone(c.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15),
   ];
   // the belt and its buckle, unless a jacket is buttoned down over them or there is no belt to draw
-  if (kind !== 'spiky' && kind !== 'scribble' && kind !== 'shaggy' && kind !== 'goblin') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
+  if (kind !== 'spiky' && kind !== 'scribble' && kind !== 'shaggy' && kind !== 'goblin' && kind !== 'tousled') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
   switch (kind) {
     case 'helm': // breastplate and crest badge (his cleaver hangs at the hip: gear.js)
       p.push(
@@ -246,6 +269,34 @@ function torsoParts(c, kind) {
           stroke(0x2a2a30, [-0.075, 0.535, 0.1], [-0.012, 0.47, front(0.47) + 0.006], 0.012, 0.012),
           P(GEO.cone4, 0xf4efe2, 0, 0.435, front(0.435) + 0.012, 0.045, 0.075, 0.02, null, Math.PI),
         ),
+      );
+      break;
+    }
+    case 'tousled': {
+      // a military jacket cropped short at the ribs, open down the front over a white shirt, its
+      // collar turned down, the crossed swords on a shield on its back and over his heart, and two
+      // straps of the gear's harness down the shirt to the sash. `jacket(y)` is the jacket's depth
+      // at a height, `shirt(y)` the shirt's
+      const shirt = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * ((y - 0.195) / 0.3)) / 2;
+      const jacket = (y) => (0.31 + 0.045 * ((y - 0.235) / 0.27)) / 2;
+      const lean = Math.atan(0.0225 / 0.27); // how far its front leans out toward the top
+      p.push(
+        T(c.body, 0, 0.37, -0.004, 0.455, 0.575, 0.27, 0.31, 0.355, { top: c.bodyLt }),
+        P(GEO.box, c.bodyDk, 0, 0.243, -0.03, 0.462, 0.026, 0.25),
+        // the shirt showing down the open front, and the lapels either side of it
+        P(GEO.box, c.shirt, 0, 0.36, jacket(0.36) + 0.002, 0.12, 0.25, 0.012, null, lean),
+        P(GEO.box, c.bodyDk, 0.078, 0.41, jacket(0.41) + 0.006, 0.055, 0.17, 0.012, null, lean, 0, 0.32),
+        P(GEO.box, c.bodyDk, -0.078, 0.41, jacket(0.41) + 0.006, 0.055, 0.17, 0.012, null, lean, 0, -0.32),
+        // the collar, turned down round the neck
+        P(GEO.box, c.bodyLt, 0, 0.515, -0.05, 0.32, 0.055, 0.2),
+        P(GEO.box, c.bodyLt, 0.1, 0.5, 0.09, 0.1, 0.05, 0.1, null, -0.3, 0, -0.35),
+        P(GEO.box, c.bodyLt, -0.1, 0.5, 0.09, 0.1, 0.05, 0.1, null, -0.3, 0, 0.35),
+        // the harness straps
+        P(GEO.box, c.trim, 0.09, 0.13, shirt(0.13) + 0.004, 0.035, 0.24, 0.012),
+        P(GEO.box, c.trim, -0.09, 0.13, shirt(0.13) + 0.004, 0.035, 0.24, 0.012),
+        P(GEO.box, c.trim, 0.09, 0.13, -shirt(0.13) - 0.004, 0.035, 0.24, 0.012),
+        P(GEO.box, c.trim, -0.09, 0.13, -shirt(0.13) - 0.004, 0.035, 0.24, 0.012),
+        ...named('badge', ...badgeParts(c, 0, 0.375, -jacket(0.375) - 0.004, 1, -1), ...badgeParts(c, 0.135, 0.405, jacket(0.405) + 0.004, 0.5, 1, true)),
       );
       break;
     }
@@ -527,6 +578,30 @@ function headParts(c, kind) {
       for (const [at, dir, len, w] of SHAG) p.push(tuft(c.hair, at, dir, len, w));
       break;
     }
+    case 'tousled': {
+      // big green eyes, a glint in each, under brows drawn down in a hard stare, and short dark hair
+      // that falls every which way: uneven locks over the brow and down over the ears
+      const iris = c.iris || 0x22b89c;
+      for (const s of [1, -1]) {
+        p.push(
+          P(GEO.box, 0xf4f1ea, s * 0.085, 0.2, 0.166, 0.088, 0.072, 0.02),
+          P(GEO.box, iris, s * 0.08, 0.198, 0.173, 0.052, 0.066, 0.012, { glow: 0.55 }),
+          P(GEO.box, c.eye, s * 0.08, 0.196, 0.178, 0.022, 0.034, 0.008),
+          P(GEO.box, 0xffffff, s * 0.08 + 0.013, 0.212, 0.18, 0.013, 0.013, 0.006, { glow: 1.2 }),
+          P(GEO.box, c.hair, s * 0.088, 0.25, 0.172, 0.105, 0.026, 0.022, null, 0, 0, s * 0.22),
+        );
+      }
+      nose();
+      p.push(
+        P(GEO.box, tone(c.skin, 0.66), 0, 0.078, 0.158, 0.075, 0.018, 0.02),
+        P(GEO.box, c.hair, 0, 0.21, -0.115, 0.39, 0.34, 0.16),
+        T(c.hair, 0, 0.405, -0.01, 0.42, 0.38, 0.12, 0.41, 0.35, { shade: [0.86, 1.04] }),
+        P(GEO.box, c.hair, 0.18, 0.27, -0.02, 0.04, 0.2, 0.28),
+        P(GEO.box, c.hair, -0.18, 0.27, -0.02, 0.04, 0.2, 0.28),
+      );
+      for (const [at, dir, len, w] of MESSY) p.push(tuft(c.hair, at, dir, len, w));
+      break;
+    }
     case 'goblin':
       return goblinHeadParts(c);
     default:
@@ -590,6 +665,60 @@ const SHAG = [
   [[0.06, 0.32, -0.21], [0.4, -0.5, -0.8], 0.18, 0.13],
   [[-0.08, 0.33, -0.21], [-0.2, -0.4, -0.9], 0.18, 0.13],
 ];
+
+// Aaron's hair (head space), as SHAG: each lock's root, the way it falls or sticks out, its length
+// and its width. An uneven fringe over the brow, locks down over each ear, a mess on top and a
+// little down the nape
+const MESSY = [
+  [[-0.13, 0.37, 0.165], [-0.25, -1, 0.35], 0.13, 0.11],
+  [[-0.05, 0.38, 0.17], [0.1, -1, 0.42], 0.15, 0.12],
+  [[0.04, 0.37, 0.17], [-0.15, -1, 0.35], 0.1, 0.11],
+  [[0.125, 0.38, 0.16], [0.3, -1, 0.35], 0.14, 0.11],
+  [[0.19, 0.34, 0.05], [0.25, -1, 0.12], 0.17, 0.11],
+  [[0.19, 0.33, -0.06], [0.3, -1, -0.15], 0.15, 0.1],
+  [[-0.19, 0.34, 0.05], [-0.25, -1, 0.12], 0.18, 0.11],
+  [[-0.19, 0.33, -0.06], [-0.3, -1, -0.15], 0.14, 0.1],
+  [[0.06, 0.44, 0.08], [0.5, 0.3, 0.7], 0.12, 0.13],
+  [[-0.08, 0.45, 0.04], [-0.7, 0.35, 0.45], 0.12, 0.13],
+  [[0.11, 0.44, -0.08], [0.75, 0.3, -0.4], 0.11, 0.13],
+  [[-0.06, 0.45, -0.11], [-0.35, 0.35, -0.8], 0.12, 0.13],
+  [[0.01, 0.46, -0.01], [0.15, 0.55, -0.6], 0.09, 0.13],
+  [[0.07, 0.17, -0.19], [0.2, -1, -0.35], 0.14, 0.12],
+  [[-0.07, 0.17, -0.19], [-0.2, -1, -0.35], 0.14, 0.12],
+];
+
+/**
+ * Aaron's badge: two swords crossed over a shield, `k` times the size of the one on his back, at
+ * (x, y, z) on a face looking along `facing` (+1 forward, -1 back). The shield is a pale plate
+ * pointed at the bottom with a dark rim, the swords steel with dark hilts, points up. A `small`
+ * one (over his heart) leaves out the rim and the hilts, which would not show.
+ */
+function badgeParts(c, x, y, z, k, facing, small = false) {
+  const f = facing;
+  const badge = c.badge || 0xf1e6c8;
+  const rim = tone(c.body, 0.45);
+  const steel = c.steel || 0x8e9aab;
+  const p = small
+    ? []
+    : [P(GEO.box, rim, x, y + 0.012 * k, z, 0.17 * k, 0.14 * k, 0.008), P(GEO.cone4, rim, x, y - 0.077 * k, z, 0.17 * k, 0.075 * k, 0.008, null, 0, 0, Math.PI)];
+  p.push(
+    P(GEO.box, badge, x, y + 0.012 * k, z + f * 0.004, 0.145 * k, 0.12 * k, 0.008),
+    P(GEO.cone4, badge, x, y - 0.07 * k, z + f * 0.004, 0.145 * k, 0.06 * k, 0.008, null, 0, 0, Math.PI),
+  );
+  for (const s of [1, -1]) {
+    // each sword leans across the other, its hilt low on one side and its point high on the other
+    const a = s * 0.62;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const at = (d) => [x - sa * d * k, y + ca * d * k, z + f * 0.009];
+    const blade = at(0.025);
+    const guard = at(-0.06);
+    const grip = at(-0.085);
+    p.push(P(GEO.box, steel, blade[0], blade[1], blade[2], 0.018 * k, 0.17 * k, 0.006, null, 0, 0, a));
+    if (!small) p.push(P(GEO.box, rim, guard[0], guard[1], guard[2] + f * 0.002, 0.06 * k, 0.014 * k, 0.006, null, 0, 0, a), P(GEO.box, rim, grip[0], grip[1], grip[2] + f * 0.002, 0.016 * k, 0.04 * k, 0.006, null, 0, 0, a));
+  }
+  return p;
+}
 
 /** A straight line of ink (or anything else) from a to b: a box `w` wide and `d` deep along it. */
 function stroke(color, a, b, w, d) {
@@ -744,6 +873,8 @@ function upperArmParts(c, kind, s) {
   if (kind === 'scribble') return [P(GEO.ico, c.trim, 0, -0.01, 0, 0.11, 0.11, 0.11), T(c.trim, 0, -0.16, 0, 0.07, 0.075, 0.3, 0.07, 0.075)];
   // a scrawny green arm out of the jerkin's shoulder, a leather patch on top
   if (kind === 'goblin') return [P(GEO.box, c.body, 0, -0.025, 0, 0.15, 0.11, 0.16, { top: c.bodyLt }), P(GEO.box, c.leather, s * 0.02, 0.025, 0, 0.12, 0.03, 0.13, null, 0, 0, s * 0.2), T(c.skin, 0, -0.17, 0, 0.075, 0.095, 0.28, 0.08, 0.1, { shade: [0.9, 1.05] })];
+  // the jacket's sleeves on a lean arm
+  if (kind === 'tousled') return [P(GEO.box, c.bodyLt, 0, -0.03, 0, 0.17, 0.14, 0.185), T(c.body, 0, -0.17, 0, 0.115, 0.14, 0.28, 0.12, 0.15)];
   // narrow shoulders in a fitted jacket
   if (kind === 'spiky') return [P(GEO.box, c.body, 0, -0.03, 0, 0.16, 0.14, 0.18, { top: c.bodyLt }), T(c.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.15)];
   const p = [P(GEO.box, c.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
@@ -787,6 +918,17 @@ function foreArmParts(c, kind) {
         P(GEO.box, c.accent, 0, -0.215, 0, 0.12, 0.035, 0.12),
         P(GEO.box, c.skin, 0, -0.29, 0.005, 0.11, 0.11, 0.12),
       ];
+    case 'tousled': // jacket sleeves to the wrist, and a long blade in each fist: its grip through the fist, a guard, and the blade out ahead, edge down
+      return [
+        T(c.body, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12),
+        P(GEO.box, c.bodyDk, 0, -0.215, 0, 0.125, 0.04, 0.125),
+        P(GEO.box, c.skin, 0, -0.285, 0.005, 0.105, 0.105, 0.115, { shade: [0.9, 1.05] }),
+        P(GEO.box, 0x2a2d34, 0, -0.29, 0.0, 0.06, 0.07, 0.24),
+        P(GEO.box, c.metal, 0, -0.295, 0.14, 0.035, 0.1, 0.03),
+        P(GEO.box, BLADE_STEEL, 0, -0.305, 0.49, 0.014, 0.07, 0.66, { glow: 0.15, shade: [0.85, 1.15] }),
+        P(GEO.box, 0xffffff, 0, -0.338, 0.49, 0.016, 0.008, 0.66, { glow: 0.5 }),
+        P(GEO.cone4, BLADE_STEEL, 0, -0.305, 0.86, 0.014, 0.09, 0.07, { glow: 0.15 }, Math.PI / 2),
+      ];
     case 'goblin': // a thin arm, a laced leather bracer, a big knobbly hand closed round the blowpipe
       return [
         T(c.skin, 0, -0.12, 0, 0.065, 0.08, 0.24, 0.07, 0.085),
@@ -814,6 +956,7 @@ function foreArmParts(c, kind) {
 // What a fist holds is built around the grip, the middle of the fist (forearm space), so it can
 // leave the hand and come back: Shank's sawn-off goes into his belt for the comb (INTROS).
 const GRIP = [0, -0.29, 0];
+const BLADE_STEEL = 0xd5dde6; // Aaron's blades
 
 function gunParts(c) {
   return [
@@ -874,6 +1017,15 @@ function thighParts(c, kind) {
     for (const [x, z] of [[0.05, 0.05], [-0.05, 0.05], [0.06, -0.05], [-0.05, -0.06]]) p.push(P(GEO.cone4, c.legs, x, -0.39, z, 0.06, 0.07, 0.05, null, Math.PI));
     return p;
   }
+  // white trousers, slim, with the gear's harness strapped round the thigh
+  if (kind === 'tousled') {
+    return [
+      T(c.legs, 0, -0.21, 0, 0.14, 0.18, THIGH, 0.15, 0.2, { shade: [0.85, 1.05] }),
+      P(GEO.box, c.trim, 0, -0.11, 0, 0.17, 0.026, 0.205, null, 0.12),
+      P(GEO.box, c.trim, 0, -0.29, 0, 0.158, 0.026, 0.19, null, -0.1),
+      P(GEO.box, c.trim, 0, -0.2, 0.093, 0.03, 0.17, 0.012),
+    ];
+  }
   // baggy board shorts to above the knee, torn ragged at the hem, and bare leg below
   if (kind === 'shaggy') {
     const p = [
@@ -912,6 +1064,17 @@ function shinParts(c, kind) {
     for (const x of [-0.035, 0, 0.035]) p.push(P(GEO.cone4, 0x2a2418, x, -0.4, 0.235 + (x ? 0 : 0.04), 0.022, 0.05, 0.02, null, Math.PI / 2));
     return p;
   }
+  // tall leather boots to the knee, the top folded over, a strap and buckle round the shaft
+  if (kind === 'tousled') {
+    return [
+      T(c.boots, 0, -0.2, 0, 0.15, 0.165, 0.36, 0.16, 0.175, { shade: [0.82, 1.1] }),
+      P(GEO.box, tone(c.boots, 1.25), 0, -0.035, 0, 0.18, 0.055, 0.19),
+      P(GEO.box, c.trim, 0, -0.17, 0, 0.165, 0.03, 0.18),
+      P(GEO.box, c.metal, 0, -0.17, 0.092, 0.035, 0.038, 0.01),
+      P(GEO.box, c.boots, 0, -0.395, 0.05, 0.155, 0.09, 0.3, { shade: [0.85, 1.05] }),
+      P(GEO.box, tone(c.boots, 0.55), 0, -0.432, 0.05, 0.162, 0.026, 0.31),
+    ];
+  }
   // barefoot: a bare shin, a cord round the ankle and a foot with its toes
   if (kind === 'shaggy') {
     return [
@@ -937,11 +1100,11 @@ function shinParts(c, kind) {
 // where the cape, scarf or coat-tails hang from (chest space), and what they are
 // the newer heroes wear their own heads over one of the existing outfits
 const BODY = { brim: 'cap', mask: 'antenna' };
-const TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
+const TAIL_AT = { tousled: [0.185, 0.01, 0.03], helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
 // how far the tail swings with speed and falls: a short jacket's hem only flips up a little
-const TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8 };
+const TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8, tousled: 0.75 };
 // how much narrower in the shoulders an outfit is cut (each side, metres)
-const SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06 };
+const SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06, tousled: 0.02 };
 
 function tailParts(c, kind) {
   switch (kind) {
@@ -991,6 +1154,12 @@ function tailParts(c, kind) {
       ];
     case 'spiky': // the back of the jacket's hem, which lifts a little on the run
       return [T(c.body, 0, -0.08, -0.008, 0.4, 0.4, 0.16, 0.03, 0.035, { shade: [0.75, 1] })];
+    case 'tousled': // the two ends of the sash, hanging from its knot at the left hip
+      return [
+        T(c.sash || c.leather, 0.015, -0.15, -0.012, 0.075, 0.09, 0.3, 0.022, 0.026, { shade: [0.75, 1.05] }),
+        T(tone(c.sash || c.leather, 0.85), -0.045, -0.12, -0.004, 0.06, 0.08, 0.24, 0.022, 0.026, { shade: [0.75, 1.05] }),
+        P(GEO.box, tone(c.sash || c.leather, 0.7), 0.015, -0.3, -0.012, 0.08, 0.02, 0.024),
+      ];
     case 'shaggy': // the back of the open jacket, flapping loose
       return [T(c.body, 0, -0.075, -0.008, 0.46, 0.47, 0.15, 0.03, 0.035, { shade: [0.75, 1] })];
     case 'hood':
@@ -1189,6 +1358,8 @@ export class PlayerModel {
     this.glide = 0;
     this.ride = false;
     this.rideW = 0;
+    // Aaron's anchor line, while it is bitten in (main.js sets it: player.js `tether`), or null
+    this.line = null;
     // Snik and Tusk: whether the hero rides a boar, how high the game says Snik is over the saddle
     // (Hog Launch), and the boar's pose, its gait's phase, which way Snik is turned to aim, his
     // spin up in the air, and the time since the boar bucked him off and since he landed
@@ -1266,6 +1437,7 @@ export class PlayerModel {
     for (const k of HOG_POSE) this.hogT[k] = this.hogP[k] = 0;
     const kind = BODY[face] || (TAIL_AT[face] ? face : 'hat');
     const g = this.group;
+    g.scale.setScalar(look.tall || 1); // a tall hero (Aaron) is the same figure, scaled from the feet
     while (g.children.length) {
       const o = g.children.pop();
       o.traverse((m) => m.geometry && m.geometry.dispose());
@@ -1457,7 +1629,7 @@ export class PlayerModel {
     const fast = this.glide > 0 && hs > this.glide;
     const riding = this.carry && (this.ride || st === 'SURF' || fast) && !RIDE_FREE.has(st) && !pc.mantle && hs > 1.2;
     let want = camYaw;
-    if ((st === 'SLIDE' || st === 'DASH' || st === 'AIR DASH' || st === 'SURF' || hs > 13 || riding) && hs > 1) want = Math.atan2(-v.x, -v.z);
+    if ((st === 'SLIDE' || st === 'DASH' || st === 'AIR DASH' || st === 'SURF' || st === 'SWING' || hs > 13 || riding) && hs > 1) want = Math.atan2(-v.x, -v.z);
     // the boar faces the way he is going (Snik turns in the saddle to aim), unless that is back
     // toward the camera, when he backs up instead
     this.backing = false;
@@ -1612,6 +1784,29 @@ export class PlayerModel {
       t.splay = 0.06 + fall * 0.1;
     }
 
+    // flying on the anchor line: both blades reach up and ahead toward the anchor, the body stretches
+    // out along the way he is going and the legs trail; hanging slow under it, he dangles
+    if (st === 'SWING' && this.line) {
+      const l = this.line;
+      const ax = l.x - x;
+      const ay = l.y - (y + 1);
+      const az = l.z - z;
+      const d = Math.hypot(ax, ay, az) || 1;
+      const up = clamp(ay / d, -1, 1);
+      const fast = clamp(hs / 18, 0, 1);
+      t.lean = 0.15 + fast * 0.75;
+      // arms are measured against the chest, which leans with him: the lean goes back in so they
+      // point up the line's height in the world
+      t.armL = t.armR = clamp(Math.PI / 2 + Math.asin(up) * 0.8 + t.lean - 0.25, 0.6, 2.9);
+      t.sprL = t.sprR = 0.28;
+      t.elbL = t.elbR = 0.25;
+      t.legL = -t.lean * 0.9;
+      t.legR = -t.lean * 0.6 + 0.25;
+      t.kneeL = 0.25;
+      t.kneeR = 0.75;
+      t.splay = 0.06;
+      t.head = -t.lean * 0.45 - up * 0.15;
+    }
     // whatever the rest of him is doing, that hand does not let go of the jacket
     if (this.slung) Object.assign(t, SLUNG);
     // nor that arm of the board, unless he is up on it

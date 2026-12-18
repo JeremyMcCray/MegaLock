@@ -204,6 +204,34 @@ export class RingWorld extends World {
     return out;
   }
 
+  // ---------------------------------------------------------------- rays
+
+  /** The ground as it is drawn: past the edge of play, the ledge at the foot of the wall (ledgeDrop). */
+  shownHeightAt(x, z) {
+    return this.heightAt(x, z) - ledgeDrop(Math.abs(z));
+  }
+
+  /** World.ray, and the inner faces of the walls that hold the ring's edges, up to their tops. */
+  ray(ox, oy, oz, dx, dy, dz, max, out) {
+    let found = super.ray(ox, oy, oz, dx, dy, dz, max, out);
+    if (Math.abs(dz) > 1e-6) {
+      const s = dz > 0 ? 1 : -1;
+      const t = (s * HALO.WALL - oz) / dz;
+      const y = oy + dy * t;
+      if (t > 0 && t < (found ? out.t : max) && y <= HALO.WALL_TOP) {
+        found = true;
+        out.t = t;
+        out.x = ox + dx * t;
+        out.y = y;
+        out.z = s * HALO.WALL;
+        out.nx = out.ny = 0;
+        out.nz = -s;
+        out.box = null;
+      }
+    }
+    return found;
+  }
+
   // ---------------------------------------------------------------- generation
 
   generate() {
@@ -482,6 +510,19 @@ export class RingWorld extends World {
 
 /** Laps made from x0 to x: signed, so going round backwards counts too. */
 export const lapsOf = (x, x0) => (x - x0) / HALO.L;
+
+/**
+ * How far below the collision surface the ground is drawn, |z| = az metres from the centre line.
+ * Past the edge of play the collision surface keeps climbing up the rim; the picture
+ * (haloscene.js) draws a ledge at the foot of the wall instead. 0 inside the edge.
+ */
+export function ledgeDrop(az) {
+  const R0 = HALO.PLAY_HALF - HALO.RIM;
+  const SAFE = HALO.PLAY_HALF + 0.75;
+  if (az <= SAFE) return 0;
+  const q = (az - R0) ** 2 * 0.22;
+  return q - Math.min(q, (SAFE - R0) ** 2 * 0.22 + 1.2);
+}
 
 /**
  * Where the boss shrine rises once a lap is done: the site past the start line in the direction

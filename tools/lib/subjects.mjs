@@ -28,6 +28,7 @@ export const POSES = {
   mantle: { state: 'AIR', speed: 1, vy: 3, mantle: true, about: 'climbing a ledge in front' },
   surf: { state: 'SURF', speed: 16, about: 'surfing a slope' },
   ride: { state: 'SLIDE', speed: 20, set: { ride: true }, about: 'Kai on his board, Snik on a galloping boar' },
+  swing: { state: 'SWING', speed: 16, vy: 2, set: { line: { x: 0, y: 12, z: 9 } }, about: 'flying on an anchor line bitten in up ahead (Aaron)' },
   intro: { state: 'RUN', speed: 0, intro: true, about: 'the title-screen flourish, if the hero has one (use --t for how far in)' },
 };
 
@@ -97,7 +98,7 @@ const listOf = async () => {
 export const listSubjects = listOf;
 
 const PROPS = ['chest', 'charge', 'magnet', 'greed', 'challenge', 'idol', 'peddler', 'gate', 'pot', 'statue'];
-const FX = ['gem', 'coin', 'power', 'bullet', 'fire', 'axe', 'arrow', 'shank', 'shade', 'wolf', 'wolfpale', 'ox', 'nue', 'wax', 'scuff', 'wave', 'icicle', 'dart', 'disc', 'mine', 'stone', 'seed', 'orb', 'boulder'];
+const FX = ['gem', 'coin', 'power', 'bullet', 'fire', 'axe', 'arrow', 'shank', 'shade', 'wolf', 'wolfpale', 'ox', 'nue', 'wax', 'scuff', 'wave', 'icicle', 'dart', 'anchor', 'cable', 'disc', 'mine', 'stone', 'seed', 'orb', 'boulder'];
 
 /** Expand a spec that names a group ('heroes', 'skins', 'enemies'...) or 'all:<kind>' into single subjects. */
 export async function expand(spec) {

@@ -140,11 +140,11 @@ with sync_playwright() as p:
         pg.close()
 
     # ---- D. every hero ability
-    for ch in ['rook', 'zip', 'volt', 'juno', 'moss', 'shank', 'jinwoo', 'megumi', 'scrawl', 'kai', 'snik', 'dusty', 'kiln']:
+    for ch in ['rook', 'zip', 'volt', 'juno', 'moss', 'shank', 'jinwoo', 'megumi', 'scrawl', 'kai', 'snik', 'aaron', 'dusty', 'kiln']:
         pg = page(); start(pg, ch, "g.run.boons.maxHp += 400; g.applyStats(true); window.__uses = 0; const u = g.ability.def.use; g.ability.def = { ...g.ability.def, use: (a, b) => { const r = u(a, b); if (r !== false) window.__uses++; return r; } };")
         r = run(pg, 75)
         uses = pg.evaluate("() => [window.__uses, window.MEGALOCK.ability.cd, document.getElementById('ability').className, document.getElementById('abkey').textContent]")
-        if ch in ('dusty', 'kiln', 'juno', 'shank', 'jinwoo', 'megumi', 'scrawl', 'kai', 'snik'): shot(pg, 'd_' + ch)
+        if ch in ('dusty', 'kiln', 'juno', 'shank', 'jinwoo', 'megumi', 'scrawl', 'kai', 'snik', 'aaron'): shot(pg, 'd_' + ch)
         dmg = int(r['ability'].split(' ')[1][:-3])
         needs_dmg = ch not in ('zip',)
         check(f'{ch}: {r["ability"]}, used {uses[0]}x', r['state'] != 'dead' and uses[0] >= 2 and (dmg > 0 or not needs_dmg), f'key {uses[3]} lvl {r["level"]} kills {r["kills"]}')

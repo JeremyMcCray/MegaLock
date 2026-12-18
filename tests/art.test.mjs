@@ -31,7 +31,6 @@ const { CHARACTERS } = await import('../src/data.js');
 const { SKINS } = await import('../src/skins.js');
 const { LOOKS } = await import('../src/look.js');
 const { mulberry32 } = await import('../src/util.js');
-const { INK_LAYER } = await import('../src/gfx.js');
 
 let failed = 0;
 const results = [];
@@ -135,8 +134,9 @@ const scene = new THREE.Scene();
 const LOOKS_OF = (ch) => ['', ...(SKINS[ch.id] || []).map((s) => s.id)];
 // A hero's triangles, worn gear and all. At most two heroes are drawn at once, so the budget is a
 // tripwire for a runaway mesh, not a frame rate. Snik & Tusk are two figures in one, a goblin and
-// the boar he rides, and are given far more room to be detailed in.
-const HERO_TRIS = 3000;
+// the boar he rides, and are given far more room to be detailed in. (The user raised everyone
+// else's from 3,000 to 10,000 on 2026-12-18.)
+const HERO_TRIS = 10000;
 const TRIS_OF = { snik: 50000 };
 const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
 
@@ -168,7 +168,7 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
     }
   }
   check('every hero builds in its faceted style, without sculpting or ink, in every skin', !bad.length, bad.join('; '));
-  check('no hero costs more than its triangle budget (3,000; Snik & Tusk 50,000), in any skin', !over.length, over.join('; ') || `heaviest at 3,000: ${heaviest} ${most}`);
+  check('no hero costs more than its triangle budget (10,000; Snik & Tusk 50,000), in any skin', !over.length, over.join('; ') || `heaviest at 10,000: ${heaviest} ${most}`);
 
   // Shank carries his jacket over his left shoulder and keeps that hand on it, whatever the rest of him does
   const posed = (id, state) => {
@@ -544,7 +544,7 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
     }
   }
   check('every piece of gear builds into sound geometry on every hero, plain and evolved, in every skin', !bad.length, bad.slice(0, 6).join('; '));
-  check('a hero wearing its four heaviest evolved weapons stays inside its triangle budget, in any skin', !over.length, over.join('; ') || `heaviest at 3,000: ${heaviest} ${worst}`);
+  check('a hero wearing its four heaviest evolved weapons stays inside its triangle budget, in any skin', !over.length, over.join('; ') || `heaviest at 10,000: ${heaviest} ${worst}`);
 
   // dressed from the run's weapon list, and only again when that list changes
   const dusty = new PlayerModel(new THREE.Group());

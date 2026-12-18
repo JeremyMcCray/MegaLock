@@ -106,6 +106,35 @@ export const MOVE = {
   PAD_VY: 17,
 };
 
+// Aaron's anchor line (abilities.js: anchor; player.js: the tether). The anchor is shot where the
+// crosshair points and bites into a wall, a roof or the ground; the line then winds the hero in
+// and lets him swing round it, and takes in any slack. While he is on it, Dash vents steam from
+// the gear's tank instead of dashing. All [TUNED], none of it by play.
+export const TETHER = {
+  RANGE: 60, // metres the anchor flies before it gives up and is wound back
+  FLY: 120, // m/s the anchor flies at
+  AT: 1.0, // the line leaves the gear this high over the feet (m)
+  MIN: 3, // the line winds in no shorter than this (m)
+  REEL: 11, // m/s the line winds in at
+  YANK: 10, // when it bites, the hero is moving toward the anchor at least this fast (m/s)
+  SNAP: 0.1, // a line stretched past its length pulls back the stretch over this many seconds
+  PULL_MAX: 30, // and never faster than this (m/s)
+  LIFT: 0.25, // a line pulling up at least this steeply (the sine of its angle) lifts the hero off the ground
+  DRAG_START: 24, // on the line, the soft speed cap starts here (m/s) instead of at MOVE.DRAG_START
+  MAX_SPEED: 28, // and no faster than this (m/s) at all: winding in a swing speeds it up (a spinning skater pulling the arms in), and unchecked a short line whips him round at 60
+  SWING_DAMP: 0.12, // a share of the swing lost each second, so a hero left hanging comes to rest
+  // the steam tank
+  STEAM: 100, // a full tank
+  SHOT: 10, // steam the gear spends to fire the anchor
+  BURST: 8, // m/s a press of Dash adds, the way the hero steers
+  BURST_COST: 15,
+  JET_DELAY: 0.15, // Dash held this long after the burst becomes a steady jet...
+  JET: 24, // ...of this many m/s every second
+  JET_COST: 32, // steam a second
+  REFILL: 7, // steam a second the tank refills while the hero is off the line
+  KILL: 1.5, // steam for every kill, on the line or off it (an elite is worth four, a boss twenty)
+};
+
 export const GAME = {
   TICK: 1 / 120, // fixed physics step; air strafe gain depends on tick rate, so it is never variable
   STAGE_TIME: 600, // [MB] 10 minute stage timer, then the final swarm

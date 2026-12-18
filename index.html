@@ -113,6 +113,12 @@
   #stamina i b { display: block; height: 100%; width: 0; background: #f4f7fb; }
   #stamina.window i b { background: #39b8ff; box-shadow: 0 0 10px #39b8ff; }
   #stamina.low i b { background: #ffb24a; }
+  /* an ability's gauge under the stamina bars (Aaron's steam) */
+  #gauge { display: none; position: absolute; left: 50%; top: calc(50% + 40px); transform: translateX(-50%) skewX(-14deg); width: 92px; height: 4px; border-radius: 2px; background: rgba(5, 7, 11, .62); overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, .22); }
+  #gauge.on { display: block; }
+  #gauge b { display: block; height: 100%; width: 0; background: #d9f3ee; }
+  #gauge.live b { background: #2fc4a8; box-shadow: 0 0 10px #2fc4a8; }
+  #gauge.low b { background: #ffb24a; }
 
   #speed { text-align: center; text-shadow: 0 2px 12px rgba(0, 0, 0, .6), 0 1px 0 rgba(0, 0, 0, .6); }
   #speednum { font-size: 34px; font-weight: 700; font-style: italic; font-stretch: 82%; font-variant-numeric: tabular-nums; line-height: 1; transition: color .2s; }

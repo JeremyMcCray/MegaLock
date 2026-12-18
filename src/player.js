@@ -4,9 +4,10 @@
 // PM_AirAccelerate with the 30 hu/s wish-speed clamp), which is what makes bunny hopping and air
 // strafing fall out of the maths instead of being special-cased. On top of that sit Deadlock's
 // stamina moves: ground dash, air dash, dash jump, down dash, air jump, wall jump, slide, mantle.
+// Aaron's anchor line hangs the hero from a point (`tether`, set by abilities.js: anchor).
 // All tuning lives in config.js with its source noted.
 
-import { MOVE as M } from './config.js';
+import { MOVE as M, TETHER as T } from './config.js';
 import { clamp, lerp, smooth } from './util.js';
 
 const UP = { x: 0, y: 1, z: 0 };
@@ -89,6 +90,12 @@ export class PlayerController {
     this.wz = 0;
     this.hasInput = false;
     this.inp = null;
+    // Aaron's anchor line (abilities.js: anchor): the point it is bitten into and its length,
+    // { x, y, z, len, tank }, or null; `tank` is the gear's steam, { steam }. While it is on, Dash
+    // vents steam: `venting` is true while the jet is on, `ventHold` how long Dash has been held.
+    this.tether = null;
+    this.venting = false;
+    this.ventHold = 0;
   }
 
   teleport(x, y, z) {
@@ -98,6 +105,8 @@ export class PlayerController {
     this.vel.x = this.vel.y = this.vel.z = 0;
     this.mantle = null;
     this.dashT = -1;
+    this.tether = null; // a line does not reach across a teleport
+    this.venting = false;
   }
 
   get hspeed() {
@@ -112,8 +121,9 @@ export class PlayerController {
 
   /**
    * Advance one fixed tick.
-   * inp: { mx, mz, yaw, jump, jumpPressed, crouch, crouchPressed, dashPressed, autoHop }
-   * mz = +1 is forward, mx = +1 is right. yaw 0 looks down -Z.
+   * inp: { mx, mz, yaw, pitch, jump, jumpPressed, crouch, crouchPressed, dash, dashPressed, autoHop }
+   * mz = +1 is forward, mx = +1 is right. yaw 0 looks down -Z; pitch is the camera's (+ looks up).
+   * `dash` (held) and `pitch` only matter on the anchor line.
    */
   step(dt, inp) {
     const p = this.pos;
@@ -169,7 +179,15 @@ export class PlayerController {
       this.crouchTap = 0;
     }
 
-    if (inp.dashPressed && this.dashT < 0) this.tryDash(wx, wz, hasInput, fx, fz);
+    // on the anchor line Dash vents steam instead, and a dash already under way gives way to the line
+    if (this.tether && this.dashT >= 0) {
+      this.dashT = -1;
+      this.dashJumpWindow = false;
+    }
+    if (inp.dashPressed && this.dashT < 0) {
+      if (this.tether) this.vent(inp, 0);
+      else this.tryDash(wx, wz, hasInput, fx, fz);
+    }
 
     this.handleJump(inp, wx, wz, hasInput);
 
@@ -196,9 +214,13 @@ export class PlayerController {
       }
     }
 
+    // ---- the anchor line pulls (it starts later on the line, and later for Kai)
+    if (this.tether) this.stepTether(dt, inp);
+    else this.venting = false;
+
     // ---- soft speed cap (it starts later for Kai)
     const hs = Math.hypot(v.x, v.z);
-    const drag = this.mods.dragStart;
+    const drag = this.tether ? Math.max(this.mods.dragStart, T.DRAG_START) : this.mods.dragStart;
     if (hs > drag) {
       const over = hs - drag;
       const k = Math.max(0, hs - M.DRAG_K * over * over * dt) / hs;
@@ -633,6 +655,175 @@ export class PlayerController {
     }
   }
 
+  // ------------------------------------------------------------ the anchor line (Aaron)
+
+  /**
+   * The anchor has bitten at (x, y, z): the line is on, as long as it is now, and yanks the hero
+   * toward it. The gear catches him, so his air jump and air dash come back as after a landing.
+   * `tank` is the steam ({ steam }) that Dash vents while the line is on.
+   */
+  hook(x, y, z, tank) {
+    const p = this.pos;
+    const v = this.vel;
+    const dx = this.world.wrapDx(x - p.x);
+    const dy = y - (p.y + T.AT);
+    const dz = z - p.z;
+    const d = Math.hypot(dx, dy, dz) || 1;
+    this.tether = { x, y, z, len: d, d, tank };
+    this.dashT = -1;
+    this.dashJumpWindow = false;
+    this.slamming = false;
+    this.airJumpsUsed = 0;
+    this.airDashesUsed = 0;
+    this.downDashUsed = 0;
+    this.ventHold = 0;
+    const vin = (v.x * dx + v.y * dy + v.z * dz) / d;
+    if (vin < T.YANK) {
+      const a = (T.YANK - vin) / d;
+      v.x += a * dx;
+      v.y += a * dy;
+      v.z += a * dz;
+    }
+    if (this.onGround && dy / d > T.LIFT) this.leaveGround();
+  }
+
+  /** Let go of the line, keeping every bit of speed it gave. False if there was none. */
+  unhook() {
+    if (!this.tether) return false;
+    this.tether = null;
+    this.venting = false;
+    this.ventHold = 0;
+    return true;
+  }
+
+  leaveGround() {
+    this.onGround = false;
+    this.airTime = M.COYOTE;
+    this.jumped = true;
+    this.sliding = false;
+  }
+
+  /**
+   * One tick on the line. It is a rope: it never pushes, only pulls, so the hero swings round the
+   * anchor and closer to it but never further away. The part of his velocity carrying him past the
+   * line's length goes, and a little more takes up any stretch. The line takes in its own slack,
+   * so it is never longer than he is from the anchor, and it winds in on its own, pulling him
+   * toward the anchor, down to T.MIN.
+   */
+  stepTether(dt, inp) {
+    const t = this.tether;
+    const v = this.vel;
+    t.len = Math.min(t.len, Math.max(this.lineD(), T.MIN));
+    t.len = Math.max(Math.min(t.len, T.MIN), t.len - T.REEL * dt);
+    // Dash held on past its burst: a steady jet of steam
+    if (inp.dash) {
+      this.ventHold += dt;
+      if (this.ventHold >= T.JET_DELAY) this.vent(inp, dt);
+    } else {
+      this.ventHold = 0;
+      this.venting = false;
+    }
+    this.pull(dt);
+    // winding the line in speeds a swing up; this is as fast as it gets
+    const sp = Math.hypot(v.x, v.y, v.z);
+    if (sp > T.MAX_SPEED) {
+      const k = T.MAX_SPEED / sp;
+      v.x *= k;
+      v.y *= k;
+      v.z *= k;
+    }
+  }
+
+  /** How far the gear, where the line leaves the hero, is from the anchor. */
+  lineD() {
+    const t = this.tether;
+    const p = this.pos;
+    return Math.hypot(this.world.wrapDx(t.x - p.x), t.y - (p.y + T.AT), t.z - p.z);
+  }
+
+  /** The line pulling, if it is taut: see stepTether. */
+  pull(dt) {
+    const t = this.tether;
+    const p = this.pos;
+    const v = this.vel;
+    const dx = this.world.wrapDx(t.x - p.x);
+    const dy = t.y - (p.y + T.AT);
+    const dz = t.z - p.z;
+    const d = Math.hypot(dx, dy, dz);
+    t.d = d;
+    if (d < 1e-3 || d <= t.len) return; // slack: he moves as he would without it
+    const ux = dx / d;
+    const uy = dy / d;
+    const uz = dz / d;
+    let vin = v.x * ux + v.y * uy + v.z * uz;
+    // hanging there, the swing dies away a little at a time (not while he drives it with steam)
+    if (!this.onGround && !this.venting) {
+      const k = 1 - T.SWING_DAMP * dt;
+      v.x = v.x * k + vin * ux * (1 - k);
+      v.y = v.y * k + vin * uy * (1 - k);
+      v.z = v.z * k + vin * uz * (1 - k);
+    }
+    const want = Math.min((d - t.len) / T.SNAP, T.PULL_MAX);
+    if (vin < want) {
+      vin = want - vin;
+      v.x += vin * ux;
+      v.y += vin * uy;
+      v.z += vin * uz;
+    }
+    if (this.onGround && uy > T.LIFT) this.leaveGround();
+  }
+
+  /**
+   * Vent steam from the gear: with dt 0 the burst of a press of Dash, otherwise dt seconds of the
+   * jet. It drives the hero the way he steers: forward is where the camera looks, tipped up or
+   * down with it; with no keys held, on along the way he is already going. False if the tank
+   * cannot pay for it.
+   */
+  vent(inp, dt) {
+    const tank = this.tether.tank;
+    const burst = dt === 0;
+    const cost = burst ? T.BURST_COST : T.JET_COST * dt;
+    if (!tank || tank.steam < cost) {
+      if (burst) this.emit('denied');
+      this.venting = false;
+      return false;
+    }
+    tank.steam -= cost;
+    const v = this.vel;
+    const pitch = inp.pitch || 0;
+    const cp = Math.cos(pitch);
+    const sp = Math.sin(pitch);
+    const sy = Math.sin(inp.yaw);
+    const cy = Math.cos(inp.yaw);
+    let x;
+    let y;
+    let z;
+    if (inp.mx || inp.mz) {
+      x = -sy * cp * inp.mz + cy * inp.mx;
+      y = sp * inp.mz;
+      z = -cy * cp * inp.mz - sy * inp.mx;
+    } else if (Math.hypot(v.x, v.y, v.z) > 2) {
+      x = v.x;
+      y = v.y;
+      z = v.z;
+    } else {
+      x = -sy * cp;
+      y = sp;
+      z = -cy * cp;
+    }
+    const l = Math.hypot(x, y, z) || 1;
+    const add = (burst ? T.BURST : T.JET * dt) / l;
+    v.x += x * add;
+    v.y += y * add;
+    v.z += z * add;
+    if (this.onGround && y / l > 0.2) this.leaveGround();
+    if (burst) {
+      this.ventHold = 0;
+      this.emit('vent', { dx: x / l, dy: y / l, dz: z / l });
+    } else this.venting = true;
+    return true;
+  }
+
   // ------------------------------------------------------------ mantle
 
   tryMantle(nx, nz, box) {
@@ -868,6 +1059,7 @@ export class PlayerController {
   /** Short label for the HUD / debugging. */
   get state() {
     if (this.mantle) return 'MANTLE';
+    if (this.tether && !this.onGround) return 'SWING';
     if (this.dashT >= 0) return this.dashAir ? 'AIR DASH' : 'DASH';
     if (this.sliding) return 'SLIDE';
     if (this.surfing) return 'SURF';
