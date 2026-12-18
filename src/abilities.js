@@ -633,7 +633,220 @@ export const ABILITIES = {
       }
     },
   },
+  // ------------------------------------------------------------------ Kai
+  // The ice is a list of trails, each a strip `half` wide either side of a line from (x0, z0)
+  // along (dx, dz) for `len` metres. A trail grows behind the wave it is the wake of (`src`: one of
+  // Riptide's waves, or the frozen wave Cold Snap sends out itself) until that wave breaks, and
+  // its crest freezes where it broke. When the time is up every trail melts at once.
+  coldsnap: {
+    id: 'coldsnap',
+    name: 'Cold Snap',
+    cd: 16,
+    desc: 'A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow.',
+    use(g, ab) {
+      const st = rink(g, ab);
+      const p = g.pc.pos;
+      const size = Math.sqrt(g.stats.size);
+      const dx = -Math.sin(g.cam.yaw);
+      const dz = -Math.cos(g.cam.yaw);
+      const x0 = p.x + dx * 0.6;
+      const z0 = p.z + dz * 0.6;
+      const y = g.world.surfaceAt(x0, z0, p.y + 0.5);
+      const lead = { x0, z0, x: x0, y, z: z0, dx, dz, run: 0, range: ICE_LEAD * size, half: ICE_HALF * size, t: 0, gone: 0, hit: new Set() };
+      st.fronts.push(lead);
+      st.trails.push(trailOf(lead));
+      ab.t = Math.max(ab.t, ICE_LIFE * g.stats.duration + ICE_MELT);
+      freeze(g, st);
+      g.fx.ring(p.x, y + 0.2, p.z, 0.4, 3.2, 0.35, 0xbff0ff, 'zthick');
+      g.fx.burst(p.x, p.y + 0.6, p.z, 0xe6fbff, 18, 6, 0.45, 2, 1.5, 0.3);
+      g.camShake(0.2);
+      g.audio.play('frost', 0.8, 0.8);
+      g.audio.play('swing', 0.4, 0.5);
+    },
+    tick(g, ab, dt) {
+      const st = rink(g, ab);
+      if (ab.t <= 0) {
+        // the time is up: what is left of the ice is gone
+        st.trails.length = 0;
+        st.fronts.length = 0;
+        st.seen = new WeakSet();
+        return;
+      }
+      const open = ab.t > ICE_MELT;
+      // the frozen wave out ahead: it rolls like one of Riptide's, hitting and shoving what it reaches
+      const dmg = power(g, 18, 3);
+      const speed = ICE_SPEED_FRONT * g.stats.projSpeed;
+      const edge = g.world.half ? g.world.half - 3 : Infinity;
+      for (let i = st.fronts.length - 1; i >= 0; i--) {
+        const v = st.fronts[i];
+        v.t += dt;
+        const step = speed * dt;
+        v.run += step;
+        v.x = v.x0 + v.dx * v.run;
+        v.z = v.z0 + v.dz * v.run;
+        v.y += (g.world.surfaceAt(v.x, v.z, v.y + 1.2) - v.y) * Math.min(1, dt * 12);
+        g.enemies.forRadius(v.x - (v.dx * step) / 2, v.z - (v.dz * step) / 2, v.half + step / 2 + 1, (e) => {
+          if (v.hit.has(e.id) || Math.abs(e.y - v.y) > 3) return;
+          const ex = e.x - v.x;
+          const ez = e.z - v.z;
+          const along = ex * v.dx + ez * v.dz;
+          if (along > e.r + 0.4 || along < -(step + e.r + 0.4) || Math.abs(ex * v.dz - ez * v.dx) > v.half + e.r * 0.6) return;
+          v.hit.add(e.id);
+          g.hitEnemy(e, dmg, ab.stat, v.dx, v.dz, 6);
+          chill(e, 1.5);
+          g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 0xe6fbff, 5, 4, 0.25, 4, 1, 0.2);
+        });
+        if (Math.random() < dt * 24) {
+          const s = (Math.random() - 0.5) * 2 * v.half;
+          g.fx.puff(v.x - v.dz * s, v.y + 0.9 + Math.random() * 0.4, v.z + v.dx * s, 0xf2fcff, v.dx * 2, 1, v.dz * 2, 0.4, 0, 0.3);
+        }
+        if (v.run >= v.range || Math.hypot(v.x, v.z) > edge) {
+          v.gone = 1e-6;
+          st.fronts.splice(i, 1);
+          g.fx.burst(v.x, v.y + 0.8, v.z, 0xe6fbff, 10, 3, 0.4, 2, 1.5, 0.3);
+        }
+      }
+      // while it lasts, every wave Kai sends freezes as it rolls
+      if (open) freeze(g, st);
+      for (const tr of st.trails) {
+        const v = tr.src;
+        if (!v) continue;
+        tr.len = Math.max(tr.len, Math.min(v.run, v.range));
+        if (v.gone > 0) {
+          // the wave has broken: its crest freezes where it stood
+          tr.src = null;
+          tr.crest = true;
+        }
+      }
+      // the ice bites whatever stands on it, each enemy once a beat however many trails it is on
+      ab.acc += dt;
+      if (ab.acc >= ICE_TICK) {
+        ab.acc -= ICE_TICK;
+        if (open) {
+          const bite = power(g, 5, 0.9);
+          const done = new Set();
+          for (const tr of st.trails) {
+            if (tr.len < 0.05) continue;
+            const mx = tr.x0 + (tr.dx * tr.len) / 2;
+            const mz = tr.z0 + (tr.dz * tr.len) / 2;
+            g.enemies.forRadius(mx, mz, tr.len / 2 + tr.half + 0.5, (e) => {
+              if (done.has(e.id) || !onTrail(tr, e.x, e.z, e.r * 0.6) || Math.abs(e.y - tr.y) > 2.5) return;
+              done.add(e.id);
+              g.hitEnemy(e, bite, ab.stat, 0, 0, 0);
+              chill(e, ICE_TICK + 0.2);
+            });
+          }
+        }
+      }
+      // frost glittering off the ice
+      for (const tr of st.trails) {
+        if (tr.len < 0.5 || Math.random() >= dt * 4) continue;
+        const a = Math.random() * tr.len;
+        const s = (Math.random() - 0.5) * 2 * tr.half;
+        g.fx.puff(tr.x0 + tr.dx * a - tr.dz * s, tr.y + 0.15, tr.z0 + tr.dz * a + tr.dx * s, 0xeafcff, 0, 0.7, 0, 0.5, 0, 0.14);
+      }
+    },
+    /** Called every frame: on the ice, Kai moves faster and his slides barely slow. */
+    move(g, ab, mods) {
+      ab.riding = false;
+      if (ab.t <= 0 || !ab.trails || ab.world !== g.world) return;
+      const p = g.pc.pos;
+      const ground = g.world.surfaceAt(p.x, p.z, p.y + 0.5);
+      // on it, or just off it in a hop
+      if (p.y - ground > ICE_HOP) return;
+      const melt = Math.min(1, ab.t / ICE_MELT);
+      for (const tr of ab.trails) {
+        if (Math.abs(tr.y - ground) > 2 || !onTrail(tr, p.x, p.z, 0, melt)) continue;
+        ab.riding = true;
+        mods.speed *= ICE_SPEED;
+        mods.slideFriction *= ICE_SLICK;
+        return;
+      }
+    },
+    draw(g, ab, batch) {
+      if (!ab.trails || ab.world !== g.world || ab.t <= 0) return;
+      // as it melts, the ice shrinks in to the line down its middle and the frozen crests sink
+      const melt = Math.min(1, ab.t / ICE_MELT);
+      for (const tr of ab.trails) {
+        if (tr.len < 0.05) continue;
+        const ry = Math.atan2(tr.dx, tr.dz);
+        batch.add('zice', tr.x0, tr.y + 0.12, tr.z0, tr.half * melt, 1, tr.len, 0, ry, 0, 0xd2f4ff);
+        // crystals of ice standing up along both edges, leaning out
+        const n = Math.min(14, Math.floor(tr.len / 1.3));
+        for (let i = 1; i <= n; i++) {
+          const h = hash(tr.seed + i * 3.7);
+          const side = i % 2 ? 1 : -1;
+          const a = i * 1.3 - h * 0.5;
+          const s = tr.half * melt * (0.75 + h * 0.2) * side;
+          const k = (0.3 + h * 0.25) * melt;
+          batch.add('icicle', tr.x0 + tr.dx * a - tr.dz * s, tr.y + 0.04, tr.z0 + tr.dz * a + tr.dx * s, k, k * (1.3 + h), k, (h - 0.5) * 0.4, ry, side * (0.35 + h * 0.3));
+        }
+        if (tr.crest) batch.add('wave', tr.x0 + tr.dx * tr.len, tr.y, tr.z0 + tr.dz * tr.len, tr.half, Math.max(0.05, melt), 1, 0, ry, 0, 0xe2f8ff);
+      }
+      for (const v of ab.fronts) {
+        const rise = Math.min(1, v.t / 0.12);
+        batch.add('wave', v.x, v.y, v.z, v.half, rise * 1.1, 1.1, 0, Math.atan2(v.dx, v.dz), 0, 0xe2f8ff);
+      }
+    },
+  },
 };
+
+// Cold Snap: how long the ice lasts and how long it takes to melt, how far and fast its own frozen
+// wave runs and half its width (m, at size 1), how often the ice bites, how much faster Kai moves
+// on it and how much less his slides slow, and how high over it a hop still counts as on it
+const ICE_LIFE = 6;
+const ICE_MELT = 0.6;
+const ICE_LEAD = 18;
+const ICE_SPEED_FRONT = 26;
+const ICE_HALF = 1.4;
+const ICE_TICK = 0.4;
+const ICE_SPEED = 1.35;
+const ICE_SLICK = 0.3;
+const ICE_HOP = 2.5;
+
+/** Cold Snap's ice on the stage being played. A new stage starts with none. */
+function rink(g, ab) {
+  if (ab.world !== g.world || !ab.trails) {
+    ab.world = g.world;
+    ab.trails = [];
+    ab.fronts = [];
+    ab.seen = new WeakSet();
+  }
+  return ab;
+}
+
+/** A trail of ice that grows in the wake of wave `v`. */
+function trailOf(v) {
+  return { src: v, x0: v.x0, z0: v.z0, y: v.y, dx: v.dx, dz: v.dz, half: v.half, len: Math.min(v.run, v.range), crest: false, seed: Math.random() * 100 };
+}
+
+/** Freeze the wakes of the hero's Riptide waves that are not ice yet: the ones out now, and any sent since. */
+function freeze(g, st) {
+  const rip = g.run && g.run.weapons ? g.run.weapons.find((w) => w.def.id === 'riptide') : null;
+  if (!rip || !rip.waves || rip.world !== g.world) return;
+  for (const v of rip.waves) {
+    if (st.seen.has(v)) continue;
+    st.seen.add(v);
+    st.trails.push(trailOf(v));
+  }
+  if (st.trails.length > ICE_MAX) st.trails.splice(0, st.trails.length - ICE_MAX);
+}
+const ICE_MAX = 40;
+
+/** Whether (x, z) is on a trail, `pad` metres of slack at its sides; `melt` shrinks it as it melts. */
+function onTrail(tr, x, z, pad, melt = 1) {
+  const ax = x - tr.x0;
+  const az = z - tr.z0;
+  const along = ax * tr.dx + az * tr.dz;
+  if (along < -0.3 || along > tr.len + 0.3) return false;
+  return Math.abs(ax * tr.dz - az * tr.dx) <= tr.half * melt + pad;
+}
+
+/** Slow an enemy by half for `t` seconds, without easing a harder chill it already has. */
+function chill(e, t) {
+  e.slowMul = e.slowT > 0 ? Math.min(e.slowMul, 0.5) : 0.5;
+  e.slowT = Math.max(e.slowT, t);
+}
 
 // Fight Cloud: how far it looks for enemies, where it starts with none in sight, its radius at
 // size 1, how long it lasts, how fast it tumbles after them, and how often it hits what is inside

@@ -981,7 +981,125 @@ export const WEAPONS = [
       }
     },
   },
+  // ------------------------------------------------------------------ Riptide
+  // Kai's waves. Each is kept on the weapon (`w.waves`, one list per stage) as
+  //   { x0, z0, x, y, z, dx, dz, run, range, half, t, gone, hit }
+  // rolling from (x0, z0) along (dx, dz); `run` is how far it has come, `range` how far it goes,
+  // `half` half its width, `gone` the time since it broke (0 while it rolls). Cold Snap reads the
+  // list to freeze the ground each wave has rolled over (abilities.js).
+  {
+    id: 'riptide',
+    name: 'Riptide',
+    icon: '≋',
+    desc: 'A wave rushes out in a straight line toward the nearest enemy, hitting everything in its way and pushing it back. Extra projectiles send another wave at the next one.',
+    base: { damage: 15, cooldown: 1.35, count: 1, size: 1, knock: 9 },
+    ups: [U.dmg(3.5), U.cd(), U.size(0.12), U.count(0.4), U.knock(2)],
+    /** How far away an enemy can be to send a wave at it. */
+    reach: (w, g) => RIP_RANGE * Math.sqrt(sizeOf(w, g)),
+    /** The waves rolling on this stage. A new stage starts with none. */
+    swell(w, g) {
+      if (w.world !== g.world || !w.waves) {
+        w.world = g.world;
+        w.waves = [];
+      }
+      return w.waves;
+    },
+    update(w, g, dt) {
+      const waves = this.swell(w, g);
+      for (let i = waves.length - 1; i >= 0; i--) if (this.step(waves[i], w, g, dt)) waves.splice(i, 1);
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const prey = targets(g, n, this.reach(w, g));
+      if (!prey[0]) {
+        w.t = 0.12; // nothing in reach: look again shortly
+        return;
+      }
+      w.t = cdOf(w, g);
+      const p = g.pc.pos;
+      const size = sizeOf(w, g);
+      for (let i = 0; i < n; i++) {
+        // one at each of the nearest enemies; once there are more waves than enemies, the rest go a little wide
+        const e = prey[i];
+        const again = prey.indexOf(e) < i;
+        const a = Math.atan2(e.z - p.z, e.x - p.x) + (again ? (i % 2 ? 1 : -1) * (0.3 + 0.12 * Math.floor(i / 2)) : 0);
+        waves.push(this.wave(g, p.x, p.y, p.z, Math.cos(a), Math.sin(a), size, w.evo));
+      }
+      if (waves.length > 24) waves.splice(0, waves.length - 24);
+      g.audio.play('swing', 0.22, 0.55);
+      g.audio.play('frost', 0.12, 1.6);
+    },
+    /** A new wave rising at a hero's feet at (x, y, z), to roll along (dx, dz). */
+    wave(g, x, y, z, dx, dz, size, evo) {
+      const x0 = x + dx * 0.6;
+      const z0 = z + dz * 0.6;
+      const y0 = g.world.surfaceAt(x0, z0, y + 0.5);
+      return { x0, z0, x: x0, y: y0, z: z0, dx, dz, run: 0, range: RIP_RANGE * Math.sqrt(size) * (evo ? 1.6 : 1), half: RIP_HALF * size, t: 0, gone: 0, hit: new Set() };
+    },
+    /** One wave's frame: it rolls on, hitting and shoving what it reaches; then it breaks. Returns true when it is gone. */
+    step(v, w, g, dt) {
+      v.t += dt;
+      if (v.gone > 0) {
+        v.gone += dt;
+        return v.gone >= RIP_BREAK;
+      }
+      const step = RIP_SPEED * g.stats.projSpeed * dt;
+      v.run += step;
+      v.x = v.x0 + v.dx * v.run;
+      v.z = v.z0 + v.dz * v.run;
+      // straight on, whatever is in the way; it only follows the ground up and down
+      v.y += (g.world.surfaceAt(v.x, v.z, v.y + 1.2) - v.y) * Math.min(1, dt * 12);
+      const dmg = dmgOf(w, g);
+      const chill = w.evo ? 2 * g.stats.duration : 0;
+      // everything the face of the wave has passed over since the last frame, each enemy once
+      g.enemies.forRadius(v.x - (v.dx * step) / 2, v.z - (v.dz * step) / 2, v.half + step / 2 + 1, (e) => {
+        if (v.hit.has(e.id) || Math.abs(e.y - v.y) > 3) return;
+        const ex = e.x - v.x;
+        const ez = e.z - v.z;
+        const along = ex * v.dx + ez * v.dz;
+        if (along > e.r + 0.4 || along < -(step + e.r + 0.4) || Math.abs(ex * v.dz - ez * v.dx) > v.half + e.r * 0.6) return;
+        v.hit.add(e.id);
+        g.hitEnemy(e, dmg, w, v.dx, v.dz, w.s.knock);
+        if (chill) {
+          // Rogue Wave: ice-cold water, which slows what it hits (and never eases a harder chill)
+          e.slowMul = e.slowT > 0 ? Math.min(e.slowMul, 0.5) : 0.5;
+          e.slowT = Math.max(e.slowT, chill);
+        }
+        g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 0xbfefff, 4, 4, 0.25, 4, 1, 0.2);
+      });
+      // spray off the crest
+      if (Math.random() < dt * 22) {
+        const s = (Math.random() - 0.5) * 2 * v.half;
+        g.fx.puff(v.x - v.dz * s, v.y + 0.9 + Math.random() * 0.4, v.z + v.dx * s, Math.random() < 0.5 ? 0xeafaff : 0x8fdcf5, v.dx * 3, 1.4, v.dz * 3, 0.35, 0, 0.32);
+      }
+      const edge = g.world.half ? g.world.half - 3 : Infinity;
+      if (v.run >= v.range || Math.hypot(v.x, v.z) > edge) {
+        v.gone = 1e-6;
+        g.fx.burst(v.x, v.y + 0.6, v.z, 0xdff6ff, 10, 4, 0.4, 3, 1.5, 0.35);
+      }
+      return false;
+    },
+    draw(w, g, batch) {
+      if (!w.waves || w.world !== g.world) return;
+      const tint = w.evo ? 0xd6f4ff : 0xffffff;
+      for (const v of w.waves) {
+        // it swells up out of the ground, rolls, and at the end of its run crashes down flat and wide
+        const rise = Math.min(1, v.t / 0.12);
+        const fall = Math.min(1, v.gone / RIP_BREAK);
+        const h = (w.evo ? 1.25 : 1) * Math.max(0.05, rise * (1 - fall));
+        const bob = 1 + Math.sin(v.t * 14) * 0.05;
+        batch.add('wave', v.x, v.y, v.z, v.half * (1 + fall * 0.4), h * bob, h * (1 + fall * 0.8), fall * 0.5, Math.atan2(v.dx, v.dz), 0, tint);
+      }
+    },
+  },
 ];
+
+// Riptide: how far a wave rolls (m, at size 1), how fast (m/s), half its width (m, at size 1), and
+// how long it takes to crash once it has run its course
+const RIP_RANGE = 14;
+const RIP_SPEED = 21;
+const RIP_HALF = 1.25;
+const RIP_BREAK = 0.32;
 
 // Wax Scrawl: how fast a line is scribbled out (m/s), how far apart its zigs are and how far to
 // either side they swing (m, at size 1), how close to it an enemy is cut (m, at size 1), and how
@@ -1034,6 +1152,7 @@ export const EVOLUTIONS = {
   daggers: { tome: 'shadow', name: 'Umbral Fangs', desc: 'Wider, heavier cuts, and each one throws a blade of shadow on through everything in its path.', mul: { damage: 1.25, size: 1.15 } },
   dogs: { tome: 'barbs', name: 'Moonless Pack', desc: 'Bigger wolves, and every bite tears into everything packed round the enemy bitten.', mul: { damage: 1.25, size: 1.15 } },
   crayon: { tome: 'insight', name: 'Masterstroke', desc: 'Bolder, heavier lines, and each one ends in a tangle of scribble that cuts everything round it.', mul: { damage: 1.25, size: 1.15 } },
+  riptide: { tome: 'vigor', name: 'Rogue Wave', desc: 'A taller, wider wave of ice-cold water that rolls 60% farther and slows everything it hits by half for 2 s.', mul: { damage: 1.2, size: 1.15 } },
 };
 
 export function makeWeapon(def) {

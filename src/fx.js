@@ -60,6 +60,13 @@ const PATTERNS = {
   zfill: /* glsl */ `
     float ax = abs(vLoc.x);
     float k = (0.7 + 0.5 * smoothstep(0.75, 1.0, vLoc.z)) * (1.0 - smoothstep(0.88, 0.98, ax));`,
+  // a trail of ice, x across (-1..1) and z along (0..1): glassy down the middle, frosted white
+  // toward the edges, with glints running along it
+  zice: /* glsl */ `
+    float ax = abs(vLoc.x);
+    float frost = smoothstep(0.45, 0.9, ax);
+    float glint = pow(0.5 + 0.5 * sin(vLoc.x * 2.5 - vLoc.z * 46.0 + uTime * 1.6), 14.0);
+    float k = (0.55 + frost * 0.55 + glint * 0.4) * (1.0 - smoothstep(0.9, 1.0, ax)) * smoothstep(0.0, 0.015, vLoc.z) * (1.0 - smoothstep(0.985, 1.0, vLoc.z));`,
   // shockwave: hot leading edge, tail fading inward
   zthick: /* glsl */ `
     float t = clamp((length(vLoc.xz) - 0.6) / 0.4, 0.0, 1.0);
@@ -429,6 +436,41 @@ export class Batch {
     this.def('wax', merge([part(GEO.box, 0xffffff, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.55, shade: [0.85, 1.05] })], { raw: true }), solid, 720);
     // a puff of the fight cloud: a lumpy ball of paper with an ink line round it, tinted per puff
     this.def('scuff', lump(0xffffff, 0.46, 5, [0.8, 1.08]), solid, 64, true, line);
+    // Kai's wave: a curl of water rolling forward (+z) on a flat foot, its back sloping up to a
+    // crest that hooks over into a lip of foam hanging down in front of a hollow face; x across
+    // (-1..1). It is the same all the way across, so it is sculpted narrow and stretched: the
+    // triangles go on the curl and not on its length. Tinted per wave: white leaves it sea blue,
+    // and a pale ice blue turns it to a wave frozen where it stood
+    const wave = sculpt(
+      [
+        [0x1d64b4, 0.1, -0.6, 0.3],
+        [0x2a86d0, 0.45, -0.35, 0.36],
+        [0x49b2e8, 0.85, -0.15, 0.28],
+        [0x8fdcf6, 1.2, 0.1, 0.22],
+        [0xeefaff, 1.25, 0.42, 0.16, { glow: 0.45 }],
+        [0xeefaff, 1.08, 0.64, 0.12, { glow: 0.45 }],
+        [0xeefaff, 0.87, 0.72, 0.09, { glow: 0.45 }],
+      ]
+        .map(([col, y, z, r, o]) => cap(col, -0.2, y, z, 0.2, y, z, r, r, o))
+        .concat(cap(0x2a86d0, -1.3, 0.62, 0.42, 1.3, 0.62, 0.42, 0.3, 0.3, { cut: true })),
+      { cell: 0.125, k: 0.175, floor: 0, ao: 0.25 },
+    );
+    wave.computeBoundingBox();
+    this.def('wave', wave.scale(1 / wave.boundingBox.max.x, 1, 1), solid, 96, true, line);
+    // a crystal of ice standing up from Cold Snap's trails, base at its origin
+    this.def(
+      'icicle',
+      merge(
+        [
+          part(GEO.oct, 0xc9f1ff, 0, 0.5, 0, 0.42, 1, 0.42, 0, 0, 0, { glow: 0.6, shade: [0.8, 1.15] }),
+          part(GEO.oct, 0xeafcff, 0.16, 0.28, 0.05, 0.24, 0.56, 0.24, 0, 0, -0.5, { glow: 0.8 }),
+          part(GEO.oct, 0xa9e4ff, -0.12, 0.22, -0.08, 0.2, 0.44, 0.2, 0.3, 0, 0.6, { glow: 0.5 }),
+        ],
+        { raw: true },
+      ),
+      solid,
+      400,
+    );
     // rings are additive (bright lines); filled discs blend normally, because additive fills wash
     // out to white on sunlit ground
     this.def('zdisc', ringed(0), decal('zdisc', false, 0.62), 300);
@@ -439,6 +481,7 @@ export class Batch {
     const lane = () => new THREE.PlaneGeometry(2, 1, 2, 28).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
     this.def('zfill', lane(), decal('zfill', false, 0.7), 64);
     this.def('zlane', lane(), decal('zlane', true, 1), 64);
+    this.def('zice', lane(), decal('zice', false, 0.8), 48);
     this.def('dome', dome, decal('dome', true, 1, true), 12);
     this.def('slash', new THREE.RingGeometry(0.55, 1, 24, 1, -1.2, 2.4).rotateX(-Math.PI / 2), decal('slash', true, 1.3, true), 48);
     this.def('beam', beam, decal('beam', true, 1, true), 64);

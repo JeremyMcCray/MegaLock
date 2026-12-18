@@ -75,7 +75,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
 {
   const m = defaultMeta();
   const locked = CHARACTERS.filter((c) => c.unlock);
-  check('three heroes start locked, nine open', locked.length === 3 && m.heroes.length === 9, `${locked.length} locked, ${m.heroes.length} open`);
+  check('three heroes start locked, ten open', locked.length === 3 && m.heroes.length === 10, `${locked.length} locked, ${m.heroes.length} open`);
   check('locked heroes are locked', locked.every((c) => !heroUnlocked(m, c)) && heroUnlocked(m, CHARACTER_BY_ID.rook));
   check('a hero costs shards', !buyHero(m, CHARACTER_BY_ID.dusty));
   m.shards = CHARACTER_BY_ID.dusty.unlock.cost;
@@ -467,7 +467,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   }
 }
 
-// ---------------------------------------------------------------- Shank, Jinwoo, Megumi and Scrawl: their weapons and abilities
+// ---------------------------------------------------------------- Shank, Jinwoo, Megumi, Scrawl and Kai: their weapons and abilities
 {
   let ids = 0;
   const foe = (x, z, o = {}) => ({ id: ++ids, x, y: 0, z, r: 0.5, h: 1.6, alive: true, boss: false, elite: false, ...o });
@@ -872,6 +872,159 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     big.world = { ...big.world };
     ab3.def.use(big, ab3);
     check('a new stage starts with only the cloud just drawn', ab3.clouds.length === 1);
+  }
+
+  const kai = CHARACTER_BY_ID.kai;
+  check('Kai is open from the start, with Riptide and Cold Snap, and carries his board', kai && !kai.unlock && kai.weapon === 'riptide' && kai.ability === 'coldsnap' && kai.look.carry === true);
+  const kaiStats = computeStats(runOf('kai', { level: 21 }));
+  check('his hits push harder, and his slides get slicker as he levels', Math.abs(kaiStats.knockback - 1.2) < 1e-9 && Math.abs(kaiStats.slideFriction - 0.8) < 1e-9, `knockback ${kaiStats.knockback}, slide friction ${kaiStats.slideFriction.toFixed(3)}`);
+
+  // Riptide
+  {
+    const run = (w, g, secs) => {
+      for (let t = 0; t < secs; t += 1 / 60) w.def.update(w, g, 1 / 60);
+    };
+    const cold = { slowT: 0, slowMul: 1 };
+    const target = foe(0, -6, cold);
+    const down = foe(0.8, -11, { ...cold });
+    const beyond = foe(0, -17, { ...cold });
+    const aside = foe(4, -6, { ...cold });
+    const behind = foe(0, 8, { ...cold });
+    const g = arena('kai', [target, down, beyond, aside, behind]);
+    const shoves = [];
+    const hit = g.hitEnemy;
+    g.hitEnemy = function (e, dmg, w, kx, kz, knock) {
+      shoves.push({ kx, kz, knock });
+      return hit.call(this, e, dmg, w);
+    };
+    const w = makeWeapon(WEAPON_BY_ID.riptide);
+    w.t = 0;
+    w.def.update(w, g, 1 / 60);
+    const v = w.waves[0];
+    check('a wave rises at the hero’s feet and rolls off toward the nearest enemy', w.waves.length === 1 && Math.hypot(v.x0, v.z0) < 1 && v.dz < -0.99, `${w.waves.length} waves`);
+    w.def.update(w, g, 1 / 60);
+    check('nothing is hit before the wave gets to it', g.hits.length === 0);
+    let drawn = 0;
+    w.def.draw(w, g, { add: () => drawn++ });
+    check('the wave is drawn as it rolls', drawn === 1);
+    run(w, g, 0.8);
+    check('it hits the enemy it was sent at and the one farther down its line, once each', on(g, target).length === 1 && on(g, down).length === 1 && g.hits.every((h) => h.dmg === w.s.damage && h.w === w), `${on(g, target).length} and ${on(g, down).length}`);
+    check('and leaves alone what is past the end of its run, off to the side and behind', !on(g, beyond).length && !on(g, aside).length && !on(g, behind).length);
+    check('everything it hits is pushed back the way the wave rolls', shoves.length === 2 && shoves.every((k) => k.kz < -0.99 && k.knock === w.s.knock));
+    run(w, g, 0.4);
+    check('then it crashes and is gone', w.waves.length === 0);
+    check('its reach is middling: about fourteen metres', w.def.reach(w, g) >= 12 && w.def.reach(w, g) <= 16);
+
+    const empty = arena('kai', [foe(0, -30)]);
+    const w2 = makeWeapon(WEAPON_BY_ID.riptide);
+    w2.t = 0;
+    run(w2, empty, 0.5);
+    check('with nothing in reach no wave is sent', !w2.waves.length && empty.hits.length === 0);
+
+    const a = foe(-5, -3);
+    const b = foe(5, 2);
+    const g3 = arena('kai', [a, b]);
+    g3.stats.count = 1;
+    const w3 = makeWeapon(WEAPON_BY_ID.riptide);
+    w3.t = 0;
+    run(w3, g3, 0.8);
+    check('an extra projectile sends a second wave at the next enemy', on(g3, a).length === 1 && on(g3, b).length === 1, `${on(g3, a).length} and ${on(g3, b).length}`);
+
+    // Rogue Wave: rolls farther, and chills what it hits
+    const near = foe(0, -6, { ...cold });
+    const far = foe(0, -19, { ...cold });
+    const g4 = arena('kai', [near, far]);
+    const w4 = makeWeapon(WEAPON_BY_ID.riptide);
+    evolveWeapon(w4, { flags: {} });
+    w4.t = 0;
+    run(w4, g4, 1.2);
+    check('a Rogue Wave rolls on past where a plain one breaks, and slows what it hits by half', weaponName(w4) === 'Rogue Wave' && on(g4, near).length === 1 && on(g4, far).length === 1 && near.slowMul === 0.5 && near.slowT > 1, `${on(g4, far).length} far, slowed ${near.slowMul} for ${near.slowT.toFixed(2)} s`);
+    const frozen = foe(0, -6, { slowT: 3, slowMul: 0.06 });
+    const g5 = arena('kai', [frozen]);
+    const w5 = makeWeapon(WEAPON_BY_ID.riptide);
+    evolveWeapon(w5, { flags: {} });
+    w5.t = 0;
+    run(w5, g5, 0.6);
+    check('and never eases a harder chill', frozen.slowMul === 0.06 && on(g5, frozen).length === 1);
+
+    w.t = 0;
+    w.def.update(w, g, 1 / 60);
+    g.world = { ...g.world };
+    w.def.update(w, g, 1 / 60);
+    check('a new stage starts with no waves rolling', w.waves.length === 0);
+  }
+
+  // Cold Snap
+  {
+    const tick = (g, ab, secs, w) => {
+      for (let t = 0; t < secs && ab.t > 0; t += 1 / 60) {
+        if (w) w.def.update(w, g, 1 / 60);
+        ab.t -= 1 / 60;
+        ab.def.tick(g, ab, 1 / 60);
+      }
+    };
+    // the camera looks down -z, so "ahead" is -z
+    const ahead = foe(0, -9, { slowT: 0, slowMul: 1 });
+    const g = arena('kai', [ahead]);
+    g.run = { weapons: [] };
+    const ab = makeAbility('coldsnap');
+    check('the ability is ready to freeze', ab.def.use(g, ab) !== false);
+    check('a frozen wave rushes out ahead, a trail of ice growing behind it', ab.fronts.length === 1 && ab.trails.length === 1 && ab.fronts[0].dz < -0.99);
+    tick(g, ab, 1);
+    const lead = ab.trails[0];
+    check('the ice runs the length of its run, and its crest freezes where it stops', ab.fronts.length === 0 && lead.len > 15 && lead.crest, `${lead.len.toFixed(1)} m`);
+    check('it hits and chills the enemy in its way', on(g, ahead).length >= 1 && on(g, ahead)[0].w === ab.stat && ahead.slowT > 0 && ahead.slowMul === 0.5);
+    const before = on(g, ahead).length;
+    tick(g, ab, 2);
+    check('the ice bites what stands on it, again and again', on(g, ahead).length >= before + 4, `${on(g, ahead).length - before} bites in 2 s`);
+    let drawn = 0;
+    ab.def.draw(g, ab, { add: () => drawn++ });
+    check('the ice is drawn, with crystals along it and the frozen crest at its end', drawn >= 10, `${drawn} pieces`);
+
+    // on the ice Kai is faster and his slides barely slow; off it nothing changes
+    const mods = () => ({ speed: 1, slideFriction: 1 });
+    g.pc.pos = { x: 0.5, y: 0, z: -6 };
+    const on1 = mods();
+    ab.def.move(g, ab, on1);
+    check('on his ice Kai moves faster and slides farther', ab.riding && on1.speed > 1.3 && on1.slideFriction < 0.5, `speed ×${on1.speed}, slide friction ×${on1.slideFriction}`);
+    g.pc.pos = { x: 5, y: 0, z: -6 };
+    const off = mods();
+    ab.def.move(g, ab, off);
+    check('off it he moves as he always does', !ab.riding && off.speed === 1 && off.slideFriction === 1);
+    g.pc.pos = { x: 0.5, y: 6, z: -6 };
+    const high = mods();
+    ab.def.move(g, ab, high);
+    check('and high over it too', !ab.riding && high.speed === 1);
+    g.pc.pos = { x: 0, y: 0, z: 0 };
+
+    // the waves Riptide sends while it lasts freeze as they roll
+    const right = foe(7, 0, { slowT: 0, slowMul: 1 });
+    const g2 = arena('kai', [right]);
+    const w = makeWeapon(WEAPON_BY_ID.riptide);
+    g2.run = { weapons: [w] };
+    w.t = 0;
+    w.def.update(w, g2, 1 / 60);
+    const ab2 = makeAbility('coldsnap');
+    ab2.def.use(g2, ab2);
+    check('a wave already rolling when it is used freezes too', ab2.trails.length === 2 && ab2.trails.some((t) => t.dx > 0.99));
+    tick(g2, ab2, 1, w);
+    const wake = ab2.trails.find((t) => t.dx > 0.99);
+    check('its wake is ice the length of its run', wake && wake.len > 12 && wake.crest, wake ? `${wake.len.toFixed(1)} m` : 'none');
+    tick(g2, ab2, 1.5, w);
+    check('and so does every wave sent after it', ab2.trails.filter((t) => t.dx > 0.99).length >= 2, `${ab2.trails.length} trails`);
+    tick(g2, ab2, 10, w);
+    check('after 6 s the ice melts away', ab2.t <= 0 && ab2.trails.length === 0 && ab2.stat.dealt > 0);
+    const late = mods();
+    g2.pc.pos = { x: 4, y: 0, z: 0 };
+    ab2.def.move(g2, ab2, late);
+    let left = 0;
+    ab2.def.draw(g2, ab2, { add: () => left++ });
+    check('and leaves nothing to ride or to see', !ab2.riding && late.speed === 1 && left === 0);
+
+    ab.def.use(g, ab);
+    g.world = { ...g.world };
+    ab.def.use(g, ab);
+    check('a new stage starts with only the ice just made', ab.trails.length === 1);
   }
 }
 

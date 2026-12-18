@@ -288,6 +288,21 @@ export const CHARACTERS = [
     perLevel: { luck: 0.01 },
     look: { body: 0xf3eddb, trim: 0x2a46a8, skin: 0xf7f2e4, head: 'scribble', legs: 0x2a46a8, boots: 0xf7f2e4, accent: 0xd8453a, hair: 0x1d2d78, rule: 0x8fb0e6, crayon: 0xf08a24, card: 0x2a46a8, holds: ['crayon'] },
   },
+  // Kai is a surfer: `body` is his open jacket and `shirt` what shows under it (his bare chest),
+  // `legs` his board shorts with an `accent` stripe, and he goes barefoot (`boots` is his skin).
+  // `board` is the colour of the crystal surfboard he carries under his right arm and rides on
+  // his ice (playermodel.js: CARRY and RIDE).
+  {
+    id: 'kai',
+    name: 'Kai Frost',
+    title: 'Wave Rider',
+    weapon: 'riptide',
+    ability: 'coldsnap',
+    blurb: 'Goes with the flow. Hits push 20% harder; slides lose 1% less speed every level.',
+    base: { maxHp: 100, knockback: 1.2 },
+    perLevel: { slideFriction: -0.01 },
+    look: { body: 0x7fd3f2, trim: 0xe9fbff, skin: 0xd9a77e, head: 'shaggy', legs: 0x1f4f8f, boots: 0xd9a77e, accent: 0xff8a3c, hair: 0xeef6fb, shirt: 0xd9a77e, board: 0xa9ecff, card: 0x2f8fc4, carry: true },
+  },
   // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
   // them for free (`test` reads the saved records).
   {

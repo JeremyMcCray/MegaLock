@@ -225,6 +225,48 @@ const scene = new THREE.Scene();
     check('his arms are thin lines of ink, half the width of anyone else’s', width(r.armL) < width(rook.rig.armL) * 0.7, `${width(r.armL).toFixed(3)} against ${width(rook.rig.armL).toFixed(3)}`);
   }
 
+  // Kai carries his board under his right arm, and rides it on his ice and down the slopes he surfs
+  {
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const look = (ride, state, speed, frames, mantle = null) => {
+      const pm = new PlayerModel(new THREE.Group());
+      pm.setCharacter(CHARACTERS.find((c) => c.id === 'kai'));
+      pm.ride = ride;
+      const pc = { vel: { x: 0, y: 0, z: -speed }, state, mantle, slamming: false, groundN: { x: 0, y: 1, z: 0 }, wallNx: 1, wallNz: 0 };
+      for (let i = 0; i < frames; i++) pm.update(1 / 60, pc, 0, 0, 0, Math.PI);
+      // facing +Z in the world: the model's own front, his right at -X
+      pm.group.rotation.y = 0;
+      pm.group.updateMatrixWorld(true);
+      const r = pm.rig;
+      const q = r.board.getWorldQuaternion(new THREE.Quaternion());
+      return {
+        at: r.board.getWorldPosition(V()),
+        along: V(0, 0, 1).applyQuaternion(q),
+        up: V(0, 1, 0).applyQuaternion(q),
+        grip: r.board.localToWorld(V(0.21, 0, 0.1)).distanceTo(r.foreR.localToWorld(V(0, -0.29, 0))),
+        feet: [r.shinL, r.shinR].map((s) => s.localToWorld(V(0, -0.43, 0.05))),
+        turn: r.body.rotation.y,
+      };
+    };
+    const tucked = (b) => b.at.x < -0.3 && b.at.y > 0.8 && b.at.y < 1.4 && Math.abs(b.along.z) > 0.95 && b.grip < 0.15;
+    const ridden = (b) => b.at.y < 0.15 && Math.hypot(b.at.x, b.at.z) < 0.1 && b.up.y > 0.98 && b.along.z > 0.98 && Math.abs(b.turn) > 1 && b.feet.every((f) => Math.abs(f.x) < 0.21 && Math.abs(f.z) < 0.65 && f.y > 0.05 && f.y < 0.2);
+    const fmt = (b) => `board at ${b.at.toArray().map((v) => v.toFixed(2)).join(',')}, hand ${b.grip.toFixed(2)} from its rail, turned ${b.turn.toFixed(2)}`;
+    const built = look(false, 'RUN', 0, 0);
+    const run = look(false, 'RUN', 8, 60);
+    const ride = look(true, 'RUN', 9, 60);
+    const surf = look(false, 'SURF', 10, 60);
+    const still = look(true, 'RUN', 0, 60);
+    const climb = look(true, 'MANTLE', 2, 60, { nx: 0, nz: 1 });
+    check('Kai is built with his board under his right arm, his hand at its bottom rail', tucked(built), fmt(built));
+    check('and keeps it there on the run', tucked(run), fmt(run));
+    check('on his ice he rides it, side-on, both feet on it', ridden(ride), fmt(ride) + ' feet ' + ride.feet.map((f) => f.toArray().map((v) => v.toFixed(2)).join(',')).join(' | '));
+    check('and down a slope he surfs, ice or no ice', ridden(surf), fmt(surf));
+    check('he tucks it away again to stand still or to climb', tucked(still) && tucked(climb), `${fmt(still)}; ${fmt(climb)}`);
+    const rook = new PlayerModel(new THREE.Group());
+    rook.setCharacter(CHARACTERS.find((c) => c.id === 'rook'));
+    check('no one else carries a board', !rook.rig.board);
+  }
+
   // Shank's pompadour bounces through a jump the way his jacket does
   {
     const pm = new PlayerModel(new THREE.Group());

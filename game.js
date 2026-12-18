@@ -37025,11 +37025,11 @@ void main() {
       const count = sc ? Math.round(sc.count * this.detail) : 0;
       if (count < 1) return;
       const T2 = this.gu.uGrassMap.value.x;
-      const tuft = grassTuft();
+      const tuft2 = grassTuft();
       const geo = new InstancedBufferGeometry();
-      geo.setAttribute("position", new BufferAttribute(new Float32Array(tuft.pos), 3));
-      geo.setIndex(tuft.idx);
-      const up = new Float32Array(tuft.pos.length);
+      geo.setAttribute("position", new BufferAttribute(new Float32Array(tuft2.pos), 3));
+      geo.setIndex(tuft2.idx);
+      const up = new Float32Array(tuft2.pos.length);
       for (let i = 1; i < up.length; i += 3) up[i] = 1;
       geo.setAttribute("normal", new BufferAttribute(up, 3));
       const off = new Float32Array(count * 4);
@@ -37608,6 +37608,16 @@ vLoc = position;
     float ax = abs(vLoc.x);
     float k = (0.7 + 0.5 * smoothstep(0.75, 1.0, vLoc.z)) * (1.0 - smoothstep(0.88, 0.98, ax));`
     ),
+    // a trail of ice, x across (-1..1) and z along (0..1): glassy down the middle, frosted white
+    // toward the edges, with glints running along it
+    zice: (
+      /* glsl */
+      `
+    float ax = abs(vLoc.x);
+    float frost = smoothstep(0.45, 0.9, ax);
+    float glint = pow(0.5 + 0.5 * sin(vLoc.x * 2.5 - vLoc.z * 46.0 + uTime * 1.6), 14.0);
+    float k = (0.55 + frost * 0.55 + glint * 0.4) * (1.0 - smoothstep(0.9, 1.0, ax)) * smoothstep(0.0, 0.015, vLoc.z) * (1.0 - smoothstep(0.985, 1.0, vLoc.z));`
+    ),
     // shockwave: hot leading edge, tail fading inward
     zthick: (
       /* glsl */
@@ -37977,6 +37987,33 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       this.def("boulder", lump(7169628, 0.5, 8, [0.65, 1.15]), solid, 40, true, line);
       this.def("wax", merge([part(GEO.box, 16777215, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.55, shade: [0.85, 1.05] })], { raw: true }), solid, 720);
       this.def("scuff", lump(16777215, 0.46, 5, [0.8, 1.08]), solid, 64, true, line);
+      const wave = sculpt(
+        [
+          [1926324, 0.1, -0.6, 0.3],
+          [2787024, 0.45, -0.35, 0.36],
+          [4829928, 0.85, -0.15, 0.28],
+          [9428214, 1.2, 0.1, 0.22],
+          [15661823, 1.25, 0.42, 0.16, { glow: 0.45 }],
+          [15661823, 1.08, 0.64, 0.12, { glow: 0.45 }],
+          [15661823, 0.87, 0.72, 0.09, { glow: 0.45 }]
+        ].map(([col2, y, z, r, o]) => cap(col2, -0.2, y, z, 0.2, y, z, r, r, o)).concat(cap(2787024, -1.3, 0.62, 0.42, 1.3, 0.62, 0.42, 0.3, 0.3, { cut: true })),
+        { cell: 0.125, k: 0.175, floor: 0, ao: 0.25 }
+      );
+      wave.computeBoundingBox();
+      this.def("wave", wave.scale(1 / wave.boundingBox.max.x, 1, 1), solid, 96, true, line);
+      this.def(
+        "icicle",
+        merge(
+          [
+            part(GEO.oct, 13234687, 0, 0.5, 0, 0.42, 1, 0.42, 0, 0, 0, { glow: 0.6, shade: [0.8, 1.15] }),
+            part(GEO.oct, 15400191, 0.16, 0.28, 0.05, 0.24, 0.56, 0.24, 0, 0, -0.5, { glow: 0.8 }),
+            part(GEO.oct, 11134207, -0.12, 0.22, -0.08, 0.2, 0.44, 0.2, 0.3, 0, 0.6, { glow: 0.5 })
+          ],
+          { raw: true }
+        ),
+        solid,
+        400
+      );
       this.def("zdisc", ringed(0), decal("zdisc", false, 0.62), 300);
       this.def("zring", ringed(0.86), decal("zring", true, 1), 120);
       this.def("zthick", ringed(0.6), decal("zthick", true, 1), 80);
@@ -37984,6 +38021,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       const lane = () => new PlaneGeometry(2, 1, 2, 28).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
       this.def("zfill", lane(), decal("zfill", false, 0.7), 64);
       this.def("zlane", lane(), decal("zlane", true, 1), 64);
+      this.def("zice", lane(), decal("zice", false, 0.8), 48);
       this.def("dome", dome2, decal("dome", true, 1, true), 12);
       this.def("slash", new RingGeometry(0.55, 1, 24, 1, -1.2, 2.4).rotateX(-Math.PI / 2), decal("slash", true, 1.3, true), 48);
       this.def("beam", beam, decal("beam", true, 1, true), 64);
@@ -40586,6 +40624,21 @@ void main() {
       perLevel: { luck: 0.01 },
       look: { body: 15986139, trim: 2770600, skin: 16249572, head: "scribble", legs: 2770600, boots: 16249572, accent: 14173498, hair: 1912184, rule: 9416934, crayon: 15764004, card: 2770600, holds: ["crayon"] }
     },
+    // Kai is a surfer: `body` is his open jacket and `shirt` what shows under it (his bare chest),
+    // `legs` his board shorts with an `accent` stripe, and he goes barefoot (`boots` is his skin).
+    // `board` is the colour of the crystal surfboard he carries under his right arm and rides on
+    // his ice (playermodel.js: CARRY and RIDE).
+    {
+      id: "kai",
+      name: "Kai Frost",
+      title: "Wave Rider",
+      weapon: "riptide",
+      ability: "coldsnap",
+      blurb: "Goes with the flow. Hits push 20% harder; slides lose 1% less speed every level.",
+      base: { maxHp: 100, knockback: 1.2 },
+      perLevel: { slideFriction: -0.01 },
+      look: { body: 8377330, trim: 15334399, skin: 14264190, head: "shaggy", legs: 2051983, boots: 14264190, accent: 16747068, hair: 15660795, shirt: 14264190, board: 11136255, card: 3116996, carry: true }
+    },
     // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
     // them for free (`test` reads the saved records).
     {
@@ -42517,8 +42570,117 @@ void main() {
           }
         }
       }
+    },
+    // ------------------------------------------------------------------ Riptide
+    // Kai's waves. Each is kept on the weapon (`w.waves`, one list per stage) as
+    //   { x0, z0, x, y, z, dx, dz, run, range, half, t, gone, hit }
+    // rolling from (x0, z0) along (dx, dz); `run` is how far it has come, `range` how far it goes,
+    // `half` half its width, `gone` the time since it broke (0 while it rolls). Cold Snap reads the
+    // list to freeze the ground each wave has rolled over (abilities.js).
+    {
+      id: "riptide",
+      name: "Riptide",
+      icon: "\u224B",
+      desc: "A wave rushes out in a straight line toward the nearest enemy, hitting everything in its way and pushing it back. Extra projectiles send another wave at the next one.",
+      base: { damage: 15, cooldown: 1.35, count: 1, size: 1, knock: 9 },
+      ups: [U.dmg(3.5), U.cd(), U.size(0.12), U.count(0.4), U.knock(2)],
+      /** How far away an enemy can be to send a wave at it. */
+      reach: (w, g) => RIP_RANGE * Math.sqrt(sizeOf(w, g)),
+      /** The waves rolling on this stage. A new stage starts with none. */
+      swell(w, g) {
+        if (w.world !== g.world || !w.waves) {
+          w.world = g.world;
+          w.waves = [];
+        }
+        return w.waves;
+      },
+      update(w, g, dt) {
+        const waves = this.swell(w, g);
+        for (let i = waves.length - 1; i >= 0; i--) if (this.step(waves[i], w, g, dt)) waves.splice(i, 1);
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        const prey = targets(g, n, this.reach(w, g));
+        if (!prey[0]) {
+          w.t = 0.12;
+          return;
+        }
+        w.t = cdOf(w, g);
+        const p = g.pc.pos;
+        const size = sizeOf(w, g);
+        for (let i = 0; i < n; i++) {
+          const e = prey[i];
+          const again = prey.indexOf(e) < i;
+          const a = Math.atan2(e.z - p.z, e.x - p.x) + (again ? (i % 2 ? 1 : -1) * (0.3 + 0.12 * Math.floor(i / 2)) : 0);
+          waves.push(this.wave(g, p.x, p.y, p.z, Math.cos(a), Math.sin(a), size, w.evo));
+        }
+        if (waves.length > 24) waves.splice(0, waves.length - 24);
+        g.audio.play("swing", 0.22, 0.55);
+        g.audio.play("frost", 0.12, 1.6);
+      },
+      /** A new wave rising at a hero's feet at (x, y, z), to roll along (dx, dz). */
+      wave(g, x, y, z, dx, dz, size, evo) {
+        const x0 = x + dx * 0.6;
+        const z0 = z + dz * 0.6;
+        const y0 = g.world.surfaceAt(x0, z0, y + 0.5);
+        return { x0, z0, x: x0, y: y0, z: z0, dx, dz, run: 0, range: RIP_RANGE * Math.sqrt(size) * (evo ? 1.6 : 1), half: RIP_HALF * size, t: 0, gone: 0, hit: /* @__PURE__ */ new Set() };
+      },
+      /** One wave's frame: it rolls on, hitting and shoving what it reaches; then it breaks. Returns true when it is gone. */
+      step(v, w, g, dt) {
+        v.t += dt;
+        if (v.gone > 0) {
+          v.gone += dt;
+          return v.gone >= RIP_BREAK;
+        }
+        const step = RIP_SPEED * g.stats.projSpeed * dt;
+        v.run += step;
+        v.x = v.x0 + v.dx * v.run;
+        v.z = v.z0 + v.dz * v.run;
+        v.y += (g.world.surfaceAt(v.x, v.z, v.y + 1.2) - v.y) * Math.min(1, dt * 12);
+        const dmg = dmgOf(w, g);
+        const chill2 = w.evo ? 2 * g.stats.duration : 0;
+        g.enemies.forRadius(v.x - v.dx * step / 2, v.z - v.dz * step / 2, v.half + step / 2 + 1, (e) => {
+          if (v.hit.has(e.id) || Math.abs(e.y - v.y) > 3) return;
+          const ex = e.x - v.x;
+          const ez = e.z - v.z;
+          const along = ex * v.dx + ez * v.dz;
+          if (along > e.r + 0.4 || along < -(step + e.r + 0.4) || Math.abs(ex * v.dz - ez * v.dx) > v.half + e.r * 0.6) return;
+          v.hit.add(e.id);
+          g.hitEnemy(e, dmg, w, v.dx, v.dz, w.s.knock);
+          if (chill2) {
+            e.slowMul = e.slowT > 0 ? Math.min(e.slowMul, 0.5) : 0.5;
+            e.slowT = Math.max(e.slowT, chill2);
+          }
+          g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 12578815, 4, 4, 0.25, 4, 1, 0.2);
+        });
+        if (Math.random() < dt * 22) {
+          const s2 = (Math.random() - 0.5) * 2 * v.half;
+          g.fx.puff(v.x - v.dz * s2, v.y + 0.9 + Math.random() * 0.4, v.z + v.dx * s2, Math.random() < 0.5 ? 15399679 : 9428213, v.dx * 3, 1.4, v.dz * 3, 0.35, 0, 0.32);
+        }
+        const edge = g.world.half ? g.world.half - 3 : Infinity;
+        if (v.run >= v.range || Math.hypot(v.x, v.z) > edge) {
+          v.gone = 1e-6;
+          g.fx.burst(v.x, v.y + 0.6, v.z, 14677759, 10, 4, 0.4, 3, 1.5, 0.35);
+        }
+        return false;
+      },
+      draw(w, g, batch) {
+        if (!w.waves || w.world !== g.world) return;
+        const tint = w.evo ? 14087423 : 16777215;
+        for (const v of w.waves) {
+          const rise = Math.min(1, v.t / 0.12);
+          const fall = Math.min(1, v.gone / RIP_BREAK);
+          const h = (w.evo ? 1.25 : 1) * Math.max(0.05, rise * (1 - fall));
+          const bob2 = 1 + Math.sin(v.t * 14) * 0.05;
+          batch.add("wave", v.x, v.y, v.z, v.half * (1 + fall * 0.4), h * bob2, h * (1 + fall * 0.8), fall * 0.5, Math.atan2(v.dx, v.dz), 0, tint);
+        }
+      }
     }
   ];
+  var RIP_RANGE = 14;
+  var RIP_SPEED = 21;
+  var RIP_HALF = 1.25;
+  var RIP_BREAK = 0.32;
   var SCRAWL_SPEED = 75;
   var SCRAWL_STEP = 0.8;
   var SCRAWL_SWING = 0.42;
@@ -42552,7 +42714,8 @@ void main() {
     shotgun: { tome: "plating", name: "Street Sweeper", desc: "A wider blast that hits as hard at the end of its reach as it does up close.", mul: { damage: 1.15 } },
     daggers: { tome: "shadow", name: "Umbral Fangs", desc: "Wider, heavier cuts, and each one throws a blade of shadow on through everything in its path.", mul: { damage: 1.25, size: 1.15 } },
     dogs: { tome: "barbs", name: "Moonless Pack", desc: "Bigger wolves, and every bite tears into everything packed round the enemy bitten.", mul: { damage: 1.25, size: 1.15 } },
-    crayon: { tome: "insight", name: "Masterstroke", desc: "Bolder, heavier lines, and each one ends in a tangle of scribble that cuts everything round it.", mul: { damage: 1.25, size: 1.15 } }
+    crayon: { tome: "insight", name: "Masterstroke", desc: "Bolder, heavier lines, and each one ends in a tangle of scribble that cuts everything round it.", mul: { damage: 1.25, size: 1.15 } },
+    riptide: { tome: "vigor", name: "Rogue Wave", desc: "A taller, wider wave of ice-cold water that rolls 60% farther and slows everything it hits by half for 2 s.", mul: { damage: 1.2, size: 1.15 } }
   };
   function makeWeapon(def) {
     return { def, level: 1, s: { ...def.base }, t: 0.3, queue: 0, qt: 0, qi: 0, dealt: 0, kills: 0, evo: null };
@@ -43304,8 +43467,198 @@ void main() {
           batch.add("zsoft", c2.x, g.world.surfaceAt(c2.x, c2.z, c2.y + 1) + 0.06, c2.z, R * 1.1, 1, R * 1.1, 0, 0, 0, 1710626);
         }
       }
+    },
+    // ------------------------------------------------------------------ Kai
+    // The ice is a list of trails, each a strip `half` wide either side of a line from (x0, z0)
+    // along (dx, dz) for `len` metres. A trail grows behind the wave it is the wake of (`src`: one of
+    // Riptide's waves, or the frozen wave Cold Snap sends out itself) until that wave breaks, and
+    // its crest freezes where it broke. When the time is up every trail melts at once.
+    coldsnap: {
+      id: "coldsnap",
+      name: "Cold Snap",
+      cd: 16,
+      desc: "A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow.",
+      use(g, ab) {
+        const st = rink(g, ab);
+        const p = g.pc.pos;
+        const size = Math.sqrt(g.stats.size);
+        const dx = -Math.sin(g.cam.yaw);
+        const dz = -Math.cos(g.cam.yaw);
+        const x0 = p.x + dx * 0.6;
+        const z0 = p.z + dz * 0.6;
+        const y = g.world.surfaceAt(x0, z0, p.y + 0.5);
+        const lead = { x0, z0, x: x0, y, z: z0, dx, dz, run: 0, range: ICE_LEAD * size, half: ICE_HALF * size, t: 0, gone: 0, hit: /* @__PURE__ */ new Set() };
+        st.fronts.push(lead);
+        st.trails.push(trailOf(lead));
+        ab.t = Math.max(ab.t, ICE_LIFE * g.stats.duration + ICE_MELT);
+        freeze(g, st);
+        g.fx.ring(p.x, y + 0.2, p.z, 0.4, 3.2, 0.35, 12579071, "zthick");
+        g.fx.burst(p.x, p.y + 0.6, p.z, 15137791, 18, 6, 0.45, 2, 1.5, 0.3);
+        g.camShake(0.2);
+        g.audio.play("frost", 0.8, 0.8);
+        g.audio.play("swing", 0.4, 0.5);
+      },
+      tick(g, ab, dt) {
+        const st = rink(g, ab);
+        if (ab.t <= 0) {
+          st.trails.length = 0;
+          st.fronts.length = 0;
+          st.seen = /* @__PURE__ */ new WeakSet();
+          return;
+        }
+        const open = ab.t > ICE_MELT;
+        const dmg = power(g, 18, 3);
+        const speed = ICE_SPEED_FRONT * g.stats.projSpeed;
+        const edge = g.world.half ? g.world.half - 3 : Infinity;
+        for (let i = st.fronts.length - 1; i >= 0; i--) {
+          const v = st.fronts[i];
+          v.t += dt;
+          const step = speed * dt;
+          v.run += step;
+          v.x = v.x0 + v.dx * v.run;
+          v.z = v.z0 + v.dz * v.run;
+          v.y += (g.world.surfaceAt(v.x, v.z, v.y + 1.2) - v.y) * Math.min(1, dt * 12);
+          g.enemies.forRadius(v.x - v.dx * step / 2, v.z - v.dz * step / 2, v.half + step / 2 + 1, (e) => {
+            if (v.hit.has(e.id) || Math.abs(e.y - v.y) > 3) return;
+            const ex = e.x - v.x;
+            const ez = e.z - v.z;
+            const along = ex * v.dx + ez * v.dz;
+            if (along > e.r + 0.4 || along < -(step + e.r + 0.4) || Math.abs(ex * v.dz - ez * v.dx) > v.half + e.r * 0.6) return;
+            v.hit.add(e.id);
+            g.hitEnemy(e, dmg, ab.stat, v.dx, v.dz, 6);
+            chill(e, 1.5);
+            g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 15137791, 5, 4, 0.25, 4, 1, 0.2);
+          });
+          if (Math.random() < dt * 24) {
+            const s2 = (Math.random() - 0.5) * 2 * v.half;
+            g.fx.puff(v.x - v.dz * s2, v.y + 0.9 + Math.random() * 0.4, v.z + v.dx * s2, 15924479, v.dx * 2, 1, v.dz * 2, 0.4, 0, 0.3);
+          }
+          if (v.run >= v.range || Math.hypot(v.x, v.z) > edge) {
+            v.gone = 1e-6;
+            st.fronts.splice(i, 1);
+            g.fx.burst(v.x, v.y + 0.8, v.z, 15137791, 10, 3, 0.4, 2, 1.5, 0.3);
+          }
+        }
+        if (open) freeze(g, st);
+        for (const tr of st.trails) {
+          const v = tr.src;
+          if (!v) continue;
+          tr.len = Math.max(tr.len, Math.min(v.run, v.range));
+          if (v.gone > 0) {
+            tr.src = null;
+            tr.crest = true;
+          }
+        }
+        ab.acc += dt;
+        if (ab.acc >= ICE_TICK) {
+          ab.acc -= ICE_TICK;
+          if (open) {
+            const bite = power(g, 5, 0.9);
+            const done = /* @__PURE__ */ new Set();
+            for (const tr of st.trails) {
+              if (tr.len < 0.05) continue;
+              const mx = tr.x0 + tr.dx * tr.len / 2;
+              const mz = tr.z0 + tr.dz * tr.len / 2;
+              g.enemies.forRadius(mx, mz, tr.len / 2 + tr.half + 0.5, (e) => {
+                if (done.has(e.id) || !onTrail(tr, e.x, e.z, e.r * 0.6) || Math.abs(e.y - tr.y) > 2.5) return;
+                done.add(e.id);
+                g.hitEnemy(e, bite, ab.stat, 0, 0, 0);
+                chill(e, ICE_TICK + 0.2);
+              });
+            }
+          }
+        }
+        for (const tr of st.trails) {
+          if (tr.len < 0.5 || Math.random() >= dt * 4) continue;
+          const a = Math.random() * tr.len;
+          const s2 = (Math.random() - 0.5) * 2 * tr.half;
+          g.fx.puff(tr.x0 + tr.dx * a - tr.dz * s2, tr.y + 0.15, tr.z0 + tr.dz * a + tr.dx * s2, 15400191, 0, 0.7, 0, 0.5, 0, 0.14);
+        }
+      },
+      /** Called every frame: on the ice, Kai moves faster and his slides barely slow. */
+      move(g, ab, mods) {
+        ab.riding = false;
+        if (ab.t <= 0 || !ab.trails || ab.world !== g.world) return;
+        const p = g.pc.pos;
+        const ground = g.world.surfaceAt(p.x, p.z, p.y + 0.5);
+        if (p.y - ground > ICE_HOP) return;
+        const melt = Math.min(1, ab.t / ICE_MELT);
+        for (const tr of ab.trails) {
+          if (Math.abs(tr.y - ground) > 2 || !onTrail(tr, p.x, p.z, 0, melt)) continue;
+          ab.riding = true;
+          mods.speed *= ICE_SPEED;
+          mods.slideFriction *= ICE_SLICK;
+          return;
+        }
+      },
+      draw(g, ab, batch) {
+        if (!ab.trails || ab.world !== g.world || ab.t <= 0) return;
+        const melt = Math.min(1, ab.t / ICE_MELT);
+        for (const tr of ab.trails) {
+          if (tr.len < 0.05) continue;
+          const ry = Math.atan2(tr.dx, tr.dz);
+          batch.add("zice", tr.x0, tr.y + 0.12, tr.z0, tr.half * melt, 1, tr.len, 0, ry, 0, 13825279);
+          const n = Math.min(14, Math.floor(tr.len / 1.3));
+          for (let i = 1; i <= n; i++) {
+            const h = hash(tr.seed + i * 3.7);
+            const side = i % 2 ? 1 : -1;
+            const a = i * 1.3 - h * 0.5;
+            const s2 = tr.half * melt * (0.75 + h * 0.2) * side;
+            const k = (0.3 + h * 0.25) * melt;
+            batch.add("icicle", tr.x0 + tr.dx * a - tr.dz * s2, tr.y + 0.04, tr.z0 + tr.dz * a + tr.dx * s2, k, k * (1.3 + h), k, (h - 0.5) * 0.4, ry, side * (0.35 + h * 0.3));
+          }
+          if (tr.crest) batch.add("wave", tr.x0 + tr.dx * tr.len, tr.y, tr.z0 + tr.dz * tr.len, tr.half, Math.max(0.05, melt), 1, 0, ry, 0, 14874879);
+        }
+        for (const v of ab.fronts) {
+          const rise = Math.min(1, v.t / 0.12);
+          batch.add("wave", v.x, v.y, v.z, v.half, rise * 1.1, 1.1, 0, Math.atan2(v.dx, v.dz), 0, 14874879);
+        }
+      }
     }
   };
+  var ICE_LIFE = 6;
+  var ICE_MELT = 0.6;
+  var ICE_LEAD = 18;
+  var ICE_SPEED_FRONT = 26;
+  var ICE_HALF = 1.4;
+  var ICE_TICK = 0.4;
+  var ICE_SPEED = 1.35;
+  var ICE_SLICK = 0.3;
+  var ICE_HOP = 2.5;
+  function rink(g, ab) {
+    if (ab.world !== g.world || !ab.trails) {
+      ab.world = g.world;
+      ab.trails = [];
+      ab.fronts = [];
+      ab.seen = /* @__PURE__ */ new WeakSet();
+    }
+    return ab;
+  }
+  function trailOf(v) {
+    return { src: v, x0: v.x0, z0: v.z0, y: v.y, dx: v.dx, dz: v.dz, half: v.half, len: Math.min(v.run, v.range), crest: false, seed: Math.random() * 100 };
+  }
+  function freeze(g, st) {
+    const rip = g.run && g.run.weapons ? g.run.weapons.find((w) => w.def.id === "riptide") : null;
+    if (!rip || !rip.waves || rip.world !== g.world) return;
+    for (const v of rip.waves) {
+      if (st.seen.has(v)) continue;
+      st.seen.add(v);
+      st.trails.push(trailOf(v));
+    }
+    if (st.trails.length > ICE_MAX) st.trails.splice(0, st.trails.length - ICE_MAX);
+  }
+  var ICE_MAX = 40;
+  function onTrail(tr, x, z, pad, melt = 1) {
+    const ax = x - tr.x0;
+    const az = z - tr.z0;
+    const along = ax * tr.dx + az * tr.dz;
+    if (along < -0.3 || along > tr.len + 0.3) return false;
+    return Math.abs(ax * tr.dz - az * tr.dx) <= tr.half * melt + pad;
+  }
+  function chill(e, t) {
+    e.slowMul = e.slowT > 0 ? Math.min(e.slowMul, 0.5) : 0.5;
+    e.slowT = Math.max(e.slowT, t);
+  }
   var CLOUD_REACH = 18;
   var CLOUD_AHEAD = 5;
   var CLOUD_R = 2.4;
@@ -43374,10 +43727,11 @@ void main() {
     mask: { y: 0.43, r: 0.215, halo: 0.68 },
     veil: { y: 0.47, r: 0.235, halo: 0.74 },
     spiky: { y: 0.47, r: 0.235, halo: 0.9 },
-    scribble: { y: 0.46, r: 0.23, halo: 0.78 }
+    scribble: { y: 0.46, r: 0.23, halo: 0.78 },
+    shaggy: { y: 0.47, r: 0.235, halo: 0.8 }
   };
-  var EAR = { helm: 0.25, hood: 0.25, veil: 0.255, brim: 0.22, mask: 0.235 };
-  var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2 };
+  var EAR = { helm: 0.25, hood: 0.25, veil: 0.255, brim: 0.22, mask: 0.235, shaggy: 0.235 };
+  var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2 };
   var BELT_BACK = { pomp: -0.31 };
   var SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
   var _q4 = new Quaternion();
@@ -43687,6 +44041,19 @@ void main() {
       const p = one(15764004, 0.25, 0.01, -0.25);
       if (evo) p.push(...one(3108576, 0.29, -0.02, -0.1), ...one(14698042, 0.21, 0, -0.4));
       return [{ bone: "head", at: [0, 0, 0], parts: p }];
+    },
+    // a band of seawater round the left wrist with a little wave curling up off the outside of it,
+    // throwing spray; evolved, a second band of ice-cold water and a taller crest
+    riptide({ evo }) {
+      const sea = evo ? 7329535 : 3119832;
+      const foam = { glow: evo ? 1.8 : 1.3 };
+      const p = [
+        P(GEO.torus, sea, 0, 0, 0, 0.23, 0.23, 0.9, { glow: evo ? 1 : 0.6 }, Math.PI / 2),
+        P(GEO.cone4, sea, 0.115, 0.04, 0.01, 0.09, 0.15, 0.07, { glow: 0.5 }, 0.2, 0, -0.45),
+        P(GEO.cone4, 15137791, 0.15, 0.1, 0.03, 0.06, 0.11, 0.05, foam, 0.3, 0, -1.5)
+      ];
+      if (evo) p.push(P(GEO.torus, 12579071, 0, 0.07, 0, 0.2, 0.2, 0.8, { glow: 1.2 }, Math.PI / 2), P(GEO.cone4, sea, 0.13, 0.12, -0.02, 0.08, 0.16, 0.06, { glow: 0.7 }, -0.2, 0, -0.35));
+      return [{ bone: "foreL", at: [0, -0.19, 0], parts: p, trail: { at: [0.16, 0.12, 0.03], color: evo ? 14087935 : 10477816, rate: evo ? 3 : 1.4, size: 0.09, rise: 0.4 } }];
     }
   };
   var bob = (amp, rate) => (o, t, pc) => {
@@ -43736,8 +44103,10 @@ void main() {
       eye: 1777190,
       shirt: look.shirt === void 0 ? null : look.shirt,
       // worn under an open jacket (Shank)
-      rule: look.rule || 9416934
+      rule: look.rule || 9416934,
       // the rule lines on Scrawl's paper
+      board: look.board || 11136255
+      // Kai's crystal surfboard
     };
   }
   function pelvisParts(c2, kind) {
@@ -43745,6 +44114,10 @@ void main() {
     if (kind === "helm" || kind === "hood" || kind === "hat") p.push(T(kind === "helm" ? c2.accent : c2.bodyDk, 0, 0.01, 0, 0.5, 0.44, 0.16, 0.34, 0.29, { shade: [0.8, 1] }));
     if (kind === "fringe") p.push(T(c2.body, 0, -0.02, 0.01, 0.5, 0.44, 0.22, 0.33, 0.29, { shade: [0.8, 1] }));
     if (kind === "spiky") p.push(T(c2.body, 0, 0, 5e-3, 0.45, 0.42, 0.16, 0.31, 0.29, { shade: [0.8, 1] }));
+    if (kind === "shaggy") {
+      p.push(P(GEO.box, tone(c2.legs, 0.8), 0, 0.09, 0, 0.4, 0.06, 0.27), P(GEO.box, c2.trim, 0.025, 0.04, 0.138, 0.014, 0.08, 0.01), P(GEO.box, c2.trim, -0.025, 0.035, 0.138, 0.014, 0.07, 0.01));
+      for (const s2 of [1, -1]) p.push(P(GEO.box, c2.accent, s2 * 0.197, -0.03, 0, 0.012, 0.3, 0.12));
+    }
     return p;
   }
   function torsoParts(c2, kind) {
@@ -43755,7 +44128,7 @@ void main() {
       T(open ? tone(c2.shirt, 0.92) : c2.body, 0, 0.345, 0, 0.43 - slim, 0.58 - slim * 2, 0.3, 0.28, 0.33, { top: open ? c2.shirt : c2.bodyLt }),
       P(GEO.box, tone(c2.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15)
     ];
-    if (kind !== "spiky" && kind !== "scribble") p.push(P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
+    if (kind !== "spiky" && kind !== "scribble" && kind !== "shaggy") p.push(P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
     switch (kind) {
       case "helm":
         p.push(
@@ -43864,6 +44237,31 @@ void main() {
           star.push([-0.1 + Math.cos(a) * 0.06, 0.355 + Math.sin(a) * 0.06, front(0.355) + 2e-3]);
         }
         for (let i = 0; i < 5; i++) p.push(stroke(c2.trim, star[i], star[(i + 1) % 5], 0.014, 8e-3));
+        break;
+      }
+      case "shaggy": {
+        const front = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * ((y - 0.195) / 0.3)) / 2;
+        const skin = tone(c2.skin, 0.9);
+        p.push(
+          T(c2.body, 0, 0.3, -0.035, 0.46, 0.63, 0.52, 0.24, 0.28, { top: c2.bodyLt }),
+          P(GEO.box, tone(c2.body, 0.78), 0, 0.06, -0.075, 0.48, 0.05, 0.19),
+          P(GEO.box, c2.trim, 0, 0.56, -0.1, 0.36, 0.1, 0.1)
+        );
+        for (const s2 of [1, -1]) {
+          p.push(
+            P(GEO.box, c2.body, s2 * 0.2, 0.3, 0.145, 0.15, 0.5, 0.05, { top: c2.bodyLt }, 0, 0, -s2 * 0.12),
+            P(GEO.box, 12175830, s2 * 0.128, 0.3, 0.172, 0.014, 0.48, 0.012, null, 0, 0, -s2 * 0.12),
+            P(GEO.box, tone(c2.body, 0.7), s2 * 0.2, 0.06, 0.15, 0.155, 0.05, 0.055),
+            P(GEO.box, c2.trim, s2 * 0.17, 0.52, 0.1, 0.13, 0.12, 0.2, null, -0.3, 0, s2 * 0.45),
+            P(GEO.box, skin, s2 * 0.062, 0.405, front(0.405) + 4e-3, 0.11, 0.075, 0.012)
+          );
+          for (const y of [0.3, 0.23, 0.16]) p.push(P(GEO.box, skin, s2 * 0.032, y, front(y) + 3e-3, 0.05, 0.045, 0.01));
+        }
+        p.push(
+          stroke(2763312, [0.075, 0.535, 0.1], [0.012, 0.47, front(0.47) + 6e-3], 0.012, 0.012),
+          stroke(2763312, [-0.075, 0.535, 0.1], [-0.012, 0.47, front(0.47) + 6e-3], 0.012, 0.012),
+          P(GEO.cone4, 16052194, 0, 0.435, front(0.435) + 0.012, 0.045, 0.075, 0.02, null, Math.PI)
+        );
         break;
       }
       default:
@@ -44061,6 +44459,27 @@ void main() {
         for (let i = 0; i < pts.length - 1; i++) p.push(stroke(c2.hair, pts[i], pts[i + 1], 0.034, 0.034));
         break;
       }
+      case "shaggy": {
+        for (const s2 of [1, -1]) {
+          p.push(
+            P(GEO.box, c2.eye, s2 * 0.085, 0.198, 0.168, 0.07, 0.05, 0.02),
+            P(GEO.box, c2.body, s2 * 0.085 - 0.014, 0.196, 0.176, 0.024, 0.028, 8e-3, { glow: 0.8 }),
+            P(GEO.box, tone(c2.skin, 0.84), s2 * 0.085, 0.229, 0.171, 0.085, 0.024, 0.022)
+          );
+        }
+        nose();
+        p.push(
+          P(GEO.box, tone(c2.skin, 0.62), 0.02, 0.078, 0.16, 0.1, 0.02, 0.02, null, 0, 0, 0.14),
+          P(GEO.box, c2.hair, 0, 0.21, -0.12, 0.4, 0.38, 0.17),
+          T(c2.hair, 0, 0.405, -0.01, 0.42, 0.38, 0.13, 0.41, 0.36, { shade: [0.86, 1.04] }),
+          P(GEO.box, c2.hair, 0.18, 0.25, -0.01, 0.04, 0.26, 0.3),
+          P(GEO.box, c2.hair, -0.18, 0.25, -0.01, 0.04, 0.26, 0.3),
+          // the sweep: a thick wedge across the brow, high on his right and low on his left
+          P(GEO.box, c2.hair, 0.02, 0.34, 0.16, 0.38, 0.09, 0.07, null, 0.15, 0, -0.25)
+        );
+        for (const [at, dir, len, w] of SHAG) p.push(tuft(c2.hair, at, dir, len, w));
+        break;
+      }
       case "veil":
         p.push(
           P(GEO.box, 854550, 0, 0.19, 0.03, 0.34, 0.37, 0.31),
@@ -44111,11 +44530,33 @@ void main() {
   ];
   var CROWN = [0, 0.3, -0.04];
   var _up2 = new Vector3(0, 1, 0);
+  var SHAG = [
+    [[-0.12, 0.37, 0.17], [0.75, -0.55, 0.35], 0.26, 0.12],
+    [[-0.02, 0.35, 0.18], [0.7, -0.65, 0.3], 0.26, 0.12],
+    [[0.08, 0.32, 0.18], [0.6, -0.8, 0.3], 0.22, 0.11],
+    [[0.16, 0.36, 0.12], [0.55, -0.85, 0.2], 0.24, 0.1],
+    [[-0.12, 0.45, 0.06], [0.8, 0.45, 0.15], 0.2, 0.15],
+    [[-0.02, 0.47, -0.04], [0.85, 0.4, -0.1], 0.22, 0.15],
+    [[-0.14, 0.44, -0.1], [0.7, 0.5, -0.4], 0.2, 0.14],
+    [[0.1, 0.45, 0.02], [0.95, 0.2, 0.1], 0.2, 0.14],
+    [[0, 0.16, -0.19], [0, -1, -0.3], 0.2, 0.14],
+    [[0.12, 0.17, -0.17], [0.4, -1, -0.25], 0.19, 0.12],
+    [[-0.12, 0.17, -0.17], [-0.35, -1, -0.25], 0.19, 0.12],
+    [[0.2, 0.2, -0.05], [0.45, -1, 0], 0.18, 0.1],
+    [[-0.2, 0.2, -0.05], [-0.3, -1, 0.05], 0.16, 0.1],
+    [[0.06, 0.32, -0.21], [0.4, -0.5, -0.8], 0.18, 0.13],
+    [[-0.08, 0.33, -0.21], [-0.2, -0.4, -0.9], 0.18, 0.13]
+  ];
   function stroke(color, a, b, w, d) {
     _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const len = _v.length();
     _eu.setFromQuaternion(_q5.setFromUnitVectors(_up2, _v.normalize()));
     return P(GEO.box, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, null, _eu.x, _eu.y, _eu.z);
+  }
+  function tuft(color, at, dir, len, w) {
+    _v.fromArray(dir).normalize();
+    _eu.setFromQuaternion(_q5.setFromUnitVectors(_up2, _v));
+    return P(GEO.cone4, color, at[0] + _v.x * len / 2, at[1] + _v.y * len / 2, at[2] + _v.z * len / 2, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
   }
   function spike(color, x, y, z, len, w) {
     _v.set(x, y, z).normalize();
@@ -44170,6 +44611,13 @@ void main() {
           P(GEO.ico, c2.skin, 0, -0.29, 0.01, 0.16, 0.15, 0.16),
           P(GEO.box, c2.skin, 0.055, -0.255, 0.05, 0.045, 0.07, 0.05, null, 0, 0, -0.3)
         ];
+      case "shaggy":
+        return [
+          P(GEO.box, tone(c2.body, 0.9), 0, -0.025, 0, 0.15, 0.08, 0.15, { top: c2.bodyLt }),
+          T(c2.skin, 0, -0.14, 0, 0.1, 0.115, 0.22, 0.1, 0.115),
+          P(GEO.box, c2.accent, 0, -0.215, 0, 0.12, 0.035, 0.12),
+          P(GEO.box, c2.skin, 0, -0.29, 5e-3, 0.11, 0.11, 0.12)
+        ];
       case "helm":
         return [T(c2.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13), T(c2.metal, 0, -0.15, 0, 0.135, 0.155, 0.15, 0.135, 0.155), P(GEO.box, 5916214, 0, -0.285, 5e-3, 0.12, 0.11, 0.13)];
       case "cap":
@@ -44201,6 +44649,24 @@ void main() {
       P(GEO.box, tone(color, 1.15), 0, 0.03, 0.335, 0.05, 0.012, 0.05, { glow: 0.3 }, -0.6)
     ];
   }
+  function boardParts(c2) {
+    const ice = c2.board;
+    const deep = tone(ice, 0.62);
+    const p = [
+      P(GEO.box, ice, 0, 0, 0, 0.42, 0.07, 0.72, { glow: 0.35, shade: [0.85, 1.1] }),
+      P(GEO.cone4, ice, 0, 0, 0.56, 0.42, 0.4, 0.07, { glow: 0.35 }, Math.PI / 2),
+      P(GEO.box, ice, 0, 0, -0.42, 0.38, 0.065, 0.13, { glow: 0.35 }),
+      P(GEO.box, 15137791, 0, 0.037, 0.06, 0.03, 8e-3, 1, { glow: 1.2 }),
+      P(GEO.oct, 15400191, 0.08, 0.032, 0.16, 0.14, 0.05, 0.24, { glow: 0.6 }),
+      P(GEO.oct, deep, -0.07, 0.032, -0.14, 0.12, 0.05, 0.2, { glow: 0.4 }),
+      P(GEO.cone4, deep, 0, -0.1, -0.38, 0.03, 0.13, 0.12, { glow: 0.5 }, Math.PI)
+    ];
+    for (const s2 of [1, -1]) {
+      p.push(P(GEO.cone4, ice, s2 * 0.1, 0, -0.55, 0.18, 0.14, 0.06, { glow: 0.35 }, -Math.PI / 2));
+      for (const z of [-0.25, -0.04, 0.17, 0.34]) p.push(P(GEO.cone4, tone(ice, 1.08), s2 * 0.255, 0, z + s2 * 0.04, 0.05, 0.09, 0.04, { glow: 0.5 }, 0, 0, -s2 * (Math.PI / 2)));
+    }
+    return p;
+  }
   function combParts(color) {
     const p = [P(GEO.box, color, 0, 0.02, 0.15, 0.022, 0.04, 0.25, { top: tone(color, 1.3) })];
     for (let i = 0; i < 6; i++) p.push(P(GEO.box, tone(color, 0.8), 0, -0.02, 0.09 + i * 0.03, 0.016, 0.045, 0.014));
@@ -44208,6 +44674,16 @@ void main() {
   }
   function thighParts(c2, kind) {
     if (kind === "scribble") return [T(c2.legs, 0, -0.21, 0, 0.085, 0.095, THIGH, 0.085, 0.095)];
+    if (kind === "shaggy") {
+      const p = [
+        T(c2.legs, 0, -0.13, 0, 0.19, 0.21, 0.28, 0.2, 0.23, { shade: [0.85, 1.05] }),
+        T(c2.skin, 0, -0.33, 0, 0.13, 0.15, 0.2, 0.14, 0.16),
+        P(GEO.box, c2.accent, 0.103, -0.12, 0, 0.012, 0.26, 0.12),
+        P(GEO.box, c2.accent, -0.103, -0.12, 0, 0.012, 0.26, 0.12)
+      ];
+      for (const [x, z, len] of [[0.06, 0.1, 0.09], [-0.05, 0.11, 0.06], [0.1, -0.02, 0.08], [-0.1, 0.03, 0.1], [0.04, -0.11, 0.07], [-0.06, -0.1, 0.09]]) p.push(P(GEO.cone4, c2.legs, x, -0.27 - len / 2, z, 0.08, len, 0.05, null, Math.PI));
+      return p;
+    }
     return [T(c2.legs, 0, -0.21, 0, 0.15, 0.2, THIGH, 0.16, 0.22, { shade: [0.85, 1.05] })];
   }
   function shinParts(c2, kind) {
@@ -44218,6 +44694,15 @@ void main() {
         P(GEO.box, c2.trim, 0, -0.43, 0.055, 0.21, 0.03, 0.33),
         P(GEO.box, c2.trim, 0, -0.31, 0.135, 0.1, 0.014, 0.014, null, 0, 0, 0.25),
         P(GEO.box, c2.trim, 0, -0.335, 0.165, 0.09, 0.014, 0.014, null, 0, 0, -0.25)
+      ];
+    }
+    if (kind === "shaggy") {
+      return [
+        T(c2.skin, 0, -0.17, 0, 0.11, 0.13, 0.32, 0.12, 0.14),
+        P(GEO.box, c2.trim, 0, -0.33, 0, 0.12, 0.02, 0.13),
+        P(GEO.box, c2.boots, 0, -0.395, 0.05, 0.13, 0.07, 0.26, { shade: [0.85, 1.02] }),
+        P(GEO.box, tone(c2.boots, 0.95), 0, -0.405, 0.195, 0.125, 0.05, 0.05),
+        P(GEO.box, tone(c2.boots, 0.78), 0, -0.432, 0.05, 0.13, 0.014, 0.3)
       ];
     }
     const p = [
@@ -44232,8 +44717,8 @@ void main() {
     return p;
   }
   var BODY = { brim: "cap", mask: "antenna", veil: "hood" };
-  var TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16] };
-  var TAIL_SWING = { spiky: 0.35 };
+  var TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15] };
+  var TAIL_SWING = { spiky: 0.35, shaggy: 0.45 };
   var SLIM = { spiky: 0.04, scribble: 0.03 };
   function tailParts(c2, kind) {
     switch (kind) {
@@ -44277,6 +44762,8 @@ void main() {
         ];
       case "spiky":
         return [T(c2.body, 0, -0.08, -8e-3, 0.4, 0.4, 0.16, 0.03, 0.035, { shade: [0.75, 1] })];
+      case "shaggy":
+        return [T(c2.body, 0, -0.075, -8e-3, 0.46, 0.47, 0.15, 0.03, 0.035, { shade: [0.75, 1] })];
       case "hood":
         return [
           T(c2.bodyDk, 0, -0.34, -0.02, 0.6, 0.46, 0.68, 0.03, 0.04, { shade: [0.7, 1.05] }),
@@ -44294,6 +44781,14 @@ void main() {
   var SLUNG = { armL: 0.9, elbL: 2.75, sprL: 0.25 };
   var SIGN = { at: [0.045, 0.31, 0.32], pole: [0.55, -1, -0.15] };
   var SIGN_FREE = /* @__PURE__ */ new Set(["MANTLE", "WALL SLIDE", "SLIDE", "SURF"]);
+  var CARRY = { armR: 0.15, elbR: 0.6, sprR: 0.3 };
+  var CARRY_M = new Matrix4().compose(new Vector3(-0.385, 0.11, 0.1), new Quaternion().setFromEuler(new Euler(-0.12, 0, -1.925)), new Vector3(1, 1, 1));
+  var RIDE = { lean: 0.22, drop: 0.15, legL: 0.42, legR: 0.42, kneeL: 0.95, kneeR: 0.95, splay: 0.3, armL: 0.2, armR: -0.15, sprL: 1.15, sprR: 1.15, elbL: 0.35, elbR: 0.35, twist: -0.35, head: 0 };
+  var RIDE_AT = new Vector3(0, 0.045, 0);
+  var RIDE_Q = new Quaternion();
+  var RIDE_TURN = 1.3;
+  var RIDE_LIFT = 0.12;
+  var RIDE_FREE = /* @__PURE__ */ new Set(["MANTLE", "WALL SLIDE"]);
   var BELT2 = [-0.1, 0.05, -0.24];
   var POCKET = [-0.17, -0.03, -0.2];
   var TEMPLE = [-0.25, 0.13, 0.09];
@@ -44369,6 +44864,10 @@ void main() {
   var _kb = new Vector3();
   var _pole = new Vector3();
   var _eu = new Euler();
+  var _bm = new Matrix4();
+  var _bp = new Vector3();
+  var _bq = new Quaternion();
+  var _bs = new Vector3();
   var smooth2 = (k) => k * k * (3 - 2 * k);
   function reach(to, pole, q) {
     const d = clamp2(to.length(), UPPER - LOWER + 0.05, UPPER + LOWER - 1e-3);
@@ -44398,6 +44897,9 @@ void main() {
       this.sign = false;
       this.signW = 0;
       this.slouch = 0;
+      this.carry = false;
+      this.ride = false;
+      this.rideW = 0;
       this.quiffA = 0;
       this.quiffV = 0;
       this.group = new Group();
@@ -44430,6 +44932,8 @@ void main() {
       this.slung = !!ch.look.slung;
       this.sign = !!ch.look.sign;
       this.slouch = ch.look.slouch || 0;
+      this.carry = !!ch.look.carry;
+      this.rideW = 0;
       const kind = BODY[face] || (TAIL_AT[face] ? face : "hat");
       const g = this.group;
       while (g.children.length) {
@@ -44439,6 +44943,7 @@ void main() {
       const mk = (parts) => this.mesh(parts);
       const body = new Group();
       body.position.y = HIP;
+      body.rotation.order = "YXZ";
       body.add(mk(pelvisParts(c2, kind)));
       const chest = new Group();
       chest.position.y = 0.1;
@@ -44499,11 +45004,23 @@ void main() {
       this.intro = null;
       const comb = this.introId === "comb" ? inFist(combParts(c2.legs)) : null;
       if (comb) comb.visible = false;
-      this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon };
+      let board = null;
+      if (this.carry) {
+        board = new Group();
+        board.add(mk(boardParts(c2)));
+        g.add(board);
+      }
+      this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, board };
       if (this.slung) {
         Object.assign(this.pose, SLUNG);
         armL.rotation.set(-SLUNG.armL, 0, SLUNG.sprL);
         foreL.rotation.x = -SLUNG.elbL;
+      }
+      if (this.carry) {
+        Object.assign(this.pose, CARRY);
+        armR.rotation.set(-CARRY.armR, 0, -CARRY.sprR);
+        foreR.rotation.x = -CARRY.elbR;
+        this.placeBoard();
       }
       this.tailSwing = TAIL_SWING[kind] || 1;
       chest.rotation.x = this.slouch;
@@ -44565,8 +45082,9 @@ void main() {
       const v = pc.vel;
       const hs = Math.hypot(v.x, v.z);
       const st = pc.state;
+      const riding = this.carry && (this.ride || st === "SURF") && !RIDE_FREE.has(st) && !pc.mantle && hs > 1.2;
       let want = camYaw;
-      if ((st === "SLIDE" || st === "DASH" || st === "AIR DASH" || st === "SURF" || hs > 13) && hs > 1) want = Math.atan2(-v.x, -v.z);
+      if ((st === "SLIDE" || st === "DASH" || st === "AIR DASH" || st === "SURF" || hs > 13 || riding) && hs > 1) want = Math.atan2(-v.x, -v.z);
       if (pc.mantle) want = Math.atan2(pc.mantle.nx, pc.mantle.nz);
       let d = want - this.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -44698,13 +45216,16 @@ void main() {
         t.splay = 0.06 + fall * 0.1;
       }
       if (this.slung) Object.assign(t, SLUNG);
+      if (this.carry) Object.assign(t, riding ? RIDE : CARRY);
+      this.rideW += ((riding ? 1 : 0) - this.rideW) * (1 - Math.exp(-10 * dt));
+      const rw = smooth2(this.rideW);
       const k = 1 - Math.exp(-18 * dt);
       const p = this.pose;
       for (const key of POSE) p[key] = lerp2(p[key], t[key], k);
-      r.body.rotation.set(p.lean, 0, p.roll);
-      r.body.position.y = HIP - p.drop;
+      r.body.rotation.set(p.lean, RIDE_TURN * rw, p.roll);
+      r.body.position.y = HIP - p.drop + RIDE_LIFT * rw;
       r.chest.rotation.set(this.slouch, p.twist, 0);
-      r.head.rotation.set(p.head - p.lean * 0.5 - this.slouch * 0.75, -p.twist * 0.8, 0);
+      r.head.rotation.set(p.head - p.lean * 0.5 - this.slouch * 0.75, lerp2(-p.twist * 0.8, -RIDE_TURN - p.twist, rw), 0);
       r.armL.rotation.set(-p.armL, 0, p.sprL);
       r.armR.rotation.set(-p.armR, 0, -p.sprR);
       r.foreL.rotation.x = -p.elbL;
@@ -44742,7 +45263,24 @@ void main() {
         const lz = -0.12;
         this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
       }
+      if (r.board) this.placeBoard();
       if (this.gear.length) this.moveGear(dt, hs);
+    }
+    /**
+     * Kai's board where it is this frame: under his right arm (CARRY), or under his feet (RIDE), or
+     * on its way from one to the other as far as `rideW` says, with a hop in the middle.
+     */
+    placeBoard() {
+      const r = this.rig;
+      const k = smooth2(this.rideW);
+      r.body.updateMatrix();
+      r.chest.updateMatrix();
+      _bm.multiplyMatrices(r.body.matrix, r.chest.matrix).multiply(CARRY_M).decompose(_bp, _bq, _bs);
+      _bp.lerp(RIDE_AT, k);
+      _bp.y += Math.sin(k * Math.PI) * 0.3;
+      _bq.slerp(RIDE_Q, k);
+      r.board.position.copy(_bp);
+      r.board.quaternion.copy(_bq);
     }
     /**
      * Both hands locked together in front of the chest (SIGN), laid over the pose already set by
@@ -45379,6 +45917,7 @@ void main() {
     shotgun: f("M1.5 6.6h13.2V9H1.5z") + f("M1.5 9.9h13.2v2.4H1.5z", 0.8) + f("M14.7 6h3.9l3.9 9.6-3.4 1.4-2.7-4.7h-1.7z") + f("M5.5 13.2h6.2v2.3H5.5z", 0.9) + s("M15.2 12.6c.2 1.9 1.9 2.2 2.6.9", 1.3),
     daggers: rot(38, DAGGER) + rot(-38, DAGGER),
     dogs: f("M3.5 2.5l5.7 5h5.6l5.7-5 .8 8.6-4.6 5.3L12 21.5l-4.7-5.1-4.6-5.3z") + cutf("M6.8 10.6l3.6 1.5-.8 1.5zM17.2 10.6l-3.6 1.5.8 1.5z") + cutc(12, 18.2, 1.3),
+    riptide: f("M2 19.5c2.2 0 3.3-1.5 4.6-4.2C8.5 11 10.9 6 15.6 6c3.4 0 5.9 2.3 5.9 5.2 0 2.1-1.4 3.6-3.3 3.6-1.5 0-2.6-1.1-2.6-2.5 0-.9.5-1.6 1.2-2-2.9-.3-4.9 2.3-6.2 5.5-1.1 2.8-1.9 4.2-.7 5.2H2z") + cutc(17.9, 12.1, 1.1) + s("M1.8 22h20.4", 1.6, 0.6),
     crayon: rot(40, f("M9.6 6.5h4.8v12.5H9.6z") + f("M9.6 6.5L11.2 2h1.6l1.6 4.5z") + cut("M9.6 9.2h4.8M9.6 16.3h4.8", 1.3)) + s("M2.5 21.5c1.4-2.6 2.6.4 4-2s2.6.4 4-2", 1.7, 0.75),
     // ---------------------------------------------------------------- tomes
     might: f("M12 2l2.3 3.2V14H9.7V5.2z") + f("M7 14h10v2.2H7z") + f("M11 16.2h2V20h-2z") + c(12, 21, 1.5),
@@ -45447,6 +45986,7 @@ void main() {
     stickem: fanned(-34, 0.7, SHANK) + fanned(34, 0.7, SHANK) + SHANK + s("M6 21.5h12", 2.4),
     arise: c(12, 7.6, 3.4) + f("M5.2 19.5c0-4.4 3-7.3 6.8-7.3s6.8 2.9 6.8 7.3z") + cutc(10.7, 7.6, 0.8) + cutc(13.3, 7.6, 0.8) + s("M2.5 21h19", 2.2) + s("M2.8 10.5l1.9-2.4 1.9 2.4M17.4 10.5l1.9-2.4 1.9 2.4", 1.6, 0.7),
     scuffle: c(8.6, 13, 4.4) + c(13.6, 9.8, 4.8) + c(16.4, 14.6, 4) + c(11.2, 16.4, 3.8) + cut("M7 13.3c1.4-2.4 3.4-2.4 4.4 0s3.2 2.4 4.6-.4", 1.4) + s("M5 9L2.5 6.2M19.6 18.4l2.4 2.6M5.4 18.6l-2.6 2", 2.2) + c(2.6, 6, 1.6) + c(22, 21, 1.6) + f("M19.5 1.6l.9 1.9 2.1.3-1.5 1.5.4 2-1.9-1-1.9 1 .4-2-1.5-1.5 2.1-.3z"),
+    coldsnap: s("M12 1.5v11M7.2 4.3l9.6 5.4M7.2 9.7l9.6-5.4", 1.9) + s("M10.3 2.6L12 4.1l1.7-1.5M10.3 11.4l1.7-1.5 1.7 1.5", 1.3) + f("M1.5 21c2 0 2.5-3.6 5.3-3.6s3.1 3.6 5.2 3.6 2.6-3.6 5.3-3.6 3 3.6 5.2 3.6v1.5h-21z") + s("M1.5 16.2c2 0 2.5-1.8 5.3-1.8s3.1 1.8 5.2 1.8 2.6-1.8 5.3-1.8 3 1.8 5.2 1.8", 1.5, 0.6),
     tenshadows: f("M12 7.5c3.7 0 6.3 2.4 6.3 6.1 0 3.4-2.4 6-4 7.9h-4.6c-1.6-1.9-4-4.5-4-7.9 0-3.7 2.6-6.1 6.3-6.1z") + s("M6.4 10.2C3.4 9.6 1.9 7 2.5 3.6M17.6 10.2c3-.6 4.5-3.2 3.9-6.6", 2.3) + cutc(9.4, 12.8, 1.1) + cutc(14.6, 12.8, 1.1) + cutc(10.6, 18.6, 0.8) + cutc(13.4, 18.6, 0.8),
     // ---------------------------------------------------------------- shared
     shard: f("M12 1.8l6.2 7.2L12 22.2 5.8 9z") + cut("M5.8 9h12.4M12 1.8v20.4", 1.2),
@@ -51768,6 +52308,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       const od = this.overdriveT > 0;
       pc.mods.speed = s2.moveSpeed * (od ? 1.3 : 1);
       pc.mods.staminaRegen = s2.staminaRegen * (od ? 4 : 1);
+      pc.mods.slideFriction = s2.slideFriction;
+      if (ab.def && ab.def.move) ab.def.move(this, ab, pc.mods);
       if (this.practice) this.practiceUpdate(dt);
       else if (!this.cheats.noSpawn && !(this.vsMode && this.versus.safe) && !down) this.director.update(dt);
       this.enemies.update(dt);
@@ -51926,6 +52468,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       const py2 = lerp2(pc.prevPos.y, pc.pos.y, a);
       const pz2 = lerp2(pc.prevPos.z, pc.pos.z, a);
       this.model.wear(this.state === "title" ? null : this.run.weapons);
+      this.model.ride = this.state !== "title" && !this.downed && !!this.ability.riding;
       if (this.state === "title") this.titleShot(dt, px2, py2, pz2);
       else {
         this.model.stopIntro();

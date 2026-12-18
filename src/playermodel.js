@@ -31,6 +31,7 @@ function palette(look) {
     eye: 0x1b1e26,
     shirt: look.shirt === undefined ? null : look.shirt, // worn under an open jacket (Shank)
     rule: look.rule || 0x8fb0e6, // the rule lines on Scrawl's paper
+    board: look.board || 0xa9ecff, // Kai's crystal surfboard
   };
 }
 
@@ -44,6 +45,11 @@ function pelvisParts(c, kind) {
   if (kind === 'fringe') p.push(T(c.body, 0, -0.02, 0.01, 0.5, 0.44, 0.22, 0.33, 0.29, { shade: [0.8, 1] }));
   // the school jacket comes down just over the hips
   if (kind === 'spiky') p.push(T(c.body, 0, 0.0, 0.005, 0.45, 0.42, 0.16, 0.31, 0.29, { shade: [0.8, 1] }));
+  // board shorts: a waistband with its drawstring hanging, a stripe down either side
+  if (kind === 'shaggy') {
+    p.push(P(GEO.box, tone(c.legs, 0.8), 0, 0.09, 0, 0.4, 0.06, 0.27), P(GEO.box, c.trim, 0.025, 0.04, 0.138, 0.014, 0.08, 0.01), P(GEO.box, c.trim, -0.025, 0.035, 0.138, 0.014, 0.07, 0.01));
+    for (const s of [1, -1]) p.push(P(GEO.box, c.accent, s * 0.197, -0.03, 0, 0.012, 0.3, 0.12));
+  }
   return p;
 }
 
@@ -56,7 +62,7 @@ function torsoParts(c, kind) {
     P(GEO.box, tone(c.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15),
   ];
   // the belt and its buckle, unless a jacket is buttoned down over them or there is no belt to draw
-  if (kind !== 'spiky' && kind !== 'scribble') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
+  if (kind !== 'spiky' && kind !== 'scribble' && kind !== 'shaggy') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
   switch (kind) {
     case 'helm': // breastplate and crest badge (his cleaver hangs at the hip: gear.js)
       p.push(
@@ -170,6 +176,34 @@ function torsoParts(c, kind) {
         star.push([-0.1 + Math.cos(a) * 0.06, 0.355 + Math.sin(a) * 0.06, front(0.355) + 0.002]);
       }
       for (let i = 0; i < 5; i++) p.push(stroke(c.trim, star[i], star[(i + 1) % 5], 0.014, 0.008));
+      break;
+    }
+    case 'shaggy': {
+      // an open jacket over a bare chest: its back and sides, a front panel either side with a zip
+      // down its edge, the fleece collar turned out, and a shark's tooth on a cord at the throat.
+      // `front(y)` is how far forward the chest is at a height (the chest is shirt-coloured: skin)
+      const front = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * ((y - 0.195) / 0.3)) / 2;
+      const skin = tone(c.skin, 0.9);
+      p.push(
+        T(c.body, 0, 0.3, -0.035, 0.46, 0.63, 0.52, 0.24, 0.28, { top: c.bodyLt }),
+        P(GEO.box, tone(c.body, 0.78), 0, 0.06, -0.075, 0.48, 0.05, 0.19),
+        P(GEO.box, c.trim, 0, 0.56, -0.1, 0.36, 0.1, 0.1),
+      );
+      for (const s of [1, -1]) {
+        p.push(
+          P(GEO.box, c.body, s * 0.2, 0.3, 0.145, 0.15, 0.5, 0.05, { top: c.bodyLt }, 0, 0, -s * 0.12),
+          P(GEO.box, 0xb9c9d6, s * 0.128, 0.3, 0.172, 0.014, 0.48, 0.012, null, 0, 0, -s * 0.12),
+          P(GEO.box, tone(c.body, 0.7), s * 0.2, 0.06, 0.15, 0.155, 0.05, 0.055),
+          P(GEO.box, c.trim, s * 0.17, 0.52, 0.1, 0.13, 0.12, 0.2, null, -0.3, 0, s * 0.45),
+          P(GEO.box, skin, s * 0.062, 0.405, front(0.405) + 0.004, 0.11, 0.075, 0.012),
+        );
+        for (const y of [0.3, 0.23, 0.16]) p.push(P(GEO.box, skin, s * 0.032, y, front(y) + 0.003, 0.05, 0.045, 0.01));
+      }
+      p.push(
+        stroke(0x2a2a30, [0.075, 0.535, 0.1], [0.012, 0.47, front(0.47) + 0.006], 0.012, 0.012),
+        stroke(0x2a2a30, [-0.075, 0.535, 0.1], [-0.012, 0.47, front(0.47) + 0.006], 0.012, 0.012),
+        P(GEO.cone4, 0xf4efe2, 0, 0.435, front(0.435) + 0.012, 0.045, 0.075, 0.02, null, Math.PI),
+      );
       break;
     }
     default: // hermit: wrap-over robe, bedroll, a glowing gourd on the belt
@@ -372,6 +406,29 @@ function headParts(c, kind) {
       for (let i = 0; i < pts.length - 1; i++) p.push(stroke(c.hair, pts[i], pts[i + 1], 0.034, 0.034));
       break;
     }
+    case 'shaggy': {
+      // an easy grin under heavy-lidded eyes with a glint of ice in them, and a shock of
+      // frost-white hair swept over to his left, shaggy at the back
+      for (const s of [1, -1]) {
+        p.push(
+          P(GEO.box, c.eye, s * 0.085, 0.198, 0.168, 0.07, 0.05, 0.02),
+          P(GEO.box, c.body, s * 0.085 - 0.014, 0.196, 0.176, 0.024, 0.028, 0.008, { glow: 0.8 }),
+          P(GEO.box, tone(c.skin, 0.84), s * 0.085, 0.229, 0.171, 0.085, 0.024, 0.022),
+        );
+      }
+      nose();
+      p.push(
+        P(GEO.box, tone(c.skin, 0.62), 0.02, 0.078, 0.16, 0.1, 0.02, 0.02, null, 0, 0, 0.14),
+        P(GEO.box, c.hair, 0, 0.21, -0.12, 0.4, 0.38, 0.17),
+        T(c.hair, 0, 0.405, -0.01, 0.42, 0.38, 0.13, 0.41, 0.36, { shade: [0.86, 1.04] }),
+        P(GEO.box, c.hair, 0.18, 0.25, -0.01, 0.04, 0.26, 0.3),
+        P(GEO.box, c.hair, -0.18, 0.25, -0.01, 0.04, 0.26, 0.3),
+        // the sweep: a thick wedge across the brow, high on his right and low on his left
+        P(GEO.box, c.hair, 0.02, 0.34, 0.16, 0.38, 0.09, 0.07, null, 0.15, 0, -0.25),
+      );
+      for (const [at, dir, len, w] of SHAG) p.push(tuft(c.hair, at, dir, len, w));
+      break;
+    }
     case 'veil': // deep cowl, nothing inside it but two lights
       p.push(
         P(GEO.box, 0x0d0a16, 0, 0.19, 0.03, 0.34, 0.37, 0.31),
@@ -424,6 +481,26 @@ const SPIKES = [
 ];
 const CROWN = [0, 0.3, -0.04];
 const _up = new THREE.Vector3(0, 1, 0);
+// Kai's hair (head space): each lock's root, the way it falls or sticks out, its length and its
+// width. Locks across the brow from his right to his left, the crown swept the same way, and
+// shaggy ends round the back and over the ears
+const SHAG = [
+  [[-0.12, 0.37, 0.17], [0.75, -0.55, 0.35], 0.26, 0.12],
+  [[-0.02, 0.35, 0.18], [0.7, -0.65, 0.3], 0.26, 0.12],
+  [[0.08, 0.32, 0.18], [0.6, -0.8, 0.3], 0.22, 0.11],
+  [[0.16, 0.36, 0.12], [0.55, -0.85, 0.2], 0.24, 0.1],
+  [[-0.12, 0.45, 0.06], [0.8, 0.45, 0.15], 0.2, 0.15],
+  [[-0.02, 0.47, -0.04], [0.85, 0.4, -0.1], 0.22, 0.15],
+  [[-0.14, 0.44, -0.1], [0.7, 0.5, -0.4], 0.2, 0.14],
+  [[0.1, 0.45, 0.02], [0.95, 0.2, 0.1], 0.2, 0.14],
+  [[0, 0.16, -0.19], [0, -1, -0.3], 0.2, 0.14],
+  [[0.12, 0.17, -0.17], [0.4, -1, -0.25], 0.19, 0.12],
+  [[-0.12, 0.17, -0.17], [-0.35, -1, -0.25], 0.19, 0.12],
+  [[0.2, 0.2, -0.05], [0.45, -1, 0], 0.18, 0.1],
+  [[-0.2, 0.2, -0.05], [-0.3, -1, 0.05], 0.16, 0.1],
+  [[0.06, 0.32, -0.21], [0.4, -0.5, -0.8], 0.18, 0.13],
+  [[-0.08, 0.33, -0.21], [-0.2, -0.4, -0.9], 0.18, 0.13],
+];
 
 /** A straight line of ink (or anything else) from a to b: a box `w` wide and `d` deep along it. */
 function stroke(color, a, b, w, d) {
@@ -431,6 +508,13 @@ function stroke(color, a, b, w, d) {
   const len = _v.length();
   _eu.setFromQuaternion(_q.setFromUnitVectors(_up, _v.normalize()));
   return P(GEO.box, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, null, _eu.x, _eu.y, _eu.z);
+}
+
+/** A lock of hair from its root `at`, `len` long the way `dir` points, `w` wide at the root. */
+function tuft(color, at, dir, len, w) {
+  _v.fromArray(dir).normalize();
+  _eu.setFromQuaternion(_q.setFromUnitVectors(_up, _v));
+  return P(GEO.cone4, color, at[0] + (_v.x * len) / 2, at[1] + (_v.y * len) / 2, at[2] + (_v.z * len) / 2, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
 }
 
 /** One spike of hair standing out from the crown along (x, y, z). */
@@ -497,6 +581,13 @@ function foreArmParts(c, kind) {
         P(GEO.ico, c.skin, 0, -0.29, 0.01, 0.16, 0.15, 0.16),
         P(GEO.box, c.skin, 0.055, -0.255, 0.05, 0.045, 0.07, 0.05, null, 0, 0, -0.3),
       ];
+    case 'shaggy': // jacket sleeves shoved up past the elbow, bare forearms, a woven band at the wrist
+      return [
+        P(GEO.box, tone(c.body, 0.9), 0, -0.025, 0, 0.15, 0.08, 0.15, { top: c.bodyLt }),
+        T(c.skin, 0, -0.14, 0, 0.1, 0.115, 0.22, 0.1, 0.115),
+        P(GEO.box, c.accent, 0, -0.215, 0, 0.12, 0.035, 0.12),
+        P(GEO.box, c.skin, 0, -0.29, 0.005, 0.11, 0.11, 0.12),
+      ];
     case 'helm':
       return [T(c.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13), T(c.metal, 0, -0.15, 0, 0.135, 0.155, 0.15, 0.135, 0.155), P(GEO.box, 0x5a4636, 0, -0.285, 0.005, 0.12, 0.11, 0.13)];
     case 'cap':
@@ -536,6 +627,28 @@ function crayonParts(color) {
   ];
 }
 
+// Kai's surfboard, cut from ice: a slab of crystal pointed at the nose (+Z) and forked at the tail,
+// its rails jagged, a glowing line down its middle and a fin underneath. Built lying flat, deck up,
+// round its middle; it is carried under the right arm or ridden (CARRY, RIDE)
+function boardParts(c) {
+  const ice = c.board;
+  const deep = tone(ice, 0.62);
+  const p = [
+    P(GEO.box, ice, 0, 0, 0, 0.42, 0.07, 0.72, { glow: 0.35, shade: [0.85, 1.1] }),
+    P(GEO.cone4, ice, 0, 0, 0.56, 0.42, 0.4, 0.07, { glow: 0.35 }, Math.PI / 2),
+    P(GEO.box, ice, 0, 0, -0.42, 0.38, 0.065, 0.13, { glow: 0.35 }),
+    P(GEO.box, 0xe6fbff, 0, 0.037, 0.06, 0.03, 0.008, 1.0, { glow: 1.2 }),
+    P(GEO.oct, 0xeafcff, 0.08, 0.032, 0.16, 0.14, 0.05, 0.24, { glow: 0.6 }),
+    P(GEO.oct, deep, -0.07, 0.032, -0.14, 0.12, 0.05, 0.2, { glow: 0.4 }),
+    P(GEO.cone4, deep, 0, -0.1, -0.38, 0.03, 0.13, 0.12, { glow: 0.5 }, Math.PI),
+  ];
+  for (const s of [1, -1]) {
+    p.push(P(GEO.cone4, ice, s * 0.1, 0, -0.55, 0.18, 0.14, 0.06, { glow: 0.35 }, -Math.PI / 2));
+    for (const z of [-0.25, -0.04, 0.17, 0.34]) p.push(P(GEO.cone4, tone(ice, 1.08), s * 0.255, 0, z + s * 0.04, 0.05, 0.09, 0.04, { glow: 0.5 }, 0, 0, -s * (Math.PI / 2)));
+  }
+  return p;
+}
+
 // a pocket comb held by its end, sticking out of the front of the fist with its teeth down
 function combParts(color) {
   const p = [P(GEO.box, color, 0, 0.02, 0.15, 0.022, 0.04, 0.25, { top: tone(color, 1.3) })];
@@ -545,6 +658,17 @@ function combParts(color) {
 
 function thighParts(c, kind) {
   if (kind === 'scribble') return [T(c.legs, 0, -0.21, 0, 0.085, 0.095, THIGH, 0.085, 0.095)];
+  // baggy board shorts to above the knee, torn ragged at the hem, and bare leg below
+  if (kind === 'shaggy') {
+    const p = [
+      T(c.legs, 0, -0.13, 0, 0.19, 0.21, 0.28, 0.2, 0.23, { shade: [0.85, 1.05] }),
+      T(c.skin, 0, -0.33, 0, 0.13, 0.15, 0.2, 0.14, 0.16),
+      P(GEO.box, c.accent, 0.103, -0.12, 0, 0.012, 0.26, 0.12),
+      P(GEO.box, c.accent, -0.103, -0.12, 0, 0.012, 0.26, 0.12),
+    ];
+    for (const [x, z, len] of [[0.06, 0.1, 0.09], [-0.05, 0.11, 0.06], [0.1, -0.02, 0.08], [-0.1, 0.03, 0.1], [0.04, -0.11, 0.07], [-0.06, -0.1, 0.09]]) p.push(P(GEO.cone4, c.legs, x, -0.27 - len / 2, z, 0.08, len, 0.05, null, Math.PI));
+    return p;
+  }
   return [T(c.legs, 0, -0.21, 0, 0.15, 0.2, THIGH, 0.16, 0.22, { shade: [0.85, 1.05] })];
 }
 
@@ -557,6 +681,16 @@ function shinParts(c, kind) {
       P(GEO.box, c.trim, 0, -0.43, 0.055, 0.21, 0.03, 0.33),
       P(GEO.box, c.trim, 0, -0.31, 0.135, 0.1, 0.014, 0.014, null, 0, 0, 0.25),
       P(GEO.box, c.trim, 0, -0.335, 0.165, 0.09, 0.014, 0.014, null, 0, 0, -0.25),
+    ];
+  }
+  // barefoot: a bare shin, a cord round the ankle and a foot with its toes
+  if (kind === 'shaggy') {
+    return [
+      T(c.skin, 0, -0.17, 0, 0.11, 0.13, 0.32, 0.12, 0.14),
+      P(GEO.box, c.trim, 0, -0.33, 0, 0.12, 0.02, 0.13),
+      P(GEO.box, c.boots, 0, -0.395, 0.05, 0.13, 0.07, 0.26, { shade: [0.85, 1.02] }),
+      P(GEO.box, tone(c.boots, 0.95), 0, -0.405, 0.195, 0.125, 0.05, 0.05),
+      P(GEO.box, tone(c.boots, 0.78), 0, -0.432, 0.05, 0.13, 0.014, 0.3),
     ];
   }
   const p = [
@@ -574,9 +708,9 @@ function shinParts(c, kind) {
 // where the cape, scarf or coat-tails hang from (chest space), and what they are
 // the newer heroes wear their own heads over one of the existing outfits
 const BODY = { brim: 'cap', mask: 'antenna', veil: 'hood' };
-const TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16] };
+const TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15] };
 // how far the tail swings with speed and falls: a short jacket's hem only flips up a little
-const TAIL_SWING = { spiky: 0.35 };
+const TAIL_SWING = { spiky: 0.35, shaggy: 0.45 };
 // how much narrower in the shoulders an outfit is cut (each side, metres)
 const SLIM = { spiky: 0.04, scribble: 0.03 };
 
@@ -622,6 +756,8 @@ function tailParts(c, kind) {
       ];
     case 'spiky': // the back of the jacket's hem, which lifts a little on the run
       return [T(c.body, 0, -0.08, -0.008, 0.4, 0.4, 0.16, 0.03, 0.035, { shade: [0.75, 1] })];
+    case 'shaggy': // the back of the open jacket, flapping loose
+      return [T(c.body, 0, -0.075, -0.008, 0.46, 0.47, 0.15, 0.03, 0.035, { shade: [0.75, 1] })];
     case 'hood':
       return [
         T(c.bodyDk, 0, -0.34, -0.02, 0.6, 0.46, 0.68, 0.03, 0.04, { shade: [0.7, 1.05] }),
@@ -643,6 +779,20 @@ const SLUNG = { armL: 0.9, elbL: 2.75, sprL: 0.25 };
 // the elbows out and down, and the states where he needs his hands and lets it go
 const SIGN = { at: [0.045, 0.31, 0.32], pole: [0.55, -1, -0.15] };
 const SIGN_FREE = new Set(['MANTLE', 'WALL SLIDE', 'SLIDE', 'SURF']);
+// Kai's board under his right arm: the arm hangs a little out over it with the hand at its bottom
+// rail, and the board sits on its rail against his side (chest space), nose forward and a little
+// up, the bottom rail kicked out under the hand and its deck to his ribs
+const CARRY = { armR: 0.15, elbR: 0.6, sprR: 0.3 };
+const CARRY_M = new THREE.Matrix4().compose(new THREE.Vector3(-0.385, 0.11, 0.1), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0, -1.925)), new THREE.Vector3(1, 1, 1));
+// and riding it on his ice or down a slope: the board flat under his feet along the way he is
+// going (figure space), lifting him by its thickness; he turns side-on to it (RIDE_TURN, to his
+// left), crouched, arms out along it, his head looking down the line
+const RIDE = { lean: 0.22, drop: 0.15, legL: 0.42, legR: 0.42, kneeL: 0.95, kneeR: 0.95, splay: 0.3, armL: 0.2, armR: -0.15, sprL: 1.15, sprR: 1.15, elbL: 0.35, elbR: 0.35, twist: -0.35, head: 0 };
+const RIDE_AT = new THREE.Vector3(0, 0.045, 0);
+const RIDE_Q = new THREE.Quaternion();
+const RIDE_TURN = 1.3;
+const RIDE_LIFT = 0.12;
+const RIDE_FREE = new Set(['MANTLE', 'WALL SLIDE']);
 
 // A flourish the hero plays when picked on the title screen (look.intro names it). It moves the
 // right hand through `keys`, easing from each to the next; times are in seconds from the start.
@@ -732,6 +882,10 @@ const _ka = new THREE.Vector3();
 const _kb = new THREE.Vector3();
 const _pole = new THREE.Vector3();
 const _eu = new THREE.Euler();
+const _bm = new THREE.Matrix4();
+const _bp = new THREE.Vector3();
+const _bq = new THREE.Quaternion();
+const _bs = new THREE.Vector3();
 const smooth = (k) => k * k * (3 - 2 * k);
 
 /**
@@ -773,6 +927,11 @@ export class PlayerModel {
     this.sign = false;
     this.signW = 0;
     this.slouch = 0;
+    // Kai's board: whether the hero carries one, whether the game says he is on his ice, and how
+    // far he is from carrying it (0) to riding it (1)
+    this.carry = false;
+    this.ride = false;
+    this.rideW = 0;
     // the quiff's spring: how far it is lifted (radians, + is up and back) and how fast it is moving
     this.quiffA = 0;
     this.quiffV = 0;
@@ -810,6 +969,8 @@ export class PlayerModel {
     this.slung = !!ch.look.slung;
     this.sign = !!ch.look.sign;
     this.slouch = ch.look.slouch || 0;
+    this.carry = !!ch.look.carry;
+    this.rideW = 0;
     const kind = BODY[face] || (TAIL_AT[face] ? face : 'hat');
     const g = this.group;
     while (g.children.length) {
@@ -819,6 +980,7 @@ export class PlayerModel {
     const mk = (parts) => this.mesh(parts);
     const body = new THREE.Group(); // pivots at the hips
     body.position.y = HIP;
+    body.rotation.order = 'YXZ'; // a turn on the spot (riding a board side-on) comes before the lean
     body.add(mk(pelvisParts(c, kind)));
     const chest = new THREE.Group(); // pivots at the waist
     chest.position.y = 0.1;
@@ -880,12 +1042,26 @@ export class PlayerModel {
     this.intro = null;
     const comb = this.introId === 'comb' ? inFist(combParts(c.legs)) : null;
     if (comb) comb.visible = false;
-    this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon };
+    // Kai's board hangs from the figure itself, so it can go from under his arm to under his feet
+    let board = null;
+    if (this.carry) {
+      board = new THREE.Group();
+      board.add(mk(boardParts(c)));
+      g.add(board);
+    }
+    this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, board };
     if (this.slung) {
       // the hand is on the jacket from the first frame, not on its way there
       Object.assign(this.pose, SLUNG);
       armL.rotation.set(-SLUNG.armL, 0, SLUNG.sprL);
       foreL.rotation.x = -SLUNG.elbL;
+    }
+    if (this.carry) {
+      // the same for the board: tucked under the arm from the first frame
+      Object.assign(this.pose, CARRY);
+      armR.rotation.set(-CARRY.armR, 0, -CARRY.sprR);
+      foreR.rotation.x = -CARRY.elbR;
+      this.placeBoard();
     }
     this.tailSwing = TAIL_SWING[kind] || 1;
     // the same for a slouch and a sign: standing that way from the first frame
@@ -952,8 +1128,10 @@ export class PlayerModel {
     const hs = Math.hypot(v.x, v.z);
     const st = pc.state;
     // face the camera heading normally; face travel when committed to a slide, dash or high speed
+    // Kai rides his board on his ice and down any slope he surfs, while he is moving
+    const riding = this.carry && (this.ride || st === 'SURF') && !RIDE_FREE.has(st) && !pc.mantle && hs > 1.2;
     let want = camYaw;
-    if ((st === 'SLIDE' || st === 'DASH' || st === 'AIR DASH' || st === 'SURF' || hs > 13) && hs > 1) want = Math.atan2(-v.x, -v.z);
+    if ((st === 'SLIDE' || st === 'DASH' || st === 'AIR DASH' || st === 'SURF' || hs > 13 || riding) && hs > 1) want = Math.atan2(-v.x, -v.z);
     if (pc.mantle) want = Math.atan2(pc.mantle.nx, pc.mantle.nz);
     let d = want - this.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -1098,15 +1276,20 @@ export class PlayerModel {
 
     // whatever the rest of him is doing, that hand does not let go of the jacket
     if (this.slung) Object.assign(t, SLUNG);
+    // nor that arm of the board, unless he is up on it
+    if (this.carry) Object.assign(t, riding ? RIDE : CARRY);
+    this.rideW += ((riding ? 1 : 0) - this.rideW) * (1 - Math.exp(-10 * dt));
+    const rw = smooth(this.rideW);
 
     const k = 1 - Math.exp(-18 * dt);
     const p = this.pose;
     for (const key of POSE) p[key] = lerp(p[key], t[key], k);
-    r.body.rotation.set(p.lean, 0, p.roll);
-    r.body.position.y = HIP - p.drop;
-    // a slouch tips the chest forward; the head mostly keeps looking ahead, so it juts
+    r.body.rotation.set(p.lean, RIDE_TURN * rw, p.roll);
+    r.body.position.y = HIP - p.drop + RIDE_LIFT * rw;
+    // a slouch tips the chest forward; the head mostly keeps looking ahead, so it juts (and on a
+    // board, it looks back round along the board the way it is going)
     r.chest.rotation.set(this.slouch, p.twist, 0);
-    r.head.rotation.set(p.head - p.lean * 0.5 - this.slouch * 0.75, -p.twist * 0.8, 0);
+    r.head.rotation.set(p.head - p.lean * 0.5 - this.slouch * 0.75, lerp(-p.twist * 0.8, -RIDE_TURN - p.twist, rw), 0);
     r.armL.rotation.set(-p.armL, 0, p.sprL);
     r.armR.rotation.set(-p.armR, 0, -p.sprR);
     r.foreL.rotation.x = -p.elbL;
@@ -1150,7 +1333,25 @@ export class PlayerModel {
       const lz = -0.12;
       this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
     }
+    if (r.board) this.placeBoard();
     if (this.gear.length) this.moveGear(dt, hs);
+  }
+
+  /**
+   * Kai's board where it is this frame: under his right arm (CARRY), or under his feet (RIDE), or
+   * on its way from one to the other as far as `rideW` says, with a hop in the middle.
+   */
+  placeBoard() {
+    const r = this.rig;
+    const k = smooth(this.rideW);
+    r.body.updateMatrix();
+    r.chest.updateMatrix();
+    _bm.multiplyMatrices(r.body.matrix, r.chest.matrix).multiply(CARRY_M).decompose(_bp, _bq, _bs);
+    _bp.lerp(RIDE_AT, k);
+    _bp.y += Math.sin(k * Math.PI) * 0.3;
+    _bq.slerp(RIDE_Q, k);
+    r.board.position.copy(_bp);
+    r.board.quaternion.copy(_bq);
   }
 
   /**

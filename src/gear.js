@@ -39,13 +39,14 @@ const HEAD = {
   veil: { y: 0.47, r: 0.235, halo: 0.74 },
   spiky: { y: 0.47, r: 0.235, halo: 0.9 },
   scribble: { y: 0.46, r: 0.23, halo: 0.78 },
+  shaggy: { y: 0.47, r: 0.235, halo: 0.8 },
 };
 // Head space, by headgear: how far out from the middle of the head the right ear is, under
 // whatever covers it, for something tucked behind it.
-const EAR = { helm: 0.25, hood: 0.25, veil: 0.255, brim: 0.22, mask: 0.235 };
+const EAR = { helm: 0.25, hood: 0.25, veil: 0.255, brim: 0.22, mask: 0.235, shaggy: 0.235 };
 // Chest space, by outfit: how far back the gear on the back has to sit to clear what is already
 // there (cape, quiver, bedroll, battery pack, jacket), and the same for the small of the back.
-const BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2 };
+const BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2 };
 const BELT_BACK = { pomp: -0.31 };
 // Upper-arm space, by outfit: the top of the shoulder (pauldrons and padding sit higher).
 const SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
@@ -387,6 +388,20 @@ const BUILD = {
     const p = one(0xf08a24, 0.25, 0.01, -0.25);
     if (evo) p.push(...one(0x2f6ee0, 0.29, -0.02, -0.1), ...one(0xe0463a, 0.21, 0.0, -0.4));
     return [{ bone: 'head', at: [0, 0, 0], parts: p }];
+  },
+
+  // a band of seawater round the left wrist with a little wave curling up off the outside of it,
+  // throwing spray; evolved, a second band of ice-cold water and a taller crest
+  riptide({ evo }) {
+    const sea = evo ? 0x6fd6ff : 0x2f9ad8;
+    const foam = { glow: evo ? 1.8 : 1.3 };
+    const p = [
+      P(GEO.torus, sea, 0, 0, 0, 0.23, 0.23, 0.9, { glow: evo ? 1 : 0.6 }, Math.PI / 2),
+      P(GEO.cone4, sea, 0.115, 0.04, 0.01, 0.09, 0.15, 0.07, { glow: 0.5 }, 0.2, 0, -0.45),
+      P(GEO.cone4, 0xe6fbff, 0.15, 0.1, 0.03, 0.06, 0.11, 0.05, foam, 0.3, 0, -1.5),
+    ];
+    if (evo) p.push(P(GEO.torus, 0xbff0ff, 0, 0.07, 0, 0.2, 0.2, 0.8, { glow: 1.2 }, Math.PI / 2), P(GEO.cone4, sea, 0.13, 0.12, -0.02, 0.08, 0.16, 0.06, { glow: 0.7 }, -0.2, 0, -0.35));
+    return [{ bone: 'foreL', at: [0, -0.19, 0], parts: p, trail: { at: [0.16, 0.12, 0.03], color: evo ? 0xd6f6ff : 0x9fe0f8, rate: evo ? 3 : 1.4, size: 0.09, rise: 0.4 } }];
   },
 };
 

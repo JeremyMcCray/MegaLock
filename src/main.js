@@ -1863,6 +1863,9 @@ class Game {
     const od = this.overdriveT > 0; // Overdrive
     pc.mods.speed = s.moveSpeed * (od ? 1.3 : 1);
     pc.mods.staminaRegen = s.staminaRegen * (od ? 4 : 1);
+    pc.mods.slideFriction = s.slideFriction;
+    // an ability that changes how the hero moves while it lasts (Cold Snap's ice)
+    if (ab.def && ab.def.move) ab.def.move(this, ab, pc.mods);
 
     if (this.practice) this.practiceUpdate(dt);
     else if (!this.cheats.noSpawn && !(this.vsMode && this.versus.safe) && !down) this.director.update(dt);
@@ -2036,6 +2039,8 @@ class Game {
     const pz = lerp(pc.prevPos.z, pc.pos.z, a);
     // the hero wears every weapon it holds; on the title screen, the one it starts with
     this.model.wear(this.state === 'title' ? null : this.run.weapons);
+    // Kai on his ice, up on his board
+    this.model.ride = this.state !== 'title' && !this.downed && !!this.ability.riding;
     if (this.state === 'title') this.titleShot(dt, px, py, pz);
     else {
       this.model.stopIntro(); // a flourish is for the title screen
