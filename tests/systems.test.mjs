@@ -1117,6 +1117,8 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     }
     const others = CHARACTERS.filter((c) => c.id !== 'kai').map((c) => computeStats(runOf(c.id)).freeSlide);
     check('Kai’s slides lose nothing above 17.5 m/s; no one else’s', computeStats(runOf('kai')).freeSlide === 17.5 && others.every((v) => v === 0));
+    const caps = CHARACTERS.filter((c) => c.id !== 'kai').map((c) => computeStats(runOf(c.id)).dragStart);
+    check('and his soft speed cap starts at 17.6 m/s, everyone else’s at 14', computeStats(runOf('kai')).dragStart === 17.6 && caps.every((v) => v === 14), caps.join(', '));
   }
 }
 

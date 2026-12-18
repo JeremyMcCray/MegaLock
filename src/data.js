@@ -2,6 +2,7 @@
 // All names and characters here are original to this project.
 
 import { weightedPick } from './util.js';
+import { MOVE } from './config.js';
 
 export const RARITIES = [
   { id: 'common', name: 'Common', mul: 1.0, color: '#c3cad6', w: 62 },
@@ -51,6 +52,7 @@ export function baseStats() {
     staminaRegen: 1,
     slideFriction: 1,
     freeSlide: 0, // m/s: a slide faster than this loses no speed at all (0: none). Kai's is 17.5.
+    dragStart: MOVE.DRAG_START, // m/s: where the soft speed cap starts to hold the hero back. Kai's is 17.6.
     airAccel: 1,
     momentum: 0, // +damage per m/s above 8
     overclock: 0, // +attack speed per m/s above 8
@@ -294,7 +296,8 @@ export const CHARACTERS = [
   // `board` is the colour of the crystal surfboard he carries under his right arm and rides on
   // his ice (playermodel.js: CARRY and RIDE). Past his `freeSlide` speed his slides lose nothing,
   // he is up on the board whatever he is doing, and a slide on Cold Snap's ice keeps freezing it
-  // under him until he drops below it.
+  // under him until he drops below it. His soft speed cap starts just over that (`dragStart`), so
+  // on the flat a slide that fast never slows below it.
   {
     id: 'kai',
     name: 'Kai Frost',
@@ -302,7 +305,7 @@ export const CHARACTERS = [
     weapon: 'riptide',
     ability: 'coldsnap',
     blurb: 'Goes with the flow. Hits push 20% harder; slides slow 1% less a level, and not at all above 17.5 m/s.',
-    base: { maxHp: 100, knockback: 1.2, freeSlide: 17.5 },
+    base: { maxHp: 100, knockback: 1.2, freeSlide: 17.5, dragStart: 17.6 },
     perLevel: { slideFriction: -0.01 },
     look: { body: 0x7fd3f2, trim: 0xe9fbff, skin: 0xd9a77e, head: 'shaggy', legs: 0x1f4f8f, boots: 0xd9a77e, accent: 0xff8a3c, hair: 0xeef6fb, shirt: 0xd9a77e, board: 0xa9ecff, card: 0x2f8fc4, carry: true },
   },

@@ -1003,6 +1003,7 @@ class Game {
     m.airDashes = s.airDashes;
     m.slideFriction = s.slideFriction;
     m.freeSlide = s.freeSlide;
+    m.dragStart = s.dragStart;
     m.airAccel = s.airAccel;
     this.hooks = {};
     for (const it of this.run.items) if (it.def.hook) this.hooks[it.def.hook] = it.count;

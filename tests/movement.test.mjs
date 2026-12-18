@@ -282,6 +282,26 @@ function run(pc, inp, sec, each) {
   );
   check('below it, it slows as anyone’s does', slow.end < 8, `16 -> ${slow.end.toFixed(2)} m/s after 3 s`);
   check('and anyone else’s slide slows from any speed', plain.end < 12, `19 -> ${plain.end.toFixed(2)} m/s after 3 s`);
+
+  // Kai's soft speed cap starts at 17.6 m/s, just over his free slide: on the flat a slide that
+  // fast eases back toward 17.6 and never stops (380 m of flat ground along +z here)
+  const kai = make(-150, -190);
+  kai.pc.mods.freeSlide = 17.5;
+  kai.pc.mods.dragStart = 17.6;
+  kai.pc.vel.z = 19.5;
+  kai.inp.crouch = true;
+  kai.inp.crouchPressed = true;
+  run(kai.pc, kai.inp, 0.05);
+  const k0 = kai.pc.hspeed;
+  let low = Infinity;
+  run(kai.pc, kai.inp, 15, () => (low = Math.min(low, kai.pc.hspeed)));
+  let eased = k0;
+  for (let t = 0; t < 15 - 1e-9; t += DT) eased -= M.DRAG_K * Math.max(0, eased - 17.6) ** 2 * DT;
+  check(
+    'with his soft cap at 17.6 m/s, a slide that fast on the flat never drops under it',
+    kai.pc.sliding && low > 17.6 && Math.abs(kai.pc.hspeed - eased) < 0.05,
+    `${k0.toFixed(2)} -> ${kai.pc.hspeed.toFixed(2)} m/s after 15 s (${eased.toFixed(2)} expected), lowest ${low.toFixed(2)}`,
+  );
 }
 
 // 12. down dash + wall slide -----------------------------------------------------------

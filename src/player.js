@@ -31,6 +31,7 @@ export class PlayerController {
       airDashes: 1,
       slideFriction: 1,
       freeSlide: 0, // a slide faster than this (m/s) loses nothing to friction; 0 for none (Kai: 17.5)
+      dragStart: M.DRAG_START, // where the soft speed cap starts (m/s; Kai: 17.6)
       airAccel: 1,
       dashDist: 1,
     };
@@ -194,10 +195,11 @@ export class PlayerController {
       }
     }
 
-    // ---- soft speed cap
+    // ---- soft speed cap (it starts later for Kai)
     const hs = Math.hypot(v.x, v.z);
-    if (hs > M.DRAG_START) {
-      const over = hs - M.DRAG_START;
+    const drag = this.mods.dragStart;
+    if (hs > drag) {
+      const over = hs - drag;
       const k = Math.max(0, hs - M.DRAG_K * over * over * dt) / hs;
       v.x *= k;
       v.z *= k;
