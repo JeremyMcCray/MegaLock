@@ -120,6 +120,43 @@ export class World {
     return out;
   }
 
+  // ---------------------------------------------------------------- the edge of the map
+  // A crater's play area is a disc. Halo World's (ring.js) is a strip whose ends meet, so code that
+  // keeps things in bounds asks the world, and does not measure a radius itself.
+
+  /** Metres from (x, z) in to the hard boundary; negative outside it. */
+  playEdge(x, z) {
+    return GAME.PLAY_RADIUS - Math.hypot(x, z);
+  }
+
+  /**
+   * Bring a point {x, z} back inside the boundary, `margin` metres in. With a velocity `v`, the part
+   * of it that carried the point out is dropped. True if the point moved.
+   */
+  confine(p, v = null, margin = 0) {
+    const PR = GAME.PLAY_RADIUS - margin;
+    const r2 = p.x * p.x + p.z * p.z;
+    if (r2 <= PR * PR) return false;
+    const r = Math.sqrt(r2);
+    const nx = -p.x / r;
+    const nz = -p.z / r;
+    p.x = -nx * PR;
+    p.z = -nz * PR;
+    if (v) {
+      const vn = v.x * nx + v.z * nz;
+      if (vn < 0) {
+        v.x -= vn * nx;
+        v.z -= vn * nz;
+      }
+    }
+    return true;
+  }
+
+  /** An x offset taken the short way round. Only a ring wraps; a crater gives it back unchanged. */
+  wrapDx(dx) {
+    return dx;
+  }
+
   // ---------------------------------------------------------------- boxes
 
   addBox(minX, maxX, minY, maxY, minZ, maxZ, type = 'stone', extra = null) {

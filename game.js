@@ -31973,6 +31973,39 @@ void main() {
       out.z = nz / l;
       return out;
     }
+    // ---------------------------------------------------------------- the edge of the map
+    // A crater's play area is a disc. Halo World's (ring.js) is a strip whose ends meet, so code that
+    // keeps things in bounds asks the world, and does not measure a radius itself.
+    /** Metres from (x, z) in to the hard boundary; negative outside it. */
+    playEdge(x, z) {
+      return GAME.PLAY_RADIUS - Math.hypot(x, z);
+    }
+    /**
+     * Bring a point {x, z} back inside the boundary, `margin` metres in. With a velocity `v`, the part
+     * of it that carried the point out is dropped. True if the point moved.
+     */
+    confine(p, v = null, margin = 0) {
+      const PR = GAME.PLAY_RADIUS - margin;
+      const r24 = p.x * p.x + p.z * p.z;
+      if (r24 <= PR * PR) return false;
+      const r = Math.sqrt(r24);
+      const nx = -p.x / r;
+      const nz = -p.z / r;
+      p.x = -nx * PR;
+      p.z = -nz * PR;
+      if (v) {
+        const vn = v.x * nx + v.z * nz;
+        if (vn < 0) {
+          v.x -= vn * nx;
+          v.z -= vn * nz;
+        }
+      }
+      return true;
+    }
+    /** An x offset taken the short way round. Only a ring wraps; a crater gives it back unchanged. */
+    wrapDx(dx) {
+      return dx;
+    }
     // ---------------------------------------------------------------- boxes
     addBox(minX, maxX, minY, maxY, minZ, maxZ, type = "stone", extra = null) {
       const b = { minX, maxX, minY, maxY, minZ, maxZ, type, stamp: 0, id: this.boxes.length };
@@ -33201,7 +33234,6 @@ void main() {
       const p = this.pos;
       const v = this.vel;
       const R = MOVE.RADIUS;
-      const PR = GAME.PLAY_RADIUS;
       const dist = Math.hypot(v.x, v.y, v.z) * dt;
       const steps = Math.max(1, Math.ceil(dist / 0.25));
       const sdt = dt / steps;
@@ -33210,19 +33242,7 @@ void main() {
         const prevY = p.y;
         p.x += v.x * sdt;
         p.z += v.z * sdt;
-        const r24 = p.x * p.x + p.z * p.z;
-        if (r24 > PR * PR) {
-          const r = Math.sqrt(r24);
-          const nx = -p.x / r;
-          const nz = -p.z / r;
-          p.x = -nx * PR;
-          p.z = -nz * PR;
-          const vn = v.x * nx + v.z * nz;
-          if (vn < 0) {
-            v.x -= vn * nx;
-            v.z -= vn * nz;
-          }
-        }
+        w.confine(p, v);
         const stepUp = this.onGround ? MOVE.STEP_HEIGHT : MOVE.AIR_STEP;
         if (w.collideXZ(p, R, p.y, p.y + this.height, stepUp, hit)) {
           const vn = v.x * hit.nx + v.z * hit.nz;
@@ -33276,7 +33296,7 @@ void main() {
       const p = this.pos;
       for (let i = 0; i < pads.length; i++) {
         const pad = pads[i];
-        const dx = p.x - pad.x;
+        const dx = this.world.wrapDx(p.x - pad.x);
         const dz = p.z - pad.z;
         if (dx * dx + dz * dz < pad.r * pad.r && Math.abs(p.y - pad.y) < 1) {
           this.vel.y = MOVE.PAD_VY;
@@ -34800,6 +34820,12 @@ void main() {
     // per map cell: R = height above which the sun clears the terrain, G = ground height
     uCeilMap: { value: new Vector3(1 / 400, 0.5, 2.5) },
     // world xz -> uv scale, offset; penumbra height
+    uCeilUV: { value: new Vector4(1 / 400, 1 / 400, 0.5, 0.5) },
+    // world xz -> uv of the map cells: scale x, scale z, offset x, offset z
+    // Halo World (src/ring.js): centre x (the camera's), radius, circumference, half width of the
+    // playable strip. Radius 0 is a flat world. A plain array, not a Vector4, so the copy three
+    // makes of every built-in material's uniforms keeps pointing at this one.
+    uRing: { value: new Float32Array(4) },
     uNoise: { value: null },
     uCloudSh: { value: new Vector3(0.4, 35e-4, 4e-3) },
     // drifting cloud shadows: strength, scale, speed
@@ -34909,19 +34935,111 @@ void main() {
     return tex;
   }
   SHARED.uNoise.value = makeNoiseTexture();
-  function makeCeilTexture(ceil, ground, n) {
-    const data = new Uint16Array(n * n * 2);
-    for (let i = 0; i < n * n; i++) {
+  function makeCeilTexture(ceil, ground, n, m = n, wrapX = false) {
+    const data = new Uint16Array(n * m * 2);
+    for (let i = 0; i < n * m; i++) {
       data[i * 2] = DataUtils.toHalfFloat(ceil[i]);
       data[i * 2 + 1] = DataUtils.toHalfFloat(ground[i]);
     }
-    const t = new DataTexture(data, n, n, RGFormat, HalfFloatType);
+    const t = new DataTexture(data, n, m, RGFormat, HalfFloatType);
     t.magFilter = t.minFilter = LinearFilter;
-    t.wrapS = t.wrapT = ClampToEdgeWrapping;
+    t.wrapS = wrapX ? RepeatWrapping : ClampToEdgeWrapping;
+    t.wrapT = ClampToEdgeWrapping;
     t.needsUpdate = true;
     return t;
   }
   SHARED.uSunCeil.value = makeCeilTexture(new Float32Array(4).fill(-1e3), new Float32Array(4).fill(0), 2);
+  var RING = { on: false, x: 0, R: 0, L: 0, half: 0 };
+  var RING_GLSL = (
+    /* glsl */
+    `
+uniform vec4 uRing;
+vec3 ringBend(vec3 p) {
+  if (uRing.y <= 0.0) return p;
+  float dx_ = p.x - uRing.x;
+  dx_ -= uRing.z * floor(dx_ / uRing.z + 0.5);
+  float th_ = dx_ / uRing.y;
+  float r_ = uRing.y - p.y;
+  return vec3(uRing.x + r_ * sin(th_), uRing.y - r_ * cos(th_), p.z);
+}
+`
+  );
+  var RING_PROJECT = (
+    /* glsl */
+    `
+vec4 mvPosition = vec4( transformed, 1.0 );
+#ifdef USE_BATCHING
+	mvPosition = batchingMatrix * mvPosition;
+#endif
+#ifdef USE_INSTANCING
+	mvPosition = instanceMatrix * mvPosition;
+#endif
+if ( uRing.y > 0.0 ) {
+	vec3 rp_ = ringBend( ( modelMatrix * mvPosition ).xyz ) - cameraPosition;
+	mvPosition = vec4( mat3( viewMatrix ) * rp_, 1.0 );
+} else {
+	mvPosition = modelViewMatrix * mvPosition;
+}
+gl_Position = projectionMatrix * mvPosition;
+`
+  );
+  {
+    const C = ShaderChunk;
+    C.common = C.common + "\n" + RING_GLSL;
+    C.project_vertex = RING_PROJECT;
+    const at = "worldPosition = modelMatrix * worldPosition;";
+    if (!C.worldpos_vertex.includes(at)) console.warn("gfx: shader patch point missing:", at);
+    C.worldpos_vertex = C.worldpos_vertex.replace(at, `${at}
+	worldPosition.xyz = ringBend( worldPosition.xyz );`);
+    for (const k in ShaderLib) ShaderLib[k].uniforms.uRing = SHARED.uRing;
+  }
+  function bendPoint(v) {
+    if (!RING.on) return v;
+    let dx = v.x - RING.x;
+    dx -= RING.L * Math.floor(dx / RING.L + 0.5);
+    const th = dx / RING.R;
+    const r = RING.R - v.y;
+    v.x = RING.x + r * Math.sin(th);
+    v.y = RING.R - r * Math.cos(th);
+    return v;
+  }
+  function setRing(R = 0, L = 0, half = 0) {
+    RING.on = R > 0;
+    RING.R = R;
+    RING.L = L;
+    RING.half = half;
+    const u = SHARED.uRing.value;
+    u[1] = R;
+    u[2] = L || 1;
+    u[3] = half;
+  }
+  function ringCentre(x) {
+    RING.x = x;
+    SHARED.uRing.value[0] = x;
+  }
+  {
+    const _sph = new Sphere();
+    const flat3 = Frustum.prototype.intersectsObject;
+    const inScene = (o) => {
+      while (o.parent) o = o.parent;
+      return !!o.isScene;
+    };
+    Frustum.prototype.intersectsObject = function(object) {
+      if (!RING.on || !inScene(object)) return flat3.call(this, object);
+      if (object.boundingSphere !== void 0) {
+        if (object.boundingSphere === null) object.computeBoundingSphere();
+        _sph.copy(object.boundingSphere).applyMatrix4(object.matrixWorld);
+      } else {
+        const geo = object.geometry;
+        if (geo.boundingSphere === null) geo.computeBoundingSphere();
+        _sph.copy(geo.boundingSphere).applyMatrix4(object.matrixWorld);
+      }
+      if (_sph.radius > RING.R * 0.5) return true;
+      bendPoint(_sph.center);
+      _sph.radius *= 1.05;
+      return this.intersectsSphere(_sph);
+    };
+  }
   var ATMOS_GLSL = (
     /* glsl */
     `
@@ -34946,20 +35064,39 @@ vec3 atmosFog(vec3 c, vec3 wpos) {
   vec3 v = wpos - cameraPosition;
   return mix(c, atmosColor(normalize(v)), atmosAmount(v));
 }
+// the same, from the vector between the lens and the point as drawn (vEye: bent on a ring)
+vec3 atmosFogV(vec3 c, vec3 v) {
+  return mix(c, atmosColor(normalize(v)), atmosAmount(v));
+}
+`
+  );
+  var CEIL_UV_GLSL = (
+    /* glsl */
+    `
+uniform vec4 uCeilUV;
+vec2 ceilUV(vec2 xz) {
+  return xz * uCeilUV.xy + uCeilUV.zw;
+}
 `
   );
   var GROUND_GLSL = (
     /* glsl */
     `
 float groundAt(vec2 xz) {
-  float n_ = float(textureSize(uSunCeil, 0).x);
-  vec2 g_ = clamp((xz * uCeilMap.x + uCeilMap.y) * n_ - 0.5, vec2(0.0), vec2(n_ - 1.0001));
+  vec2 n_ = vec2(textureSize(uSunCeil, 0));
+  vec2 g_ = ceilUV(xz) * n_ - 0.5;
+  g_.y = clamp(g_.y, 0.0, n_.y - 1.0001);
+  if (uRing.y > 0.0) {
+    g_.x = mod(g_.x, n_.x);
+    if (g_.x >= n_.x) g_.x = 0.0;
+  } else g_.x = clamp(g_.x, 0.0, n_.x - 1.0001);
   ivec2 i_ = ivec2(floor(g_));
   vec2 f_ = g_ - vec2(i_);
+  int x1_ = i_.x + 1 >= int(n_.x) ? 0 : i_.x + 1;
   float a_ = texelFetch(uSunCeil, i_, 0).g;
-  float b_ = texelFetch(uSunCeil, i_ + ivec2(1, 0), 0).g;
+  float b_ = texelFetch(uSunCeil, ivec2(x1_, i_.y), 0).g;
   float c_ = texelFetch(uSunCeil, i_ + ivec2(0, 1), 0).g;
-  float d_ = texelFetch(uSunCeil, i_ + ivec2(1, 1), 0).g;
+  float d_ = texelFetch(uSunCeil, ivec2(x1_, i_.y + 1), 0).g;
   return (f_.x + f_.y <= 1.0) ? a_ + (b_ - a_) * f_.x + (c_ - a_) * f_.y : d_ + (c_ - d_) * (1.0 - f_.x) + (b_ - d_) * (1.0 - f_.y);
 }
 `
@@ -34968,6 +35105,7 @@ float groundAt(vec2 xz) {
     /* glsl */
     `
 varying vec3 vWPos;
+varying vec3 vEye; // from the lens to the point as drawn (on a ring, bent); use it for distances to the camera
 uniform float uTime;
 uniform vec3 uWind;
 uniform vec3 uPlayer;
@@ -34975,6 +35113,7 @@ uniform vec2 uNear;
 uniform sampler2D uNoise;
 uniform sampler2D uSunCeil;
 uniform vec3 uCeilMap;
+${CEIL_UV_GLSL}
 ${GROUND_GLSL}
 // a world-space offset expressed in the space vertices are in before instancing
 vec3 toLocal(vec3 w) {
@@ -34998,6 +35137,7 @@ vec3 toLocal(vec3 w) {
     wp_ = instanceMatrix * wp_;
   #endif
   vWPos = (modelMatrix * wp_).xyz;
+  vEye = ringBend(vWPos) - cameraPosition;
 }
 `
   );
@@ -35005,6 +35145,7 @@ vec3 toLocal(vec3 w) {
     /* glsl */
     `
 varying vec3 vWPos;
+varying vec3 vEye; // from the lens to the point as drawn (on a ring, bent); use it for distances to the camera
 uniform float uTime;
 uniform sampler2D uNoise;
 uniform sampler2D uSunCeil;
@@ -35012,10 +35153,11 @@ uniform vec3 uCeilMap;
 uniform vec3 uFillDir;
 uniform vec3 uFillColor;
 uniform vec3 uCloudSh;
+${CEIL_UV_GLSL}
 ${ATMOS_GLSL}
 // 1 in open sun, 0 deep inside the shadow a hill or the crater rim throws; cloud shadows drift over it
 float sunVis(vec3 p) {
-  float c = texture2D(uSunCeil, p.xz * uCeilMap.x + uCeilMap.y).r;
+  float c = texture2D(uSunCeil, ceilUV(p.xz)).r;
   float v = clamp((p.y - c) / uCeilMap.z + 1.12, 0.0, 1.0);
   #ifndef LITE
     float cl = texture2D(uNoise, p.xz * uCloudSh.y + uTime * uCloudSh.z * vec2(1.0, 0.37)).r;
@@ -35025,7 +35167,7 @@ float sunVis(vec3 p) {
 }
 // terrain height under a world position (smooth; good for contact shading, not for placement)
 float groundH(vec2 xz) {
-  return texture2D(uSunCeil, xz * uCeilMap.x + uCeilMap.y).g;
+  return texture2D(uSunCeil, ceilUV(xz)).g;
 }
 // screen-door noise for dithered fades
 float ign(vec2 p) {
@@ -35114,7 +35256,7 @@ ${o.normal}`);
         f2 = rep(f2, BASIC_OUT, `${BASIC_OUT}
 ${o.post || ""}`);
       }
-      const fog = o.fog === false ? "" : o.fog === "additive" ? "gl_FragColor.rgb *= 1.0 - atmosAmount(vWPos - cameraPosition);" : "gl_FragColor.rgb = atmosFog(gl_FragColor.rgb, vWPos);";
+      const fog = o.fog === false ? "" : o.fog === "additive" ? "gl_FragColor.rgb *= 1.0 - atmosAmount(vEye);" : "gl_FragColor.rgb = atmosFogV(gl_FragColor.rgb, vEye);";
       f2 = rep(f2, "#include <fog_fragment>", fog);
       const lite = liteOn ? "#define LITE\n" : "";
       sh.vertexShader = lite + v;
@@ -35167,7 +35309,7 @@ ${o.post || ""}` }, o.key || "glow" + autoKey++);
     iw_ = instanceMatrix * iw_;
     s2_ = max(vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)), vec3(1e-8));
   #endif
-  float id_ = length((modelMatrix * iw_).xyz - cameraPosition);
+  float id_ = length(ringBend((modelMatrix * iw_).xyz) - cameraPosition);
   transformed += ${dir} * (clamp(id_ * 0.0042, 0.016, 0.11) * ${w} / max(length(modelMatrix[0].xyz), 1e-4));
 }
 `
@@ -35217,7 +35359,7 @@ ${o.post || ""}` }, o.key || "glow" + autoKey++);
   var CONTACT = { light: "gAO *= 0.6 + 0.4 * smoothstep(0.0, 0.85, vWPos.y - groundH(vWPos.xz));\n" };
   var SEE_THROUGH = (near = 1.2, far = 4.2) => `
 {
-  float cd_ = length(vWPos - cameraPosition);
+  float cd_ = length(vEye);
   if (cd_ < ${far.toFixed(2)} && ign(gl_FragCoord.xy) > (cd_ - ${near.toFixed(2)}) / ${(far - near).toFixed(2)}) discard;
 }
 `;
@@ -35365,6 +35507,41 @@ ${o.post || ""}` }, o.key || "glow" + autoKey++);
     }
   };
   var lookFor = (theme) => LOOKS[theme.id] || LOOKS.verdant;
+  var RING_LOOKS = {
+    verdant: {
+      sun: sunDir(62, 22),
+      fog: { density: 21e-4, falloff: 32e-4, max: 0.9 },
+      clouds: 0.55,
+      planet: { dir: sunDir(47, 172), size: 0.3, a: 12574964, b: 5210036, rim: 10474751 },
+      wall: { a: 10988981, b: 8883864, glow: 12577535 }
+    },
+    dunes: {
+      sun: sunDir(58, -24),
+      fog: { density: 22e-4, falloff: 34e-4, max: 0.9 },
+      clouds: 0.5,
+      planet: { dir: sunDir(44, 160), size: 0.34, a: 15785156, b: 12612698, rim: 16763040 },
+      wall: { a: 13483942, b: 11115138, glow: 4182208 }
+    },
+    ash: {
+      sun: sunDir(56, 28),
+      fog: { density: 26e-4, falloff: 3e-3, max: 0.9 },
+      clouds: 0.6,
+      planet: { dir: sunDir(49, 186), size: 0.32, a: 9071258, b: 2890812, rim: 16742986 },
+      wall: { a: 6446698, b: 4999254, glow: 16742970 }
+    }
+  };
+  function ringLookFor(theme) {
+    const base = lookFor(theme);
+    const r = RING_LOOKS[theme.id] || RING_LOOKS.verdant;
+    return {
+      ...base,
+      sun: { ...base.sun, dir: r.sun },
+      fog: { ...base.fog, ...r.fog },
+      clouds: { ...base.clouds, cover: base.clouds.cover * r.clouds, shadow: base.clouds.shadow * 0.7 },
+      planet: r.planet,
+      wall: r.wall
+    };
+  }
 
   // src/sky.js
   var VERT = (
@@ -35394,6 +35571,10 @@ uniform vec3 uCloudLit;
 uniform vec3 uCloudShade;
 uniform float uCloudGlow;
 uniform float uStars;
+uniform vec4 uPlanet;     // Halo World's planet: direction, angular radius (0: no planet)
+uniform vec3 uPlanetA;    // its light bands
+uniform vec3 uPlanetB;    // its dark bands
+uniform vec3 uPlanetRim;  // the glow of its air at the edge
 ${ATMOS_GLSL}
 
 float hash3(vec3 p) {
@@ -35464,6 +35645,34 @@ void main() {
   }
   c += sunC;
 
+  // a planet hanging in the sky: banded, lit from the sun's side, softened by the haze
+  if (uPlanet.w > 0.0) {
+    vec3 pd = normalize(uPlanet.xyz);
+    float sr = sin(uPlanet.w);
+    vec3 ax = normalize(cross(vec3(0.0, 1.0, 0.0), pd));
+    vec3 ay = cross(pd, ax);
+    vec2 q = vec2(dot(d, ax), dot(d, ay)) / sr;
+    float r2 = dot(q, q);
+    if (dot(d, pd) > 0.0 && r2 < 1.6) {
+      float pDisc = smoothstep(1.0, 0.985, r2);
+      vec3 nrm = q.x * ax + q.y * ay - sqrt(max(0.0, 1.0 - r2)) * pd;
+      // bands run across a tilted axis and wobble with the noise
+      float lat = q.y * 0.94 + q.x * 0.34;
+      float wob = texture2D(uNoise, vec2(q.x * 0.21 + 0.13, lat * 0.6 + 0.4)).g;
+      float bands = texture2D(uNoise, vec2(0.31, lat * 0.42 + wob * 0.08 + 0.5)).r;
+      vec3 pc = mix(uPlanetB, uPlanetA, smoothstep(0.32, 0.68, bands));
+      pc *= 0.86 + 0.28 * texture2D(uNoise, q * 0.35 + 0.7).b;
+      float lit = clamp(dot(nrm, uSunDir) * 1.05 + 0.12, 0.0, 1.0);
+      vec3 planet = pc * (0.08 + 0.92 * lit);
+      planet += uPlanetRim * pow(clamp(r2, 0.0, 1.0), 6.0) * (0.25 + 0.75 * lit);
+      planet = mix(planet, haze, 0.08);
+      c = mix(c, planet, pDisc * 0.96);
+      // its air, a glow just past the edge
+      float halo = smoothstep(1.6, 1.0, r2) * (1.0 - pDisc);
+      c += uPlanetRim * halo * halo * 0.35;
+    }
+  }
+
   // below the horizon the dome is just haze (the terrain covers nearly all of it)
   c = mix(c, haze, smoothstep(0.0, -0.06, d.y));
   gl_FragColor = vec4(c, 1.0);
@@ -35488,7 +35697,11 @@ void main() {
         uCloudLit: { value: new Color() },
         uCloudShade: { value: new Color() },
         uCloudGlow: { value: 0 },
-        uStars: { value: 0 }
+        uStars: { value: 0 },
+        uPlanet: { value: new Vector4(0, 0, 0, 0) },
+        uPlanetA: { value: new Color() },
+        uPlanetB: { value: new Color() },
+        uPlanetRim: { value: new Color() }
       };
       const mat = liteAware(new ShaderMaterial({
         uniforms: this.uniforms,
@@ -35516,6 +35729,13 @@ void main() {
       u.uCloudShade.value.set(look.clouds.shade);
       u.uCloudGlow.value = look.clouds.glow;
       u.uStars.value = look.sky.stars;
+      const pl = look.planet;
+      if (pl) {
+        u.uPlanet.value.set(pl.dir[0], pl.dir[1], pl.dir[2], pl.size);
+        u.uPlanetA.value.set(pl.a);
+        u.uPlanetB.value.set(pl.b);
+        u.uPlanetRim.value.set(pl.rim);
+      } else u.uPlanet.value.w = 0;
     }
   };
 
@@ -35590,7 +35810,7 @@ ${GROUND_TONE}
     vec4 gn = groundNoise(p);
   #endif
   float slope = 1.0 - normalize(vNrmW).y;
-  float dist = length(vWPos - cameraPosition);
+  float dist = length(vEye);
   vec3 g = groundTone(vWPos.y, gn);
 
   // packed earth around structures, along the trails and under the spawn
@@ -35668,6 +35888,22 @@ ${GROUND_TONE}
     alb = mix(alb, uMark, clamp(ring, 0.0, 1.0) * 0.3);
   }
 
+  // Halo World: a band of light across the ring where the lap starts and ends, and a fainter line
+  // every eighth of the way round, so the far side overhead shows how far there is to go
+  if (uRing.y > 0.0) {
+    float e8 = uRing.z * 0.125;
+    float ex = vWPos.x - e8 * floor(vWPos.x / e8 + 0.5);
+    float st = 1.0 - step(e8 * 0.5, abs(vWPos.x - uRing.z * floor(vWPos.x / uRing.z + 0.5)));
+    float hw = mix(0.7, 2.4, st);
+    float across = smoothstep(uRing.w + 2.0, uRing.w - 1.0, abs(p.y));
+    float band = smoothstep(hw, hw * 0.45, abs(ex)) * across;
+    float core = smoothstep(hw * 0.35, 0.0, abs(ex)) * across * st;
+    alb = mix(alb, uMark * mix(0.9, 0.6, st), band * mix(0.55, 0.75, st));
+    // a painted line underfoot, a line of light from far off (and from all the way overhead)
+    float far = smoothstep(30.0, 260.0, dist);
+    totalEmissiveRadiance += uMark * (band * mix(0.5, 1.2, st) + core * 2.6) * mix(0.06, 1.0, far) * (0.85 + 0.15 * sin(uTime * 2.0 - abs(p.y) * 0.08));
+  }
+
   diffuseColor.rgb = alb;
 }
 `
@@ -35709,7 +35945,7 @@ float bAbove = vWPos.y - groundH(vWPos.xz);
   vec3 hs = vBoxS * 0.5;
   float topF = step(0.5, n.y);
   float sideF = 1.0 - abs(n.y);
-  float detail = 1.0 - smoothstep(45.0, 110.0, length(vWPos - cameraPosition));
+  float detail = 1.0 - smoothstep(45.0, 110.0, length(vEye));
   float u = abs(n.x) > 0.5 ? vWPos.z : vWPos.x;
   vec2 fc = abs(n.y) > 0.5 ? vWPos.xz : vec2(u, vWPos.y);
   float n1 = texture2D(uNoise, fc * 0.037 + vBoxR).r;
@@ -35839,7 +36075,7 @@ float treeSway(vec2 o) {
       `
 {
   // leaves between the camera and the hero thin out instead of blocking the view
-  float cd = length(vWPos - cameraPosition);
+  float cd = length(vEye);
   if (cd < 5.0 && ign(gl_FragCoord.xy) > (cd - 1.2) / 3.8) discard;
 }
 `
@@ -35855,11 +36091,12 @@ float treeSway(vec2 o) {
   vColor.rgb = mix(vColor.rgb, vColor.rgb * aInstCol, aTint);
   vec3 o = instanceMatrix[3].xyz;
   // far from the camera the piece shrinks into the ground; so does one about to poke the lens
-  float cd = length(o + vec3(0.0, 0.3, 0.0) - cameraPosition);
+  float cd = length(ringBend(o + vec3(0.0, 0.3, 0.0)) - cameraPosition);
   transformed *= (1.0 - smoothstep(uScatterFade.x, uScatterFade.y, cd)) * smoothstep(uNear.x, uNear.y, cd);
   float ph = uTime * 2.0 + o.x * 0.7 + o.z * 0.9;
   vec3 w = vec3(uWind.x, 0.0, uWind.y) * (sin(ph) * 0.07 + sin(ph * 0.37) * 0.06) * uWind.z;
   vec2 pd = o.xz - uPlayer.xz;
+  if (uRing.y > 0.0) pd.x -= uRing.z * floor(pd.x / uRing.z + 0.5); // a lap on, the hero still brushes past
   float pl = length(pd);
   w.xz += pd / max(pl, 0.05) * (1.0 - smoothstep(0.3, 1.2, pl)) * step(abs(o.y - uPlayer.y), 1.6) * 0.4;
   transformed += toLocal(w) * aSway;
@@ -35892,16 +36129,21 @@ ${GROUND_TONE}
   float T = uGrassMap.x;
   // each tuft repeats every T metres; draw the copy nearest the camera's focus
   vec2 w = aOff.xy + floor((uGrassCenter - aOff.xy) / T + 0.5) * T;
-  vec2 muv = w * uCeilMap.x + uCeilMap.y;
+  // on a ring the patterns are read where the ground's own are: the same lap as the terrain mesh
+  vec2 pw = w;
+  if (uRing.y > 0.0) pw.x -= uRing.z * floor(pw.x / uRing.z);
+  vec2 muv = ceilUV(w);
   vec4 mk = texture2D(uMaskTex, muv);
   float fade = 1.0 - smoothstep(uGrassMap.y, uGrassMap.z, length(w - cameraPosition.xz));
-  float cl = texture2D(uNoise, w * 0.021 + 0.63).g;
+  float cl = texture2D(uNoise, pw * 0.021 + 0.63).g;
   float dens = mk.g * smoothstep(uClump - 0.14, uClump + 0.1, cl);
-  float keep = step(aRnd.w, dens) * fade * step(length(w), ${(GAME.PLAY_RADIUS - 6).toFixed(1)});
+  float onStrip = uRing.y > 0.0 ? step(abs(w.y), uRing.w - 6.0) : step(length(w), ${(GAME.PLAY_RADIUS - 6).toFixed(1)});
+  float keep = step(aRnd.w, dens) * fade * onStrip;
   float gy = groundAt(w);
-  float e = 1.0 / uCeilMap.x / float(textureSize(uSunCeil, 0).x);
-  float hx = texture2D(uSunCeil, muv + vec2(uCeilMap.x * e, 0.0)).g - texture2D(uSunCeil, muv - vec2(uCeilMap.x * e, 0.0)).g;
-  float hz = texture2D(uSunCeil, muv + vec2(0.0, uCeilMap.x * e)).g - texture2D(uSunCeil, muv - vec2(0.0, uCeilMap.x * e)).g;
+  vec2 tn = vec2(textureSize(uSunCeil, 0));
+  float e = 1.0 / (uCeilUV.x * tn.x);
+  float hx = texture2D(uSunCeil, muv + vec2(1.0 / tn.x, 0.0)).g - texture2D(uSunCeil, muv - vec2(1.0 / tn.x, 0.0)).g;
+  float hz = texture2D(uSunCeil, muv + vec2(0.0, 1.0 / tn.y)).g - texture2D(uSunCeil, muv - vec2(0.0, 1.0 / tn.y)).g;
   vGNrm = normalize(vec3(-hx, 2.0 * e, -hz));
 
   float cs = cos(aOff.z);
@@ -35919,7 +36161,7 @@ ${GROUND_TONE}
   lp.y -= dot(bend, bend) * tip * tip * size * 0.5;
   transformed = vec3(w.x + lp.x, gy + lp.y - 0.03, w.y + lp.z);
 
-  vec4 gn = groundNoise(w);
+  vec4 gn = groundNoise(pw);
   vec3 gt = groundTone(gy, gn);
   vec3 tipC = aRnd.x < 0.34 ? uTip[0] : (aRnd.x < 0.67 ? uTip[1] : uTip[2]);
   vGCol = mix(gt * 0.9, mix(gt, tipC, 0.62) * (0.92 + 0.2 * aRnd.y), tip);
@@ -36549,6 +36791,7 @@ void main() {
       this.ceilTex = makeCeilTexture(ceil, vis, n);
       SHARED.uSunCeil.value = this.ceilTex;
       SHARED.uCeilMap.value.set(1 / (c2 * n), (half / c2 + 0.5) / n, 2.5);
+      SHARED.uCeilUV.value.set(1 / (c2 * n), 1 / (c2 * n), (half / c2 + 0.5) / n, (half / c2 + 0.5) / n);
       const dirt = this.dirt = new Float32Array(N);
       const ao = new Float32Array(N).fill(1);
       const rect = (x0, x1, z0, z1, reach2, value, shade) => {
@@ -37561,13 +37804,997 @@ void main() {
     }
   };
 
-  // src/fx.js
+  // src/ring.js
+  var HALO = {
+    NX: 1056,
+    // map cells round the ring
+    CELL: 2.5,
+    PLAY_HALF: 64,
+    // the hard boundary, either side of the centre line (a crater's PLAY_RADIUS)
+    RIM: 12,
+    // the last metres inside it rise into a rim you can surf but not leave
+    WALL: 70,
+    // the inner face of the walls that hold the ring's edges, either side
+    WALL_TOP: 52,
+    // how high they stand: well over the rim, low enough to leave the sky open either side
+    ZH: 72.5,
+    // the heightfield spans [-ZH, ZH] across
+    GATE_AHEAD: 110,
+    // the boss shrine rises this far past the start line, whichever way round you came
+    START_CLEAR: 16,
+    // nothing is built within this of the start line, so the band of light across it is clear
+    SCALE: 2.5
+    // how much more of everything than a crater has (the strip has about three times its room)
+  };
+  HALO.L = HALO.NX * HALO.CELL;
+  HALO.R = HALO.L / TAU;
+  var BOX_GRID2 = 8;
+  var RingWorld = class extends World {
+    constructor(seed = 1, themeIndex = 0) {
+      super(seed, themeIndex);
+      this.ring = true;
+      this.L = HALO.L;
+      this.R = HALO.R;
+      this.cell = HALO.CELL;
+      this.nx = HALO.NX;
+      this.ZH = HALO.ZH;
+      this.nz = Math.round(2 * HALO.ZH / HALO.CELL) + 1;
+      this.half = HALO.ZH;
+      this.n = 0;
+      this.heights = new Float32Array(this.nx * this.nz);
+      this.gridX = Math.round(this.L / BOX_GRID2);
+      this.gridZ = Math.ceil(2 * HALO.ZH / BOX_GRID2);
+      this.grid = new Array(this.gridX * this.gridZ);
+      this.gateSites = [];
+      this.pylons = [];
+    }
+    // ---------------------------------------------------------------- laps
+    /** An x offset taken the short way round the ring. */
+    wrapDx(dx) {
+      return dx - this.L * Math.round(dx / this.L);
+    }
+    /** x moved by whole laps to the copy within half a lap of `ref`. */
+    near(x, ref) {
+      return x + this.L * Math.round((ref - x) / this.L);
+    }
+    /** A grid column round the ring, taken into [0, nx). */
+    col(i) {
+      const n = this.nx;
+      return (i % n + n) % n;
+    }
+    // ---------------------------------------------------------------- edges
+    playEdge(x, z) {
+      return HALO.PLAY_HALF - Math.abs(z);
+    }
+    confine(p, v = null, margin = 0) {
+      const H = HALO.PLAY_HALF - margin;
+      if (p.z > H) {
+        p.z = H;
+        if (v && v.z > 0) v.z = 0;
+        return true;
+      }
+      if (p.z < -H) {
+        p.z = -H;
+        if (v && v.z < 0) v.z = 0;
+        return true;
+      }
+      return false;
+    }
+    // ---------------------------------------------------------------- terrain
+    /** Height of the terrain mesh at (x, z), any lap. The same triangles as World.heightAt. */
+    heightAt(x, z) {
+      const c2 = this.cell;
+      const nx = this.nx;
+      let gx = x / c2;
+      gx -= nx * Math.floor(gx / nx);
+      let i = Math.floor(gx);
+      if (i >= nx) {
+        i = 0;
+        gx = 0;
+      }
+      const gz = clamp2((z + this.ZH) / c2, 0, this.nz - 1.0001);
+      const j = Math.floor(gz);
+      const fx = gx - i;
+      const fz = gz - j;
+      const i1 = i + 1 === nx ? 0 : i + 1;
+      const h = this.heights;
+      const a = h[j * nx + i];
+      const b = h[j * nx + i1];
+      const cc = h[(j + 1) * nx + i];
+      const d = h[(j + 1) * nx + i1];
+      if (fx + fz <= 1) return a + (b - a) * fx + (cc - a) * fz;
+      return d + (cc - d) * (1 - fx) + (b - d) * (1 - fz);
+    }
+    /** Visit every map cell within `reach` of (x0, z0): fn(index, dx, dz), dx and dz measured from it. */
+    cells(x0, z0, reach2, fn) {
+      const c2 = this.cell;
+      const nx = this.nx;
+      const i0 = Math.floor((x0 - reach2) / c2);
+      const i1 = Math.ceil((x0 + reach2) / c2);
+      const j0 = Math.max(0, Math.floor((z0 - reach2 + this.ZH) / c2));
+      const j1 = Math.min(this.nz - 1, Math.ceil((z0 + reach2 + this.ZH) / c2));
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) fn(j * nx + this.col(i), i * c2 - x0, -this.ZH + j * c2 - z0);
+      }
+    }
+    flatten(x0, z0, radius) {
+      const target = this.heightAt(x0, z0);
+      this.cells(x0, z0, radius + 7, (k, dx, dz) => {
+        const t = 1 - smooth(clamp2((Math.hypot(dx, dz) - radius) / 7, 0, 1));
+        this.heights[k] = lerp2(this.heights[k], target, t);
+      });
+      return target;
+    }
+    stampKicker(x0, z0, ang, len, width, height) {
+      const dx = Math.cos(ang);
+      const dz = Math.sin(ang);
+      this.cells(x0, z0, len + width, (k, x, z) => {
+        const u = x * dx + z * dz + len / 2;
+        const v = -x * dz + z * dx;
+        if (u < 0 || u > len || Math.abs(v) > width / 2) return;
+        const side = smooth(clamp2((width / 2 - Math.abs(v)) / 1.5, 0, 1));
+        this.heights[k] += height * (u / len) * side;
+      });
+      this.kickers.push({ x: x0, z: z0, ang, len, width, height });
+    }
+    // ---------------------------------------------------------------- boxes
+    addBox(minX, maxX, minY, maxY, minZ, maxZ, type = "stone", extra = null) {
+      const b = { minX, maxX, minY, maxY, minZ, maxZ, type, stamp: 0, id: this.boxes.length };
+      if (extra) Object.assign(b, extra);
+      this.boxes.push(b);
+      const g0x = Math.floor(minX / BOX_GRID2);
+      const g1x = Math.floor(maxX / BOX_GRID2);
+      const g0z = clamp2(Math.floor((minZ + this.ZH) / BOX_GRID2), 0, this.gridZ - 1);
+      const g1z = clamp2(Math.floor((maxZ + this.ZH) / BOX_GRID2), 0, this.gridZ - 1);
+      for (let gz = g0z; gz <= g1z; gz++) {
+        for (let gx = g0x; gx <= g1x; gx++) {
+          const k = gz * this.gridX + (gx % this.gridX + this.gridX) % this.gridX;
+          (this.grid[k] || (this.grid[k] = [])).push(b);
+        }
+      }
+      return b;
+    }
+    /**
+     * Boxes whose grid cells overlap the circle, any lap. Each box found is first shifted by whole
+     * laps to the copy nearest (x, z), so every collision test after this can use its numbers as
+     * they are. Everything that asks is near the hero, so a box is only ever moved as the hero comes
+     * round to it again.
+     */
+    queryBoxes(x, z, r, out = this._q) {
+      out.length = 0;
+      const s2 = ++this.stamp;
+      const L = this.L;
+      const n = this.gridX;
+      const g0x = Math.floor((x - r) / BOX_GRID2);
+      const g1x = Math.floor((x + r) / BOX_GRID2);
+      const g0z = clamp2(Math.floor((z - r + this.ZH) / BOX_GRID2), 0, this.gridZ - 1);
+      const g1z = clamp2(Math.floor((z + r + this.ZH) / BOX_GRID2), 0, this.gridZ - 1);
+      for (let gz = g0z; gz <= g1z; gz++) {
+        for (let gx = g0x; gx <= g1x; gx++) {
+          const list = this.grid[gz * n + (gx % n + n) % n];
+          if (!list) continue;
+          for (let i = 0; i < list.length; i++) {
+            const b = list[i];
+            if (b.stamp === s2) continue;
+            b.stamp = s2;
+            const k = Math.round((x - (b.minX + b.maxX) * 0.5) / L);
+            if (k) {
+              b.minX += k * L;
+              b.maxX += k * L;
+            }
+            out.push(b);
+          }
+        }
+      }
+      return out;
+    }
+    // ---------------------------------------------------------------- generation
+    generate() {
+      const rnd = this.rnd;
+      const th = this.theme;
+      const c2 = this.cell;
+      const nx = this.nx;
+      const nz = this.nz;
+      const L = this.L;
+      const S = HALO.SCALE;
+      const R0 = HALO.PLAY_HALF - HALO.RIM;
+      const noise = makeNoise(this.seed * 131 + 7);
+      const wdx = (a, b) => this.wrapDx(a - b);
+      const G = HALO.GATE_AHEAD;
+      const gates = [G, L - G];
+      const hills = [];
+      for (let i = 0, n = Math.round(th.hills * S); i < n; i++) {
+        hills.push({ x: rnd() * L, z: rnd.range(-R0 + 8, R0 - 8), r: rnd.range(22, 40), h: rnd.range(7, 15) * (rnd.chance(0.2) ? -0.5 : 1) });
+      }
+      const base = (x, z) => noise.fbm(x / 95, z / 95, 4) * th.amp + noise.fbm(x / 28 + 40, z / 28 - 17, 2) * 1.4;
+      const B = 160;
+      for (let j = 0; j < nz; j++) {
+        const z = -this.ZH + j * c2;
+        const az = Math.abs(z);
+        for (let i = 0; i < nx; i++) {
+          const x = i * c2;
+          let h = base(x, z);
+          if (x > L - B) h = lerp2(h, base(x - L, z), smooth((x - (L - B)) / B));
+          for (const hl of hills) {
+            const dx = wdx(x, hl.x);
+            const dd = (dx * dx + (z - hl.z) ** 2) / (hl.r * hl.r);
+            if (dd < 4) h += hl.h * Math.exp(-dd * 1.6);
+          }
+          const sx = Math.abs(wdx(x, 0));
+          const calm = clamp2(1 - sx / 30, 0, 1) * clamp2(1 - Math.max(0, az - 34) / 14, 0, 1);
+          h = lerp2(h, 0, smooth(calm));
+          if (az > R0) h += (az - R0) ** 2 * 0.22;
+          this.heights[j * nx + i] = h;
+        }
+      }
+      const placed2 = [
+        { x: 0, z: 0, r: 16 },
+        ...gates.map((x) => ({ x, z: 0, r: 13 }))
+      ];
+      const clearOf = (x, z, radius) => {
+        if (Math.abs(wdx(x, 0)) < HALO.START_CLEAR + radius) return false;
+        for (const p of placed2) {
+          const dx = wdx(x, p.x);
+          if (dx * dx + (p.z - z) ** 2 < (p.r + radius) ** 2) return false;
+        }
+        return true;
+      };
+      const place2 = (radius, tries = 40, zMax = R0 - 4 - radius) => {
+        for (let t = 0; t < tries; t++) {
+          const x = Math.round(rnd() * L) % L;
+          const z = Math.round(rnd.range(-zMax, zMax));
+          if (!clearOf(x, z, radius)) continue;
+          placed2.push({ x, z, r: radius });
+          return { x, z };
+        }
+        return null;
+      };
+      const structure = (radius, build) => {
+        const p = place2(radius);
+        if (!p) return;
+        build(p.x, p.z, this.flatten(p.x, p.z, radius));
+      };
+      const many = (n) => Math.round(n * S);
+      for (const x of gates) {
+        const y = this.flatten(x, 0, 8);
+        this.gateSites.push({ x, z: 0, y });
+      }
+      for (let i = 0; i < many(6); i++) {
+        structure(9, (x, z, y) => {
+          const sx = rnd.chance(0.5) ? 1 : -1;
+          const sz = rnd.chance(0.5) ? 1 : -1;
+          this.addBox(x - 5, x + 5, y - 3, y + 2, z - 5, z + 5);
+          this.addBox(x + sx * 5 - 3.5 * (sx + 1), x + sx * 5 + 3.5 * (1 - sx), y + 2, y + 4.1, z + sz * 5 - 3.5 * (sz + 1), z + sz * 5 + 3.5 * (1 - sz));
+          const cx = x + sx * 3;
+          const cz = z + sz * 3;
+          this.addBox(cx - 2, cx + 2, y + 4.1, y + 6.2, cz - 2, cz + 2);
+          this.sites.push({ type: i % 2 ? "pot" : "chest", x: cx, z: cz, y: y + 6.2, high: true });
+        });
+      }
+      for (let i = 0; i < many(4); i++) {
+        structure(11, (x, z, y) => {
+          const alongX = rnd.chance(0.5);
+          const Lw = 8;
+          const gap = 1.9;
+          const th2 = 1.8;
+          const H = rnd.range(8, 10.5);
+          if (alongX) {
+            this.addBox(x - Lw, x + Lw, y - 3, y + H, z - gap - th2, z - gap);
+            this.addBox(x - Lw, x + Lw, y - 3, y + H, z + gap, z + gap + th2);
+            this.addBox(x + Lw - 4, x + Lw, y + H - 0.7, y + H, z - gap, z + gap);
+            this.sites.push({ type: "chest", x: x + Lw - 2, z, y: y + H, high: true });
+          } else {
+            this.addBox(x - gap - th2, x - gap, y - 3, y + H, z - Lw, z + Lw);
+            this.addBox(x + gap, x + gap + th2, y - 3, y + H, z - Lw, z + Lw);
+            this.addBox(x - gap, x + gap, y + H - 0.7, y + H, z + Lw - 4, z + Lw);
+            this.sites.push({ type: "chest", x, z: z + Lw - 2, y: y + H, high: true });
+          }
+        });
+      }
+      for (let i = 0; i < many(6); i++) {
+        structure(9, (x, z, y) => {
+          const count = rnd.int(4, 6);
+          for (let k = 0; k < count; k++) {
+            const a = k / count * TAU + rnd.range(-0.3, 0.3);
+            const d = rnd.range(3, 7);
+            const px2 = x + Math.cos(a) * d;
+            const pz2 = z + Math.sin(a) * d;
+            const w = rnd.range(0.8, 1.3);
+            const H = 1.6 + k * rnd.range(0.9, 1.5);
+            this.addBox(px2 - w, px2 + w, y - 3, y + H, pz2 - w, pz2 + w);
+            if (k === count - 1) this.sites.push({ type: "pot", x: px2, z: pz2, y: y + H });
+          }
+        });
+      }
+      const statues = [];
+      for (let i = 0; i < many(5); i++) {
+        structure(7, (x, z, y) => {
+          const alongX = rnd.chance(0.5);
+          const s2 = 3.4;
+          const H = rnd.range(3.6, 4.6);
+          if (i % 2 === 0) statues.push({ x, z, y: y + H + 1, high: true });
+          if (alongX) {
+            this.addBox(x - s2 - 0.8, x - s2 + 0.8, y - 3, y + H, z - 0.8, z + 0.8);
+            this.addBox(x + s2 - 0.8, x + s2 + 0.8, y - 3, y + H, z - 0.8, z + 0.8);
+            this.addBox(x - s2 - 1.2, x + s2 + 1.2, y + H, y + H + 1, z - 1, z + 1);
+          } else {
+            this.addBox(x - 0.8, x + 0.8, y - 3, y + H, z - s2 - 0.8, z - s2 + 0.8);
+            this.addBox(x - 0.8, x + 0.8, y - 3, y + H, z + s2 - 0.8, z + s2 + 0.8);
+            this.addBox(x - 1, x + 1, y + H, y + H + 1, z - s2 - 1.2, z + s2 + 1.2);
+          }
+        });
+      }
+      for (let i = 0; i < many(9); i++) {
+        structure(8, (x, z, y) => {
+          const hs = [1.1, 2.1, 3.2, 4.4];
+          if (i % 3 === 0) statues.push({ x: x - 3.2, z: z - 3.2 });
+          this.addBox(x - 5, x + 5, y - 3, y + rnd.pick(hs), z - 5, z - 4.1);
+          this.addBox(x - 5, x - 4.1, y - 3, y + rnd.pick(hs), z - 4.1, z + rnd.range(0, 5));
+          if (rnd.chance(0.7)) this.addBox(x + 4.1, x + 5, y - 3, y + rnd.pick(hs), z - 4.1, z + rnd.range(-1, 4));
+          if (rnd.chance(0.5)) this.addBox(x - 2, x + 2.5, y - 3, y + 0.45, z - 1, z + 3);
+        });
+      }
+      for (let i = 0; i < many(12); i++) {
+        structure(7, (x, z, y) => {
+          const Lw = rnd.range(4, 7);
+          const H = rnd.range(2.2, 5.5);
+          if (rnd.chance(0.5)) this.addBox(x - Lw, x + Lw, y - 3, y + H, z - 0.5, z + 0.5);
+          else this.addBox(x - 0.5, x + 0.5, y - 3, y + H, z - Lw, z + Lw);
+        });
+      }
+      for (let i = 0; i < many(40); i++) {
+        const p = place2(3, 10, R0 - 2);
+        if (!p) continue;
+        const w = rnd.range(1, 2.2);
+        const d = rnd.range(1, 2.2);
+        const H = rnd.range(0.9, 2.6);
+        const y = this.heightAt(p.x, p.z);
+        this.addBox(p.x - w, p.x + w, y - 2, y + H, p.z - d, p.z + d, "rock");
+      }
+      for (let i = 0; i < many(9); i++) {
+        const p = place2(10, 20);
+        if (!p) continue;
+        const along2 = rnd.chance(0.8);
+        const ang = (along2 ? rnd.chance(0.5) ? 0 : Math.PI : rnd.chance(0.5) ? Math.PI / 2 : -Math.PI / 2) + rnd.range(-0.35, 0.35);
+        this.stampKicker(p.x, p.z, ang, rnd.range(10, 14), 7.5, rnd.range(2.6, 3.8));
+      }
+      const site = (type, radius, extra) => {
+        const p = place2(radius, 60);
+        if (!p) return null;
+        const s2 = { type, x: p.x, z: p.z, y: this.heightAt(p.x, p.z), ...extra };
+        this.sites.push(s2);
+        return s2;
+      };
+      for (let i = 0; i < 10; i++) {
+        const s2 = site("charge", 6);
+        if (s2) this.flatten(s2.x, s2.z, 5), s2.y = this.heightAt(s2.x, s2.z);
+      }
+      for (let i = 0; i < many(2); i++) site("magnet", 4);
+      for (let i = 0; i < many(2); i++) site("greed", 4);
+      for (let i = 0; i < many(2); i++) site("challenge", 6);
+      for (let i = 0; i < many(2); i++) site("idol", 4);
+      for (let i = 0; i < 2; i++) site("peddler", 5);
+      for (let i = 0; i < many(12); i++) site("chest", 3);
+      for (let i = 0; i < many(7); i++) {
+        const s2 = site("pad", 4);
+        if (s2) this.pads.push({ x: s2.x, z: s2.z, y: s2.y, r: 1.7 });
+      }
+      for (const side of [-1, 1]) {
+        const z = side * (R0 - 5);
+        const y = this.heightAt(0, z);
+        this.addBox(-1.6, 1.6, y - 3, y + 15, z - 1.6, z + 1.6);
+        this.pylons.push({ x: 0, z, y: y + 15 });
+      }
+      for (let i = 0, n = Math.round(th.trees * S); i < n; i++) {
+        const x = rnd() * L;
+        const z = rnd.range(-(R0 + 2), R0 + 2);
+        if (Math.abs(wdx(x, 0)) < HALO.START_CLEAR) continue;
+        let ok = true;
+        for (const p of placed2) {
+          const dx = wdx(x, p.x);
+          if (dx * dx + (p.z - z) ** 2 < (p.r + 1.5) ** 2) {
+            ok = false;
+            break;
+          }
+        }
+        if (!ok) continue;
+        const y = this.heightAt(x, z);
+        const H = rnd.range(4.5, 8);
+        this.addBox(x - 0.35, x + 0.35, y - 1, y + H, z - 0.35, z + 0.35, "trunk", { canopy: rnd.range(1.8, 3) });
+      }
+      for (let i = 0; i < many(70); i++) {
+        const x = rnd() * L;
+        const z = rnd.range(-(R0 - 2), R0 - 2);
+        if (Math.abs(wdx(x, 0)) < 6) continue;
+        if (this.pointInBox(x, this.heightAt(x, z) + 0.5, z, 0.6)) continue;
+        this.sites.push({ type: "pot", x, z, y: this.heightAt(x, z) });
+      }
+      const srnd = mulberry32(this.seed * 104729 + 71);
+      for (let i = 0, made = 0; i < 160 && made < 6; i++) {
+        const x = Math.round(srnd() * L * 10) / 10;
+        const z = Math.round(srnd.range(-(R0 - 4), R0 - 4) * 10) / 10;
+        if (!clearOf(x, z, 1.5)) continue;
+        if (statues.some((s2) => wdx(s2.x, x) ** 2 + (s2.z - z) ** 2 < 30 ** 2)) continue;
+        if (this.pointInBox(x, this.heightAt(x, z) + 0.8, z, 0.9)) continue;
+        statues.push({ x, z });
+        made++;
+      }
+      for (const s2 of statues) this.sites.push({ type: "statue", x: s2.x, z: s2.z, y: s2.high ? s2.y : this.heightAt(s2.x, s2.z), high: !!s2.high, roll: srnd() });
+      this.spawn = { x: 0, y: this.heightAt(0, 0), z: 0 };
+      return this;
+    }
+  };
+  var lapsOf = (x, x0) => (x - x0) / HALO.L;
+  function gateSiteFor(world, dir, x) {
+    const s2 = world.gateSites[dir < 0 ? 1 : 0];
+    return { x: world.near(s2.x, x), y: s2.y, z: s2.z };
+  }
+
+  // src/haloscene.js
   var _m6 = new Matrix4();
   var _q3 = new Quaternion();
   var _e4 = new Euler();
   var _s3 = new Vector3();
   var _p3 = new Vector3();
   var _c4 = new Color();
+  var _n2 = { x: 0, y: 1, z: 0 };
+  var CHUNK = 24;
+  var SECTORS = 11;
+  var SECTOR_L = HALO.L / SECTORS;
+  var SCATTER_MORE = 2.2;
+  var WALL = {
+    vertexPars: "varying vec3 vWallN;\n",
+    vertex: "vWallN = normal;\n",
+    fragmentPars: "varying vec3 vWallN;\nuniform vec3 uWallA;\nuniform vec3 uWallB;\nuniform vec3 uWallGlow;\nuniform float uWallTop;\n",
+    albedo: (
+      /* glsl */
+      `
+{
+  vec3 n = normalize(vWallN);
+  vec2 q = abs(n.y) > 0.5 ? vWPos.xz : vec2(abs(n.x) > 0.5 ? vWPos.z : vWPos.x, vWPos.y);
+  vec2 cell = vec2(12.0, 8.0);
+  vec2 id = floor(q / cell);
+  vec2 f = fract(q / cell);
+  float pn = texture2D(uNoise, id * vec2(0.071, 0.113) + 0.17).g;
+  vec3 c = mix(uWallB, uWallA, smoothstep(0.3, 0.7, pn));
+  float seam = max(smoothstep(0.03, 0.0, min(f.x, 1.0 - f.x)), smoothstep(0.04, 0.0, min(f.y, 1.0 - f.y)));
+  c *= 1.0 - 0.4 * seam;
+  c *= 0.97 + 0.06 * texture2D(uNoise, q * 0.09).b;
+  // weathering at the foot, where the ground meets it
+  c *= 0.72 + 0.28 * smoothstep(26.0, 52.0, vWPos.y);
+  float side = 1.0 - step(0.5, abs(n.y));
+  float line = smoothstep(0.55, 0.0, abs(vWPos.y - (uWallTop - 10.5))) * side;
+  float strip = smoothstep(0.1, 0.0, abs(f.y - 0.5)) * step(0.78, pn) * side * smoothstep(30.0, 40.0, vWPos.y);
+  diffuseColor.rgb *= c;
+  totalEmissiveRadiance += uWallGlow * (line * 1.8 + strip * 0.7) * (0.85 + 0.15 * sin(uTime * 1.5 + vWPos.x * 0.02));
+}
+`
+    )
+  };
+  var wallMat = null;
+  var wallU = {
+    uWallA: { value: new Color() },
+    uWallB: { value: new Color() },
+    uWallGlow: { value: new Color() },
+    uWallTop: { value: HALO.WALL_TOP }
+  };
+  function buildRing(b, world) {
+    b.dispose();
+    const look = b.look = ringLookFor(world.theme);
+    setAtmosphere(look);
+    const cs = SHARED.uCloudSh.value;
+    cs.y = Math.max(1, Math.round(world.L * cs.y)) / world.L;
+    b.sky.setLook(look);
+    b.setUniforms(world, look);
+    bake(b, world, look);
+    wallU.uWallA.value.set(look.wall.a);
+    wallU.uWallB.value.set(look.wall.b);
+    wallU.uWallGlow.value.set(look.wall.glow).multiplyScalar(1.6);
+    if (!wallMat) wallMat = lit({ key: "ringwall", toon: false, uniforms: wallU, ...WALL });
+    const g = b.group = new Group();
+    b.scene.add(g);
+    terrain(b, world, g);
+    const sectors = sectorsOf(world);
+    const treeShapes = treeModels(look.trees, mulberry32(world.seed + 40));
+    sectors.forEach((sec, i) => {
+      const fw = { seed: world.seed + i * 101, boxes: sec.boxes };
+      g.add(b.boxes(fw));
+      g.add(b.rocks(fw));
+      trees(b, sec.boxes, treeShapes, look, mulberry32(world.seed + 31 + i), g);
+    });
+    b.pads(world, g);
+    b.ringScatter = scatter(b, world, look, g);
+    b.grass(look, g);
+    b.motes(look, g);
+    b.ringKickAt = null;
+    setRing(world.R, world.L, HALO.PLAY_HALF);
+    return g;
+  }
+  function ringFrame(b, world, camera) {
+    if (!RING.on || !b.group) return;
+    const cx = camera.position.x;
+    if (b.ringKickAt === null || Math.abs(world.wrapDx(cx - b.ringKickAt)) > 12) {
+      b.ringKickAt = cx;
+      const near = world.kickers.map((k) => ({ k, d: Math.abs(world.wrapDx(k.x - cx)) + Math.abs(k.z) * 0.1 })).sort((a, c2) => a.d - c2.d).slice(0, MAX_KICK);
+      const tu = b.tu;
+      for (let i = 0; i < MAX_KICK; i++) {
+        const k = near[i] && near[i].k;
+        if (k) {
+          tu.uKick.value[i].set(k.x, k.z, Math.cos(k.ang), Math.sin(k.ang));
+          tu.uKickDim.value[i].set(k.len, k.width);
+        } else tu.uKick.value[i].set(1e5, 1e5, 1, 0);
+      }
+    }
+    for (const m of b.ringScatter || []) m.visible = Math.abs(world.wrapDx(m.userData.mid - cx)) < SECTOR_L / 2 + 110;
+  }
+  function gridAt(world, arr, x, z) {
+    const nx = world.nx;
+    const c2 = world.cell;
+    let gx = x / c2;
+    gx -= nx * Math.floor(gx / nx);
+    const gz = clamp2((z + world.ZH) / c2, 0, world.nz - 1.001);
+    let i = Math.floor(gx);
+    if (i >= nx) i = 0;
+    const j = Math.floor(gz);
+    const fx = gx - i;
+    const fz = gz - j;
+    const i1 = i + 1 === nx ? 0 : i + 1;
+    const k = j * nx;
+    return lerp2(lerp2(arr[k + i], arr[k + i1], fx), lerp2(arr[k + nx + i], arr[k + nx + i1], fx), fz);
+  }
+  function trailZ(world, x) {
+    const t = x / world.L * TAU;
+    const ph = world.seed % 97 * 0.37;
+    return Math.sin(t * 3 + ph) * 14 + Math.sin(t * 7 + ph * 2.1) * 7 + Math.sin(t * 17 + ph * 0.6) * 3;
+  }
+  function bake(b, world, look) {
+    const nx = world.nx;
+    const nz = world.nz;
+    const c2 = world.cell;
+    const ZH = world.ZH;
+    const N = nx * nz;
+    const P2 = HALO.PLAY_HALF;
+    const R0 = P2 - HALO.RIM;
+    b.gridWorld = world;
+    const vis = b.vis = new Float32Array(world.heights);
+    const SAFE = P2 + 0.75;
+    const ledge = (SAFE - R0) ** 2 * 0.22 + 1.2;
+    for (let j = 0; j < nz; j++) {
+      const az = Math.abs(-ZH + j * c2);
+      if (az <= SAFE) continue;
+      const q = (az - R0) ** 2 * 0.22;
+      for (let i = 0; i < nx; i++) {
+        const k = j * nx + i;
+        vis[k] = vis[k] - q + Math.min(q, ledge);
+      }
+    }
+    const ceil = b.ceil = new Float32Array(N);
+    const sd = look.sun.dir;
+    const hl = Math.hypot(sd[0], sd[2]);
+    const dx = sd[0] / hl;
+    const dz = sd[2] / hl;
+    const tanE = sd[1] / hl;
+    let maxH = HALO.WALL_TOP;
+    for (let k = 0; k < N; k++) if (vis[k] > maxH) maxH = vis[k];
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const k = j * nx + i;
+        const x = i * c2;
+        const z = -ZH + j * c2;
+        let best = vis[k];
+        for (let t2 = c2; ; t2 += c2) {
+          const drop = t2 * tanE;
+          if (maxH - drop <= best) break;
+          const sz = z + dz * t2;
+          if (Math.abs(sz) >= HALO.WALL) {
+            best = Math.max(best, HALO.WALL_TOP - drop);
+            break;
+          }
+          const h = gridAt(world, vis, x + dx * t2, sz) - drop;
+          if (h > best) best = h;
+        }
+        ceil[k] = best;
+      }
+    }
+    b.ceilTex = makeCeilTexture(ceil, vis, nx, nz, true);
+    SHARED.uSunCeil.value = b.ceilTex;
+    SHARED.uCeilMap.value.set(1 / (c2 * nx), 0.5 / nx, 2.5);
+    SHARED.uCeilUV.value.set(1 / (c2 * nx), 1 / (c2 * nz), 0.5 / nx, (ZH / c2 + 0.5) / nz);
+    const dirt = b.dirt = new Float32Array(N);
+    const ao = new Float32Array(N).fill(1);
+    const rect = (x0, x1, z0, z1, reach2, value, shade) => {
+      const mx = (x0 + x1) / 2;
+      world.cells(mx, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + reach2 + c2, (k, ox, oz) => {
+        const x = mx + ox;
+        const z = (z0 + z1) / 2 + oz;
+        const d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+        const v = value * (1 - smooth(clamp2(d / reach2, 0, 1)));
+        if (v > dirt[k]) dirt[k] = v;
+        if (shade) ao[k] = Math.min(ao[k], 1 - shade * (1 - smooth(clamp2(d / 3, 0, 1))));
+      });
+    };
+    for (const bx of world.boxes) {
+      if (bx.type === "trunk") {
+        rect(bx.minX, bx.maxX, bx.minZ, bx.maxZ, 2.2, 0.3, 0.16);
+        continue;
+      }
+      const tall = bx.maxY - (bx.minY + (bx.type === "rock" ? 2 : 3));
+      if (bx.type === "rock") rect(bx.minX, bx.maxX, bx.minZ, bx.maxZ, 2.4, 0.7, 0.2);
+      else rect(bx.minX, bx.maxX, bx.minZ, bx.maxZ, 4.5, 1, tall > 1 ? 0.3 : 0.12);
+    }
+    const siteDirt = { charge: 5.5, peddler: 4.5, challenge: 4.5, magnet: 3, greed: 3, idol: 3, chest: 2.4, statue: 1.6 };
+    for (const s2 of world.sites) {
+      const r = siteDirt[s2.type];
+      if (r && !s2.high) rect(s2.x, s2.x, s2.z, s2.z, r, 0.95, 0);
+    }
+    for (const gs of world.gateSites) rect(gs.x, gs.x, gs.z, gs.z, 8, 0.95, 0);
+    for (const p of world.pads) rect(p.x, p.x, p.z, p.z, 3.4, 1, 0);
+    for (let z = -P2; z <= P2; z += 6) rect(-5, 5, z, z + 6, 2.5, 0.95, 0);
+    for (let x = 0; x < world.L; x += 1.5) {
+      const z = trailZ(world, x);
+      rect(x, x, z, z, 2.9, 0.78, 0);
+    }
+    for (const s2 of [...world.sites.filter((s3) => ["charge", "peddler", "challenge"].includes(s3.type)), ...world.gateSites]) {
+      const z0 = trailZ(world, s2.x);
+      const n = Math.ceil(Math.abs(s2.z - z0) / 1.5);
+      for (let i = 0; i <= n; i++) {
+        const t2 = n ? i / n : 0;
+        rect(s2.x + Math.sin(t2 * Math.PI) * 3, s2.x + Math.sin(t2 * Math.PI) * 3, lerp2(z0, s2.z, t2), lerp2(z0, s2.z, t2), 2.6, 0.72, 0);
+      }
+    }
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const k = j * nx + i;
+        let sum = 0;
+        let cnt = 0;
+        for (let dj = -3; dj <= 3; dj += 3) {
+          for (let di = -3; di <= 3; di += 3) {
+            if (!di && !dj) continue;
+            const jj = clamp2(j + dj, 0, nz - 1);
+            sum += vis[jj * nx + world.col(i + di)];
+            cnt++;
+          }
+        }
+        ao[k] *= clamp2(1 - Math.max(0, sum / cnt - vis[k]) * 0.05, 0.58, 1);
+      }
+    }
+    const cover2 = b.cover = new Float32Array(N);
+    const rim = b.rim = new Float32Array(N);
+    const nrm = b.nrm = new Float32Array(N * 3);
+    const t = look.terrain;
+    for (let j = 0; j < nz; j++) {
+      const jd = Math.max(j - 1, 0);
+      const ju = Math.min(j + 1, nz - 1);
+      const az = Math.abs(-ZH + j * c2);
+      for (let i = 0; i < nx; i++) {
+        const k = j * nx + i;
+        const nxv = (vis[j * nx + world.col(i - 1)] - vis[j * nx + world.col(i + 1)]) / (2 * c2);
+        const nzv = (vis[jd * nx + i] - vis[ju * nx + i]) / ((ju - jd) * c2);
+        const l = Math.hypot(nxv, 1, nzv);
+        nrm[k * 3] = nxv / l;
+        nrm[k * 3 + 1] = 1 / l;
+        nrm[k * 3 + 2] = nzv / l;
+        rim[k] = smooth(clamp2((az - R0 - 1) / 11, 0, 1));
+        const steep = smooth(clamp2((1 - 1 / l - t.rockStart * 0.75) / (t.rockEnd * 0.9 - t.rockStart * 0.75), 0, 1));
+        cover2[k] = clamp2((1 - smooth(clamp2((dirt[k] - 0.25) / 0.35, 0, 1))) * (1 - steep) * (1 - rim[k]), 0, 1);
+      }
+    }
+    for (const kk of world.kickers) {
+      const ca = Math.cos(kk.ang);
+      const sa = Math.sin(kk.ang);
+      world.cells(kk.x, kk.z, kk.len / 2 + kk.width / 2, (k, x, z) => {
+        const u = x * ca + z * sa + kk.len / 2;
+        const v = -x * sa + z * ca;
+        if (u > -1.5 && u < kk.len + 1.5 && Math.abs(v) < kk.width / 2 + 1.5) cover2[k] = 0;
+      });
+    }
+    b.ao = ao;
+    const md = new Uint8Array(N * 4);
+    for (let k = 0; k < N; k++) {
+      md[k * 4] = Math.round(dirt[k] * 255);
+      md[k * 4 + 1] = Math.round(cover2[k] * 255);
+      md[k * 4 + 2] = Math.round(ao[k] * 255);
+      md[k * 4 + 3] = 255;
+    }
+    const mt = b.maskTex = new DataTexture(md, nx, nz, RGBAFormat);
+    mt.magFilter = mt.minFilter = LinearFilter;
+    mt.wrapS = RepeatWrapping;
+    mt.needsUpdate = true;
+    b.gu.uMaskTex.value = mt;
+  }
+  function terrain(b, world, group) {
+    const nx = world.nx;
+    const nz = world.nz;
+    const c2 = world.cell;
+    const ZH = world.ZH;
+    const vis = b.vis;
+    const reach2 = (KICK_REACH + c2 * 1.5) ** 2;
+    const W = CHUNK + 1;
+    for (let i0 = 0; i0 < nx; i0 += CHUNK) {
+      const pos = new Float32Array(W * nz * 3);
+      const nrm = new Float32Array(W * nz * 3);
+      const mask = new Float32Array(W * nz * 4);
+      const x0 = i0 * c2;
+      const kicks = world.kickers.filter((kk) => Math.abs(world.wrapDx(kk.x - (x0 + CHUNK * c2 / 2))) < CHUNK * c2);
+      for (let j = 0; j < nz; j++) {
+        for (let ci = 0; ci < W; ci++) {
+          const v = j * W + ci;
+          const k = j * nx + world.col(i0 + ci);
+          const x = (i0 + ci) * c2;
+          const z = -ZH + j * c2;
+          pos[v * 3] = x;
+          pos[v * 3 + 1] = vis[k];
+          pos[v * 3 + 2] = z;
+          nrm[v * 3] = b.nrm[k * 3];
+          nrm[v * 3 + 1] = b.nrm[k * 3 + 1];
+          nrm[v * 3 + 2] = b.nrm[k * 3 + 2];
+          mask[v * 4] = b.dirt[k];
+          mask[v * 4 + 1] = b.ao[k];
+          mask[v * 4 + 2] = b.rim[k];
+          mask[v * 4 + 3] = kicks.some((kk) => world.wrapDx(x - kk.x) ** 2 + (z - kk.z) ** 2 < reach2) ? 1 : 0;
+        }
+      }
+      const idx = new Uint16Array(CHUNK * (nz - 1) * 6);
+      let o = 0;
+      for (let j = 0; j < nz - 1; j++) {
+        for (let ci = 0; ci < CHUNK; ci++) {
+          const a = j * W + ci;
+          idx[o++] = a;
+          idx[o++] = a + W;
+          idx[o++] = a + 1;
+          idx[o++] = a + 1;
+          idx[o++] = a + W;
+          idx[o++] = a + W + 1;
+        }
+      }
+      const geo = new BufferGeometry();
+      geo.setAttribute("position", new BufferAttribute(pos, 3));
+      geo.setAttribute("normal", new BufferAttribute(nrm, 3));
+      geo.setAttribute("aMask", new BufferAttribute(mask, 4));
+      geo.setIndex(new BufferAttribute(idx, 1));
+      const mesh = new Mesh(geo, b.mats.terrain);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      group.add(walls(x0, x0 + CHUNK * c2));
+    }
+  }
+  function walls(x0, x1) {
+    const pos = [];
+    const nrm = [];
+    const col2 = [];
+    const quad = (a, b2, c2, d, n, k) => {
+      const ux = b2[0] - a[0];
+      const uy = b2[1] - a[1];
+      const uz = b2[2] - a[2];
+      const vx = c2[0] - a[0];
+      const vy = c2[1] - a[1];
+      const vz = c2[2] - a[2];
+      const flip2 = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0;
+      const tri = flip2 ? [a, c2, b2, a, d, c2] : [a, b2, c2, a, c2, d];
+      for (const p of tri) {
+        pos.push(p[0], p[1], p[2]);
+        nrm.push(n[0], n[1], n[2]);
+        col2.push(k, k, k);
+      }
+    };
+    const W = HALO.WALL;
+    const T2 = HALO.WALL_TOP;
+    const foot = 6;
+    const lip = 2.5;
+    const crown = 8;
+    const back = 10;
+    for (const s2 of [-1, 1]) {
+      const inN = [0, 0, -s2];
+      quad([x0, foot, s2 * W], [x1, foot, s2 * W], [x1, T2 - crown, s2 * W], [x0, T2 - crown, s2 * W], inN, 1);
+      const zc = s2 * (W - lip);
+      quad([x0, T2 - crown, zc], [x1, T2 - crown, zc], [x1, T2, zc], [x0, T2, zc], inN, 1.08);
+      quad([x0, T2 - crown, s2 * W], [x1, T2 - crown, s2 * W], [x1, T2 - crown, zc], [x0, T2 - crown, zc], [0, -1, 0], 0.55);
+      quad([x0, T2, zc], [x1, T2, zc], [x1, T2, s2 * (W + back)], [x0, T2, s2 * (W + back)], [0, 1, 0], 0.85);
+      for (let x = Math.ceil((x0 - 15) / 30) * 30 + 15; x < x1; x += 30) {
+        const a = Math.max(x0, x - 2.5);
+        const e = Math.min(x1, x + 2.5);
+        const zf = s2 * (W - 3);
+        quad([a, foot, zf], [e, foot, zf], [e, T2 - crown, zf], [a, T2 - crown, zf], inN, 0.93);
+        if (a > x0) quad([a, foot, s2 * W], [a, foot, zf], [a, T2 - crown, zf], [a, T2 - crown, s2 * W], [-1, 0, 0], 0.8);
+        if (e < x1) quad([e, foot, s2 * W], [e, foot, zf], [e, T2 - crown, zf], [e, T2 - crown, s2 * W], [1, 0, 0], 0.8);
+      }
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new Float32BufferAttribute(nrm, 3));
+    geo.setAttribute("color", new Float32BufferAttribute(col2, 3));
+    const mesh = new Mesh(geo, wallMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+  function sectorsOf(world) {
+    const out = Array.from({ length: SECTORS }, () => ({ boxes: [] }));
+    for (const bx of world.boxes) {
+      let x = (bx.minX + bx.maxX) / 2;
+      x -= world.L * Math.floor(x / world.L);
+      out[Math.min(SECTORS - 1, Math.floor(x / SECTOR_L))].boxes.push(bx);
+    }
+    return out;
+  }
+  function trees(b, boxes, models, look, rnd, group) {
+    const list = boxes.filter((bx) => bx.type === "trunk");
+    if (!list.length) return;
+    const tr = look.trees;
+    const pick = list.map(() => Math.floor(rnd() * models.length));
+    models.forEach((mdl, v) => {
+      const mine = list.filter((_, i) => pick[i] === v);
+      if (!mine.length) return;
+      const trunks = new InstancedMesh(mdl.trunk, b.mats.trunk, mine.length);
+      const tops = new InstancedMesh(mdl.canopy, b.mats.canopy, mine.length);
+      mine.forEach((bx, i) => {
+        const x = (bx.minX + bx.maxX) / 2;
+        const z = (bx.minZ + bx.maxZ) / 2;
+        const ground = bx.minY + 1;
+        const H = bx.maxY - ground;
+        const w = (bx.canopy || 2) * 1.12;
+        const yaw = rnd() * TAU;
+        _q3.setFromAxisAngle(_p3.set(0, 1, 0), yaw);
+        _m6.compose(_p3.set(x, ground - 0.15, z), _q3, _s3.set(1, H + 0.15, 1));
+        trunks.setMatrixAt(i, _m6);
+        trunks.setColorAt(i, _c4.setScalar(0.85 + rnd() * 0.3));
+        const sy = tr.kind === "broadleaf" ? Math.min(w * 0.95, (H - 3.1) / 0.5) : w;
+        const lx = mdl.lean * Math.cos(yaw);
+        const lz = -mdl.lean * Math.sin(yaw);
+        _m6.compose(_p3.set(x + lx, ground + H, z + lz), _q3, _s3.set(w, sy, w));
+        tops.setMatrixAt(i, _m6);
+        const k = 0.86 + rnd() * 0.26;
+        tops.setColorAt(i, _c4.setRGB(k * (0.94 + rnd() * 0.12), k, k * (0.94 + rnd() * 0.12)));
+      });
+      outline(trunks, b.mats.inkTrunk);
+      if (mdl.inked) outline(tops, b.mats.inkCanopy);
+      for (const m of [trunks, tops]) {
+        m.castShadow = true;
+        m.receiveShadow = true;
+        group.add(m);
+      }
+    });
+  }
+  function scatter(b, world, look, group) {
+    const meshes = [];
+    const dens = makeNoise(world.seed + 500);
+    const H = HALO.PLAY_HALF - 7;
+    look.scatter.forEach((sc, si) => {
+      if (sc.kind === "grass") return;
+      const rule = SCATTER_RULES[sc.kind] || SCATTER_RULES.pebble;
+      const want = Math.round(sc.count * b.detail * SCATTER_MORE / SECTORS);
+      if (want < 1) return;
+      const geo = scatterModel(sc.kind);
+      const palette2 = sc.color.map((h) => new Color(h));
+      for (let sec = 0; sec < SECTORS; sec++) {
+        const mesh = new InstancedMesh(geo, b.mats.scatter, want);
+        const cols = new Float32Array(want * 3);
+        const rnd = mulberry32(world.seed * 31 + si * 977 + sec * 7919 + 11);
+        let placed2 = 0;
+        for (let tries = 0; placed2 < want && tries < want * 14; tries++) {
+          const x = (sec + rnd()) * SECTOR_L;
+          const z = (rnd() * 2 - 1) * H;
+          const f2 = clamp2(0.5 + dens.fbm(x / 24 + si * 37, z / 24 - si * 19, 2) * 0.95, 0, 1);
+          if (f2 < sc.clump + (rnd() - 0.5) * 0.16) continue;
+          if (Math.abs(world.wrapDx(x)) < 5) continue;
+          world.normalAt(x, z, _n2);
+          if (_n2.y < rule.minNy) continue;
+          const soil = gridAt(world, b.dirt, x, z);
+          if (rule.plant && (soil > 0.36 || gridAt(world, b.cover, x, z) < 0.5)) continue;
+          const y = world.heightAt(x, z);
+          if (world.pointInBox(x, y + 0.3, z, 0.3)) continue;
+          const size = lerp2(sc.size[0], sc.size[1], rnd() * rnd());
+          const sq = lerp2(rule.squash[0], rule.squash[1], rnd());
+          _e4.set(Math.atan2(_n2.z, _n2.y) * rule.tilt, rnd() * TAU, -Math.atan2(_n2.x, _n2.y) * rule.tilt, "XZY");
+          _m6.compose(_p3.set(x, y - rule.sink * size, z), _q3.setFromEuler(_e4), _s3.set(size * (rule.plant ? 1 : sq), size * (rule.plant ? sq : 1), size));
+          mesh.setMatrixAt(placed2, _m6);
+          const col2 = palette2[Math.floor(rnd() * palette2.length)];
+          const k = 0.85 + rnd() * 0.3;
+          cols[placed2 * 3] = col2.r * k;
+          cols[placed2 * 3 + 1] = col2.g * k;
+          cols[placed2 * 3 + 2] = col2.b * k;
+          placed2++;
+        }
+        _e4.order = "XYZ";
+        mesh.count = placed2;
+        const g2 = new InstancedBufferGeometry();
+        for (const name in geo.attributes) g2.setAttribute(name, geo.attributes[name]);
+        g2.setIndex(geo.index);
+        g2.setAttribute("aInstCol", new InstancedBufferAttribute(cols, 3));
+        mesh.geometry = g2;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        mesh.userData.mid = (sec + 0.5) * SECTOR_L;
+        group.add(mesh);
+        meshes.push(mesh);
+      }
+    });
+    return meshes;
+  }
+  function ringMinimap(b, world, m = 1.5) {
+    const look = b.look;
+    const mm = look.minimap;
+    const L = world.L;
+    const ZH = world.ZH;
+    const w = Math.round(L / m);
+    const h = Math.round(2 * ZH / m);
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext("2d");
+    if (!ctx) return cv;
+    const img = ctx.createImageData(w, h);
+    const d = img.data;
+    const rgb2 = (hex2) => [parseInt(hex2.slice(1, 3), 16), parseInt(hex2.slice(3, 5), 16), parseInt(hex2.slice(5, 7), 16)];
+    const ground = rgb2(mm.ground);
+    const high = rgb2(mm.high);
+    const rock = rgb2(mm.rock);
+    const trail = rgb2(mm.trail);
+    const sd = look.sun.dir;
+    const sl = Math.hypot(sd[0], sd[2]) || 1;
+    const lx = sd[0] / sl;
+    const lz = sd[2] / sl;
+    const P2 = HALO.PLAY_HALF;
+    for (let j = 0; j < h; j++) {
+      const z = -ZH + (j + 0.5) * m;
+      const wall = smooth(clamp2((Math.abs(z) - (P2 - HALO.RIM)) / HALO.RIM, 0, 1));
+      for (let i = 0; i < w; i++) {
+        const x = (i + 0.5) * m;
+        const o = (j * w + i) * 4;
+        const hh = gridAt(world, b.vis, x, z);
+        const gx = (gridAt(world, b.vis, x + m, z) - gridAt(world, b.vis, x - m, z)) / (2 * m);
+        const gz = (gridAt(world, b.vis, x, z + m) - gridAt(world, b.vis, x, z - m)) / (2 * m);
+        const t = smooth(clamp2((hh + 8) / 24, 0, 1));
+        const steep = smooth(clamp2((Math.hypot(gx, gz) - 0.45) / 0.7, 0, 1));
+        const path = smooth(clamp2((gridAt(world, b.dirt, x, z) - 0.45) / 0.35, 0, 1)) * (1 - steep) * 0.85;
+        const shade = clamp2(1 - (gx * lx + gz * lz) * 0.62, 0.5, 1.5);
+        const beyond = Math.abs(z) > P2 + 1;
+        for (let q = 0; q < 3; q++) {
+          let v = lerp2(ground[q], high[q], t);
+          v = lerp2(v, trail[q], path);
+          v = lerp2(v, rock[q], Math.max(steep * 0.85, wall));
+          v *= shade * (1 - wall * 0.35) * (beyond ? 0.45 : 1);
+          d[o + q] = clamp2(v, 0, 255);
+        }
+        d[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const px2 = (x) => x / m;
+    const pz2 = (z) => (z + ZH) / m;
+    for (const bx of world.boxes) {
+      const cx = (bx.minX + bx.maxX) / 2;
+      const cz = (bx.minZ + bx.maxZ) / 2;
+      if (bx.type === "trunk") {
+        ctx.fillStyle = mm.tree;
+        ctx.beginPath();
+        ctx.arc(px2(cx), pz2(cz), (bx.canopy || 2) * 1.05 / m, 0, TAU);
+        ctx.fill();
+        continue;
+      }
+      ctx.fillStyle = "rgba(0,0,0,.34)";
+      ctx.fillRect(px2(bx.minX) + 1, pz2(bx.minZ) + 1, (bx.maxX - bx.minX) / m, (bx.maxZ - bx.minZ) / m);
+      ctx.fillStyle = bx.type === "rock" ? mm.rock : mm.stone;
+      ctx.fillRect(px2(bx.minX), pz2(bx.minZ), (bx.maxX - bx.minX) / m, (bx.maxZ - bx.minZ) / m);
+    }
+    for (const p of world.pads) {
+      ctx.fillStyle = "#4ff0d8";
+      ctx.beginPath();
+      ctx.arc(px2(p.x), pz2(p.z), 2.1 / m, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#" + new Color(look.terrain.mark).getHexString();
+    for (const x of [0, L]) ctx.fillRect(px2(x) - 2, pz2(-P2), 4, 2 * P2 / m);
+    return cv;
+  }
+
+  // src/fx.js
+  var _m7 = new Matrix4();
+  var _q4 = new Quaternion();
+  var _e5 = new Euler();
+  var _s4 = new Vector3();
+  var _p4 = new Vector3();
+  var _c5 = new Color();
   var _a = new Vector3();
   var _b = new Vector3();
   var _side = new Vector3();
@@ -38069,7 +39296,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       mesh.castShadow = shadow;
       mesh.receiveShadow = !!(mat.isMeshLambertMaterial || mat.isMeshToonMaterial);
       if (mat.transparent) mesh.renderOrder = 5;
-      mesh.setColorAt(0, _c4.set(16777215));
+      mesh.setColorAt(0, _c5.set(16777215));
       if (line) outline(mesh, line, hull);
       this.scene.add(mesh);
       this.kinds[kind] = { mesh, cap: cap2, n: 0 };
@@ -38080,12 +39307,12 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
     add(kind, x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0, color = 16777215) {
       const k = this.kinds[kind];
       if (k.n >= k.cap) return;
-      _e4.set(rx, ry, rz, "YXZ");
-      _m6.compose(_p3.set(x, y, z), _q3.setFromEuler(_e4), _s3.set(sx, sy, sz));
-      k.mesh.setMatrixAt(k.n, _m6);
-      if (typeof color === "number") _c4.set(color);
-      else _c4.setRGB(color.r, color.g, color.b);
-      k.mesh.setColorAt(k.n, _c4);
+      _e5.set(rx, ry, rz, "YXZ");
+      _m7.compose(_p4.set(x, y, z), _q4.setFromEuler(_e5), _s4.set(sx, sy, sz));
+      k.mesh.setMatrixAt(k.n, _m7);
+      if (typeof color === "number") _c5.set(color);
+      else _c5.setRGB(color.r, color.g, color.b);
+      k.mesh.setColorAt(k.n, _c5);
       k.n++;
     }
     end() {
@@ -38109,9 +39336,10 @@ attribute vec3 color;
 attribute float aSize;
 uniform float uPx;
 varying vec3 vCol;
+${RING_GLSL}
 void main() {
   vCol = color;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec4 mv = viewMatrix * vec4(ringBend((modelMatrix * vec4(position, 1.0)).xyz), 1.0);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = clamp(aSize * uPx / max(-mv.z, 0.2), 0.0, 220.0);
 }
@@ -38134,9 +39362,10 @@ void main() {
 attribute vec2 aData;   // size in metres, opacity
 uniform float uPx;
 varying float vA;
+${RING_GLSL}
 void main() {
   vA = aData.y;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec4 mv = viewMatrix * vec4(ringBend((modelMatrix * vec4(position, 1.0)).xyz), 1.0);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = clamp(aData.x * uPx / max(-mv.z, 0.2), 0.0, 400.0);
 }
@@ -38161,10 +39390,11 @@ attribute vec3 color;
 attribute vec2 aUv;
 varying vec3 vCol;
 varying vec2 vU;
+${RING_GLSL}
 void main() {
   vCol = color;
   vU = aUv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(ringBend((modelMatrix * vec4(position, 1.0)).xyz), 1.0);
 }
 `
   );
@@ -38201,7 +39431,7 @@ void main() {
       geo.setAttribute("aSize", new BufferAttribute(this.pSize, 1));
       this.points = new Points(
         geo,
-        new ShaderMaterial({ uniforms: { uPx: SHARED.uPx }, vertexShader: SPARK_VERT, fragmentShader: SPARK_FRAG, transparent: true, depthWrite: false, blending: AdditiveBlending })
+        new ShaderMaterial({ uniforms: { uPx: SHARED.uPx, uRing: SHARED.uRing }, vertexShader: SPARK_VERT, fragmentShader: SPARK_FRAG, transparent: true, depthWrite: false, blending: AdditiveBlending })
       );
       this.points.frustumCulled = false;
       this.points.renderOrder = 8;
@@ -38217,7 +39447,7 @@ void main() {
       const dg = new BufferGeometry();
       dg.setAttribute("position", new BufferAttribute(this.dPos, 3));
       dg.setAttribute("aData", new BufferAttribute(this.dData, 2));
-      this.dustU = { uPx: SHARED.uPx, uDust: { value: new Color(0.6, 0.55, 0.45) } };
+      this.dustU = { uPx: SHARED.uPx, uRing: SHARED.uRing, uDust: { value: new Color(0.6, 0.55, 0.45) } };
       this.dustPts = new Points(dg, new ShaderMaterial({ uniforms: this.dustU, vertexShader: DUST_VERT, fragmentShader: DUST_FRAG, transparent: true, depthWrite: false }));
       this.dustPts.frustumCulled = false;
       this.dustPts.renderOrder = 7;
@@ -38237,7 +39467,7 @@ void main() {
       lg.setAttribute("color", new BufferAttribute(this.boltCol, 3));
       lg.setAttribute("aUv", new BufferAttribute(uv, 2));
       lg.setIndex(new BufferAttribute(idx, 1));
-      this.boltMesh = new Mesh(lg, new ShaderMaterial({ vertexShader: BOLT_VERT, fragmentShader: BOLT_FRAG, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide }));
+      this.boltMesh = new Mesh(lg, new ShaderMaterial({ uniforms: { uRing: SHARED.uRing }, vertexShader: BOLT_VERT, fragmentShader: BOLT_FRAG, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide }));
       this.boltMesh.frustumCulled = false;
       this.boltMesh.renderOrder = 9;
       scene.add(this.boltMesh);
@@ -38252,10 +39482,10 @@ void main() {
     /** Dust takes the colour of the stage's soil, dimmed to its light. */
     setLook(look) {
       const k = clamp2((look.hemi.intensity * 0.6 + look.sun.intensity * 0.35) / 3.2, 0.3, 1);
-      this.dustU.uDust.value.set(look.terrain.dirt).lerp(_c4.set(look.fog.color), 0.3).multiplyScalar(1.6 * k);
+      this.dustU.uDust.value.set(look.terrain.dirt).lerp(_c5.set(look.fog.color), 0.3).multiplyScalar(1.6 * k);
     }
     burst(x, y, z, color, n = 10, speed = 5, life = 0.5, grav = 9, up = 2, size = 0.3) {
-      _c4.set(color);
+      _c5.set(color);
       for (let i = 0; i < n; i++) {
         const k = this.pNext;
         this.pNext = (this.pNext + 1) % MAXP;
@@ -38269,9 +39499,9 @@ void main() {
         this.pVel[k * 3] = Math.cos(a) * r * s2;
         this.pVel[k * 3 + 1] = b * s2 + up;
         this.pVel[k * 3 + 2] = Math.sin(a) * r * s2;
-        this.pBase[k * 3] = _c4.r;
-        this.pBase[k * 3 + 1] = _c4.g;
-        this.pBase[k * 3 + 2] = _c4.b;
+        this.pBase[k * 3] = _c5.r;
+        this.pBase[k * 3 + 1] = _c5.g;
+        this.pBase[k * 3 + 2] = _c5.b;
         this.pLife[k] = this.pMax[k] = life * (0.6 + Math.random() * 0.6);
         this.pGrav[k] = grav;
         this.pSize0[k] = size * (0.6 + Math.random() * 0.8);
@@ -38281,16 +39511,16 @@ void main() {
     puff(x, y, z, color, vx = 0, vy = 0.5, vz = 0, life = 0.4, grav = 0, size = 0.34) {
       const k = this.pNext;
       this.pNext = (this.pNext + 1) % MAXP;
-      _c4.set(color);
+      _c5.set(color);
       this.pPos[k * 3] = x;
       this.pPos[k * 3 + 1] = y;
       this.pPos[k * 3 + 2] = z;
       this.pVel[k * 3] = vx;
       this.pVel[k * 3 + 1] = vy;
       this.pVel[k * 3 + 2] = vz;
-      this.pBase[k * 3] = _c4.r;
-      this.pBase[k * 3 + 1] = _c4.g;
-      this.pBase[k * 3 + 2] = _c4.b;
+      this.pBase[k * 3] = _c5.r;
+      this.pBase[k * 3 + 1] = _c5.g;
+      this.pBase[k * 3 + 2] = _c5.b;
       this.pLife[k] = this.pMax[k] = life;
       this.pGrav[k] = grav;
       this.pSize0[k] = size;
@@ -38320,8 +39550,8 @@ void main() {
         const j = i === n ? 0 : jag;
         pts.push(x0 + (x1 - x0) * t + (Math.random() - 0.5) * j * 2, y0 + (y1 - y0) * t + (Math.random() - 0.5) * j, z0 + (z1 - z0) * t + (Math.random() - 0.5) * j * 2);
       }
-      _c4.set(color);
-      this.bolts.push({ pts, life: 0.16, max: 0.16, r: _c4.r, g: _c4.g, b: _c4.b, width });
+      _c5.set(color);
+      this.bolts.push({ pts, life: 0.16, max: 0.16, r: _c5.r, g: _c5.g, b: _c5.b, width });
     }
     ring(x, y, z, r0, r12, life, color, kind = "zring") {
       this.rings.push({ x, y, z, r0, r1: r12, life, max: life, color, kind });
@@ -38413,7 +39643,7 @@ void main() {
         for (let j = 0; j + 5 < p.length && seg < MAXB; j += 3, seg++) {
           _a.set(p[j], p[j + 1], p[j + 2]);
           _b.set(p[j + 3], p[j + 4], p[j + 5]);
-          _side.subVectors(_b, _a).cross(_p3.subVectors(cam, _a)).normalize().multiplyScalar(hw);
+          _side.subVectors(_b, _a).cross(_p4.subVectors(cam, _a)).normalize().multiplyScalar(hw);
           const o = seg * 12;
           bp[o] = _a.x - _side.x;
           bp[o + 1] = _a.y - _side.y;
@@ -38447,8 +39677,8 @@ void main() {
         }
         const t = 1 - r.life / r.max;
         const rad = r.r0 + (r.r1 - r.r0) * (1 - (1 - t) * (1 - t));
-        _c4.set(r.color).multiplyScalar(1 - t);
-        this.batch.add(r.kind, r.x, r.y, r.z, rad, 1, rad, 0, 0, 0, _c4);
+        _c5.set(r.color).multiplyScalar(1 - t);
+        this.batch.add(r.kind, r.x, r.y, r.z, rad, 1, rad, 0, 0, 0, _c5);
       }
       for (let i = this.slashes.length - 1; i >= 0; i--) {
         const s2 = this.slashes[i];
@@ -38458,10 +39688,10 @@ void main() {
           continue;
         }
         const t = 1 - s2.life / s2.max;
-        _c4.set(s2.color).multiplyScalar((1 - t) * (1 - t) * 1.2 + 0.1);
+        _c5.set(s2.color).multiplyScalar((1 - t) * (1 - t) * 1.2 + 0.1);
         const rad = s2.r * (0.7 + 0.3 * t);
-        if (s2.tilt) this.batch.add("slash", s2.x, s2.y, s2.z, rad, 1, rad, s2.tilt, s2.yaw + Math.PI / 2, 0, _c4);
-        else this.batch.add("slash", s2.x, s2.y, s2.z, rad, 1, rad, 0, s2.yaw + Math.PI / 2 + (t - 0.5) * 1.3, 0, _c4);
+        if (s2.tilt) this.batch.add("slash", s2.x, s2.y, s2.z, rad, 1, rad, s2.tilt, s2.yaw + Math.PI / 2, 0, _c5);
+        else this.batch.add("slash", s2.x, s2.y, s2.z, rad, 1, rad, 0, s2.yaw + Math.PI / 2 + (t - 0.5) * 1.3, 0, _c5);
       }
       this.drawNumbers(dt, camera);
     }
@@ -38484,7 +39714,7 @@ void main() {
           continue;
         }
         n.y += dt * 1.5;
-        v.set(n.x, n.y, n.z).project(camera);
+        bendPoint(v.set(n.x, n.y, n.z)).project(camera);
         if (v.z > 1 || v.z < -1) continue;
         const age = 1 - n.life / n.max;
         const sx = (v.x * 0.5 + 0.5) * w + n.drift * age * scale;
@@ -39336,7 +40566,6 @@ void main() {
         if (e.alive) hash2.insert(e.x, e.z, e);
       }
       const knockDecay = Math.exp(-7 * dt);
-      const PR = GAME.PLAY_RADIUS - 1;
       for (let i = this.list.length - 1; i >= 0; i--) {
         const e = this.list[i];
         if (!e.alive) {
@@ -39485,12 +40714,7 @@ void main() {
         e.z += (mvz + e.kz) * dt;
         e.kx *= knockDecay;
         e.kz *= knockDecay;
-        const rr2 = e.x * e.x + e.z * e.z;
-        if (rr2 > PR * PR) {
-          const k = PR / Math.sqrt(rr2);
-          e.x *= k;
-          e.z *= k;
-        }
+        world.confine(e, null, 1);
         e.yaw = e.cs === 1 || e.cs === 2 ? Math.atan2(e.cx, e.cz) : Math.atan2(dx, dz);
         if (t.fly) {
           const floor = (t.phase ? world.heightAt(e.x, e.z) : world.surfaceAt(e.x, e.z)) + 1.1;
@@ -40050,12 +41274,7 @@ void main() {
           }
           break;
       }
-      const PR = GAME.PLAY_RADIUS - 6;
-      const rr = Math.hypot(e.x, e.z);
-      if (rr > PR) {
-        e.x *= PR / rr;
-        e.z *= PR / rr;
-      }
+      world.confine(e, null, 6);
       e.y = world.heightAt(e.x, e.z) + (e.jumpY || 0);
       this.bossTouch(e);
     }
@@ -40313,11 +41532,9 @@ void main() {
         const d = 22 + Math.random() * 12 + Math.min(22, hs * 0.9);
         out.x = p.x + Math.cos(a) * d;
         out.z = p.z + Math.sin(a) * d;
-        if (Math.hypot(out.x, out.z) < GAME.PLAY_RADIUS - 4) return out;
+        if (g.world.playEdge(out.x, out.z) > 4) return out;
       }
-      const k = (GAME.PLAY_RADIUS - 6) / (Math.hypot(out.x, out.z) || 1);
-      out.x *= k;
-      out.z *= k;
+      g.world.confine(out, null, 6);
       return out;
     }
     pickType() {
@@ -40869,6 +42086,10 @@ void main() {
     update(dt) {
       const g = this.g;
       const range = 4 * g.stats.pickup;
+      if (g.world && g.world.ring) {
+        const x = g.pc.pos.x;
+        for (const list of [this.gems, this.coins, this.powers]) for (const o of list) o.x = g.world.near(o.x, x);
+      }
       this.stepList(this.gems, dt, range, (o) => g.gainXp(o.v));
       this.stepList(this.coins, dt, range, (o) => g.addGold(o.v));
       const pl = g.pc.pos;
@@ -41451,6 +42672,10 @@ void main() {
       const pl = g.pc.pos;
       const ra = this.rally;
       if (ra.target) ra.t += dt;
+      if (g.world && g.world.ring) {
+        for (const o of this.list) o.x = g.world.near(o.x, pl.x);
+        for (const p of this.pots) p.x = g.world.near(p.x, pl.x);
+      }
       let best = null;
       let bestD = 1e9;
       for (const o of this.list) {
@@ -42813,8 +44038,7 @@ void main() {
           const s2 = (Math.random() - 0.5) * 2 * v.half;
           g.fx.puff(v.x - v.dz * s2, v.y + 0.9 + Math.random() * 0.4, v.z + v.dx * s2, Math.random() < 0.5 ? 15399679 : 9428213, v.dx * 3, 1.4, v.dz * 3, 0.35, 0, 0.32);
         }
-        const edge = g.world.half ? g.world.half - 3 : Infinity;
-        if (v.run >= v.range || Math.hypot(v.x, v.z) > edge) {
+        if (v.run >= v.range || g.world.playEdge && g.world.playEdge(v.x, v.z) < -13) {
           v.gone = 1e-6;
           g.fx.burst(v.x, v.y + 0.6, v.z, 14677759, 10, 4, 0.4, 3, 1.5, 0.35);
         }
@@ -43321,7 +44545,7 @@ void main() {
         for (let d = 16; d >= 3 && !to; d -= 1) {
           const x = ox + fx * d;
           const z = oz + fz * d;
-          if (Math.hypot(x, z) > world.half - 18) continue;
+          if (world.playEdge(x, z) < 2) continue;
           const y = Math.max(oy, world.surfaceAt(x, z, oy + 3)) + 0.05;
           if (world.isClear(x, y, z, 0.42, pc.height + 0.1)) to = { x, y, z };
         }
@@ -43526,7 +44750,7 @@ void main() {
         const st = herd(g, ab);
         const dmg = power(g, 30, 4);
         const speed = BEAST_SPEED * g.stats.projSpeed;
-        const edge = g.world.half ? g.world.half - 4 : Infinity;
+        const out = (x, z) => !!g.world.playEdge && g.world.playEdge(x, z) < -12;
         for (let i = st.beasts.length - 1; i >= 0; i--) {
           const b = st.beasts[i];
           b.t += dt;
@@ -43553,7 +44777,7 @@ void main() {
             g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 8363263, 5, 4, 0.25, 4, 1);
           });
           if (Math.random() < dt * 30) g.fx.puff(b.x + (Math.random() - 0.5) * 0.6, b.y + 0.3 + Math.random() * 0.8, b.z + (Math.random() - 0.5) * 0.6, 3494080, -b.dx * 2, 0.5, -b.dz * 2, 0.45, 0, 0.45);
-          if (b.run >= BEAST_RANGE || Math.hypot(b.x, b.z) > edge) b.gone = 1e-6;
+          if (b.run >= BEAST_RANGE || out(b.x, b.z)) b.gone = 1e-6;
         }
       },
       draw(g, ab, batch) {
@@ -43611,7 +44835,6 @@ void main() {
       tick(g, ab, dt) {
         const st = brawl(g, ab);
         const dmg = power(g, 7, 1.1);
-        const edge = g.world.half ? g.world.half - 3 : Infinity;
         for (let i = st.clouds.length - 1; i >= 0; i--) {
           const c2 = st.clouds[i];
           c2.t += dt;
@@ -43636,11 +44859,7 @@ void main() {
           c2.vz += (wz - c2.vz) * k;
           c2.x += c2.vx * dt;
           c2.z += c2.vz * dt;
-          const far = Math.hypot(c2.x, c2.z);
-          if (far > edge) {
-            c2.x *= edge / far;
-            c2.z *= edge / far;
-          }
+          if (g.world.confine) g.world.confine(c2, null, -13);
           c2.y += (g.world.surfaceAt(c2.x, c2.z, c2.y + 2) - c2.y) * Math.min(1, dt * 10);
           c2.beat -= dt;
           if (c2.beat <= 0) {
@@ -43758,7 +44977,7 @@ void main() {
         const open = ab.t > ICE_MELT;
         const dmg = power(g, 18, 3);
         const speed = ICE_SPEED_FRONT * g.stats.projSpeed;
-        const edge = g.world.half ? g.world.half - 3 : Infinity;
+        const out = (x, z) => !!g.world.playEdge && g.world.playEdge(x, z) < -13;
         for (let i = st.fronts.length - 1; i >= 0; i--) {
           const v = st.fronts[i];
           v.t += dt;
@@ -43782,7 +45001,7 @@ void main() {
             const s2 = (Math.random() - 0.5) * 2 * v.half;
             g.fx.puff(v.x - v.dz * s2, v.y + 0.9 + Math.random() * 0.4, v.z + v.dx * s2, 15924479, v.dx * 2, 1, v.dz * 2, 0.4, 0, 0.3);
           }
-          if (v.run >= v.range || Math.hypot(v.x, v.z) > edge) {
+          if (v.run >= v.range || out(v.x, v.z)) {
             v.gone = 1e-6;
             st.fronts.splice(i, 1);
             g.fx.burst(v.x, v.y + 0.8, v.z, 15137791, 10, 3, 0.4, 2, 1.5, 0.3);
@@ -44138,8 +45357,8 @@ void main() {
   var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3 };
   var BELT_BACK = { pomp: -0.31 };
   var SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
-  var _q4 = new Quaternion();
-  var _e5 = new Euler();
+  var _q5 = new Quaternion();
+  var _e6 = new Euler();
   var _a2 = new Vector3();
   var _b2 = new Vector3();
   var UP3 = new Vector3(0, 1, 0);
@@ -44147,9 +45366,9 @@ void main() {
     _a2.fromArray(a);
     _b2.fromArray(b).sub(_a2);
     const len = _b2.length();
-    _q4.setFromUnitVectors(UP3, _b2.normalize());
-    _e5.setFromQuaternion(_q4);
-    return P(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, opt, _e5.x, _e5.y, _e5.z);
+    _q5.setFromUnitVectors(UP3, _b2.normalize());
+    _e6.setFromQuaternion(_q5);
+    return P(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, opt, _e6.x, _e6.y, _e6.z);
   }
   var sides = (fn) => [fn(1), fn(-1)];
   var BUILD = {
@@ -44509,21 +45728,21 @@ void main() {
   }
 
   // src/skins.js
-  var _c5 = new Color();
+  var _c6 = new Color();
   var _v = new Vector3();
-  var _p4 = new Vector3();
-  var _s4 = new Vector3();
-  var _q5 = new Quaternion();
-  var _e6 = new Euler();
-  var _m7 = new Matrix4();
+  var _p5 = new Vector3();
+  var _s5 = new Vector3();
+  var _q6 = new Quaternion();
+  var _e7 = new Euler();
+  var _m8 = new Matrix4();
   var UP4 = new Vector3(0, 1, 0);
-  var tone = (hex2, k) => _c5.set(hex2).multiplyScalar(k).getHex();
+  var tone = (hex2, k) => _c6.set(hex2).multiplyScalar(k).getHex();
   var lerp3 = (a, b, k) => a + (b - a) * k;
   function along(geo, color, a, b, w, d, opt = null) {
     _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const len = _v.length();
-    _e6.setFromQuaternion(_q5.setFromUnitVectors(UP4, _v.normalize()));
-    return P(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, opt, _e6.x, _e6.y, _e6.z);
+    _e7.setFromQuaternion(_q6.setFromUnitVectors(UP4, _v.normalize()));
+    return P(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, opt, _e7.x, _e7.y, _e7.z);
   }
   var bar = (color, a, b, w, d, opt) => along(GEO.box, color, a, b, w, d, opt);
   var blob = (color, a, b, w, d, opt) => along(GEO.ico, color, a, b, w, d, opt);
@@ -44532,8 +45751,8 @@ void main() {
     return along(GEO.cone4, color, at, [at[0] + _v.x * len, at[1] + _v.y * len, at[2] + _v.z * len], w, d, opt);
   }
   function place(parts, x, y, z, rx = 0, ry = 0, rz = 0, k = 1) {
-    _m7.compose(_p4.set(x, y, z), _q5.setFromEuler(_e6.set(rx, ry, rz)), _s4.set(k, k, k));
-    for (const g of parts) g.applyMatrix4(_m7);
+    _m8.compose(_p5.set(x, y, z), _q6.setFromEuler(_e7.set(rx, ry, rz)), _s5.set(k, k, k));
+    for (const g of parts) g.applyMatrix4(_m8);
     return parts;
   }
   function prism(color, pts, z0, z1, opt = null) {
@@ -45128,18 +46347,18 @@ void main() {
     front: { at: [0.19, -0.03, 0.4], upper: 0.28, lower: 0.31 },
     hind: { at: [0.18, -0.01, -0.46], upper: 0.3, lower: 0.31 }
   };
-  var _c6 = new Color();
+  var _c7 = new Color();
   var _v2 = new Vector3();
-  var _q6 = new Quaternion();
-  var _e7 = new Euler();
+  var _q7 = new Quaternion();
+  var _e8 = new Euler();
   var UP5 = new Vector3(0, 1, 0);
-  var tone2 = (hex2, k) => _c6.set(hex2).multiplyScalar(k).getHex();
-  var mix = (a, b, k) => _c6.set(a).lerp(new Color(b), k).getHex();
+  var tone2 = (hex2, k) => _c7.set(hex2).multiplyScalar(k).getHex();
+  var mix = (a, b, k) => _c7.set(a).lerp(new Color(b), k).getHex();
   function rod2(geo, color, a, b, w, d = w, opt = null) {
     _v2.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const len = _v2.length();
-    _e7.setFromQuaternion(_q6.setFromUnitVectors(UP5, _v2.normalize()));
-    return P(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, opt, _e7.x, _e7.y, _e7.z);
+    _e8.setFromQuaternion(_q7.setFromUnitVectors(UP5, _v2.normalize()));
+    return P(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, opt, _e8.x, _e8.y, _e8.z);
   }
   function blade(color, at, dir, len, w, d = w * 0.8, opt = null) {
     _v2.fromArray(dir).normalize();
@@ -45395,9 +46614,9 @@ void main() {
   // src/playermodel.js
   var HIP = 0.88;
   var THIGH = 0.42;
-  var _c7 = new Color();
+  var _c8 = new Color();
   var _v3 = new Vector3();
-  var tone3 = (hex2, k) => _c7.set(hex2).multiplyScalar(k).getHex();
+  var tone3 = (hex2, k) => _c8.set(hex2).multiplyScalar(k).getHex();
   function palette(look) {
     return {
       ...look,
@@ -45949,7 +47168,7 @@ void main() {
   function stroke(color, a, b, w, d) {
     _v3.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const len = _v3.length();
-    _eu.setFromQuaternion(_q7.setFromUnitVectors(_up2, _v3.normalize()));
+    _eu.setFromQuaternion(_q8.setFromUnitVectors(_up2, _v3.normalize()));
     return P(GEO.box, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, null, _eu.x, _eu.y, _eu.z);
   }
   var GOBLIN_PATCHES = [
@@ -46039,12 +47258,12 @@ void main() {
   }
   function tuft(color, at, dir, len, w) {
     _v3.fromArray(dir).normalize();
-    _eu.setFromQuaternion(_q7.setFromUnitVectors(_up2, _v3));
+    _eu.setFromQuaternion(_q8.setFromUnitVectors(_up2, _v3));
     return P(GEO.cone4, color, at[0] + _v3.x * len / 2, at[1] + _v3.y * len / 2, at[2] + _v3.z * len / 2, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
   }
   function spike(color, x, y, z, len, w) {
     _v3.set(x, y, z).normalize();
-    _eu.setFromQuaternion(_q7.setFromUnitVectors(_up2, _v3));
+    _eu.setFromQuaternion(_q8.setFromUnitVectors(_up2, _v3));
     const d = 0.17 + len / 2;
     return P(GEO.cone4, color, CROWN[0] + _v3.x * d, CROWN[1] + _v3.y * d, CROWN[2] + _v3.z * d, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
   }
@@ -46380,9 +47599,9 @@ void main() {
   var _x2 = new Vector3();
   var _y2 = new Vector3();
   var _z2 = new Vector3();
-  var _m8 = new Matrix4();
-  var _n2 = new Matrix4();
-  var _q7 = new Quaternion();
+  var _m9 = new Matrix4();
+  var _n3 = new Matrix4();
+  var _q8 = new Quaternion();
   var _qa = new Quaternion();
   var _qb = new Quaternion();
   var _ka = new Vector3();
@@ -46402,13 +47621,13 @@ void main() {
     const fl = Math.hypot(fy, fz);
     _y2.set(0, fy / fl, fz / fl);
     _z2.set(0, -fz / fl, fy / fl);
-    _m8.makeBasis(_x2.set(1, 0, 0), _y2, _z2).transpose();
+    _m9.makeBasis(_x2.set(1, 0, 0), _y2, _z2).transpose();
     _y2.copy(to).normalize();
     _z2.copy(pole).addScaledVector(_y2, -pole.dot(_y2));
     if (_z2.lengthSq() < 1e-6) _z2.set(-1, 0, 0).addScaledVector(_y2, _y2.x);
     _z2.normalize();
     _x2.crossVectors(_y2, _z2);
-    q.setFromRotationMatrix(_n2.makeBasis(_x2, _y2, _z2).multiply(_m8));
+    q.setFromRotationMatrix(_n3.makeBasis(_x2, _y2, _z2).multiply(_m9));
     return bend;
   }
   var POSE = ["lean", "roll", "twist", "drop", "head", "armL", "armR", "elbL", "elbR", "sprL", "sprR", "legL", "legR", "kneeL", "kneeR", "splay", "tail"];
@@ -47066,8 +48285,8 @@ void main() {
         const fore = s2 > 0 ? r.foreL : r.foreR;
         onPipe(s2 > 0 ? PIPE.left : PIPE.right, _ka).applyMatrix4(r.head.matrix).sub(arm.position).divideScalar(MOUNT.arm);
         _pole.set(s2 * 0.75, -0.6, -0.1).normalize();
-        const bend = reach(_ka, _pole, _q7);
-        arm.quaternion.copy(_q7);
+        const bend = reach(_ka, _pole, _q8);
+        arm.quaternion.copy(_q8);
         fore.rotation.x = -bend;
       }
     }
@@ -47099,8 +48318,8 @@ void main() {
         const fore = s2 > 0 ? r.foreL : r.foreR;
         _ka.set(s2 * SIGN.at[0], SIGN.at[1] + breath, SIGN.at[2]).sub(arm.position);
         _pole.set(s2 * SIGN.pole[0], SIGN.pole[1], SIGN.pole[2]).normalize();
-        const bend = reach(_ka, _pole, _q7);
-        arm.quaternion.slerp(_q7, w);
+        const bend = reach(_ka, _pole, _q8);
+        arm.quaternion.slerp(_q8, w);
         fore.rotation.x = lerp2(fore.rotation.x, -bend, w);
       }
     }
@@ -47150,8 +48369,8 @@ void main() {
       if (!it.hand) it.hand = _ka.clone();
       else it.hand.lerp(_ka, 1 - Math.exp(-24 * dt));
       _pole.copy(a.pole).lerp(b.pole, f2);
-      const bend = reach(_ka.copy(it.hand).sub(r.armR.position), _pole, _q7);
-      r.armR.quaternion.slerp(_q7, w);
+      const bend = reach(_ka.copy(it.hand).sub(r.armR.position), _pole, _q8);
+      r.armR.quaternion.slerp(_q8, w);
       r.foreR.rotation.x = lerp2(r.foreR.rotation.x, -bend, w);
       const held = r.comb;
       if (held && def.aim) {
@@ -47177,7 +48396,7 @@ void main() {
         const u = 1 - it.spin;
         _eu.set((1 - u * u * u) * Math.PI * 2, 0, 0);
         if (!s2) gun.quaternion.identity();
-        gun.quaternion.multiply(_q7.setFromEuler(_eu));
+        gun.quaternion.multiply(_q8.setFromEuler(_eu));
         if (it.spin >= 1) it.spin = -1;
       }
     }
@@ -47462,6 +48681,7 @@ void main() {
       this.mdx = 0;
       this.mdy = 0;
       this.locked = false;
+      this.raw = true;
       this.onKey = null;
       this.onLockChange = null;
       this.listener = null;
@@ -47580,13 +48800,40 @@ void main() {
       this.edges[edge] = false;
       return v;
     }
+    /**
+     * Lock the mouse to the canvas, with raw input where the browser has it. Without raw input,
+     * Chrome on Windows keeps the hidden cursor in the window by jumping it back to the middle, and
+     * now and then measures a move from the wrong side of that jump: one event a third of the window
+     * long, and the view snaps round. Raw input reads the mouse itself, so there is no jump to
+     * measure across. It also skips Windows' pointer speed and acceleration, as shooters do.
+     */
     lock() {
       if (this.locked) return;
-      try {
-        const p = this.canvas.requestPointerLock();
-        if (p && p.catch) p.catch(() => {
+      if (!this.raw) {
+        this.askLock(false).catch(() => {
         });
+        return;
+      }
+      this.askLock(true).catch(
+        () => (
+          // Refused. Most likely this system has no raw input (Chrome on Linux, for one), so ask again
+          // without it, and lock that way from then on if it works. Just after Esc both are refused
+          // (the UI shows "click to resume") and raw input stays.
+          this.askLock(false).then(
+            () => this.raw = false,
+            () => {
+            }
+          )
+        )
+      );
+    }
+    /** requestPointerLock as a promise, whatever the browser does. */
+    askLock(raw) {
+      try {
+        const p = raw ? this.canvas.requestPointerLock({ unadjustedMovement: true }) : this.canvas.requestPointerLock();
+        return p && p.then ? p : Promise.resolve();
       } catch (e) {
+        return Promise.reject(e);
       }
     }
     unlock() {
@@ -49761,6 +51008,7 @@ void main() {
         </div>
         <div id="vs-count"></div>
         <div id="sdh"><div id="sdh-seed"></div><div id="sdh-score"></div><div id="sdh-next"></div></div>
+        <div id="halo"><div id="halo-head">HALO WORLD \xB7 LAP</div><div id="halo-pct"></div><div class="bar"><div id="halo-fill"></div></div><div id="halo-sub"></div></div>
         <div id="clickresume">CLICK TO RESUME</div>
       </div>
       <div class="screen" id="title">
@@ -49773,6 +51021,7 @@ void main() {
             <div class="threatbox"><h4>Threat</h4><div id="threat-title"></div></div>
             <div class="row">
               <button class="btn big" id="startbtn">${icon("play")}Start run</button>
+              <button class="btn ghost" id="halobtn" title="Three stages on the inside of a giant ring that arches up overhead. Run all the way round it to raise the boss shrine.">${icon("halo")}Halo World</button>
               <button class="btn ghost" id="practicebtn" title="A movement course with no timer and no horde">${icon("target")}Practice</button>
             </div>
             <div class="row" style="margin-top:10px">
@@ -49916,6 +51165,7 @@ void main() {
       this.syncThreat();
       $("startbtn").onclick = () => game.startRun(this.selected);
       $("practicebtn").onclick = () => game.startPractice(this.selected);
+      $("halobtn").onclick = () => game.startHalo(this.selected);
       $("vsbtn").onclick = () => this.openVersus();
       $("seedbtn").onclick = () => this.openSeeded();
       this.wireSeeded();
@@ -50007,6 +51257,7 @@ void main() {
       }
       $("startbtn").disabled = !open;
       $("practicebtn").disabled = !open;
+      $("halobtn").disabled = !open;
       $("shardchip").innerHTML = `${icon("shard")}${meta.shards}`;
       const r = g.save.records;
       $("records").textContent = r.runs ? `Runs ${r.runs}  \xB7  Best level ${r.bestLevel}  \xB7  Most kills ${r.bestKills}  \xB7  Bosses beaten ${r.bosses}${r.wins ? `  \xB7  Wins ${r.wins}` : ""}` : "";
@@ -50226,7 +51477,7 @@ void main() {
       const vsName = g.vsMode === "race" ? `Round ${g.versus.round + 1} \xB7 ${g.world.theme.name}` : g.vsMode === "war" ? `${MODES[g.vsMode].name} \xB7 ${g.world.theme.name}` : "";
       const th = threatOf(g);
       const thName = th.id !== "standard" ? " \xB7 " + th.name : "";
-      this.set("stagename", vsName || (g.practice ? "Practice course" : `Stage ${g.stage + 1}${g.loop ? " \xB7 Loop " + (g.loop + 1) : ""} \xB7 ${g.world.theme.name}${thName}`));
+      this.set("stagename", vsName || (g.practice ? "Practice course" : `${g.halo ? "Halo World \xB7 " : ""}Stage ${g.stage + 1}${g.loop ? " \xB7 Loop " + (g.loop + 1) : ""} \xB7 ${g.world.theme.name}${thName}`));
       this.vsHud();
       const sr = g.seeded;
       this.flag("sdh", "on", !!sr);
@@ -50238,6 +51489,7 @@ void main() {
         this.set("sdh-next", next ? `${next.name} ${num4(next.score)} \xB7 ${num4(next.score - sc)} behind` : sr.ladder.length ? "Top of the board" : "First score on this seed");
         this.flag("sdh", "top", !next && sr.ladder.length > 0);
       }
+      this.haloHud();
       const ab = g.ability;
       if (ab.def) {
         const total = ab.def.cd * st.abilityCd;
@@ -50335,6 +51587,39 @@ void main() {
       else this.set("fps", "");
       this.minimap();
     }
+    /** Halo World: how far round the ring the hero has come, then where the boss shrine stands. */
+    haloHud() {
+      const g = this.g;
+      const hr = g.haloRun;
+      this.flag("halo", "on", !!hr);
+      if (!hr) return;
+      let f2 = 1;
+      let big;
+      let sub;
+      if (!hr.done) {
+        f2 = clamp2(Math.abs(hr.lap), 0, 0.999);
+        big = Math.floor(f2 * 100) + "%";
+        const left = (1 - f2) * (g.world.L || 0);
+        sub = `${left >= 1e3 ? (left / 1e3).toFixed(1) + " km" : Math.round(left) + " m"} back to the start line`;
+      } else {
+        const o = g.objects.gate;
+        if (g.enemies.boss) {
+          big = "BOSS";
+          sub = "The shrine has woken it";
+        } else if (o && o.portal) {
+          big = "PORTAL";
+          sub = "The shrine is a way out now";
+        } else {
+          big = "SHRINE";
+          const d = o ? Math.round(Math.hypot(g.world.wrapDx(o.x - g.pc.pos.x), o.z - g.pc.pos.z)) : 0;
+          sub = `The boss shrine is ${d} m away`;
+        }
+      }
+      this.set("halo-pct", big);
+      this.set("halo-sub", sub);
+      this.width("halo-fill", f2);
+      this.flag("halo", "done", hr.done);
+    }
     buildBar() {
       const g = this.g;
       const run = g.run;
@@ -50390,11 +51675,19 @@ void main() {
       c2.arc(R, R, R, 0, TAU);
       c2.clip();
       if (this.mapImg) {
-        const half = g.world.half;
         c2.save();
         c2.transform(cs * k, sn * k, -sn * k, cs * k, R, R);
         c2.translate(-pl.x, -pl.z);
-        c2.drawImage(this.mapImg, -half, -half, half * 2, half * 2);
+        if (g.world.ring) {
+          const L = g.world.L;
+          const ZH = g.world.ZH;
+          const x0 = L * Math.floor(pl.x / L);
+          const reach2 = MAP_RANGE * 1.5;
+          for (let o = x0 - L; o <= x0 + L; o += L) if (o < pl.x + reach2 && o + L > pl.x - reach2) c2.drawImage(this.mapImg, o, -ZH, L, ZH * 2);
+        } else {
+          const half = g.world.half;
+          c2.drawImage(this.mapImg, -half, -half, half * 2, half * 2);
+        }
         c2.restore();
       }
       const shade = this.mapShade || (this.mapShade = this.mapGradients(c2, R));
@@ -51419,8 +52712,8 @@ void main() {
     v.x = dx * k;
     v.y = dy * k;
     v.z = dz * k;
-    const lim = GAME.WORLD_HALF - 1;
-    p.x = clamp2(p.x + v.x * dt, -lim, lim);
+    const lim = pc.world && pc.world.ring ? pc.world.ZH - 1 : GAME.WORLD_HALF - 1;
+    p.x = pc.world && pc.world.ring ? p.x + v.x * dt : clamp2(p.x + v.x * dt, -lim, lim);
     p.y += v.y * dt;
     p.z = clamp2(p.z + v.z * dt, -lim, lim);
     pc.onGround = false;
@@ -51558,15 +52851,9 @@ void main() {
     ahead(dist, spread = 0) {
       const g = this.g;
       const a = g.cam.yaw + (Math.random() - 0.5) * spread;
-      let x = g.pc.pos.x - Math.sin(a) * dist;
-      let z = g.pc.pos.z - Math.cos(a) * dist;
-      const r = Math.hypot(x, z);
-      const max = GAME.PLAY_RADIUS - 3;
-      if (r > max) {
-        x *= max / r;
-        z *= max / r;
-      }
-      return { x, z };
+      const at = { x: g.pc.pos.x - Math.sin(a) * dist, z: g.pc.pos.z - Math.cos(a) * dist };
+      g.world.confine(at, null, 3);
+      return at;
     }
     // ---------------------------------------------------------------- cheats and time
     /** Flip a cheat, or set it with `on`. Ids are in CHEATS. */
@@ -51957,9 +53244,9 @@ void main() {
       const p = g.pc.pos;
       if (typeof where === "number") {
         if (!Number.isFinite(where + z)) return this.say("tp(x, z) needs two numbers.", false);
-        const lim = GAME.PLAY_RADIUS - 1;
-        const k = Math.min(1, lim / (Math.hypot(where, z) || 1));
-        g.pc.teleport(where * k, w.surfaceAt(where * k, z * k) + 0.1, z * k);
+        const at = { x: where, z };
+        w.confine(at, null, 1);
+        g.pc.teleport(at.x, w.surfaceAt(at.x, at.z) + 0.1, at.z);
       } else if (where === "spawn") {
         g.pc.teleport(w.spawn.x, w.spawn.y + 0.1, w.spawn.z);
       } else {
@@ -52089,8 +53376,8 @@ void main() {
       this.dropBoxes();
       const g = this.g;
       const w = g.world;
-      const RING = 180;
-      const pos = new Float32Array((w.boxes.length * 12 + w.pads.length * 4 + RING) * 6);
+      const RING2 = 180;
+      const pos = new Float32Array((w.boxes.length * 12 + w.pads.length * 4 + RING2) * 6);
       let k = 0;
       const seg = (ax, ay, az, bx, by, bz) => {
         pos[k++] = ax;
@@ -52116,13 +53403,17 @@ void main() {
       }
       for (const p of w.pads) loop(p.x - p.r, p.x + p.r, p.y + 0.15, p.z - p.r, p.z + p.r);
       const R = GAME.PLAY_RADIUS;
-      const rim = (i) => {
-        const a = i / RING * Math.PI * 2;
+      const rim = w.ring ? (i) => {
+        const x = i % (RING2 / 2) / (RING2 / 2) * w.L;
+        const z = (i < RING2 / 2 ? 1 : -1) * w.playEdge(0, 0);
+        return [x, w.heightAt(x, z) + 0.6, z];
+      } : (i) => {
+        const a = i / RING2 * Math.PI * 2;
         const x = Math.cos(a) * R;
         const z = Math.sin(a) * R;
         return [x, w.heightAt(x, z) + 0.6, z];
       };
-      for (let i = 0; i < RING; i++) seg(...rim(i), ...rim(i + 1));
+      for (let i = 0; i < RING2; i++) if (!w.ring || (i + 1) % (RING2 / 2)) seg(...rim(i), ...rim(i + 1));
       const geo = new BufferGeometry();
       geo.setAttribute("position", new BufferAttribute(pos, 3));
       this.boxMesh = new LineSegments(geo, new LineBasicMaterial({ color: 5111728, fog: false, toneMapped: false }));
@@ -52499,6 +53790,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     { name: "High", detail: 1, samples: 4, bloom: true, shadows: 2, ratio: 2, floor: 0.5, pixels: 44e5, lite: false }
   ];
   var SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+  var HALO_BEAM = new Color(9236735).multiplyScalar(1.1);
   var ITEM_PRICES = [25, 45, 80, 140, 260];
   var BOON_ICON = { damage: "might", attackSpeed: "haste", count: "volley", size: "reach", crit: "focus", maxHp: "vitality", regen: "mending", shield: "ward", armor: "plating", moveSpeed: "swift", luck: "fortune", xp: "insight", pickup: "pull", staminaRegen: "vigor", jump: "spring" };
   var POWER_ICON = { magnet: "pull", blast: "mines", tonic: "mending", frenzy: "haste" };
@@ -52728,11 +54020,18 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     /** Build the visible stage for the current world and switch the lights, sky and grade to its look. */
     buildScene() {
-      this.builder.build(this.world);
+      const ring2 = !!this.world.ring;
+      if (ring2) buildRing(this.builder, this.world);
+      else {
+        setRing(0);
+        this.builder.build(this.world);
+      }
+      this.camera.far = ring2 ? 2 * HALO.R + 300 : 900;
+      this.camera.updateProjectionMatrix();
       this.lighting.setLook(this.builder.look);
       this.post.setLook(this.builder.look);
       this.fx.setLook(this.builder.look);
-      this.ui.setMap(this.builder.minimapImage());
+      this.ui.setMap(ring2 ? ringMinimap(this.builder, this.world) : this.builder.minimapImage());
       this.titleSpot = null;
     }
     resize() {
@@ -52784,6 +54083,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       };
       this.threat = bare ? THREAT_DEFAULT : threatIndex(this.settings ? this.settings.threat : void 0);
       this.practice = false;
+      this.halo = false;
+      this.haloRun = null;
       this.vsMode = null;
       this.seeded = null;
       this.ability = makeAbility(character.ability);
@@ -52851,6 +54152,46 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.ui.toast("Find the boss gate", "#c77dff", "It is the purple marker on the rim of the minimap.");
     }
     /**
+     * Halo World: a run whose three stages are rings (ring.js). There is no gate to find: run all
+     * the way round, and the boss shrine rises just past the start line. Counts as a run like any other.
+     */
+    startHalo(charId) {
+      let ch = CHARACTERS.find((c2) => c2.id === charId) || CHARACTERS[0];
+      if (!heroUnlocked(this.save.meta, ch)) ch = CHARACTERS[0];
+      this.audio.unlock();
+      this.bankRun();
+      this.resetRun(ch);
+      this.halo = true;
+      this.model.setCharacter(ch, this.skinFor(ch.id));
+      this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
+      this.applyStats(true);
+      this.leaveTitleShot();
+      this.loadStage(0);
+      this.ui.buildBar();
+      this.ui.show(null);
+      this.play();
+      this.ui.toast("Run the ring", "#8cf0ff", "Go all the way round, either way. The boss shrine rises past the start line when you get back to it.");
+    }
+    /** Halo World: count laps, and raise the boss shrine once one is made. */
+    haloUpdate() {
+      const hr = this.haloRun;
+      if (!hr || !this.world.ring) return;
+      hr.lap = lapsOf(this.pc.pos.x, hr.x0);
+      hr.best = Math.max(hr.best, Math.abs(hr.lap));
+      if (hr.done || Math.abs(hr.lap) < 1) return;
+      hr.done = true;
+      hr.dir = Math.sign(hr.lap);
+      const s2 = gateSiteFor(this.world, hr.dir, this.pc.pos.x);
+      const o = this.objects.add("gate", s2.x, s2.y, s2.z);
+      o.mesh.rotation.y = Math.atan2(-hr.dir, 0);
+      this.fx.burst(s2.x, s2.y + 3, s2.z, 13073919, 40, 9, 0.9, 6, 2, 0.5);
+      this.fx.ring(s2.x, s2.y + 0.3, s2.z, 1, 14, 0.6, 13073919, "zthick");
+      this.camShake(0.5);
+      this.audio.play("roar", 0.7, 0.8);
+      this.audio.play("shrine", 0.8, 0.6);
+      this.ui.banner("THE RING IS CIRCLED", `The boss shrine has risen ${HALO.GATE_AHEAD} m ahead, past the start line.`, "#c77dff");
+    }
+    /**
      * A seeded run: the maps and the card dice come from `cfg.seed`, and the run is scored for its
      * board (seeded.js). It is played level so that two players' scores can be compared: every hero
      * is open, the Workshop is left out and the threat stays where it starts. `cfg` is
@@ -52884,6 +54225,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       const id = this.run.character.id;
       if (this.practice) this.startPractice(id);
       else if (this.seeded) this.startSeeded(this.seeded);
+      else if (this.halo) this.startHalo(id);
       else this.startRun(id);
     }
     /** A seeded run's score so far. */
@@ -53161,7 +54503,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     loadStage(index, world = null) {
       this.stage = index;
       const seed = 1 + Math.floor(this.rnd() * 1e6);
-      this.world = world || (this.seeded ? seedWorld(this.seeded, this.loop * THEMES.length + index) : new World(seed, index % THEMES.length).generate());
+      this.world = world || (this.seeded ? seedWorld(this.seeded, this.loop * THEMES.length + index) : this.halo ? new RingWorld(seed, index % THEMES.length).generate() : new World(seed, index % THEMES.length).generate());
       this.buildScene();
       this.pc.world = this.world;
       const keepStamina = this.pc.mods.staminaMax;
@@ -53180,7 +54522,13 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.cam.yaw = 0;
       this.cam.pitch = -0.2;
       for (const w of this.run.weapons) w.lx = void 0;
-      if (!this.practice && (!this.duel || this.vsMode === "score")) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, "#ffffff");
+      this.haloRun = null;
+      if (this.world.ring) {
+        this.haloRun = { x0: this.world.spawn.x, lap: 0, best: 0, done: false, dir: 0 };
+        this.cam.yaw = -Math.PI / 2;
+        this.cam.pitch = -0.05;
+        this.ui.banner(this.world.theme.name.toUpperCase(), `Halo World, stage ${index + 1} of 3. Run all the way round the ring to raise the boss shrine.`, "#ffffff");
+      } else if (!this.practice && (!this.duel || this.vsMode === "score")) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, "#ffffff");
     }
     nextStageName() {
       return THEMES[(this.stage + 1) % THEMES.length].name;
@@ -53253,6 +54601,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.practice = false;
       this.vsMode = null;
       this.seeded = null;
+      this.halo = false;
+      this.haloRun = null;
       this.threat = threatIndex(this.settings.threat);
       this.state = "title";
       this.wantPlay = false;
@@ -53264,6 +54614,12 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.ui.buildTitle();
       if (this.ui.syncThreat) this.ui.syncThreat();
       this.ui.show("title");
+      if (this.world.ring) {
+        this.world = new World(7, 0).generate();
+        this.pc.world = this.world;
+        this.objects.clear();
+        this.buildScene();
+      }
       this.previewCharacter(this.ui.selected);
     }
     // ---------------------------------------------------------------- threat (the difficulty level; the numbers are THREAT in config.js)
@@ -53485,12 +54841,17 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.enemies.clearing = false;
       this.objects.openPortal();
       const last = this.stage === THEMES.length - 1;
-      this.ui.banner(`${e.def.name.toUpperCase()} FALLS`, last ? "The crater is quiet. For now." : "The gate is now a portal. Loot up, then step through.", "#c8ff3e");
+      this.ui.banner(`${e.def.name.toUpperCase()} FALLS`, last ? this.world.ring ? "The ring is quiet. For now." : "The crater is quiet. For now." : "The gate is now a portal. Loot up, then step through.", "#c8ff3e");
       if (last) this.endTimer = 3.5;
     }
     summonBoss(gate) {
       if (this.coop && !this.versus.host) {
         this.versus.coop.askBoss();
+        return;
+      }
+      if (this.world.ring) {
+        const dir = this.haloRun && this.haloRun.dir || 1;
+        this.bossArrived(this.enemies.spawnBoss(gate.x + dir * 16, gate.z, this.stage));
         return;
       }
       const a = Math.atan2(-gate.z, -gate.x);
@@ -54184,6 +55545,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       pc.mods.staminaRegen = s2.staminaRegen * (od ? 4 : 1);
       pc.mods.slideFriction = s2.slideFriction;
       if (ab.def && ab.def.move) ab.def.move(this, ab, pc.mods);
+      if (this.haloRun) this.haloUpdate();
       if (this.practice) this.practiceUpdate(dt);
       else if (!this.cheats.noSpawn && !(this.vsMode && this.versus.safe) && !down) this.director.update(dt);
       this.enemies.update(dt);
@@ -54353,6 +55715,10 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.lay(this.model, this.state !== "title" && this.downed);
       this.syncGhost(dt);
       this.camera.updateMatrixWorld();
+      if (this.world.ring) {
+        ringCentre(this.camera.position.x);
+        ringFrame(this.builder, this.world, this.camera);
+      }
       this.builder.update(this.camera, this.viewHeight || 720);
       SHARED.uPlayer.value.set(px2, py2, pz2);
       const fxp = this.post.fx;
@@ -54375,6 +55741,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
           if (fallen) this.reviveMark(batch, gh.x, gh.y, gh.z, this.versus.rival.rev);
         }
         if (this.downed) this.reviveMark(batch, px2, py2, pz2, this.versus.coop.revive);
+        if (this.world.ring) for (const p of this.world.pylons) batch.add("beam", p.x, p.y, p.z, 2.4, 90, 2.4, 0, 0, 0, HALO_BEAM);
         for (const w of this.run.weapons) if (w.def.draw) w.def.draw(w, this, batch);
         if (this.ability.def && this.ability.def.draw) this.ability.def.draw(this, this.ability, batch);
       }

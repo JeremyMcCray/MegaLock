@@ -80,8 +80,9 @@ export function noclipStep(pc, inp, pitch, dt, speed = FLY_SPEED) {
   v.x = dx * k;
   v.y = dy * k;
   v.z = dz * k;
-  const lim = GAME.WORLD_HALF - 1;
-  p.x = clamp(p.x + v.x * dt, -lim, lim);
+  // a ring (Halo World) has no end to fly off round it, only its two sides
+  const lim = pc.world && pc.world.ring ? pc.world.ZH - 1 : GAME.WORLD_HALF - 1;
+  p.x = pc.world && pc.world.ring ? p.x + v.x * dt : clamp(p.x + v.x * dt, -lim, lim);
   p.y += v.y * dt;
   p.z = clamp(p.z + v.z * dt, -lim, lim);
   pc.onGround = false;
@@ -235,15 +236,9 @@ export class DevTools {
   ahead(dist, spread = 0) {
     const g = this.g;
     const a = g.cam.yaw + (Math.random() - 0.5) * spread;
-    let x = g.pc.pos.x - Math.sin(a) * dist;
-    let z = g.pc.pos.z - Math.cos(a) * dist;
-    const r = Math.hypot(x, z);
-    const max = GAME.PLAY_RADIUS - 3;
-    if (r > max) {
-      x *= max / r;
-      z *= max / r;
-    }
-    return { x, z };
+    const at = { x: g.pc.pos.x - Math.sin(a) * dist, z: g.pc.pos.z - Math.cos(a) * dist };
+    g.world.confine(at, null, 3);
+    return at;
   }
 
   // ---------------------------------------------------------------- cheats and time
@@ -671,9 +666,9 @@ export class DevTools {
     const p = g.pc.pos;
     if (typeof where === 'number') {
       if (!Number.isFinite(where + z)) return this.say('tp(x, z) needs two numbers.', false);
-      const lim = GAME.PLAY_RADIUS - 1;
-      const k = Math.min(1, lim / (Math.hypot(where, z) || 1));
-      g.pc.teleport(where * k, w.surfaceAt(where * k, z * k) + 0.1, z * k);
+      const at = { x: where, z };
+      w.confine(at, null, 1);
+      g.pc.teleport(at.x, w.surfaceAt(at.x, at.z) + 0.1, at.z);
     } else if (where === 'spawn') {
       g.pc.teleport(w.spawn.x, w.spawn.y + 0.1, w.spawn.z);
     } else {
@@ -846,13 +841,20 @@ export class DevTools {
     }
     for (const p of w.pads) loop(p.x - p.r, p.x + p.r, p.y + 0.15, p.z - p.r, p.z + p.r);
     const R = GAME.PLAY_RADIUS;
-    const rim = (i) => {
-      const a = (i / RING) * Math.PI * 2;
-      const x = Math.cos(a) * R;
-      const z = Math.sin(a) * R;
-      return [x, w.heightAt(x, z) + 0.6, z];
-    };
-    for (let i = 0; i < RING; i++) seg(...rim(i), ...rim(i + 1));
+    // the edge: a crater's rim, or a ring's two sides (Halo World) round its whole length
+    const rim = w.ring
+      ? (i) => {
+          const x = ((i % (RING / 2)) / (RING / 2)) * w.L;
+          const z = (i < RING / 2 ? 1 : -1) * w.playEdge(0, 0);
+          return [x, w.heightAt(x, z) + 0.6, z];
+        }
+      : (i) => {
+          const a = (i / RING) * Math.PI * 2;
+          const x = Math.cos(a) * R;
+          const z = Math.sin(a) * R;
+          return [x, w.heightAt(x, z) + 0.6, z];
+        };
+    for (let i = 0; i < RING; i++) if (!w.ring || (i + 1) % (RING / 2)) seg(...rim(i), ...rim(i + 1));
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.boxMesh = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x4dffb0, fog: false, toneMapped: false }));

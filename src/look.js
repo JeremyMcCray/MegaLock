@@ -121,3 +121,46 @@ export const LOOKS = {
 };
 
 export const lookFor = (theme) => LOOKS[theme.id] || LOOKS.verdant;
+
+// Halo World (ring.js): the same three stages, put on the inside of a ring. What changes is the
+// sky. The sun stands high and off to one side, so the walls throw only a short shadow; a planet
+// hangs over the other wall; and the haze is thinned and spread by distance more than by height, so
+// the far side of the ring shows overhead, washed toward the sky colour. `wall` is the alloy of the
+// walls along the ring's edges (two panel tones and the light strips), `clouds` scales the cover.
+const RING_LOOKS = {
+  verdant: {
+    sun: sunDir(62, 22),
+    fog: { density: 0.0021, falloff: 0.0032, max: 0.9 },
+    clouds: 0.55,
+    planet: { dir: sunDir(47, 172), size: 0.3, a: 0xbfe0f4, b: 0x4f7fb4, rim: 0x9fd4ff },
+    wall: { a: 0xa7adb5, b: 0x878e98, glow: 0xbfeaff },
+  },
+  dunes: {
+    sun: sunDir(58, -24),
+    fog: { density: 0.0022, falloff: 0.0034, max: 0.9 },
+    clouds: 0.5,
+    planet: { dir: sunDir(44, 160), size: 0.34, a: 0xf0dcc4, b: 0xc0745a, rim: 0xffc8a0 },
+    wall: { a: 0xcdbfa6, b: 0xa99a82, glow: 0x3fd0c0 },
+  },
+  ash: {
+    sun: sunDir(56, 28),
+    fog: { density: 0.0026, falloff: 0.003, max: 0.9 },
+    clouds: 0.6,
+    planet: { dir: sunDir(49, 186), size: 0.32, a: 0x8a6a9a, b: 0x2c1c3c, rim: 0xff7a4a },
+    wall: { a: 0x625e6a, b: 0x4c4856, glow: 0xff7a3a },
+  },
+};
+
+/** A stage's look on a ring: its crater look with the ring's sky, haze and walls. */
+export function ringLookFor(theme) {
+  const base = lookFor(theme);
+  const r = RING_LOOKS[theme.id] || RING_LOOKS.verdant;
+  return {
+    ...base,
+    sun: { ...base.sun, dir: r.sun },
+    fog: { ...base.fog, ...r.fog },
+    clouds: { ...base.clouds, cover: base.clouds.cover * r.clouds, shadow: base.clouds.shadow * 0.7 },
+    planet: r.planet,
+    wall: r.wall,
+  };
+}

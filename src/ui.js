@@ -125,6 +125,7 @@ export class UI {
         </div>
         <div id="vs-count"></div>
         <div id="sdh"><div id="sdh-seed"></div><div id="sdh-score"></div><div id="sdh-next"></div></div>
+        <div id="halo"><div id="halo-head">HALO WORLD · LAP</div><div id="halo-pct"></div><div class="bar"><div id="halo-fill"></div></div><div id="halo-sub"></div></div>
         <div id="clickresume">CLICK TO RESUME</div>
       </div>
       <div class="screen" id="title">
@@ -137,6 +138,7 @@ export class UI {
             <div class="threatbox"><h4>Threat</h4><div id="threat-title"></div></div>
             <div class="row">
               <button class="btn big" id="startbtn">${icon('play')}Start run</button>
+              <button class="btn ghost" id="halobtn" title="Three stages on the inside of a giant ring that arches up overhead. Run all the way round it to raise the boss shrine.">${icon('halo')}Halo World</button>
               <button class="btn ghost" id="practicebtn" title="A movement course with no timer and no horde">${icon('target')}Practice</button>
             </div>
             <div class="row" style="margin-top:10px">
@@ -282,6 +284,7 @@ export class UI {
 
     $('startbtn').onclick = () => game.startRun(this.selected);
     $('practicebtn').onclick = () => game.startPractice(this.selected);
+    $('halobtn').onclick = () => game.startHalo(this.selected);
     $('vsbtn').onclick = () => this.openVersus();
     $('seedbtn').onclick = () => this.openSeeded();
     this.wireSeeded();
@@ -380,6 +383,7 @@ export class UI {
     }
     $('startbtn').disabled = !open;
     $('practicebtn').disabled = !open;
+    $('halobtn').disabled = !open;
     $('shardchip').innerHTML = `${icon('shard')}${meta.shards}`;
     const r = g.save.records;
     $('records').textContent = r.runs ? `Runs ${r.runs}  ·  Best level ${r.bestLevel}  ·  Most kills ${r.bestKills}  ·  Bosses beaten ${r.bosses}${r.wins ? `  ·  Wins ${r.wins}` : ''}` : '';
@@ -633,7 +637,7 @@ export class UI {
     const vsName = g.vsMode === 'race' ? `Round ${g.versus.round + 1} · ${g.world.theme.name}` : g.vsMode === 'war' ? `${MODES[g.vsMode].name} · ${g.world.theme.name}` : '';
     const th = threatOf(g);
     const thName = th.id !== 'standard' ? ' · ' + th.name : '';
-    this.set('stagename', vsName || (g.practice ? 'Practice course' : `Stage ${g.stage + 1}${g.loop ? ' · Loop ' + (g.loop + 1) : ''} · ${g.world.theme.name}${thName}`));
+    this.set('stagename', vsName || (g.practice ? 'Practice course' : `${g.halo ? 'Halo World · ' : ''}Stage ${g.stage + 1}${g.loop ? ' · Loop ' + (g.loop + 1) : ''} · ${g.world.theme.name}${thName}`));
     this.vsHud();
     // a seeded run: the score, and the next score on its board to get past
     const sr = g.seeded;
@@ -646,6 +650,7 @@ export class UI {
       this.set('sdh-next', next ? `${next.name} ${num(next.score)} · ${num(next.score - sc)} behind` : sr.ladder.length ? 'Top of the board' : 'First score on this seed');
       this.flag('sdh', 'top', !next && sr.ladder.length > 0);
     }
+    this.haloHud();
 
     // hero ability: the slot fills from the bottom as it recharges
     const ab = g.ability;
@@ -756,6 +761,40 @@ export class UI {
     this.minimap();
   }
 
+  /** Halo World: how far round the ring the hero has come, then where the boss shrine stands. */
+  haloHud() {
+    const g = this.g;
+    const hr = g.haloRun;
+    this.flag('halo', 'on', !!hr);
+    if (!hr) return;
+    let f = 1;
+    let big;
+    let sub;
+    if (!hr.done) {
+      f = clamp(Math.abs(hr.lap), 0, 0.999);
+      big = Math.floor(f * 100) + '%';
+      const left = (1 - f) * (g.world.L || 0);
+      sub = `${left >= 1000 ? (left / 1000).toFixed(1) + ' km' : Math.round(left) + ' m'} back to the start line`;
+    } else {
+      const o = g.objects.gate;
+      if (g.enemies.boss) {
+        big = 'BOSS';
+        sub = 'The shrine has woken it';
+      } else if (o && o.portal) {
+        big = 'PORTAL';
+        sub = 'The shrine is a way out now';
+      } else {
+        big = 'SHRINE';
+        const d = o ? Math.round(Math.hypot(g.world.wrapDx(o.x - g.pc.pos.x), o.z - g.pc.pos.z)) : 0;
+        sub = `The boss shrine is ${d} m away`;
+      }
+    }
+    this.set('halo-pct', big);
+    this.set('halo-sub', sub);
+    this.width('halo-fill', f);
+    this.flag('halo', 'done', hr.done);
+  }
+
   buildBar() {
     const g = this.g;
     const run = g.run;
@@ -816,11 +855,20 @@ export class UI {
 
     // the ground, turned so the camera's heading points up
     if (this.mapImg) {
-      const half = g.world.half;
       c.save();
       c.transform(cs * k, sn * k, -sn * k, cs * k, R, R);
       c.translate(-pl.x, -pl.z);
-      c.drawImage(this.mapImg, -half, -half, half * 2, half * 2);
+      if (g.world.ring) {
+        // a ring's picture is its whole strip laid flat (haloscene.js: ringMinimap), drawn again for each lap in reach
+        const L = g.world.L;
+        const ZH = g.world.ZH;
+        const x0 = L * Math.floor(pl.x / L);
+        const reach = MAP_RANGE * 1.5;
+        for (let o = x0 - L; o <= x0 + L; o += L) if (o < pl.x + reach && o + L > pl.x - reach) c.drawImage(this.mapImg, o, -ZH, L, ZH * 2);
+      } else {
+        const half = g.world.half;
+        c.drawImage(this.mapImg, -half, -half, half * 2, half * 2);
+      }
       c.restore();
     }
     const shade = this.mapShade || (this.mapShade = this.mapGradients(c, R));

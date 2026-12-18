@@ -202,6 +202,26 @@ Three things about the horde hold at every level:
   and a yard of training dummies. Each station says what it trains when you walk into it. Nothing
   done there is recorded or paid.
 
+### Halo World
+
+A run whose three stages are on the inside of a giant ring. Press **Halo World** on the title
+screen.
+
+- **The ring.** The ground is a band about 130 m across and 2.6 km round, with a steep rim you
+  can surf along each edge and a wall above it. Ahead and behind, the ground climbs into the sky.
+  Look up and the far side of the ring arches overhead, 840 m away, with a planet hanging beside
+  it. The stages are the usual three (Verdant Hollow, Sunken Dunes, Ashen Reach), each laid out
+  round a ring.
+- **One lap raises the boss.** There is no gate to find. Run all the way round, either way, and
+  come back to the start line: the band of light across the ring between two towers whose beams
+  show from far round the ring. The panel at the top left counts the lap. When it is done, the
+  boss shrine rises 110 m past the start line. Summon the boss there as usual, and its portal
+  takes you to the next ring.
+- The stage timer, the horde, shrines and chests work as in any run, and a Halo World run is
+  recorded and pays shards like any other. A ring holds more of everything, as it has about three
+  times a crater's room, but rally shrines and golden statues are only a little more common.
+- Solo only: Halo World is not available in co-op, 1v1 or seeded runs.
+
 ### Seeded runs
 
 A run built from a seed you choose, with a score you can send to a friend to beat. Nothing goes
@@ -401,10 +421,12 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 |---|---|
 | `src/config.js` | Every movement constant, in metres/seconds, each tagged with its source: `[DL]` Deadlock wiki, `[SRC]` Source/Quake convention, `[MB]` Megabonk, `[TUNED]` picked here. Start here to change feel. Also how hard the game is: `THREAT` (the five levels and what each multiplies), `SCALING` (how the horde grows over a stage and from stage to stage) and `HURT` (the grace after a blow and what a crowd does to it). Start here to change difficulty. |
 | `src/player.js` | The movement controller. Pure logic, no three.js. Source friction/accelerate/air-accelerate, plus dash, air dash, dash jump, down dash, air jump, wall jump, wall slide, slide, mantle, pads. Emits events (`jump`, `dashjump`, `land`...) that the game turns into sound, particles and item effects. |
-| `src/world.js` | Map generation and all collision queries. Heightfield terrain + axis-aligned boxes. Pure logic. Also `makeTestWorld()` for the tests and `makePracticeWorld()`, the practice course and its station texts. |
+| `src/world.js` | Map generation and all collision queries. Heightfield terrain + axis-aligned boxes. Pure logic. Also `makeTestWorld()` for the tests and `makePracticeWorld()`, the practice course and its station texts. Code that keeps things inside the map asks the world (`playEdge`, `confine`) rather than measuring a radius, so the same code works on a ring. |
+| `src/ring.js` | Halo World's map. Pure logic. `RingWorld` is a strip `HALO.L` metres long whose two ends are the same place. Positions that move keep counting up as the hero goes round, and every lookup takes x back onto the map; boxes are shifted by whole laps to the copy nearest whoever asks. Also its generator, `lapsOf` and `gateSiteFor`. The ring's size, rim and walls are the `HALO` constants at the top. |
+| `src/haloscene.js` | Halo World's picture, built in place of `SceneBuilder.build` for a ring: the baked maps (which wrap round), the ground in chunks, the walls, props split into sectors so the ones out of view are culled, and the minimap strip. The bending itself is in `gfx.js`. |
 | `src/scene.js` | three.js side of the world: terrain mesh and its shader, structures, trees, grass and ground scatter, the baked terrain shadow, the minimap image, lights, chase camera. |
 | `src/look.js` | The look of each stage: sky, sun, haze, ground and prop palettes, ambient particles. Start here to change colours. |
-| `src/gfx.js` | The three patched materials everything is drawn with: `lit()` (cel shaded; `toon: false` for the ground, grass and masonry), `glow()` and `ink()` (the outline: a model's back faces pushed outward, added with `outline()`). Their shared uniforms (fog, terrain shadow, wind, noise texture) and reusable shader hooks. Also the `LITE` shader variant used by Minimal graphics. |
+| `src/gfx.js` | The three patched materials everything is drawn with: `lit()` (cel shaded; `toon: false` for the ground, grass and masonry), `glow()` and `ink()` (the outline: a model's back faces pushed outward, added with `outline()`). Their shared uniforms (fog, terrain shadow, wind, noise texture) and reusable shader hooks. Also the `LITE` shader variant used by Minimal graphics, and Halo World's bend (`ringBend`): it is patched into three's own `project_vertex` and `worldpos_vertex` chunks, so every material bends its vertices (shadow casters included) and culling bends with it. With the ring off it does nothing. |
 | `src/sculpt.js` | The sculptor. A model is a list of soft shapes (`ell`, `cap`, `rbox`, `rcyl`, `torus`, `tube`) that are blended into one skin, carved (`cut`), recoloured (`paint`) and given small separate pieces (`detail`), then meshed. Start here to change how models are made; the header lists every option. |
 | `src/geo.js` | Model building around the sculptor: `part()` and `merge()` (parts made from the old primitives are sculpted too), `lathe()` for turned forms such as pots and plinths, `tris()` for hand-cut leaves. Cut crystals (`GEO.oct`, `GEO.tet`) stay faceted on purpose. |
 | `src/sky.js` | Sky dome: gradient, sun, clouds, stars. |

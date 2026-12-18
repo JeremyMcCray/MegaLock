@@ -6,7 +6,7 @@
 // stamina moves: ground dash, air dash, dash jump, down dash, air jump, wall jump, slide, mantle.
 // All tuning lives in config.js with its source noted.
 
-import { MOVE as M, GAME } from './config.js';
+import { MOVE as M } from './config.js';
 import { clamp, lerp, smooth } from './util.js';
 
 const UP = { x: 0, y: 1, z: 0 };
@@ -781,7 +781,6 @@ export class PlayerController {
     const p = this.pos;
     const v = this.vel;
     const R = M.RADIUS;
-    const PR = GAME.PLAY_RADIUS;
     const dist = Math.hypot(v.x, v.y, v.z) * dt;
     const steps = Math.max(1, Math.ceil(dist / 0.25));
     const sdt = dt / steps;
@@ -790,20 +789,7 @@ export class PlayerController {
       const prevY = p.y;
       p.x += v.x * sdt;
       p.z += v.z * sdt;
-
-      const r2 = p.x * p.x + p.z * p.z;
-      if (r2 > PR * PR) {
-        const r = Math.sqrt(r2);
-        const nx = -p.x / r;
-        const nz = -p.z / r;
-        p.x = -nx * PR;
-        p.z = -nz * PR;
-        const vn = v.x * nx + v.z * nz;
-        if (vn < 0) {
-          v.x -= vn * nx;
-          v.z -= vn * nz;
-        }
-      }
+      w.confine(p, v); // the edge of the map: a crater's rim, a ring's sides
 
       const stepUp = this.onGround ? M.STEP_HEIGHT : M.AIR_STEP;
       if (w.collideXZ(p, R, p.y, p.y + this.height, stepUp, hit)) {
@@ -862,7 +848,7 @@ export class PlayerController {
     const p = this.pos;
     for (let i = 0; i < pads.length; i++) {
       const pad = pads[i];
-      const dx = p.x - pad.x;
+      const dx = this.world.wrapDx(p.x - pad.x);
       const dz = p.z - pad.z;
       if (dx * dx + dz * dz < pad.r * pad.r && Math.abs(p.y - pad.y) < 1) {
         this.vel.y = M.PAD_VY;

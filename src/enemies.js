@@ -514,7 +514,6 @@ export class Enemies {
       if (e.alive) hash.insert(e.x, e.z, e);
     }
     const knockDecay = Math.exp(-7 * dt);
-    const PR = GAME.PLAY_RADIUS - 1;
 
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i];
@@ -680,12 +679,7 @@ export class Enemies {
       e.z += (mvz + e.kz) * dt;
       e.kx *= knockDecay;
       e.kz *= knockDecay;
-      const rr2 = e.x * e.x + e.z * e.z;
-      if (rr2 > PR * PR) {
-        const k = PR / Math.sqrt(rr2);
-        e.x *= k;
-        e.z *= k;
-      }
+      world.confine(e, null, 1);
       e.yaw = e.cs === 1 || e.cs === 2 ? Math.atan2(e.cx, e.cz) : Math.atan2(dx, dz);
 
       if (t.fly) {
@@ -1281,12 +1275,7 @@ export class Enemies {
         }
         break;
     }
-    const PR = GAME.PLAY_RADIUS - 6;
-    const rr = Math.hypot(e.x, e.z);
-    if (rr > PR) {
-      e.x *= PR / rr;
-      e.z *= PR / rr;
-    }
+    world.confine(e, null, 6);
     e.y = world.heightAt(e.x, e.z) + (e.jumpY || 0);
     this.bossTouch(e);
   }
@@ -1559,11 +1548,9 @@ export class Director {
       const d = 22 + Math.random() * 12 + Math.min(22, hs * 0.9);
       out.x = p.x + Math.cos(a) * d;
       out.z = p.z + Math.sin(a) * d;
-      if (Math.hypot(out.x, out.z) < GAME.PLAY_RADIUS - 4) return out;
+      if (g.world.playEdge(out.x, out.z) > 4) return out;
     }
-    const k = (GAME.PLAY_RADIUS - 6) / (Math.hypot(out.x, out.z) || 1);
-    out.x *= k;
-    out.z *= k;
+    g.world.confine(out, null, 6);
     return out;
   }
 

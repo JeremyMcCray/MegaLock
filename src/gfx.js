@@ -20,6 +20,11 @@ export const SHARED = {
   uFillColor: { value: new THREE.Color(0.3, 0.3, 0.3) },
   uSunCeil: { value: null }, // per map cell: R = height above which the sun clears the terrain, G = ground height
   uCeilMap: { value: new THREE.Vector3(1 / 400, 0.5, 2.5) }, // world xz -> uv scale, offset; penumbra height
+  uCeilUV: { value: new THREE.Vector4(1 / 400, 1 / 400, 0.5, 0.5) }, // world xz -> uv of the map cells: scale x, scale z, offset x, offset z
+  // Halo World (src/ring.js): centre x (the camera's), radius, circumference, half width of the
+  // playable strip. Radius 0 is a flat world. A plain array, not a Vector4, so the copy three
+  // makes of every built-in material's uniforms keeps pointing at this one.
+  uRing: { value: new Float32Array(4) },
   uNoise: { value: null },
   uCloudSh: { value: new THREE.Vector3(0.4, 0.0035, 0.004) }, // drifting cloud shadows: strength, scale, speed
   uWind: { value: new THREE.Vector3(0.8, 0.6, 1) }, // direction xz, strength
@@ -135,22 +140,141 @@ function makeNoiseTexture(size = 256) {
 
 SHARED.uNoise.value = makeNoiseTexture();
 
-/** Pack a sun-ceiling grid and a ground-height grid (n x n each) into the texture the shaders read. */
-export function makeCeilTexture(ceil, ground, n) {
-  const data = new Uint16Array(n * n * 2);
-  for (let i = 0; i < n * n; i++) {
+/**
+ * Pack a sun-ceiling grid and a ground-height grid (n x m each, n across) into the texture the
+ * shaders read. `wrapX`: the grid runs on round the ring (Halo World), so it repeats across.
+ */
+export function makeCeilTexture(ceil, ground, n, m = n, wrapX = false) {
+  const data = new Uint16Array(n * m * 2);
+  for (let i = 0; i < n * m; i++) {
     data[i * 2] = THREE.DataUtils.toHalfFloat(ceil[i]);
     data[i * 2 + 1] = THREE.DataUtils.toHalfFloat(ground[i]);
   }
-  const t = new THREE.DataTexture(data, n, n, THREE.RGFormat, THREE.HalfFloatType);
+  const t = new THREE.DataTexture(data, n, m, THREE.RGFormat, THREE.HalfFloatType);
   t.magFilter = t.minFilter = THREE.LinearFilter;
-  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  t.wrapS = wrapX ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
   t.needsUpdate = true;
   return t;
 }
 
 // before a stage is built there is no terrain shadow: a ceiling far below everything
 SHARED.uSunCeil.value = makeCeilTexture(new Float32Array(4).fill(-1000), new Float32Array(4).fill(0), 2);
+
+// ------------------------------------------------------------------ the ring (Halo World)
+
+// A Halo World stage is played on a long flat strip whose ends meet (src/ring.js), and drawn bent
+// into the ring it stands for. Every vertex of every material goes through ringBend() on its way
+// to the screen (and into the shadow map), so the ground rises ahead and behind and meets
+// overhead. The bend is centred on the camera and repeats every circumference, so a thing at x and
+// the same thing at x + circumference land in the same place, and nothing near the lens moves.
+// Physics never sees it: what you can stand on and hit is the flat strip.
+
+/** What the bend is doing now; written by setRing() and ringCentre(), read by the frustum test and bendPoint(). */
+export const RING = { on: false, x: 0, R: 0, L: 0, half: 0 };
+
+/** GLSL: the uniform and the bend itself. Goes into three's `common` chunk, so every shader has it. */
+export const RING_GLSL = /* glsl */ `
+uniform vec4 uRing;
+vec3 ringBend(vec3 p) {
+  if (uRing.y <= 0.0) return p;
+  float dx_ = p.x - uRing.x;
+  dx_ -= uRing.z * floor(dx_ / uRing.z + 0.5);
+  float th_ = dx_ / uRing.y;
+  float r_ = uRing.y - p.y;
+  return vec3(uRing.x + r_ * sin(th_), uRing.y - r_ * cos(th_), p.z);
+}
+`;
+
+// project_vertex as three has it, bent on the way through world space. With the bend off it is
+// the stock chunk to the letter.
+const RING_PROJECT = /* glsl */ `
+vec4 mvPosition = vec4( transformed, 1.0 );
+#ifdef USE_BATCHING
+	mvPosition = batchingMatrix * mvPosition;
+#endif
+#ifdef USE_INSTANCING
+	mvPosition = instanceMatrix * mvPosition;
+#endif
+if ( uRing.y > 0.0 ) {
+	vec3 rp_ = ringBend( ( modelMatrix * mvPosition ).xyz ) - cameraPosition;
+	mvPosition = vec4( mat3( viewMatrix ) * rp_, 1.0 );
+} else {
+	mvPosition = modelViewMatrix * mvPosition;
+}
+gl_Position = projectionMatrix * mvPosition;
+`;
+
+{
+  const C = THREE.ShaderChunk;
+  C.common = C.common + '\n' + RING_GLSL;
+  C.project_vertex = RING_PROJECT;
+  // shadow lookups and environment maps read the bent position too, so they match the shadow map
+  const at = 'worldPosition = modelMatrix * worldPosition;';
+  if (!C.worldpos_vertex.includes(at)) console.warn('gfx: shader patch point missing:', at);
+  C.worldpos_vertex = C.worldpos_vertex.replace(at, `${at}\n\tworldPosition.xyz = ringBend( worldPosition.xyz );`);
+  // three gives each built-in material its own copy of these; the array value is shared by the copies
+  for (const k in THREE.ShaderLib) THREE.ShaderLib[k].uniforms.uRing = SHARED.uRing;
+}
+
+/** Bend a point on the CPU exactly as ringBend() does on the GPU (in place; returns it). */
+export function bendPoint(v) {
+  if (!RING.on) return v;
+  let dx = v.x - RING.x;
+  dx -= RING.L * Math.floor(dx / RING.L + 0.5);
+  const th = dx / RING.R;
+  const r = RING.R - v.y;
+  v.x = RING.x + r * Math.sin(th);
+  v.y = RING.R - r * Math.cos(th);
+  return v;
+}
+
+/** Bend the world into a ring of radius R and circumference L (R 0: flat again). `half`: half the playable strip's width. */
+export function setRing(R = 0, L = 0, half = 0) {
+  RING.on = R > 0;
+  RING.R = R;
+  RING.L = L;
+  RING.half = half;
+  const u = SHARED.uRing.value;
+  u[1] = R;
+  u[2] = L || 1;
+  u[3] = half;
+}
+
+/** Centre the bend on the camera; once a frame, before drawing. */
+export function ringCentre(x) {
+  RING.x = x;
+  SHARED.uRing.value[0] = x;
+}
+
+// Culling has to agree with the bend: a hill ahead stands overhead on screen, where its flat
+// bounding sphere is not. While the ring is on, each sphere's centre is bent before the test; one
+// too big to bend as a point (a whole-ring instanced mesh) is always drawn. Only things in a scene
+// are bent: the post pipeline's full-screen quads are drawn on their own, by cameras of their own.
+{
+  const _sph = new THREE.Sphere();
+  const flat = THREE.Frustum.prototype.intersectsObject;
+  const inScene = (o) => {
+    while (o.parent) o = o.parent;
+    return !!o.isScene;
+  };
+  THREE.Frustum.prototype.intersectsObject = function (object) {
+    if (!RING.on || !inScene(object)) return flat.call(this, object);
+    if (object.boundingSphere !== undefined) {
+      if (object.boundingSphere === null) object.computeBoundingSphere();
+      _sph.copy(object.boundingSphere).applyMatrix4(object.matrixWorld);
+    } else {
+      const geo = object.geometry;
+      if (geo.boundingSphere === null) geo.computeBoundingSphere();
+      _sph.copy(geo.boundingSphere).applyMatrix4(object.matrixWorld);
+    }
+    if (_sph.radius > RING.R * 0.5) return true;
+    bendPoint(_sph.center);
+    // bending never stretches a sphere by more than this (the ground dips a few metres below the bend's floor)
+    _sph.radius *= 1.05;
+    return this.intersectsSphere(_sph);
+  };
+}
 
 // ------------------------------------------------------------------ GLSL shared by materials and the sky
 
@@ -177,25 +301,47 @@ vec3 atmosFog(vec3 c, vec3 wpos) {
   vec3 v = wpos - cameraPosition;
   return mix(c, atmosColor(normalize(v)), atmosAmount(v));
 }
+// the same, from the vector between the lens and the point as drawn (vEye: bent on a ring)
+vec3 atmosFogV(vec3 c, vec3 v) {
+  return mix(c, atmosColor(normalize(v)), atmosAmount(v));
+}
 `;
 
-/** Exact terrain height at a world position, for vertex shaders (same triangles as World.heightAt). */
+/** World xz -> uv of the map-cell textures (the sun ceiling and the ground masks). */
+const CEIL_UV_GLSL = /* glsl */ `
+uniform vec4 uCeilUV;
+vec2 ceilUV(vec2 xz) {
+  return xz * uCeilUV.xy + uCeilUV.zw;
+}
+`;
+
+/**
+ * Exact terrain height at a world position, for vertex shaders (same triangles as World.heightAt).
+ * On a ring the map runs on round: the cells repeat across, as they do in RingWorld.heightAt.
+ */
 export const GROUND_GLSL = /* glsl */ `
 float groundAt(vec2 xz) {
-  float n_ = float(textureSize(uSunCeil, 0).x);
-  vec2 g_ = clamp((xz * uCeilMap.x + uCeilMap.y) * n_ - 0.5, vec2(0.0), vec2(n_ - 1.0001));
+  vec2 n_ = vec2(textureSize(uSunCeil, 0));
+  vec2 g_ = ceilUV(xz) * n_ - 0.5;
+  g_.y = clamp(g_.y, 0.0, n_.y - 1.0001);
+  if (uRing.y > 0.0) {
+    g_.x = mod(g_.x, n_.x);
+    if (g_.x >= n_.x) g_.x = 0.0;
+  } else g_.x = clamp(g_.x, 0.0, n_.x - 1.0001);
   ivec2 i_ = ivec2(floor(g_));
   vec2 f_ = g_ - vec2(i_);
+  int x1_ = i_.x + 1 >= int(n_.x) ? 0 : i_.x + 1;
   float a_ = texelFetch(uSunCeil, i_, 0).g;
-  float b_ = texelFetch(uSunCeil, i_ + ivec2(1, 0), 0).g;
+  float b_ = texelFetch(uSunCeil, ivec2(x1_, i_.y), 0).g;
   float c_ = texelFetch(uSunCeil, i_ + ivec2(0, 1), 0).g;
-  float d_ = texelFetch(uSunCeil, i_ + ivec2(1, 1), 0).g;
+  float d_ = texelFetch(uSunCeil, ivec2(x1_, i_.y + 1), 0).g;
   return (f_.x + f_.y <= 1.0) ? a_ + (b_ - a_) * f_.x + (c_ - a_) * f_.y : d_ + (c_ - d_) * (1.0 - f_.x) + (b_ - d_) * (1.0 - f_.y);
 }
 `;
 
 const VERT_PARS = /* glsl */ `
 varying vec3 vWPos;
+varying vec3 vEye; // from the lens to the point as drawn (on a ring, bent); use it for distances to the camera
 uniform float uTime;
 uniform vec3 uWind;
 uniform vec3 uPlayer;
@@ -203,6 +349,7 @@ uniform vec2 uNear;
 uniform sampler2D uNoise;
 uniform sampler2D uSunCeil;
 uniform vec3 uCeilMap;
+${CEIL_UV_GLSL}
 ${GROUND_GLSL}
 // a world-space offset expressed in the space vertices are in before instancing
 vec3 toLocal(vec3 w) {
@@ -224,11 +371,13 @@ const VERT_WPOS = /* glsl */ `
     wp_ = instanceMatrix * wp_;
   #endif
   vWPos = (modelMatrix * wp_).xyz;
+  vEye = ringBend(vWPos) - cameraPosition;
 }
 `;
 
 const FRAG_PARS = /* glsl */ `
 varying vec3 vWPos;
+varying vec3 vEye; // from the lens to the point as drawn (on a ring, bent); use it for distances to the camera
 uniform float uTime;
 uniform sampler2D uNoise;
 uniform sampler2D uSunCeil;
@@ -236,10 +385,11 @@ uniform vec3 uCeilMap;
 uniform vec3 uFillDir;
 uniform vec3 uFillColor;
 uniform vec3 uCloudSh;
+${CEIL_UV_GLSL}
 ${ATMOS_GLSL}
 // 1 in open sun, 0 deep inside the shadow a hill or the crater rim throws; cloud shadows drift over it
 float sunVis(vec3 p) {
-  float c = texture2D(uSunCeil, p.xz * uCeilMap.x + uCeilMap.y).r;
+  float c = texture2D(uSunCeil, ceilUV(p.xz)).r;
   float v = clamp((p.y - c) / uCeilMap.z + 1.12, 0.0, 1.0);
   #ifndef LITE
     float cl = texture2D(uNoise, p.xz * uCloudSh.y + uTime * uCloudSh.z * vec2(1.0, 0.37)).r;
@@ -249,7 +399,7 @@ float sunVis(vec3 p) {
 }
 // terrain height under a world position (smooth; good for contact shading, not for placement)
 float groundH(vec2 xz) {
-  return texture2D(uSunCeil, xz * uCeilMap.x + uCeilMap.y).g;
+  return texture2D(uSunCeil, ceilUV(xz)).g;
 }
 // screen-door noise for dithered fades
 float ign(vec2 p) {
@@ -348,7 +498,7 @@ function patch(mat, o, key) {
       f = rep(f, BASIC_OUT, `${BASIC_OUT}\n${o.post || ''}`);
     }
     // additive surfaces fade out in the haze instead of taking its colour
-    const fog = o.fog === false ? '' : o.fog === 'additive' ? 'gl_FragColor.rgb *= 1.0 - atmosAmount(vWPos - cameraPosition);' : 'gl_FragColor.rgb = atmosFog(gl_FragColor.rgb, vWPos);';
+    const fog = o.fog === false ? '' : o.fog === 'additive' ? 'gl_FragColor.rgb *= 1.0 - atmosAmount(vEye);' : 'gl_FragColor.rgb = atmosFogV(gl_FragColor.rgb, vEye);';
     f = rep(f, '#include <fog_fragment>', fog);
     const lite = liteOn ? '#define LITE\n' : '';
     sh.vertexShader = lite + v;
@@ -422,7 +572,7 @@ export function ink(o = {}) {
     iw_ = instanceMatrix * iw_;
     s2_ = max(vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)), vec3(1e-8));
   #endif
-  float id_ = length((modelMatrix * iw_).xyz - cameraPosition);
+  float id_ = length(ringBend((modelMatrix * iw_).xyz) - cameraPosition);
   transformed += ${dir} * (clamp(id_ * 0.0042, 0.016, 0.11) * ${w} / max(length(modelMatrix[0].xyz), 1e-4));
 }
 `;
@@ -487,7 +637,7 @@ export const CONTACT = { light: 'gAO *= 0.6 + 0.4 * smoothstep(0.0, 0.85, vWPos.
  */
 export const SEE_THROUGH = (near = 1.2, far = 4.2) => `
 {
-  float cd_ = length(vWPos - cameraPosition);
+  float cd_ = length(vEye);
   if (cd_ < ${far.toFixed(2)} && ign(gl_FragCoord.xy) > (cd_ - ${near.toFixed(2)}) / ${(far - near).toFixed(2)}) discard;
 }
 `;

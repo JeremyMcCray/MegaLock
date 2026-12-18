@@ -18,8 +18,8 @@ const _p = new THREE.Vector3();
 const _c = new THREE.Color();
 const _n = { x: 0, y: 1, z: 0 };
 
-const MAX_KICK = 9;
-const KICK_REACH = 11; // metres from a ramp's centre within which the terrain shader looks for it
+export const MAX_KICK = 9;
+export const KICK_REACH = 11; // metres from a ramp's centre within which the terrain shader looks for it
 
 // ------------------------------------------------------------------ shader pieces
 
@@ -77,7 +77,7 @@ ${GROUND_TONE}
     vec4 gn = groundNoise(p);
   #endif
   float slope = 1.0 - normalize(vNrmW).y;
-  float dist = length(vWPos - cameraPosition);
+  float dist = length(vEye);
   vec3 g = groundTone(vWPos.y, gn);
 
   // packed earth around structures, along the trails and under the spawn
@@ -155,6 +155,22 @@ ${GROUND_TONE}
     alb = mix(alb, uMark, clamp(ring, 0.0, 1.0) * 0.3);
   }
 
+  // Halo World: a band of light across the ring where the lap starts and ends, and a fainter line
+  // every eighth of the way round, so the far side overhead shows how far there is to go
+  if (uRing.y > 0.0) {
+    float e8 = uRing.z * 0.125;
+    float ex = vWPos.x - e8 * floor(vWPos.x / e8 + 0.5);
+    float st = 1.0 - step(e8 * 0.5, abs(vWPos.x - uRing.z * floor(vWPos.x / uRing.z + 0.5)));
+    float hw = mix(0.7, 2.4, st);
+    float across = smoothstep(uRing.w + 2.0, uRing.w - 1.0, abs(p.y));
+    float band = smoothstep(hw, hw * 0.45, abs(ex)) * across;
+    float core = smoothstep(hw * 0.35, 0.0, abs(ex)) * across * st;
+    alb = mix(alb, uMark * mix(0.9, 0.6, st), band * mix(0.55, 0.75, st));
+    // a painted line underfoot, a line of light from far off (and from all the way overhead)
+    float far = smoothstep(30.0, 260.0, dist);
+    totalEmissiveRadiance += uMark * (band * mix(0.5, 1.2, st) + core * 2.6) * mix(0.06, 1.0, far) * (0.85 + 0.15 * sin(uTime * 2.0 - abs(p.y) * 0.08));
+  }
+
   diffuseColor.rgb = alb;
 }
 `,
@@ -188,7 +204,7 @@ float bAbove = vWPos.y - groundH(vWPos.xz);
   vec3 hs = vBoxS * 0.5;
   float topF = step(0.5, n.y);
   float sideF = 1.0 - abs(n.y);
-  float detail = 1.0 - smoothstep(45.0, 110.0, length(vWPos - cameraPosition));
+  float detail = 1.0 - smoothstep(45.0, 110.0, length(vEye));
   float u = abs(n.x) > 0.5 ? vWPos.z : vWPos.x;
   vec2 fc = abs(n.y) > 0.5 ? vWPos.xz : vec2(u, vWPos.y);
   float n1 = texture2D(uNoise, fc * 0.037 + vBoxR).r;
@@ -303,7 +319,7 @@ const CANOPY = {
   albedo: /* glsl */ `
 {
   // leaves between the camera and the hero thin out instead of blocking the view
-  float cd = length(vWPos - cameraPosition);
+  float cd = length(vEye);
   if (cd < 5.0 && ign(gl_FragCoord.xy) > (cd - 1.2) / 3.8) discard;
 }
 `,
@@ -317,11 +333,12 @@ const SCATTER = {
   vColor.rgb = mix(vColor.rgb, vColor.rgb * aInstCol, aTint);
   vec3 o = instanceMatrix[3].xyz;
   // far from the camera the piece shrinks into the ground; so does one about to poke the lens
-  float cd = length(o + vec3(0.0, 0.3, 0.0) - cameraPosition);
+  float cd = length(ringBend(o + vec3(0.0, 0.3, 0.0)) - cameraPosition);
   transformed *= (1.0 - smoothstep(uScatterFade.x, uScatterFade.y, cd)) * smoothstep(uNear.x, uNear.y, cd);
   float ph = uTime * 2.0 + o.x * 0.7 + o.z * 0.9;
   vec3 w = vec3(uWind.x, 0.0, uWind.y) * (sin(ph) * 0.07 + sin(ph * 0.37) * 0.06) * uWind.z;
   vec2 pd = o.xz - uPlayer.xz;
+  if (uRing.y > 0.0) pd.x -= uRing.z * floor(pd.x / uRing.z + 0.5); // a lap on, the hero still brushes past
   float pl = length(pd);
   w.xz += pd / max(pl, 0.05) * (1.0 - smoothstep(0.3, 1.2, pl)) * step(abs(o.y - uPlayer.y), 1.6) * 0.4;
   transformed += toLocal(w) * aSway;
@@ -349,16 +366,21 @@ ${GROUND_TONE}
   float T = uGrassMap.x;
   // each tuft repeats every T metres; draw the copy nearest the camera's focus
   vec2 w = aOff.xy + floor((uGrassCenter - aOff.xy) / T + 0.5) * T;
-  vec2 muv = w * uCeilMap.x + uCeilMap.y;
+  // on a ring the patterns are read where the ground's own are: the same lap as the terrain mesh
+  vec2 pw = w;
+  if (uRing.y > 0.0) pw.x -= uRing.z * floor(pw.x / uRing.z);
+  vec2 muv = ceilUV(w);
   vec4 mk = texture2D(uMaskTex, muv);
   float fade = 1.0 - smoothstep(uGrassMap.y, uGrassMap.z, length(w - cameraPosition.xz));
-  float cl = texture2D(uNoise, w * 0.021 + 0.63).g;
+  float cl = texture2D(uNoise, pw * 0.021 + 0.63).g;
   float dens = mk.g * smoothstep(uClump - 0.14, uClump + 0.1, cl);
-  float keep = step(aRnd.w, dens) * fade * step(length(w), ${(GAME.PLAY_RADIUS - 6).toFixed(1)});
+  float onStrip = uRing.y > 0.0 ? step(abs(w.y), uRing.w - 6.0) : step(length(w), ${(GAME.PLAY_RADIUS - 6).toFixed(1)});
+  float keep = step(aRnd.w, dens) * fade * onStrip;
   float gy = groundAt(w);
-  float e = 1.0 / uCeilMap.x / float(textureSize(uSunCeil, 0).x);
-  float hx = texture2D(uSunCeil, muv + vec2(uCeilMap.x * e, 0.0)).g - texture2D(uSunCeil, muv - vec2(uCeilMap.x * e, 0.0)).g;
-  float hz = texture2D(uSunCeil, muv + vec2(0.0, uCeilMap.x * e)).g - texture2D(uSunCeil, muv - vec2(0.0, uCeilMap.x * e)).g;
+  vec2 tn = vec2(textureSize(uSunCeil, 0));
+  float e = 1.0 / (uCeilUV.x * tn.x);
+  float hx = texture2D(uSunCeil, muv + vec2(1.0 / tn.x, 0.0)).g - texture2D(uSunCeil, muv - vec2(1.0 / tn.x, 0.0)).g;
+  float hz = texture2D(uSunCeil, muv + vec2(0.0, 1.0 / tn.y)).g - texture2D(uSunCeil, muv - vec2(0.0, 1.0 / tn.y)).g;
   vGNrm = normalize(vec3(-hx, 2.0 * e, -hz));
 
   float cs = cos(aOff.z);
@@ -376,7 +398,7 @@ ${GROUND_TONE}
   lp.y -= dot(bend, bend) * tip * tip * size * 0.5;
   transformed = vec3(w.x + lp.x, gy + lp.y - 0.03, w.y + lp.z);
 
-  vec4 gn = groundNoise(w);
+  vec4 gn = groundNoise(pw);
   vec3 gt = groundTone(gy, gn);
   vec3 tipC = aRnd.x < 0.34 ? uTip[0] : (aRnd.x < 0.67 ? uTip[1] : uTip[2]);
   vGCol = mix(gt * 0.9, mix(gt, tipC, 0.62) * (0.92 + 0.2 * aRnd.y), tip);
@@ -791,7 +813,7 @@ export function scatterModel(kind) {
 }
 
 // plants want soil and gentle ground; stones turn up anywhere
-const SCATTER_RULES = {
+export const SCATTER_RULES = {
   flower: { plant: true, minNy: 0.86, sink: 0.02, tilt: 0, squash: [0.85, 1.2] },
   fern: { plant: true, minNy: 0.8, sink: 0.03, tilt: 0.2, squash: [0.8, 1.15] },
   shrub: { plant: true, minNy: 0.8, sink: 0.03, tilt: 0.15, squash: [0.8, 1.2] },
@@ -1064,6 +1086,7 @@ export class SceneBuilder {
     this.ceilTex = makeCeilTexture(ceil, vis, n);
     SHARED.uSunCeil.value = this.ceilTex;
     SHARED.uCeilMap.value.set(1 / (c * n), (half / c + 0.5) / n, 2.5);
+    SHARED.uCeilUV.value.set(1 / (c * n), 1 / (c * n), (half / c + 0.5) / n, (half / c + 0.5) / n);
 
     // --- bare soil: around masonry, at points of interest, along trails between them
     const dirt = (this.dirt = new Float32Array(N));

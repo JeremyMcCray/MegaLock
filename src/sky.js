@@ -27,6 +27,10 @@ uniform vec3 uCloudLit;
 uniform vec3 uCloudShade;
 uniform float uCloudGlow;
 uniform float uStars;
+uniform vec4 uPlanet;     // Halo World's planet: direction, angular radius (0: no planet)
+uniform vec3 uPlanetA;    // its light bands
+uniform vec3 uPlanetB;    // its dark bands
+uniform vec3 uPlanetRim;  // the glow of its air at the edge
 ${ATMOS_GLSL}
 
 float hash3(vec3 p) {
@@ -97,6 +101,34 @@ void main() {
   }
   c += sunC;
 
+  // a planet hanging in the sky: banded, lit from the sun's side, softened by the haze
+  if (uPlanet.w > 0.0) {
+    vec3 pd = normalize(uPlanet.xyz);
+    float sr = sin(uPlanet.w);
+    vec3 ax = normalize(cross(vec3(0.0, 1.0, 0.0), pd));
+    vec3 ay = cross(pd, ax);
+    vec2 q = vec2(dot(d, ax), dot(d, ay)) / sr;
+    float r2 = dot(q, q);
+    if (dot(d, pd) > 0.0 && r2 < 1.6) {
+      float pDisc = smoothstep(1.0, 0.985, r2);
+      vec3 nrm = q.x * ax + q.y * ay - sqrt(max(0.0, 1.0 - r2)) * pd;
+      // bands run across a tilted axis and wobble with the noise
+      float lat = q.y * 0.94 + q.x * 0.34;
+      float wob = texture2D(uNoise, vec2(q.x * 0.21 + 0.13, lat * 0.6 + 0.4)).g;
+      float bands = texture2D(uNoise, vec2(0.31, lat * 0.42 + wob * 0.08 + 0.5)).r;
+      vec3 pc = mix(uPlanetB, uPlanetA, smoothstep(0.32, 0.68, bands));
+      pc *= 0.86 + 0.28 * texture2D(uNoise, q * 0.35 + 0.7).b;
+      float lit = clamp(dot(nrm, uSunDir) * 1.05 + 0.12, 0.0, 1.0);
+      vec3 planet = pc * (0.08 + 0.92 * lit);
+      planet += uPlanetRim * pow(clamp(r2, 0.0, 1.0), 6.0) * (0.25 + 0.75 * lit);
+      planet = mix(planet, haze, 0.08);
+      c = mix(c, planet, pDisc * 0.96);
+      // its air, a glow just past the edge
+      float halo = smoothstep(1.6, 1.0, r2) * (1.0 - pDisc);
+      c += uPlanetRim * halo * halo * 0.35;
+    }
+  }
+
   // below the horizon the dome is just haze (the terrain covers nearly all of it)
   c = mix(c, haze, smoothstep(0.0, -0.06, d.y));
   gl_FragColor = vec4(c, 1.0);
@@ -122,6 +154,10 @@ export class Sky {
       uCloudShade: { value: new THREE.Color() },
       uCloudGlow: { value: 0 },
       uStars: { value: 0 },
+      uPlanet: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uPlanetA: { value: new THREE.Color() },
+      uPlanetB: { value: new THREE.Color() },
+      uPlanetRim: { value: new THREE.Color() },
     };
     const mat = liteAware(new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -151,5 +187,12 @@ export class Sky {
     u.uCloudShade.value.set(look.clouds.shade);
     u.uCloudGlow.value = look.clouds.glow;
     u.uStars.value = look.sky.stars;
+    const pl = look.planet;
+    if (pl) {
+      u.uPlanet.value.set(pl.dir[0], pl.dir[1], pl.dir[2], pl.size);
+      u.uPlanetA.value.set(pl.a);
+      u.uPlanetB.value.set(pl.b);
+      u.uPlanetRim.value.set(pl.rim);
+    } else u.uPlanet.value.w = 0;
   }
 }

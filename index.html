@@ -435,6 +435,16 @@
   #sdh-score { font-size: 28px; font-weight: 700; font-style: italic; font-stretch: 82%; font-variant-numeric: tabular-nums; line-height: 1.15; }
   #sdh-next { font-size: 11.5px; color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
   #sdh.top #sdh-next { color: var(--acc); font-weight: 800; }
+  /* Halo World: how far round the ring (same corner as the seeded panel; the two never show together) */
+  #halo { position: absolute; left: 18px; top: 42px; min-width: 200px; display: none; padding: 7px 12px 10px; background: rgba(8, 11, 16, .56); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(6px); box-shadow: 0 8px 22px rgba(0, 0, 0, .3); }
+  #halo.on { display: block; }
+  #halo-head { font-size: 11px; font-weight: 800; letter-spacing: .2em; color: #8cf0ff; }
+  #halo-pct { font-size: 28px; font-weight: 700; font-style: italic; font-stretch: 82%; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  #halo .bar { height: 5px; margin: 3px 0 5px; border-radius: 3px; background: rgba(5, 7, 11, .62); overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, .22); }
+  #halo-fill { height: 100%; width: 0; background: linear-gradient(90deg, #2fb8d9, #8cf0ff); }
+  #halo-sub { font-size: 11.5px; color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #halo.done #halo-head, #halo.done #halo-pct { color: #c77dff; }
+  #halo.done #halo-fill { background: linear-gradient(90deg, #9a4dff, #c77dff); }
   #seeded p { font-size: 13.5px; line-height: 1.45; color: var(--soft); margin: 0 0 10px; }
   #seeded .panel .row { margin-top: 12px; }
   .sd-field { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin-bottom: 10px; }

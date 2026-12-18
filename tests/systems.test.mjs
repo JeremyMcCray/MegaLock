@@ -285,6 +285,52 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('a game action takes a key from a card action', b.bind('ability', -1, 'Digit2') === 'pick2' && b.binds.pick2.length === 0 && b.actionFor('Digit2', 'game') === 'ability' && b.actionFor('Digit2', 'menu') === null);
   check('a card action takes a key from a game action', b.bind('pick1', 0, 'KeyQ') === 'ability' && !b.binds.ability.includes('KeyQ') && b.actionFor('KeyQ', 'menu') === 'pick1' && b.actionFor('KeyQ', 'game') === null);
   check('a menu-only action can share a key with the game', b.bind('start', -1, 'KeyF') === null && b.binds.interact.includes('KeyF') && b.binds.start.includes('KeyF'));
+
+  // raw mouse input: without it Chrome on Windows sometimes reports a jump of a third of the window
+  const browser = (answer) => {
+    const asked = [];
+    const c = {
+      requestPointerLock(opts) {
+        asked.push(opts && opts.unadjustedMovement ? 'raw' : 'plain');
+        return answer(opts);
+      },
+    };
+    return { c, asked };
+  };
+  const refuse = (name) => Promise.reject(Object.assign(new Error(name), { name }));
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const full = browser(() => Promise.resolve());
+  new Input(full.c).lock();
+  check('the mouse is locked with raw input', full.asked.join() === 'raw');
+  const none = browser((opts) => (opts && opts.unadjustedMovement ? refuse('NotSupportedError') : Promise.resolve()));
+  const noRaw = new Input(none.c);
+  noRaw.lock();
+  await settle();
+  noRaw.lock();
+  check('without raw input the lock is asked again plainly, and from then on only plainly', none.asked.join() === 'raw,plain,plain' && !noRaw.raw, none.asked.join());
+  const esc = browser(() => refuse('SecurityError'));
+  const afterEsc = new Input(esc.c);
+  afterEsc.lock();
+  await settle();
+  afterEsc.lock();
+  await settle();
+  check('a lock refused outright (just after Esc) keeps asking for raw input', esc.asked.join() === 'raw,plain,raw,plain' && afterEsc.raw, esc.asked.join());
+  const throws = browser((opts) => {
+    if (opts) throw new TypeError('no options here');
+  });
+  const strict = new Input(throws.c);
+  strict.lock();
+  await settle();
+  check('a browser that throws on the option still gets a plain lock', throws.asked.join() === 'raw,plain' && !strict.raw, throws.asked.join());
+  const old = browser(() => undefined);
+  let fine = true;
+  try {
+    new Input(old.c).lock();
+    await settle();
+  } catch (e) {
+    fine = false;
+  }
+  check('a browser whose lock returns nothing is fine', fine && old.asked.join() === 'raw');
   globalThis.window = had.window;
   globalThis.document = had.document;
 }

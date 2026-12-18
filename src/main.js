@@ -7,7 +7,9 @@ import { World, THEMES, makePracticeWorld } from './world.js';
 import { PlayerController } from './player.js';
 import { SceneBuilder, Lighting, ChaseCamera } from './scene.js';
 import { Post } from './post.js';
-import { SHARED, setLite, INK_LAYER } from './gfx.js';
+import { SHARED, setLite, INK_LAYER, setRing, ringCentre } from './gfx.js';
+import { RingWorld, HALO, lapsOf, gateSiteFor } from './ring.js';
+import { buildRing, ringFrame, ringMinimap } from './haloscene.js';
 import { FX } from './fx.js';
 import { Projectiles, Zones } from './combat.js';
 import { Enemies, Director, BOSSES } from './enemies.js';
@@ -43,6 +45,7 @@ const QUALITY = [
   { name: 'High', detail: 1, samples: 4, bloom: true, shadows: 2, ratio: 2, floor: 0.5, pixels: 4.4e6, lite: false },
 ];
 const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+const HALO_BEAM = new THREE.Color(0x8cf0ff).multiplyScalar(1.1);
 const ITEM_PRICES = [25, 45, 80, 140, 260];
 // shrine boons and power-ups borrow the icon of the tome or item that does the same job
 const BOON_ICON = { damage: 'might', attackSpeed: 'haste', count: 'volley', size: 'reach', crit: 'focus', maxHp: 'vitality', regen: 'mending', shield: 'ward', armor: 'plating', moveSpeed: 'swift', luck: 'fortune', xp: 'insight', pickup: 'pull', staminaRegen: 'vigor', jump: 'spring' };
@@ -308,11 +311,19 @@ class Game {
 
   /** Build the visible stage for the current world and switch the lights, sky and grade to its look. */
   buildScene() {
-    this.builder.build(this.world);
+    const ring = !!this.world.ring;
+    if (ring) buildRing(this.builder, this.world);
+    else {
+      setRing(0);
+      this.builder.build(this.world);
+    }
+    // a ring's far side is two radii away, overhead
+    this.camera.far = ring ? 2 * HALO.R + 300 : 900;
+    this.camera.updateProjectionMatrix();
     this.lighting.setLook(this.builder.look);
     this.post.setLook(this.builder.look);
     this.fx.setLook(this.builder.look);
-    this.ui.setMap(this.builder.minimapImage());
+    this.ui.setMap(ring ? ringMinimap(this.builder, this.world) : this.builder.minimapImage());
     this.titleSpot = null;
   }
 
@@ -364,6 +375,8 @@ class Game {
     // the threat level in force: the one picked on the title screen, unless the match says otherwise
     this.threat = bare ? THREAT_DEFAULT : threatIndex(this.settings ? this.settings.threat : undefined);
     this.practice = false;
+    this.halo = false; // Halo World: the stages are rings (ring.js)
+    this.haloRun = null; // and how far round this one the hero has come: { x0, lap, best, done, dir }
     this.vsMode = null; // 'race', 'war' or 'score' while the run is a versus match, 'coop' while it is a co-op run
     this.seeded = null; // the seed, dice and score of a seeded run (seeded.js); null in any other
     this.ability = makeAbility(character.ability);
@@ -435,6 +448,48 @@ class Game {
   }
 
   /**
+   * Halo World: a run whose three stages are rings (ring.js). There is no gate to find: run all
+   * the way round, and the boss shrine rises just past the start line. Counts as a run like any other.
+   */
+  startHalo(charId) {
+    let ch = CHARACTERS.find((c) => c.id === charId) || CHARACTERS[0];
+    if (!heroUnlocked(this.save.meta, ch)) ch = CHARACTERS[0];
+    this.audio.unlock();
+    this.bankRun();
+    this.resetRun(ch);
+    this.halo = true;
+    this.model.setCharacter(ch, this.skinFor(ch.id));
+    this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
+    this.applyStats(true);
+    this.leaveTitleShot();
+    this.loadStage(0);
+    this.ui.buildBar();
+    this.ui.show(null);
+    this.play();
+    this.ui.toast('Run the ring', '#8cf0ff', 'Go all the way round, either way. The boss shrine rises past the start line when you get back to it.');
+  }
+
+  /** Halo World: count laps, and raise the boss shrine once one is made. */
+  haloUpdate() {
+    const hr = this.haloRun;
+    if (!hr || !this.world.ring) return;
+    hr.lap = lapsOf(this.pc.pos.x, hr.x0);
+    hr.best = Math.max(hr.best, Math.abs(hr.lap));
+    if (hr.done || Math.abs(hr.lap) < 1) return;
+    hr.done = true;
+    hr.dir = Math.sign(hr.lap);
+    const s = gateSiteFor(this.world, hr.dir, this.pc.pos.x);
+    const o = this.objects.add('gate', s.x, s.y, s.z);
+    o.mesh.rotation.y = Math.atan2(-hr.dir, 0); // its face to the hero coming round
+    this.fx.burst(s.x, s.y + 3, s.z, 0xc77dff, 40, 9, 0.9, 6, 2, 0.5);
+    this.fx.ring(s.x, s.y + 0.3, s.z, 1, 14, 0.6, 0xc77dff, 'zthick');
+    this.camShake(0.5);
+    this.audio.play('roar', 0.7, 0.8);
+    this.audio.play('shrine', 0.8, 0.6);
+    this.ui.banner('THE RING IS CIRCLED', `The boss shrine has risen ${HALO.GATE_AHEAD} m ahead, past the start line.`, '#c77dff');
+  }
+
+  /**
    * A seeded run: the maps and the card dice come from `cfg.seed`, and the run is scored for its
    * board (seeded.js). It is played level so that two players' scores can be compared: every hero
    * is open, the Workshop is left out and the threat stays where it starts. `cfg` is
@@ -469,6 +524,7 @@ class Game {
     const id = this.run.character.id;
     if (this.practice) this.startPractice(id);
     else if (this.seeded) this.startSeeded(this.seeded);
+    else if (this.halo) this.startHalo(id);
     else this.startRun(id);
   }
 
@@ -782,7 +838,7 @@ class Game {
     this.stage = index;
     const seed = 1 + Math.floor(this.rnd() * 1e6);
     // a seeded run's stages come from its seed: the three of the first pass, then those of each loop
-    this.world = world || (this.seeded ? seedWorld(this.seeded, this.loop * THEMES.length + index) : new World(seed, index % THEMES.length).generate());
+    this.world = world || (this.seeded ? seedWorld(this.seeded, this.loop * THEMES.length + index) : this.halo ? new RingWorld(seed, index % THEMES.length).generate() : new World(seed, index % THEMES.length).generate());
     this.buildScene();
     this.pc.world = this.world;
     const keepStamina = this.pc.mods.staminaMax;
@@ -801,8 +857,16 @@ class Game {
     this.cam.yaw = 0;
     this.cam.pitch = -0.2;
     for (const w of this.run.weapons) w.lx = undefined;
+    this.haloRun = null;
+    if (this.world.ring) {
+      // the lap is counted from the start line, and the run sets off along the ring
+      this.haloRun = { x0: this.world.spawn.x, lap: 0, best: 0, done: false, dir: 0 };
+      this.cam.yaw = -Math.PI / 2;
+      this.cam.pitch = -0.05;
+      this.ui.banner(this.world.theme.name.toUpperCase(), `Halo World, stage ${index + 1} of 3. Run all the way round the ring to raise the boss shrine.`, '#ffffff');
+    }
     // a high score run is a run: it names its stages (the first one's banner is the match's)
-    if (!this.practice && (!this.duel || this.vsMode === 'score')) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, '#ffffff');
+    else if (!this.practice && (!this.duel || this.vsMode === 'score')) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, '#ffffff');
   }
 
   nextStageName() {
@@ -885,6 +949,8 @@ class Game {
     this.practice = false;
     this.vsMode = null;
     this.seeded = null;
+    this.halo = false;
+    this.haloRun = null;
     this.threat = threatIndex(this.settings.threat);
     this.state = 'title';
     this.wantPlay = false;
@@ -896,6 +962,13 @@ class Game {
     this.ui.buildTitle();
     if (this.ui.syncThreat) this.ui.syncThreat();
     this.ui.show('title');
+    if (this.world.ring) {
+      // the title screen stands on a crater, not on a ring
+      this.world = new World(7, 0).generate();
+      this.pc.world = this.world;
+      this.objects.clear();
+      this.buildScene();
+    }
     this.previewCharacter(this.ui.selected);
   }
 
@@ -1146,13 +1219,19 @@ class Game {
     this.enemies.clearing = false;
     this.objects.openPortal();
     const last = this.stage === THEMES.length - 1;
-    this.ui.banner(`${e.def.name.toUpperCase()} FALLS`, last ? 'The crater is quiet. For now.' : 'The gate is now a portal. Loot up, then step through.', '#c8ff3e');
+    this.ui.banner(`${e.def.name.toUpperCase()} FALLS`, last ? (this.world.ring ? 'The ring is quiet. For now.' : 'The crater is quiet. For now.') : 'The gate is now a portal. Loot up, then step through.', '#c8ff3e');
     if (last) this.endTimer = 3.5;
   }
 
   summonBoss(gate) {
     if (this.coop && !this.versus.host) {
       this.versus.coop.askBoss(); // the host's game runs the boss for both
+      return;
+    }
+    if (this.world.ring) {
+      // on a ring the boss lands on along the way the hero was going
+      const dir = (this.haloRun && this.haloRun.dir) || 1;
+      this.bossArrived(this.enemies.spawnBoss(gate.x + dir * 16, gate.z, this.stage));
       return;
     }
     const a = Math.atan2(-gate.z, -gate.x);
@@ -1889,6 +1968,7 @@ class Game {
     // an ability that changes how the hero moves while it lasts (Cold Snap's ice)
     if (ab.def && ab.def.move) ab.def.move(this, ab, pc.mods);
 
+    if (this.haloRun) this.haloUpdate();
     if (this.practice) this.practiceUpdate(dt);
     else if (!this.cheats.noSpawn && !(this.vsMode && this.versus.safe) && !down) this.director.update(dt);
     this.enemies.update(dt);
@@ -2074,6 +2154,10 @@ class Game {
     this.lay(this.model, this.state !== 'title' && this.downed);
     this.syncGhost(dt);
     this.camera.updateMatrixWorld();
+    if (this.world.ring) {
+      ringCentre(this.camera.position.x);
+      ringFrame(this.builder, this.world, this.camera);
+    }
     this.builder.update(this.camera, this.viewHeight || 720);
     SHARED.uPlayer.value.set(px, py, pz);
     const fxp = this.post.fx;
@@ -2098,6 +2182,8 @@ class Game {
         if (fallen) this.reviveMark(batch, gh.x, gh.y, gh.z, this.versus.rival.rev);
       }
       if (this.downed) this.reviveMark(batch, px, py, pz, this.versus.coop.revive);
+      // Halo World: the towers at the ends of the start line send up light, seen from all the way round
+      if (this.world.ring) for (const p of this.world.pylons) batch.add('beam', p.x, p.y, p.z, 2.4, 90, 2.4, 0, 0, 0, HALO_BEAM);
       for (const w of this.run.weapons) if (w.def.draw) w.def.draw(w, this, batch);
       if (this.ability.def && this.ability.def.draw) this.ability.def.draw(this, this.ability, batch);
     }

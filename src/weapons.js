@@ -1073,8 +1073,7 @@ export const WEAPONS = [
         const s = (Math.random() - 0.5) * 2 * v.half;
         g.fx.puff(v.x - v.dz * s, v.y + 0.9 + Math.random() * 0.4, v.z + v.dx * s, Math.random() < 0.5 ? 0xeafaff : 0x8fdcf5, v.dx * 3, 1.4, v.dz * 3, 0.35, 0, 0.32);
       }
-      const edge = g.world.half ? g.world.half - 3 : Infinity;
-      if (v.run >= v.range || Math.hypot(v.x, v.z) > edge) {
+      if (v.run >= v.range || (g.world.playEdge && g.world.playEdge(v.x, v.z) < -13)) {
         v.gone = 1e-6;
         g.fx.burst(v.x, v.y + 0.6, v.z, 0xdff6ff, 10, 4, 0.4, 3, 1.5, 0.35);
       }

@@ -96,6 +96,11 @@ export class Pickups {
   update(dt) {
     const g = this.g;
     const range = 4 * g.stats.pickup;
+    if (g.world && g.world.ring) {
+      // Halo World: what was dropped a lap ago lies where the hero is coming round to again
+      const x = g.pc.pos.x;
+      for (const list of [this.gems, this.coins, this.powers]) for (const o of list) o.x = g.world.near(o.x, x);
+    }
     this.stepList(this.gems, dt, range, (o) => g.gainXp(o.v));
     this.stepList(this.coins, dt, range, (o) => g.addGold(o.v));
     const pl = g.pc.pos;
@@ -714,6 +719,12 @@ export class Interactables {
     const pl = g.pc.pos;
     const ra = this.rally;
     if (ra.target) ra.t += dt;
+    if (g.world && g.world.ring) {
+      // Halo World: everything here is met again a lap on, so each stands at its copy nearest the
+      // hero. Only the numbers move: the ring is drawn the same whichever lap a thing is on.
+      for (const o of this.list) o.x = g.world.near(o.x, pl.x);
+      for (const p of this.pots) p.x = g.world.near(p.x, pl.x);
+    }
     let best = null;
     let bestD = 1e9;
     for (const o of this.list) {

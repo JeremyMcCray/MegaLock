@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEO, part, merge, lathe, sculpt, ell, cap, taperBox } from './geo.js';
-import { SHARED, lit, glow, ink, outline, GLOW_ATTR, hooks } from './gfx.js';
+import { SHARED, lit, glow, ink, outline, GLOW_ATTR, hooks, RING_GLSL, bendPoint } from './gfx.js';
 import { clamp } from './util.js';
 
 const _m = new THREE.Matrix4();
@@ -550,14 +550,16 @@ const MAXP = 2600;
 const MAXD = 420;
 const MAXB = 700; // lightning segments on screen at once
 
+// these three draw straight to the screen, so they take the Halo World bend themselves
 const SPARK_VERT = /* glsl */ `
 attribute vec3 color;
 attribute float aSize;
 uniform float uPx;
 varying vec3 vCol;
+${RING_GLSL}
 void main() {
   vCol = color;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec4 mv = viewMatrix * vec4(ringBend((modelMatrix * vec4(position, 1.0)).xyz), 1.0);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = clamp(aSize * uPx / max(-mv.z, 0.2), 0.0, 220.0);
 }
@@ -574,9 +576,10 @@ const DUST_VERT = /* glsl */ `
 attribute vec2 aData;   // size in metres, opacity
 uniform float uPx;
 varying float vA;
+${RING_GLSL}
 void main() {
   vA = aData.y;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec4 mv = viewMatrix * vec4(ringBend((modelMatrix * vec4(position, 1.0)).xyz), 1.0);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = clamp(aData.x * uPx / max(-mv.z, 0.2), 0.0, 400.0);
 }
@@ -595,10 +598,11 @@ attribute vec3 color;
 attribute vec2 aUv;
 varying vec3 vCol;
 varying vec2 vU;
+${RING_GLSL}
 void main() {
   vCol = color;
   vU = aUv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(ringBend((modelMatrix * vec4(position, 1.0)).xyz), 1.0);
 }
 `;
 const BOLT_FRAG = /* glsl */ `
@@ -634,7 +638,7 @@ export class FX {
     geo.setAttribute('aSize', new THREE.BufferAttribute(this.pSize, 1));
     this.points = new THREE.Points(
       geo,
-      new THREE.ShaderMaterial({ uniforms: { uPx: SHARED.uPx }, vertexShader: SPARK_VERT, fragmentShader: SPARK_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+      new THREE.ShaderMaterial({ uniforms: { uPx: SHARED.uPx, uRing: SHARED.uRing }, vertexShader: SPARK_VERT, fragmentShader: SPARK_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
     this.points.frustumCulled = false;
     this.points.renderOrder = 8;
@@ -652,7 +656,7 @@ export class FX {
     const dg = new THREE.BufferGeometry();
     dg.setAttribute('position', new THREE.BufferAttribute(this.dPos, 3));
     dg.setAttribute('aData', new THREE.BufferAttribute(this.dData, 2));
-    this.dustU = { uPx: SHARED.uPx, uDust: { value: new THREE.Color(0.6, 0.55, 0.45) } };
+    this.dustU = { uPx: SHARED.uPx, uRing: SHARED.uRing, uDust: { value: new THREE.Color(0.6, 0.55, 0.45) } };
     this.dustPts = new THREE.Points(dg, new THREE.ShaderMaterial({ uniforms: this.dustU, vertexShader: DUST_VERT, fragmentShader: DUST_FRAG, transparent: true, depthWrite: false }));
     this.dustPts.frustumCulled = false;
     this.dustPts.renderOrder = 7;
@@ -674,7 +678,7 @@ export class FX {
     lg.setAttribute('color', new THREE.BufferAttribute(this.boltCol, 3));
     lg.setAttribute('aUv', new THREE.BufferAttribute(uv, 2));
     lg.setIndex(new THREE.BufferAttribute(idx, 1));
-    this.boltMesh = new THREE.Mesh(lg, new THREE.ShaderMaterial({ vertexShader: BOLT_VERT, fragmentShader: BOLT_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    this.boltMesh = new THREE.Mesh(lg, new THREE.ShaderMaterial({ uniforms: { uRing: SHARED.uRing }, vertexShader: BOLT_VERT, fragmentShader: BOLT_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     this.boltMesh.frustumCulled = false;
     this.boltMesh.renderOrder = 9;
     scene.add(this.boltMesh);
@@ -941,7 +945,7 @@ export class FX {
         continue;
       }
       n.y += dt * 1.5;
-      v.set(n.x, n.y, n.z).project(camera);
+      bendPoint(v.set(n.x, n.y, n.z)).project(camera);
       if (v.z > 1 || v.z < -1) continue;
       const age = 1 - n.life / n.max;
       const sx = (v.x * 0.5 + 0.5) * w + n.drift * age * scale;

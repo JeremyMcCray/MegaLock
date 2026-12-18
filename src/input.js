@@ -143,6 +143,7 @@ export class Input {
     this.mdx = 0;
     this.mdy = 0;
     this.locked = false;
+    this.raw = true; // ask for raw mouse input until the browser says it has none (see lock)
     this.onKey = null; // (code) => void, for menus
     this.onLockChange = null;
     this.listener = null; // { cb, pointer } while a menu waits for the key to bind
@@ -280,13 +281,38 @@ export class Input {
     return v;
   }
 
+  /**
+   * Lock the mouse to the canvas, with raw input where the browser has it. Without raw input,
+   * Chrome on Windows keeps the hidden cursor in the window by jumping it back to the middle, and
+   * now and then measures a move from the wrong side of that jump: one event a third of the window
+   * long, and the view snaps round. Raw input reads the mouse itself, so there is no jump to
+   * measure across. It also skips Windows' pointer speed and acceleration, as shooters do.
+   */
   lock() {
     if (this.locked) return;
+    if (!this.raw) {
+      this.askLock(false).catch(() => {});
+      return;
+    }
+    this.askLock(true).catch(() =>
+      // Refused. Most likely this system has no raw input (Chrome on Linux, for one), so ask again
+      // without it, and lock that way from then on if it works. Just after Esc both are refused
+      // (the UI shows "click to resume") and raw input stays.
+      this.askLock(false).then(
+        () => (this.raw = false),
+        () => {},
+      ),
+    );
+  }
+
+  /** requestPointerLock as a promise, whatever the browser does. */
+  askLock(raw) {
     try {
-      const p = this.canvas.requestPointerLock();
-      if (p && p.catch) p.catch(() => {});
+      const p = raw ? this.canvas.requestPointerLock({ unadjustedMovement: true }) : this.canvas.requestPointerLock();
+      // an older browser answers with an event instead, and ignores the option
+      return p && p.then ? p : Promise.resolve();
     } catch (e) {
-      /* the browser refuses if the user just pressed Esc; the UI shows "click to resume" */
+      return Promise.reject(e);
     }
   }
 

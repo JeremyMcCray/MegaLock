@@ -220,7 +220,7 @@ export const ABILITIES = {
       for (let d = 16; d >= 3 && !to; d -= 1) {
         const x = ox + fx * d;
         const z = oz + fz * d;
-        if (Math.hypot(x, z) > world.half - 18) continue;
+        if (world.playEdge(x, z) < 2) continue;
         const y = Math.max(oy, world.surfaceAt(x, z, oy + 3)) + 0.05;
         if (world.isClear(x, y, z, 0.42, pc.height + 0.1)) to = { x, y, z };
       }
@@ -435,7 +435,8 @@ export const ABILITIES = {
       const st = herd(g, ab);
       const dmg = power(g, 30, 4);
       const speed = BEAST_SPEED * g.stats.projSpeed;
-      const edge = g.world.half ? g.world.half - 4 : Infinity;
+      // past the edge of the map (a crater's rim, a ring's walls) a beast's run is over
+      const out = (x, z) => !!g.world.playEdge && g.world.playEdge(x, z) < -12;
       for (let i = st.beasts.length - 1; i >= 0; i--) {
         const b = st.beasts[i];
         b.t += dt;
@@ -465,7 +466,7 @@ export const ABILITIES = {
           g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 0x7f9cff, 5, 4, 0.25, 4, 1);
         });
         if (Math.random() < dt * 30) g.fx.puff(b.x + (Math.random() - 0.5) * 0.6, b.y + 0.3 + Math.random() * 0.8, b.z + (Math.random() - 0.5) * 0.6, 0x3550c0, -b.dx * 2, 0.5, -b.dz * 2, 0.45, 0, 0.45);
-        if (b.run >= BEAST_RANGE || Math.hypot(b.x, b.z) > edge) b.gone = 1e-6;
+        if (b.run >= BEAST_RANGE || out(b.x, b.z)) b.gone = 1e-6;
       }
     },
     draw(g, ab, batch) {
@@ -526,7 +527,6 @@ export const ABILITIES = {
     tick(g, ab, dt) {
       const st = brawl(g, ab);
       const dmg = power(g, 7, 1.1);
-      const edge = g.world.half ? g.world.half - 3 : Infinity;
       for (let i = st.clouds.length - 1; i >= 0; i--) {
         const c = st.clouds[i];
         c.t += dt;
@@ -552,11 +552,7 @@ export const ABILITIES = {
         c.vz += (wz - c.vz) * k;
         c.x += c.vx * dt;
         c.z += c.vz * dt;
-        const far = Math.hypot(c.x, c.z);
-        if (far > edge) {
-          c.x *= edge / far;
-          c.z *= edge / far;
-        }
+        if (g.world.confine) g.world.confine(c, null, -13); // a cloud can drift a little past the edge, no further
         c.y += (g.world.surfaceAt(c.x, c.z, c.y + 2) - c.y) * Math.min(1, dt * 10);
         // a beating every so often for everything inside, which drags it in toward the middle
         c.beat -= dt;
@@ -683,7 +679,7 @@ export const ABILITIES = {
       // the frozen wave out ahead: it rolls like one of Riptide's, hitting and shoving what it reaches
       const dmg = power(g, 18, 3);
       const speed = ICE_SPEED_FRONT * g.stats.projSpeed;
-      const edge = g.world.half ? g.world.half - 3 : Infinity;
+      const out = (x, z) => !!g.world.playEdge && g.world.playEdge(x, z) < -13;
       for (let i = st.fronts.length - 1; i >= 0; i--) {
         const v = st.fronts[i];
         v.t += dt;
@@ -707,7 +703,7 @@ export const ABILITIES = {
           const s = (Math.random() - 0.5) * 2 * v.half;
           g.fx.puff(v.x - v.dz * s, v.y + 0.9 + Math.random() * 0.4, v.z + v.dx * s, 0xf2fcff, v.dx * 2, 1, v.dz * 2, 0.4, 0, 0.3);
         }
-        if (v.run >= v.range || Math.hypot(v.x, v.z) > edge) {
+        if (v.run >= v.range || out(v.x, v.z)) {
           v.gone = 1e-6;
           st.fronts.splice(i, 1);
           g.fx.burst(v.x, v.y + 0.8, v.z, 0xe6fbff, 10, 3, 0.4, 2, 1.5, 0.3);

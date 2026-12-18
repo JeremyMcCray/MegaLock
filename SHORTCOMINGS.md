@@ -463,6 +463,13 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
   Edge, in their usual install folders.
 - Chrome refuses pointer lock for about a second after Esc. The game shows a "click to resume"
   overlay (`Game.play`, state `wait`). Tested in headless Chromium only.
+- The view snapped round now and then in Chrome on Windows. Pointer lock there keeps the hidden
+  cursor in the window by jumping it back to the middle, and a move is sometimes measured across
+  that jump. `Input.lock` now asks for raw mouse input (`unadjustedMovement`), which has no such
+  jump, and asks again without it where the system has none. Not yet tried with a real mouse: the
+  node checks prove only which lock is asked for. Raw input skips Windows' pointer speed and
+  "Enhance pointer precision", so the same sensitivity can feel different from before. Where there
+  is no raw input (Chrome on Linux, for one) nothing filters a jump out.
 - `localStorage` may not persist under `file://` in some browsers; the game then silently plays
   without saving.
 - `Game` in `main.js` is a 1500-line class doing run state, combat resolution, shops and the frame
@@ -665,6 +672,53 @@ says how it plays). It reuses what a Seed Race shares: maps and card dice.
 - Names are capital letters and digits, ten at most, and two friends with the same name share
   one line on a board. There is no way to remove a rival's score or a board except by wiping the
   save, and no way to export a whole board.
+
+## 10b. Halo World
+
+Three stages on the inside of a ring (`src/ring.js`, `src/haloscene.js`, and the bend in
+`src/gfx.js`; the README says how it plays). Physics runs on a flat strip whose ends meet, and the
+shaders bend the picture into the ring.
+
+**Verified:**
+
+- `tests/halo.test.mjs` (75 checks): the map is the same a lap on and meets itself at the start
+  line; collision with a box across the start line, and with a wall two laps round; a hero running
+  over the start line without a jump; the sides of the strip as the edge; the horde raised on the
+  strip; a lap raising the shrine (going either way), the boss landing past it, restart, the next
+  ring and the way back to a crater title screen, all on the real `Game` methods; gems and
+  chests followed round by lap; the bend and the culling on the CPU; and the ring's scene graph
+  built in node.
+- Drawn in headless Chromium on the graphics card at High: all three rings from ahead, overhead,
+  the side and behind, after a lap with the shrine up, and the title screen after a run. No
+  console errors, and a crater run is still drawn as before. A frame (simulation and drawing, no
+  horde) took about 3.3 ms against 3.0 ms for a crater.
+
+**Unverified:**
+
+- **Nobody has played a lap.** The length (2.6 km, about five minutes at running speed) is a
+  guess against the ten-minute stage clock, and so are the amounts of everything on a ring
+  (`HALO.SCALE` and the counts in `RingWorld.generate`).
+- **Minimal and Low graphics, a weak graphics card, and a full horde on the ring** were not tried.
+  Each frame draws the whole ring's terrain and walls, and its props when they face the camera,
+  which is more than a crater draws.
+
+**Known limits:**
+
+- **The light is flat.** Every part of the ring is lit as if it faced straight up, so the far side
+  overhead is as bright as the ground underfoot, and the sun never goes behind the ring. Shadow
+  maps cover only the stretch round the hero, as on a crater.
+- **The ground's colour patterns meet with a seam at the start line.** It is hidden under the
+  painted band and its packed earth, but shows in the rock of the rim there.
+- **Only what is re-homed follows the hero round.** Dropped gems, gold and power-ups, chests,
+  shrines and pots are moved by whole laps to stay with the hero. Other long-lived things (zones,
+  Kai's ice) are not, which only matters if one lasts a whole lap.
+- **The far side flickers a little.** At 840 m with a 0.1 m near plane, depth is only good to about
+  half a metre, so small things on the far side can flicker against the ground.
+- **Looking straight up is awkward.** As on a crater, the chase camera stops at 1.2 rad of pitch
+  and dithers the hero out in front of the lens; there is no free look for admiring the view.
+- **There is no outside.** Nothing past the walls is modelled, so the ring cannot be seen from
+  beyond its edges.
+- **Solo only.** Co-op, 1v1 and seeded runs still use craters.
 
 ## 11. Suggested order of work
 
