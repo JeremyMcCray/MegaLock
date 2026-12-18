@@ -32192,7 +32192,7 @@ void main() {
         }
       }
       const placed2 = [{ x: 0, z: 0, r: 16 }];
-      const place = (radius, minR, maxR2, tries = 40) => {
+      const place2 = (radius, minR, maxR2, tries = 40) => {
         for (let t = 0; t < tries; t++) {
           const a = rnd() * TAU;
           const d = Math.sqrt(rnd.range((minR / maxR2) ** 2, 1)) * maxR2;
@@ -32213,7 +32213,7 @@ void main() {
         return null;
       };
       const structure = (radius, minR, maxR2, build) => {
-        const p = place(radius, minR, maxR2);
+        const p = place2(radius, minR, maxR2);
         if (!p) return;
         const base = this.flatten(p.x, p.z, radius);
         build(p.x, p.z, base);
@@ -32303,7 +32303,7 @@ void main() {
         });
       }
       for (let i = 0; i < 40; i++) {
-        const p = place(3, 18, R - 20, 10);
+        const p = place2(3, 18, R - 20, 10);
         if (!p) continue;
         const w = rnd.range(1, 2.2);
         const d = rnd.range(1, 2.2);
@@ -32312,13 +32312,13 @@ void main() {
         this.addBox(p.x - w, p.x + w, y - 2, y + H, p.z - d, p.z + d, "rock");
       }
       for (let i = 0; i < 9; i++) {
-        const p = place(10, 30, maxR, 20);
+        const p = place2(10, 30, maxR, 20);
         if (!p) continue;
         const ang = Math.floor(rnd() * 4) * (Math.PI / 2) + rnd.range(-0.4, 0.4);
         this.stampKicker(p.x, p.z, ang, rnd.range(10, 14), 7.5, rnd.range(2.6, 3.8));
       }
       const site = (type, radius, minR, maxR2, extra) => {
-        const p = place(radius, minR, maxR2, 60);
+        const p = place2(radius, minR, maxR2, 60);
         if (!p) return null;
         const s2 = { type, x: p.x, z: p.z, y: this.heightAt(p.x, p.z), ...extra };
         this.sites.push(s2);
@@ -32527,6 +32527,8 @@ void main() {
         // a slide faster than this (m/s) loses nothing to friction; 0 for none (Kai: 17.5)
         dragStart: MOVE.DRAG_START,
         // where the soft speed cap starts (m/s; Kai: 17.6)
+        uphill: 1,
+        // how much of a hill's pull back a slide up it feels (Kai: 0.5)
         airAccel: 1,
         dashDist: 1
       };
@@ -33028,8 +33030,20 @@ void main() {
       const n = this.groundN;
       this.slideT += dt;
       if (n.y < MOVE.SLIDE_SLOPE_NY) {
-        v.x += MOVE.GRAVITY * n.y * n.x * dt;
-        v.z += MOVE.GRAVITY * n.y * n.z * dt;
+        let gx = MOVE.GRAVITY * n.y * n.x;
+        let gz = MOVE.GRAVITY * n.y * n.z;
+        const hs = Math.hypot(v.x, v.z);
+        if (this.mods.uphill !== 1 && hs > 0.01) {
+          const ux = v.x / hs;
+          const uz = v.z / hs;
+          const back = gx * ux + gz * uz;
+          if (back < 0) {
+            gx -= back * (1 - this.mods.uphill) * ux;
+            gz -= back * (1 - this.mods.uphill) * uz;
+          }
+        }
+        v.x += gx * dt;
+        v.z += gz * dt;
         this.slidePenaltyAt = Math.max(this.slidePenaltyAt, this.slideT + MOVE.SLIDE_DELAY_RUN);
       }
       const f2 = (this.slideT < this.slidePenaltyAt ? MOVE.SLIDE_FRICTION : this.slideLate) * MOVE.SLIDE_DRAG * this.mods.slideFriction;
@@ -36113,15 +36127,15 @@ void main() {
         );
         const L = tr.leaves;
         const cp = [];
-        const blob = (color, x, y, z, r, sy, seed) => cp.push(ell(color, x, y, z, r, r * sy, r, { top: shadeHex(color, 1.32), shade: [0.6, 1.1], bump: [0.075, 5.5, seed], kc: 0.07 }));
-        blob(L[0], 0, 0.3, 0, 0.78, 0.76, 1 + v);
+        const blob2 = (color, x, y, z, r, sy, seed) => cp.push(ell(color, x, y, z, r, r * sy, r, { top: shadeHex(color, 1.32), shade: [0.6, 1.1], bump: [0.075, 5.5, seed], kc: 0.07 }));
+        blob2(L[0], 0, 0.3, 0, 0.78, 0.76, 1 + v);
         const lobes = 4 + v % 2;
         for (let i = 0; i < lobes; i++) {
           const a = i / lobes * TAU + v;
           const d = rnd.range(0.5, 0.62);
-          blob(L[(i + 1) % L.length], Math.cos(a) * d, rnd.range(-0.05, 0.2), Math.sin(a) * d, rnd.range(0.42, 0.52), 0.82, 10 + i + v * 7);
+          blob2(L[(i + 1) % L.length], Math.cos(a) * d, rnd.range(-0.05, 0.2), Math.sin(a) * d, rnd.range(0.42, 0.52), 0.82, 10 + i + v * 7);
         }
-        blob(L[3 % L.length], rnd.range(-0.15, 0.15), 0.74, rnd.range(-0.15, 0.15), 0.46, 0.8, 30 + v);
+        blob2(L[3 % L.length], rnd.range(-0.15, 0.15), 0.74, rnd.range(-0.15, 0.15), 0.46, 0.8, 30 + v);
         for (let i = 0; i < 3; i++) {
           const a = i * 2.1 + v;
           cp.push(cap(tr.trunk, 0, -0.55, 0, Math.cos(a) * 0.36, -0.02, Math.sin(a) * 0.36, 0.09, 0.06, { kc: 0.04 }));
@@ -36300,7 +36314,7 @@ void main() {
       const w = 0.055 + b % 3 * 0.012;
       const lean = 0.22 + b % 3 * 0.09;
       const h = 0.7 + b * 7 % 5 * 0.075;
-      const v = (along, side, y) => pos.push(ca * (off + along) - sa * side, y, sa * (off + along) + ca * side);
+      const v = (along2, side, y) => pos.push(ca * (off + along2) - sa * side, y, sa * (off + along2) + ca * side);
       const o = pos.length / 3;
       v(0, -w, 0);
       v(0, w, 0);
@@ -40409,6 +40423,8 @@ void main() {
       // m/s: a slide faster than this loses no speed at all (0: none). Kai's is 17.5.
       dragStart: MOVE.DRAG_START,
       // m/s: where the soft speed cap starts to hold the hero back. Kai's is 17.6.
+      uphill: 1,
+      // how much of a hill's pull back a slide up it feels. Kai's is 0.5: hills are waves to him.
       airAccel: 1,
       momentum: 0,
       // +damage per m/s above 8
@@ -40640,7 +40656,8 @@ void main() {
     // his ice (playermodel.js: CARRY and RIDE). Past his `freeSlide` speed his slides lose nothing,
     // he is up on the board whatever he is doing, and a slide on Cold Snap's ice keeps freezing it
     // under him until he drops below it. His soft speed cap starts just over that (`dragStart`), so
-    // on the flat a slide that fast never slows below it.
+    // on the flat a slide that fast never slows below it. A slide up a hill loses him half what it
+    // loses anyone else (`uphill`), and down one he gains it all, so he rides hills like waves.
     {
       id: "kai",
       name: "Kai Frost",
@@ -40648,7 +40665,7 @@ void main() {
       weapon: "riptide",
       ability: "coldsnap",
       blurb: "Goes with the flow. Hits push 20% harder; slides slow 1% less a level, and not at all above 17.5 m/s.",
-      base: { maxHp: 100, knockback: 1.2, freeSlide: 17.5, dragStart: 17.6 },
+      base: { maxHp: 100, knockback: 1.2, freeSlide: 17.5, dragStart: 17.6, uphill: 0.5 },
       perLevel: { slideFriction: -0.01 },
       look: { body: 8377330, trim: 15334399, skin: 14264190, head: "shaggy", legs: 2051983, boots: 14264190, accent: 16747068, hair: 15660795, shirt: 14264190, board: 11136255, card: 3116996, carry: true }
     },
@@ -42498,10 +42515,10 @@ void main() {
           const steps = Math.max(3, Math.ceil(len / SCRAWL_STEP));
           const pts = [];
           for (let k = 0; k <= steps; k++) {
-            const along = 0.5 + (len - 0.5) * k / steps;
+            const along2 = 0.5 + (len - 0.5) * k / steps;
             const swing = k === 0 ? 0 : (k % 2 ? 1 : -1) * SCRAWL_SWING * size * (0.7 + Math.random() * 0.6);
-            const y = y0 + (y1 - y0) * Math.min(1, along / d) + (Math.random() - 0.5) * 0.2;
-            pts.push(p.x + ux * along - uz * swing, y, p.z + uz * along + ux * swing);
+            const y = y0 + (y1 - y0) * Math.min(1, along2 / d) + (Math.random() - 0.5) * 0.2;
+            pts.push(p.x + ux * along2 - uz * swing, y, p.z + uz * along2 + ux * swing);
           }
           lines.push(scrawlLine(pts, size, CRAYONS[i % CRAYONS.length], ux, uz));
         }
@@ -42656,8 +42673,8 @@ void main() {
           if (v.hit.has(e.id) || Math.abs(e.y - v.y) > 3) return;
           const ex = e.x - v.x;
           const ez = e.z - v.z;
-          const along = ex * v.dx + ez * v.dz;
-          if (along > e.r + 0.4 || along < -(step + e.r + 0.4) || Math.abs(ex * v.dz - ez * v.dx) > v.half + e.r * 0.6) return;
+          const along2 = ex * v.dx + ez * v.dz;
+          if (along2 > e.r + 0.4 || along2 < -(step + e.r + 0.4) || Math.abs(ex * v.dz - ez * v.dx) > v.half + e.r * 0.6) return;
           v.hit.add(e.id);
           g.hitEnemy(e, dmg, w, v.dx, v.dz, w.s.knock);
           if (chill2) {
@@ -43540,8 +43557,8 @@ void main() {
             if (v.hit.has(e.id) || Math.abs(e.y - v.y) > 3) return;
             const ex = e.x - v.x;
             const ez = e.z - v.z;
-            const along = ex * v.dx + ez * v.dz;
-            if (along > e.r + 0.4 || along < -(step + e.r + 0.4) || Math.abs(ex * v.dz - ez * v.dx) > v.half + e.r * 0.6) return;
+            const along2 = ex * v.dx + ez * v.dz;
+            if (along2 > e.r + 0.4 || along2 < -(step + e.r + 0.4) || Math.abs(ex * v.dz - ez * v.dx) > v.half + e.r * 0.6) return;
             v.hit.add(e.id);
             g.hitEnemy(e, dmg, ab.stat, v.dx, v.dz, 6);
             chill(e, 1.5);
@@ -43690,10 +43707,10 @@ void main() {
     if (tr && st.trails.includes(tr)) {
       const ax = p.x - tr.x0;
       const az = p.z - tr.z0;
-      const along = ax * tr.dx + az * tr.dz;
-      const keep = along > tr.len - WAKE_LEAD - 1 && along < WAKE_LEN && Math.abs(ax * tr.dz - az * tr.dx) < tr.half * WAKE_DRIFT && Math.abs(ground - (tr.y + tr.dy * along)) < WAKE_STEP;
+      const along2 = ax * tr.dx + az * tr.dz;
+      const keep = along2 > tr.len - WAKE_LEAD - 1 && along2 < WAKE_LEN && Math.abs(ax * tr.dz - az * tr.dx) < tr.half * WAKE_DRIFT && Math.abs(ground - (tr.y + tr.dy * along2)) < WAKE_STEP;
       if (keep) {
-        tr.len = Math.max(tr.len, along + WAKE_LEAD);
+        tr.len = Math.max(tr.len, along2 + WAKE_LEAD);
         return;
       }
     }
@@ -43723,8 +43740,8 @@ void main() {
   function onTrail(tr, x, z, pad, melt = 1) {
     const ax = x - tr.x0;
     const az = z - tr.z0;
-    const along = ax * tr.dx + az * tr.dz;
-    if (along < -0.3 || along > tr.len + 0.3) return false;
+    const along2 = ax * tr.dx + az * tr.dz;
+    if (along2 < -0.3 || along2 > tr.len + 0.3) return false;
     return Math.abs(ax * tr.dz - az * tr.dx) <= tr.half * melt + pad;
   }
   function chill(e, t) {
@@ -44153,25 +44170,618 @@ void main() {
     return out;
   }
 
+  // src/skins.js
+  var _c5 = new Color();
+  var _v = new Vector3();
+  var _p4 = new Vector3();
+  var _s4 = new Vector3();
+  var _q5 = new Quaternion();
+  var _e6 = new Euler();
+  var _m7 = new Matrix4();
+  var UP4 = new Vector3(0, 1, 0);
+  var tone = (hex2, k) => _c5.set(hex2).multiplyScalar(k).getHex();
+  var lerp3 = (a, b, k) => a + (b - a) * k;
+  function along(geo, color, a, b, w, d, opt = null) {
+    _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const len = _v.length();
+    _e6.setFromQuaternion(_q5.setFromUnitVectors(UP4, _v.normalize()));
+    return P(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, opt, _e6.x, _e6.y, _e6.z);
+  }
+  var bar = (color, a, b, w, d, opt) => along(GEO.box, color, a, b, w, d, opt);
+  var blob = (color, a, b, w, d, opt) => along(GEO.ico, color, a, b, w, d, opt);
+  function cone(color, at, dir, len, w, d = w * 0.8, opt = null) {
+    _v.fromArray(dir).normalize();
+    return along(GEO.cone4, color, at, [at[0] + _v.x * len, at[1] + _v.y * len, at[2] + _v.z * len], w, d, opt);
+  }
+  function place(parts, x, y, z, rx = 0, ry = 0, rz = 0, k = 1) {
+    _m7.compose(_p4.set(x, y, z), _q5.setFromEuler(_e6.set(rx, ry, rz)), _s4.set(k, k, k));
+    for (const g of parts) g.applyMatrix4(_m7);
+    return parts;
+  }
+  function prism(color, pts, z0, z1, opt = null) {
+    const v = [];
+    const n = pts.length;
+    for (let i = 1; i < n - 1; i++) v.push(...pts[0], z1, ...pts[i], z1, ...pts[i + 1], z1, ...pts[0], z0, ...pts[i + 1], z0, ...pts[i], z0);
+    for (let i = 0; i < n; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % n];
+      v.push(...a, z0, ...b, z0, ...b, z1, ...a, z0, ...b, z1, ...a, z1);
+    }
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(v), 3));
+    g.computeVertexNormals();
+    return P(g, color, 0, 0, 0, 1, 1, 1, opt);
+  }
+  var flipX = (pts) => pts.map(([x, y]) => [-x, y]).reverse();
+  var without = (parts, ...names) => parts.filter((p) => !names.includes(p.userData.part));
+  var chestFront = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * ((y - 0.195) / 0.3)) / 2;
+  var SKINS = {
+    rook: [
+      {
+        id: "checkmate",
+        name: "Checkmate",
+        blurb: "The white rook off a tournament board: ivory plate over ebony cloth, a castle turret for a helm and a checkered cape.",
+        look: { body: 2894900, trim: 1513244, metal: 15722192, accent: 2894900, legs: 2500141, boots: 14866623, card: 14077106 },
+        // the crest comes off; in its place a turret flares out of the top of the helm, with
+        // battlements round its rim: a merlon on each corner and one in the middle of each side
+        head(c2, base) {
+          const p = without(base(), "crest");
+          const lit2 = tone(c2.metal, 1.1);
+          p.push(
+            P(GEO.box, c2.trim, 0, 0.432, -5e-3, 0.372, 0.02, 0.372),
+            T(c2.metal, 0, 0.48, -5e-3, 0.36, 0.48, 0.09, 0.36, 0.48, { top: lit2 }),
+            P(GEO.box, c2.trim, 0, 0.528, -5e-3, 0.49, 0.018, 0.49)
+          );
+          for (const x of [-1, 0, 1]) {
+            for (const z of [-1, 0, 1]) {
+              if (x || z) p.push(P(GEO.box, c2.metal, x * 0.19, 0.585, -5e-3 + z * 0.19, x ? 0.1 : 0.12, 0.1, z ? 0.1 : 0.12, { top: lit2 }));
+            }
+          }
+          return p;
+        },
+        // his cape in ebony, ivory squares laid over the back of it
+        tail(c2) {
+          const p = [T(c2.accent, 0, -0.31, -0.02, 0.54, 0.4, 0.62, 0.03, 0.04, { shade: [0.72, 1.05] }), P(GEO.box, c2.trim, 0, -0.6, -0.02, 0.546, 0.04, 0.036)];
+          const rows = 4;
+          const h = 0.56 / rows;
+          for (let r = 0; r < rows; r++) {
+            const y = -0.015 - h * (r + 0.5);
+            const w = lerp3(0.4, 0.54, -y / 0.62) / 3;
+            const k = lerp3(1.05, 0.72, -y / 0.62);
+            for (let col2 = 0; col2 < 3; col2++) if ((r + col2) % 2 === 0) p.push(P(GEO.box, c2.metal, (col2 - 1) * w, y, -0.046, w * 0.96, h * 0.96, 8e-3, { shade: [k, k] }));
+          }
+          return p;
+        }
+      }
+    ],
+    zip: [
+      {
+        id: "disco",
+        name: "Roller Disco",
+        blurb: "Late for the rink: hot pink satin, headphones over the cap, a boombox on the strap and roller skates with wheels that light up.",
+        look: { body: 16732058, trim: 2761792, accent: 3597055, legs: 6963160, boots: 16315887, leather: 2367790, card: 16732058, lift: 0.065 },
+        // headphones over the cap: a cup on each ear and the band arched over the crown
+        head(c2, base) {
+          const band = 2367790;
+          const p = base();
+          for (const s2 of [1, -1]) {
+            p.push(
+              P(GEO.cyl, band, s2 * 0.205, 0.215, 0, 0.16, 0.055, 0.16, null, 0, 0, Math.PI / 2),
+              P(GEO.cyl, c2.accent, s2 * 0.236, 0.215, 0, 0.1, 0.012, 0.1, { glow: 0.9 }, 0, 0, Math.PI / 2),
+              bar(band, [s2 * 0.215, 0.27, 0], [s2 * 0.214, 0.43, 0], 0.035, 0.05),
+              bar(band, [s2 * 0.214, 0.43, 0], [s2 * 0.1, 0.49, 0], 0.035, 0.05)
+            );
+          }
+          p.push(bar(band, [0.1, 0.49, 0], [-0.1, 0.49, 0], 0.035, 0.05));
+          return p;
+        },
+        // a boombox where the satchel hung: speakers facing out from his hip, a tape door between
+        // them, a row of lights over it, the handle on top and its aerial up
+        torso(c2, base) {
+          const p = without(base(), "satchel");
+          const box = 13225688;
+          const dk = 1907494;
+          const x = -0.27;
+          const face = x - 0.066;
+          p.push(
+            P(GEO.box, box, x, 0.04, -0.07, 0.13, 0.2, 0.38, { top: tone(box, 1.12), shade: [0.85, 1] }),
+            P(GEO.box, dk, face, 0.035, -0.07, 0.012, 0.06, 0.07),
+            P(GEO.box, 2763315, x, 0.19, -0.07, 0.03, 0.025, 0.26),
+            P(GEO.box, 2763315, x, 0.165, 0.045, 0.028, 0.05, 0.028),
+            P(GEO.box, 2763315, x, 0.165, -0.185, 0.028, 0.05, 0.028),
+            bar(11845580, [x + 0.03, 0.15, -0.24], [x + 0.05, 0.38, -0.31], 0.014, 0.014)
+          );
+          for (const z of [0.035, -0.175]) {
+            p.push(P(GEO.cyl6, dk, face, 0.035, z, 0.13, 0.016, 0.13, null, 0, 0, Math.PI / 2), P(GEO.cyl6, c2.body, face - 9e-3, 0.035, z, 0.05, 0.012, 0.05, { glow: 0.8 }, 0, 0, Math.PI / 2));
+          }
+          [c2.accent, c2.body, 16773210].forEach((col2, i) => p.push(P(GEO.box, col2, face, 0.115, -0.07 + (i - 1) * 0.03, 0.012, 0.022, 0.022, { glow: 1.2 })));
+          return p;
+        },
+        // quad skates: a plate under the sole, two wheels on each axle that glow, a toe stop, and
+        // pads on the knees. `lift` stands him up on the wheels
+        shin(c2, base) {
+          const p = base();
+          p.push(P(GEO.box, 10726328, 0, -0.455, 0.05, 0.09, 0.02, 0.28), P(GEO.cyl6, c2.body, 0, -0.47, 0.215, 0.065, 0.045, 0.065), P(GEO.box, c2.trim, 0, -0.045, 0.085, 0.15, 0.13, 0.045, { top: tone(c2.trim, 1.7) }));
+          for (const z of [-0.045, 0.145]) for (const s2 of [1, -1]) p.push(P(GEO.cyl6, c2.accent, s2 * 0.062, -0.478, z, 0.066, 0.04, 0.066, { glow: 0.9 }, Math.PI / 6, 0, Math.PI / 2));
+          return p;
+        }
+      }
+    ],
+    volt: [
+      {
+        id: "windup",
+        name: "Wind-Up",
+        blurb: "A tin toy from the back of the cupboard: pressed-tin plates, a dial on his chest, lamps for eyes and a key in his back that never stops turning.",
+        look: { body: 12831186, trim: 16764730, skin: 11976136, legs: 11581636, boots: 13777964, metal: 9345453, card: 13777964 },
+        // a grille for a mouth, and rivets at the corners of the face
+        head(c2, base) {
+          const p = base();
+          for (const y of [0.05, 0.08, 0.11]) p.push(P(GEO.box, 2764090, 0, y, 0.162, 0.16, 0.014, 0.02));
+          for (const [x, y] of [[0.14, 0.33], [-0.14, 0.33], [0.14, 0.035], [-0.14, 0.035]]) p.push(P(GEO.box, tone(c2.skin, 1.2), x, y, 0.163, 0.026, 0.026, 0.02));
+          return p;
+        },
+        // the gauges and the battery pack come off: a dial in a red rim on his chest, and the key
+        // (a piece of its own, so it can turn) goes in his back
+        torso(c2, base) {
+          const p = without(base(), "gauges", "pack");
+          const red = 13777964;
+          const z = chestFront(0.35);
+          p.push(
+            P(GEO.cyl, red, 0, 0.35, z + 8e-3, 0.25, 0.03, 0.25, null, Math.PI / 2),
+            P(GEO.cyl, 16052192, 0, 0.35, z + 0.02, 0.2, 0.012, 0.2, null, Math.PI / 2),
+            bar(1777190, [0, 0.35, z + 0.029], [0.06, 0.392, z + 0.029], 0.014, 6e-3),
+            P(GEO.box, red, 0, 0.35, z + 0.03, 0.026, 0.026, 8e-3)
+          );
+          for (const [x, y] of [[0.15, 0.46], [-0.15, 0.46], [0.15, 0.24], [-0.15, 0.24]]) p.push(P(GEO.box, tone(c2.body, 1.18), x, y, chestFront(y) + 6e-3, 0.026, 0.026, 0.014));
+          return p;
+        },
+        pieces() {
+          const brass = 14725194;
+          const lobe = (s2) => P(GEO.cyl, brass, s2 * 0.095, 0, -0.17, 0.15, 0.03, 0.15, { shade: [0.85, 1.12] }, Math.PI / 2);
+          return [
+            {
+              bone: "chest",
+              at: [0, 0.3, -0.15],
+              parts: [P(GEO.cyl, tone(brass, 0.75), 0, 0, -0.08, 0.05, 0.16, 0.05, null, Math.PI / 2), P(GEO.cyl, brass, 0, 0, -0.02, 0.1, 0.03, 0.1, null, Math.PI / 2), P(GEO.box, brass, 0, 0, -0.17, 0.08, 0.06, 0.04), lobe(1), lobe(-1)],
+              // it turns while he goes, and keeps on turning when he stops
+              anim: (o, t) => o.rotation.z = t * 2.2
+            }
+          ];
+        }
+      }
+    ],
+    juno: [
+      {
+        id: "redfox",
+        name: "Red Fox",
+        blurb: "Sly as they come: a russet hood with the ears left on, a white ruff, black paws, and a brush of a tail that streams out behind her at a run.",
+        look: { body: 14248235, trim: 5911072, accent: 16314852, legs: 3812134, boots: 2300439, hair: 12079135, card: 14248235 },
+        // the tail hangs from the small of the back, not the shoulders, and swings as a cape does
+        tailAt: [0, 0.06, -0.13],
+        // the point of the hood comes off; the ears stand up from its crown, white inside, black at the tips
+        head(c2, base) {
+          const p = without(base(), "peak");
+          for (const s2 of [1, -1]) {
+            const root = [s2 * 0.1, 0.45, -0.01];
+            const dir = [s2 * 0.3, 1, -0.05];
+            _v.fromArray(dir).normalize();
+            const tip = [root[0] + _v.x * 0.15, root[1] + _v.y * 0.15, root[2] + _v.z * 0.15];
+            p.push(cone(c2.body, root, dir, 0.22, 0.15, 0.08), cone(c2.accent, [root[0], root[1] + 5e-3, root[2] + 0.028], dir, 0.16, 0.085, 0.03), cone(c2.boots, tip, dir, 0.07, 0.055, 0.03));
+          }
+          return p;
+        },
+        // the brush: from a narrow root it fills out and ends in a white tip, held out behind her
+        tail(c2) {
+          return [blob(c2.body, [0, 0.03, 0.03], [0, -0.13, -0.2], 0.14, 0.13), blob(c2.body, [0, -0.07, -0.12], [0, -0.33, -0.44], 0.3, 0.27, { shade: [0.85, 1.05] }), blob(c2.accent, [0, -0.28, -0.38], [0, -0.42, -0.6], 0.2, 0.19)];
+        }
+      }
+    ],
+    moss: [
+      {
+        id: "toadstool",
+        name: "Toadstool",
+        blurb: "Grew where he sat too long: a spotted red cap for a hat, a robe the colour of its stalk, a glowing mushroom on his belt and spores on the air round him.",
+        look: { body: 14469280, trim: 11024171, legs: 8018494, boots: 5914154, hair: 15920866, cap: 13777710, card: 13777710 },
+        // the straw hat comes off and a toadstool's cap goes on: a dome turned on a lathe (cut in
+        // twelve, so it is faceted like the rest of him), cream gills underneath and white warts on top
+        head(c2, base) {
+          const p = without(base(), "hat");
+          const dome2 = lathe([[0.47, 0, 0], [0.465, 0.06, 0], [0.42, 0.14, 0], [0.33, 0.21, 0], [0.19, 0.26, 0], [0, 0.28, 0]], 12);
+          const gills = lathe([[0, 0, 0], [0.47, 0, 0]], 12);
+          p.push(P(dome2, c2.cap, 0, 0.36, 0, 1, 1, 1, { shade: [0.82, 1.08] }), P(gills, 15853263, 0, 0.36, 0, 1, 1, 1));
+          for (const [r, y, deg, size] of TOADSTOOL_SPOTS) {
+            const a = deg * Math.PI / 180;
+            p.push(P(GEO.ico, 16512746, Math.cos(a) * r, 0.36 + y, Math.sin(a) * r, size, size * 0.8, size));
+          }
+          return p;
+        },
+        // the gourd comes off the belt; a mushroom that glows hangs there on a cord instead
+        torso(c2, base) {
+          const p = without(base(), "gourd");
+          p.push(P(GEO.box, 5916214, 0.27, 0.05, 0.07, 0.018, 0.07, 0.018), P(GEO.cyl6, 15853263, 0.27, -0.06, 0.07, 0.07, 0.11, 0.07), P(GEO.ico, 9433288, 0.27, 0, 0.07, 0.19, 0.1, 0.19, { glow: 1.6 }));
+          return p;
+        },
+        // spores drifting up off the cap
+        pieces() {
+          return [{ bone: "head", at: [0, 0.6, 0], parts: [], trail: { at: [0, 0, 0], color: 16051888, rate: 3, rise: 0.35, life: 1.2, size: 0.09 } }];
+        }
+      }
+    ],
+    shank: [
+      {
+        id: "promking",
+        name: "Prom King",
+        blurb: "Voted in, of course: a powder-blue tux jacket over the shoulder, a ruffled shirt and bow tie, the sash, a gold-plated sawn-off, and a crown riding the quiff.",
+        look: { body: 9356778, accent: 6198728, shirt: 16513266, legs: 1908007, boots: 921107, trim: 1052694, metal: 15123034, card: 9356778 },
+        // a crown on the quiff, which is its own piece, so the crown bounces with it
+        quiff(c2, base) {
+          const gold = 16109386;
+          const crown = [P(GEO.cyl, gold, 0, 0.03, 0, 0.2, 0.06, 0.2, { top: tone(gold, 1.12) })];
+          for (let i = 0; i < 5; i++) {
+            const a = i / 5 * Math.PI * 2 + Math.PI / 2;
+            crown.push(P(GEO.cone4, gold, Math.cos(a) * 0.088, 0.095, Math.sin(a) * 0.088, 0.05, 0.08, 0.05, null, 0, -a, 0));
+          }
+          [14168394, 4169983, 3134314].forEach((col2, i) => crown.push(P(GEO.oct, col2, (i - 1) * 0.045, 0.03, 0.095, 0.032, 0.036, 0.02, { glow: 0.4 })));
+          return [...base(), ...place(crown, 0.02, 0.19, 0.13, -0.3, 0, -0.22, 1.5)];
+        },
+        // a bow tie at the collar, ruffles down the shirt front, and the sash from his right shoulder to his left hip
+        torso(c2, base) {
+          const p = base();
+          const tie = 1381660;
+          const sash = 13117759;
+          const front = (y) => y < 0.365 ? chestFront(y) : 0.15 + 0.02 * ((y - 0.365) / 0.17);
+          p.push(
+            P(GEO.cone4, tie, 0.048, 0.505, front(0.505) + 0.012, 0.065, 0.075, 0.035, null, 0, 0, Math.PI / 2),
+            P(GEO.cone4, tie, -0.048, 0.505, front(0.505) + 0.012, 0.065, 0.075, 0.035, null, 0, 0, -Math.PI / 2),
+            P(GEO.box, tie, 0, 0.505, front(0.505) + 0.016, 0.032, 0.036, 0.03)
+          );
+          for (const y of [0.445, 0.395, 0.345]) p.push(P(GEO.box, tone(c2.shirt, 0.92), 0, y, front(y) + 8e-3, 0.11, 0.032, 0.02));
+          p.push(bar(sash, [-0.21, 0.54, front(0.54) + 0.012], [0, 0.3, front(0.3) + 0.014], 0.085, 0.022), bar(sash, [0, 0.3, front(0.3) + 0.014], [0.2, 0.05, front(0.05) + 0.014], 0.085, 0.022));
+          return p;
+        }
+      }
+    ],
+    jinwoo: [
+      {
+        id: "daybreak",
+        name: "Daybreak",
+        blurb: "His shadow turned inside out: a white coat stitched with gold, pale hair, eyes like the sun coming up, and light lifting off his shoulder where the smoke was.",
+        look: { body: 15328472, trim: 13804090, legs: 13617338, boots: 9071168, accent: 16764746, hair: 15908942, metal: 16773316, wisp: 16762949, card: 13804090 },
+        // the puffs of shadow on his right shoulder come off: motes of light climb off it instead,
+        // brighter and whiter as they rise
+        torso(c2, base) {
+          const p = without(base(), "puffs");
+          p.push(
+            P(GEO.ico, 13146682, -0.39, 0.6, -0.06, 0.22, 0.19, 0.22, { glow: 0.6 }),
+            P(GEO.ico, 15119434, -0.47, 0.75, -0.14, 0.17, 0.16, 0.17, { glow: 0.9 }, 0.6, 0.4, 0),
+            P(GEO.ico, 16765802, -0.42, 0.89, -0.23, 0.12, 0.12, 0.12, { glow: 1.3 }, 0.2, 1.1, 0.5),
+            P(GEO.ico, 16771494, -0.5, 0.99, -0.32, 0.08, 0.085, 0.08, { glow: 1.8 }, 1, 0.3, 0.2),
+            P(GEO.oct, 16774870, -0.46, 1.08, -0.4, 0.07, 0.12, 0.07, { glow: 2.4 }),
+            P(GEO.ico, 15119434, -0.54, 0.62, -0.19, 0.1, 0.1, 0.1, { glow: 0.9 }, 0.4, 0.9, 0)
+          );
+          return p;
+        }
+      }
+    ],
+    megumi: [
+      {
+        id: "festival",
+        name: "Summer Festival",
+        blurb: "A night off at the summer festival: an indigo yukata tied with an orange obi, wooden sandals, and a wolf mask pushed up on the side of his head.",
+        look: { body: 2834296, trim: 15525072, legs: 2373226, boots: 15921126, sash: 14709804, card: 2834296, lift: 0.065 },
+        // the buttons and the standing collar come off: the robe's collar crosses over, left over
+        // right, an obi goes round the waist with its bow at the back, and the cloth is dotted with crosses
+        torso(c2, base) {
+          const p = without(base(), "buttons", "collar");
+          const z = (y) => chestFront(y) + 8e-3;
+          const edge = tone(c2.body, 0.7);
+          p.push(
+            bar(c2.trim, [-0.1, 0.53, 0.1], [0.03, 0.3, z(0.3)], 0.05, 0.018),
+            bar(edge, [0.1, 0.53, 0.1], [-0.08, 0.2, z(0.2) + 6e-3], 0.06, 0.022),
+            P(GEO.box, c2.sash, 0, 0.1, 0, 0.405, 0.15, 0.31, { shade: [0.9, 1.06] }),
+            P(GEO.box, c2.trim, 0, 0.1, 0, 0.412, 0.022, 0.318),
+            P(GEO.box, c2.sash, 0, 0.115, -0.17, 0.1, 0.09, 0.06),
+            P(GEO.box, c2.sash, 0.095, 0.135, -0.18, 0.15, 0.085, 0.04, null, 0, 0, 0.35),
+            P(GEO.box, c2.sash, -0.095, 0.135, -0.18, 0.15, 0.085, 0.04, null, 0, 0, -0.35),
+            P(GEO.box, tone(c2.sash, 0.85), 0.045, 0.01, -0.175, 0.06, 0.15, 0.03, null, 0, 0, 0.1),
+            P(GEO.box, tone(c2.sash, 0.85), -0.045, 0.02, -0.175, 0.06, 0.13, 0.03, null, 0, 0, -0.1)
+          );
+          for (const [x, y, side] of [[0.11, 0.42, 1], [0.13, 0.27, 1], [-0.12, 0.36, 1], [0.1, 0.33, -1], [-0.1, 0.42, -1], [-0.04, 0.26, -1]]) {
+            p.push(P(GEO.box, c2.trim, x, y, side * (chestFront(y) + 4e-3), 0.034, 0.034, 0.012, null, 0, 0, Math.PI / 4));
+          }
+          return p;
+        },
+        // the mask: a white wolf's face with red markings, pushed round to the side of his head
+        head(c2, base) {
+          const white = 16184040;
+          const red = 14172206;
+          const ink2 = 1776418;
+          const mask = [
+            T(white, 0, 0, 0, 0.13, 0.2, 0.2, 0.07, 0.08, { shade: [0.9, 1.05] }),
+            P(GEO.box, white, 0, -0.055, 0.055, 0.085, 0.075, 0.08),
+            P(GEO.box, ink2, 0, -0.035, 0.098, 0.04, 0.03, 0.02),
+            P(GEO.box, ink2, 0.05, 0.03, 0.04, 0.05, 0.018, 0.012, null, 0, 0, -0.35),
+            P(GEO.box, ink2, -0.05, 0.03, 0.04, 0.05, 0.018, 0.012, null, 0, 0, 0.35),
+            P(GEO.box, red, 0.05, 0.066, 0.041, 0.06, 0.016, 0.012, null, 0, 0, 0.3),
+            P(GEO.box, red, -0.05, 0.066, 0.041, 0.06, 0.016, 0.012, null, 0, 0, -0.3),
+            P(GEO.box, red, 0, 0.07, 0.043, 0.018, 0.05, 0.012)
+          ];
+          for (const s2 of [1, -1]) mask.push(cone(white, [s2 * 0.065, 0.08, 0], [s2 * 0.35, 1, 0], 0.11, 0.075, 0.05), cone(red, [s2 * 0.065, 0.085, 0.014], [s2 * 0.35, 1, 0], 0.08, 0.045, 0.03));
+          return [...base(), ...place(mask, 0.215, 0.19, 0.05, 0.15, 1.25, -0.25)];
+        },
+        // geta: a wooden sole on two teeth under white socks, the thong over the toes in the obi's colour
+        shin(c2, base) {
+          const wood = 11039807;
+          return [
+            ...base(),
+            P(GEO.box, wood, 0, -0.458, 0.05, 0.17, 0.03, 0.32, { top: tone(wood, 1.15) }),
+            P(GEO.box, tone(wood, 0.78), 0, -0.49, -0.045, 0.16, 0.04, 0.045),
+            P(GEO.box, tone(wood, 0.78), 0, -0.49, 0.15, 0.16, 0.04, 0.045),
+            P(GEO.box, c2.sash, 0, -0.42, 0.15, 0.176, 0.018, 0.028)
+          ];
+        }
+      }
+    ],
+    scrawl: [
+      {
+        id: "blueprint",
+        name: "Blueprint",
+        blurb: "Drafted, not doodled: white lines on blueprint paper ruled into a grid, a little house drawn on his chest, and a pencil in his fist instead of a crayon.",
+        look: { body: 2051994, skin: 2776235, trim: 15397631, legs: 15397631, boots: 2776235, accent: 9425919, hair: 14543359, rule: 4881608, card: 2051994 },
+        // his hips are paper too (the hero's own are ink, the colour of the legs, which here are white lines)
+        pelvis(c2) {
+          return [T(tone(c2.body, 0.82), 0, 0.02, 0, 0.36, 0.42, 0.2, 0.24, 0.27)];
+        },
+        // the star comes off: lines down the front and back square his rule lines off into a grid,
+        // and a house is drawn over them
+        torso(c2, base) {
+          const p = without(base(), "star");
+          const front = chestFront;
+          for (const x of [-0.13, -0.045, 0.04]) {
+            for (const side of [1, -1]) p.push(bar(c2.rule, [x, 0.01, side * (front(0.01) + 4e-3)], [x, 0.488, side * (front(0.488) + 4e-3)], 0.012, 4e-3));
+          }
+          const line = (a, b) => bar(c2.trim, [a[0], a[1], front(a[1]) + 9e-3], [b[0], b[1], front(b[1]) + 9e-3], 0.015, 8e-3);
+          const H = [[-0.165, 0.29], [-0.045, 0.29], [-0.045, 0.385], [-0.165, 0.385]];
+          for (let i = 0; i < 4; i++) p.push(line(H[i], H[(i + 1) % 4]));
+          p.push(line(H[3], [-0.105, 0.45]), line([-0.105, 0.45], H[2]), line([-0.12, 0.29], [-0.12, 0.345]), line([-0.12, 0.345], [-0.09, 0.345]), line([-0.09, 0.345], [-0.09, 0.29]));
+          return p;
+        },
+        // a yellow pencil held like the crayon was, sharpened to a point, the eraser at the back
+        crayon() {
+          return [
+            P(GEO.cyl6, 15909424, 0, 0, 0.07, 0.08, 0.42, 0.08, { shade: [0.9, 1.1] }, Math.PI / 2),
+            P(GEO.cone, 15320206, 0, 0, 0.335, 0.08, 0.11, 0.08, null, Math.PI / 2),
+            P(GEO.cone, 3421246, 0, 0, 0.3715, 0.027, 0.037, 0.027, null, Math.PI / 2),
+            P(GEO.cyl, 12107980, 0, 0, -0.16, 0.086, 0.05, 0.086, null, Math.PI / 2),
+            P(GEO.cyl, 15764136, 0, 0, -0.21, 0.078, 0.06, 0.078, null, Math.PI / 2)
+          ];
+        }
+      }
+    ],
+    kai: [
+      {
+        id: "aloha",
+        name: "Aloha",
+        blurb: "Off the ice and onto the north shore: an open shirt the colour of coral, sun-bleached hair, shades, a lei, and an old wooden longboard with a stripe down it.",
+        look: { body: 16743004, trim: 16774102, skin: 13011546, boots: 13011546, shirt: 13011546, legs: 1805444, accent: 16765514, hair: 15781236, board: 13603670, card: 16743004 },
+        // shades: two lenses darker at the top, a bridge, and the arms back to his ears
+        head(c2, base) {
+          const frame = 1447452;
+          const p = base();
+          for (const s2 of [1, -1]) p.push(P(GEO.box, frame, s2 * 0.085, 0.202, 0.181, 0.105, 0.072, 0.02, { top: 3884134 }), P(GEO.box, frame, s2 * 0.183, 0.215, 0.085, 0.014, 0.022, 0.19));
+          p.push(P(GEO.box, frame, 0, 0.222, 0.182, 0.07, 0.02, 0.016));
+          return p;
+        },
+        // the shark's tooth comes off; a lei goes round his neck, hanging low on his chest in front,
+        // and the shirt has flowers on it
+        torso(c2, base) {
+          const p = without(base(), "tooth");
+          const FLOWERS = [16736160, 16767050, 16775150, 16747578, 16736160, 16767050, 16775150];
+          [0, 32, -32, 64, -64, 100, -100].forEach((deg, i) => {
+            const a = deg * Math.PI / 180;
+            const y = 0.53 - Math.cos(a) * 0.11;
+            p.push(P(GEO.oct, FLOWERS[i], Math.sin(a) * 0.165, y, Math.cos(a) * (chestFront(y) + 0.025), 0.1, 0.1, 0.1, null, 0.3, a, 0.4));
+          });
+          for (const [x, y, z] of [[0.21, 0.36, 0.178], [0.19, 0.18, 0.178], [-0.22, 0.27, 0.178], [0.12, 0.38, -0.172], [-0.1, 0.2, -0.167]]) p.push(P(GEO.oct, x > 0 === z > 0 ? 16774102 : 16765514, x, y, z, 0.075, 0.075, 0.03));
+          return p;
+        },
+        // a wooden longboard: a deck with a round nose and a round tail, a red stripe down the
+        // middle between two cream ones, and its fin. As wide as the ice board, so his hand still
+        // finds its rail
+        board(c2) {
+          const wood = c2.board;
+          const sh = { shade: [0.85, 1.1] };
+          return [
+            P(GEO.box, wood, 0, 0, 0, 0.44, 0.055, 0.86, sh),
+            P(GEO.cyl, wood, 0, 0, 0.43, 0.44, 0.055, 0.56, sh),
+            P(GEO.cyl, wood, 0, 0, -0.43, 0.44, 0.055, 0.34, sh),
+            P(GEO.box, 14172206, 0, 0.029, 0.04, 0.05, 6e-3, 1.26),
+            P(GEO.box, c2.trim, 0.045, 0.029, 0.04, 0.018, 6e-3, 1.2),
+            P(GEO.box, c2.trim, -0.045, 0.029, 0.04, 0.018, 6e-3, 1.2),
+            P(GEO.cone4, tone(wood, 0.7), 0, -0.1, -0.4, 0.03, 0.13, 0.12, null, Math.PI)
+          ];
+        }
+      }
+    ],
+    dusty: [
+      {
+        id: "starranger",
+        name: "Star Ranger",
+        blurb: "Rides the range between the stars: a white flight duster, moon boots, a visor that glows under the brim, a marshal\u2019s star and spurs that spark.",
+        look: { body: 15133682, trim: 2896708, legs: 3752798, boots: 15133682, accent: 4187903, metal: 14081769, leather: 5660794, card: 4171992 },
+        // the bandana comes off: a visor glows across his eyes, a light runs round the hat band and a mic sits at his jaw
+        head(c2, base) {
+          const p = without(base(), "bandana");
+          p.push(
+            P(GEO.box, 1777712, 0, 0.207, 0.172, 0.35, 0.085, 0.03),
+            P(GEO.box, c2.accent, 0, 0.207, 0.184, 0.32, 0.048, 0.014, { glow: 2.2 }),
+            P(GEO.box, tone(c2.skin, 0.88), 0, 0.14, 0.172, 0.05, 0.06, 0.035),
+            P(GEO.box, tone(c2.skin, 0.62), 0, 0.075, 0.16, 0.09, 0.018, 0.02),
+            P(GEO.box, c2.accent, 0, 0.395, 0, 0.425, 0.018, 0.405, { glow: 1.4 }),
+            P(GEO.box, 1777712, 0.17, 0.12, 0.12, 0.024, 0.024, 0.12),
+            P(GEO.box, c2.accent, 0.17, 0.12, 0.185, 0.03, 0.03, 0.02, { glow: 1.2 })
+          );
+          return p;
+        },
+        // a marshal's star on the left of his chest
+        torso(c2, base) {
+          const p = base();
+          const [x, y] = [0.11, 0.37];
+          const z = chestFront(y) + 0.01;
+          for (let i = 0; i < 5; i++) {
+            const a = Math.PI / 2 + i * 2 * Math.PI / 5;
+            p.push(cone(16765514, [x + Math.cos(a) * 0.02, y + Math.sin(a) * 0.02, z], [Math.cos(a), Math.sin(a), 0], 0.075, 0.05, 0.018, { glow: 0.6 }));
+          }
+          p.push(P(GEO.cyl, 16769658, x, y, z + 3e-3, 0.06, 0.022, 0.06, { glow: 0.8 }, Math.PI / 2));
+          return p;
+        },
+        // spurs: a strap round the back of the heel and a rowel that glows
+        shin(c2, base) {
+          return [...base(), P(GEO.box, c2.metal, 0, -0.37, -0.105, 0.17, 0.022, 0.02), P(GEO.box, c2.metal, 0, -0.37, -0.14, 0.02, 0.022, 0.06), P(GEO.oct, c2.accent, 0, -0.37, -0.185, 0.016, 0.08, 0.08, { glow: 1.6 })];
+        }
+      }
+    ],
+    kiln: [
+      {
+        id: "lantern",
+        name: "Jack-o\u2019-Lantern",
+        blurb: "The furnace burned down to a candle in a pumpkin: a carved grin lit from inside, a stalk for a crown, a patched coat and embers drifting up off him.",
+        look: { body: 4075343, trim: 16753210, legs: 2827314, boots: 2038308, accent: 7319098, metal: 5985126, pumpkin: 15764004, card: 15764004 },
+        // a pumpkin for a head: turned on a lathe in eight, so it has ribs, turned so one rib's face
+        // looks straight ahead; the eyes, nose and grin are cut through it and glow, two teeth left
+        // standing in the grin; a stalk on top with a curl of vine and a leaf
+        head(c2) {
+          const pk = c2.pumpkin;
+          const fire = 16761402;
+          const lit2 = { glow: 2.4 };
+          const body = lathe([[0, 0.03, 0], [0.12, 0.035, 0], [0.2, 0.07, 0], [0.235, 0.15, 0], [0.235, 0.24, 0], [0.205, 0.32, 0], [0.13, 0.37, 0], [0.04, 0.378, 0], [0, 0.362, 0]], 8);
+          const eye = [[0.02, 0.24], [0.085, 0.24], [0.055, 0.302]];
+          const end = [[-0.09, 0.075], [-0.03, 0.105], [-0.02, 0.16], [-0.09, 0.13]];
+          return [
+            P(body, pk, 0, 0, 0, 1, 1, 1, { shade: [0.72, 1.06] }, 0, Math.PI / 8, 0),
+            prism(fire, eye, 0.17, 0.212, lit2),
+            prism(fire, flipX(eye), 0.17, 0.212, lit2),
+            prism(fire, [[-0.022, 0.18], [0.022, 0.18], [0, 0.214]], 0.18, 0.226, lit2),
+            prism(fire, [[-0.082, 0.075], [0.082, 0.075], [0.082, 0.13], [-0.082, 0.13]], 0.16, 0.206, lit2),
+            ...place([prism(fire, end, 0.16, 0.206, lit2)], 0, 0, 0, 0, Math.PI / 4, 0),
+            ...place([prism(fire, flipX(end), 0.16, 0.206, lit2)], 0, 0, 0, 0, -Math.PI / 4, 0),
+            P(GEO.box, pk, 0.032, 0.117, 0.2, 0.028, 0.03, 0.03),
+            P(GEO.box, pk, -0.032, 0.088, 0.2, 0.028, 0.03, 0.03),
+            P(GEO.cyl6, 6978094, 5e-3, 0.415, 0, 0.065, 0.12, 0.065, null, 0.12, 0, -0.18),
+            bar(c2.accent, [0.02, 0.44, 5e-3], [0.085, 0.465, 0.04], 0.018, 0.018),
+            bar(c2.accent, [0.085, 0.465, 0.04], [0.115, 0.435, 0.08], 0.018, 0.018),
+            P(GEO.cone4, c2.accent, -0.075, 0.385, 0.04, 0.1, 0.03, 0.065, null, 0, 0.5, 0)
+          ];
+        },
+        // the gauges come off his chest: a kerchief at the neck and two patches sewn on in their place
+        torso(c2, base) {
+          const p = without(base(), "gauges");
+          const z = chestFront(0.32);
+          p.push(
+            P(GEO.box, c2.accent, 0, 0.5, 0, 0.38, 0.075, 0.33),
+            P(GEO.cone4, c2.accent, 0.02, 0.43, chestFront(0.43) + 0.01, 0.13, 0.12, 0.025, null, Math.PI, 0, 0.15),
+            P(GEO.box, 8022586, 0.09, 0.32, z + 4e-3, 0.1, 0.1, 0.012, null, 0, 0, 0.12),
+            P(GEO.box, 5204602, -0.1, 0.22, chestFront(0.22) + 4e-3, 0.09, 0.085, 0.012, null, 0, 0, -0.1)
+          );
+          for (const [x, y] of [[0.09, 0.37], [0.09, 0.27], [0.04, 0.32], [0.14, 0.32]]) p.push(P(GEO.box, 1775648, x, y, z + 0.012, x === 0.09 ? 0.04 : 0.012, x === 0.09 ? 0.012 : 0.04, 6e-3));
+          return p;
+        },
+        // embers drifting up out of the top of the pumpkin
+        pieces() {
+          return [{ bone: "head", at: [0, 0.4, 0], parts: [], trail: { at: [0, 0, 0], color: 16753210, rate: 2.5, run: 0.25, rise: 0.9, life: 0.7, size: 0.08 } }];
+        }
+      }
+    ],
+    nyx: [
+      {
+        id: "lunamoth",
+        name: "Luna Moth",
+        blurb: "Drawn to the light it hunts: great lime-green wings with long trailing tails and eyespots, feathered antennae out of a cream cowl and a ruff of white fuzz.",
+        look: { body: 15330520, trim: 9129862, accent: 16773800, legs: 8219270, boots: 4864594, hair: 16447470, wing: 11985790, card: 10934382 },
+        // the point of the cowl comes off; feathered antennae fan out of it
+        head(c2, base) {
+          const p = without(base(), "peak");
+          const plume = 13215834;
+          for (const s2 of [1, -1]) p.push(bar(tone(plume, 0.7), [s2 * 0.06, 0.44, 0.06], [s2 * 0.26, 0.66, 0.15], 0.016, 0.016), blob(plume, [s2 * 0.09, 0.47, 0.08], [s2 * 0.31, 0.71, 0.17], 0.105, 0.022));
+          return p;
+        },
+        // the quiver comes off his back (the wings are there); a ruff of white fuzz round his neck
+        torso(c2, base) {
+          return [...without(base(), "quiver"), P(GEO.ico, c2.hair, 0, 0.53, 0, 0.58, 0.2, 0.5, { shade: [0.9, 1.05] })];
+        },
+        // the cape becomes the moth's furred body down his back, between the wings
+        tail(c2) {
+          return [P(GEO.ico, c2.hair, 0, -0.1, -0.02, 0.16, 0.26, 0.13), P(GEO.ico, tone(c2.wing, 0.85), 0, -0.32, -0.03, 0.11, 0.24, 0.1)];
+        },
+        // and the wings, each a piece of its own so they can beat: a broad forewing edged in purple,
+        // a hindwing with a long trailing tail, and an eyespot on each, through to both faces
+        pieces(c2) {
+          const wing = (s2) => ({
+            bone: "tail",
+            at: [s2 * 0.04, -0.02, -0.02],
+            rot: [0, s2 * 0.5, 0],
+            parts: [
+              P(GEO.oct, c2.wing, s2 * 0.32, 0.08, 0, 0.7, 0.44, 0.022, { shade: [0.85, 1.08] }, 0, 0, s2 * 0.32),
+              bar(c2.trim, [s2 * 0.03, 0.15, -3e-3], [s2 * 0.64, 0.26, -3e-3], 0.04, 0.03),
+              P(GEO.oct, tone(c2.wing, 0.95), s2 * 0.21, -0.24, 4e-3, 0.42, 0.46, 0.022, null, 0, 0, -s2 * 0.35),
+              cone(tone(c2.wing, 0.92), [s2 * 0.27, -0.38, 4e-3], [s2 * 0.3, -1, 0], 0.5, 0.11, 0.022),
+              P(GEO.oct, 16177248, s2 * 0.34, 0.08, 0, 0.13, 0.13, 0.034),
+              P(GEO.oct, 6961754, s2 * 0.34, 0.08, 0, 0.065, 0.065, 0.04),
+              P(GEO.oct, 16177248, s2 * 0.23, -0.25, 4e-3, 0.1, 0.1, 0.034),
+              P(GEO.oct, 6961754, s2 * 0.23, -0.25, 4e-3, 0.05, 0.05, 0.04)
+            ],
+            // swept back, beating slowly
+            anim: (o, t) => o.rotation.y = s2 * (0.5 + 0.18 * Math.sin(t * 2.6))
+          });
+          return [wing(1), wing(-1)];
+        }
+      }
+    ]
+  };
+  var TOADSTOOL_SPOTS = [
+    [0.425, 0.105, 55, 0.085],
+    [0.425, 0.105, 125, 0.075],
+    [0.345, 0.195, 90, 0.1],
+    [0.42, 0.11, 205, 0.08],
+    [0.42, 0.11, 335, 0.09],
+    [0.33, 0.2, 265, 0.085],
+    [0.2, 0.255, 20, 0.075],
+    [0.2, 0.255, 160, 0.07]
+  ];
+  function skinOf(heroId, id) {
+    if (!id || typeof id !== "string" || !Object.prototype.hasOwnProperty.call(SKINS, heroId)) return null;
+    return SKINS[heroId].find((s2) => s2.id === id) || null;
+  }
+  function normalizeSkins(saved) {
+    const out = {};
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return out;
+    for (const hero of Object.keys(SKINS)) {
+      const id = Object.prototype.hasOwnProperty.call(saved, hero) ? saved[hero] : null;
+      if (skinOf(hero, id)) out[hero] = id;
+    }
+    return out;
+  }
+
   // src/playermodel.js
   var HIP = 0.88;
   var THIGH = 0.42;
-  var _c5 = new Color();
-  var _v = new Vector3();
-  var tone = (hex2, k) => _c5.set(hex2).multiplyScalar(k).getHex();
+  var _c6 = new Color();
+  var _v2 = new Vector3();
+  var tone2 = (hex2, k) => _c6.set(hex2).multiplyScalar(k).getHex();
   function palette(look) {
     return {
+      ...look,
       body: look.body,
-      bodyLt: tone(look.body, 1.2),
-      bodyDk: tone(look.body, 0.74),
+      bodyLt: tone2(look.body, 1.2),
+      bodyDk: tone2(look.body, 0.74),
       trim: look.trim,
       skin: look.skin,
-      legs: look.legs || tone(look.body, 0.55),
+      legs: look.legs || tone2(look.body, 0.55),
       boots: look.boots || 5916214,
       hair: look.hair || 3811874,
       accent: look.accent || look.trim,
       metal: look.metal || 11187910,
-      leather: 9067051,
+      leather: look.leather || 9067051,
       eye: 1777190,
       shirt: look.shirt === void 0 ? null : look.shirt,
       // worn under an open jacket (Shank)
@@ -44181,13 +44791,17 @@ void main() {
       // Kai's crystal surfboard
     };
   }
+  function named(name, ...parts) {
+    for (const p of parts) p.userData.part = name;
+    return parts;
+  }
   function pelvisParts(c2, kind) {
     const p = [T(c2.legs, 0, 0.02, 0, 0.36, 0.42, 0.2, 0.24, 0.27)];
     if (kind === "helm" || kind === "hood" || kind === "hat") p.push(T(kind === "helm" ? c2.accent : c2.bodyDk, 0, 0.01, 0, 0.5, 0.44, 0.16, 0.34, 0.29, { shade: [0.8, 1] }));
     if (kind === "fringe") p.push(T(c2.body, 0, -0.02, 0.01, 0.5, 0.44, 0.22, 0.33, 0.29, { shade: [0.8, 1] }));
     if (kind === "spiky") p.push(T(c2.body, 0, 0, 5e-3, 0.45, 0.42, 0.16, 0.31, 0.29, { shade: [0.8, 1] }));
     if (kind === "shaggy") {
-      p.push(P(GEO.box, tone(c2.legs, 0.8), 0, 0.09, 0, 0.4, 0.06, 0.27), P(GEO.box, c2.trim, 0.025, 0.04, 0.138, 0.014, 0.08, 0.01), P(GEO.box, c2.trim, -0.025, 0.035, 0.138, 0.014, 0.07, 0.01));
+      p.push(P(GEO.box, tone2(c2.legs, 0.8), 0, 0.09, 0, 0.4, 0.06, 0.27), P(GEO.box, c2.trim, 0.025, 0.04, 0.138, 0.014, 0.08, 0.01), P(GEO.box, c2.trim, -0.025, 0.035, 0.138, 0.014, 0.07, 0.01));
       for (const s2 of [1, -1]) p.push(P(GEO.box, c2.accent, s2 * 0.197, -0.03, 0, 0.012, 0.3, 0.12));
     }
     return p;
@@ -44196,15 +44810,15 @@ void main() {
     const open = c2.shirt !== null;
     const slim = SLIM[kind] || 0;
     const p = [
-      T(open ? tone(c2.shirt, 0.8) : c2.bodyDk, 0, 0.1, 0, 0.38 - slim, 0.43 - slim, 0.2, 0.25, 0.28),
-      T(open ? tone(c2.shirt, 0.92) : c2.body, 0, 0.345, 0, 0.43 - slim, 0.58 - slim * 2, 0.3, 0.28, 0.33, { top: open ? c2.shirt : c2.bodyLt }),
-      P(GEO.box, tone(c2.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15)
+      T(open ? tone2(c2.shirt, 0.8) : c2.bodyDk, 0, 0.1, 0, 0.38 - slim, 0.43 - slim, 0.2, 0.25, 0.28),
+      T(open ? tone2(c2.shirt, 0.92) : c2.body, 0, 0.345, 0, 0.43 - slim, 0.58 - slim * 2, 0.3, 0.28, 0.33, { top: open ? c2.shirt : c2.bodyLt }),
+      P(GEO.box, tone2(c2.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15)
     ];
     if (kind !== "spiky" && kind !== "scribble" && kind !== "shaggy") p.push(P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
     switch (kind) {
       case "helm":
         p.push(
-          T(c2.metal, 0, 0.36, 0.035, 0.36, 0.5, 0.26, 0.24, 0.29, { top: tone(c2.metal, 1.15) }),
+          T(c2.metal, 0, 0.36, 0.035, 0.36, 0.5, 0.26, 0.24, 0.29, { top: tone2(c2.metal, 1.15) }),
           P(GEO.oct, c2.trim, 0, 0.38, 0.186, 0.13, 0.15, 0.04),
           P(GEO.box, c2.trim, 0, 0.498, 0, 0.4, 0.035, 0.3)
         );
@@ -44214,20 +44828,29 @@ void main() {
           P(GEO.box, 15921126, 0, 0.3, 0.158, 0.03, 0.38, 0.02),
           P(GEO.box, c2.accent, 0, 0.535, 0, 0.3, 0.1, 0.3),
           P(GEO.box, c2.leather, 0, 0.3, 0, 0.07, 0.66, 0.36, null, 0, 0, 0.72),
-          P(GEO.box, tone(c2.leather, 1.15), -0.26, 0.03, -0.1, 0.14, 0.26, 0.3),
-          P(GEO.box, tone(c2.leather, 0.8), -0.335, 0.09, -0.1, 0.02, 0.15, 0.31),
-          P(GEO.box, 15921126, -0.25, 0.175, -0.1, 0.08, 0.05, 0.2)
+          ...named(
+            "satchel",
+            P(GEO.box, tone2(c2.leather, 1.15), -0.26, 0.03, -0.1, 0.14, 0.26, 0.3),
+            P(GEO.box, tone2(c2.leather, 0.8), -0.335, 0.09, -0.1, 0.02, 0.15, 0.31),
+            P(GEO.box, 15921126, -0.25, 0.175, -0.1, 0.08, 0.05, 0.2)
+          )
         );
         break;
       case "antenna":
         p.push(
-          P(GEO.box, 2764090, 0, 0.36, 0.158, 0.27, 0.16, 0.03),
-          P(GEO.box, c2.trim, -0.05, 0.36, 0.176, 0.11, 0.05, 0.012, { glow: 1.6 }),
-          P(GEO.box, 16734794, 0.08, 0.38, 0.176, 0.04, 0.04, 0.012, { glow: 1.2 }),
+          ...named(
+            "gauges",
+            P(GEO.box, 2764090, 0, 0.36, 0.158, 0.27, 0.16, 0.03),
+            P(GEO.box, c2.trim, -0.05, 0.36, 0.176, 0.11, 0.05, 0.012, { glow: 1.6 }),
+            P(GEO.box, 16734794, 0.08, 0.38, 0.176, 0.04, 0.04, 0.012, { glow: 1.2 })
+          ),
           P(GEO.box, c2.bodyLt, 0, 0.5, -0.02, 0.4, 0.07, 0.3),
-          P(GEO.box, c2.metal, 0, 0.33, -0.23, 0.36, 0.36, 0.16, { shade: [0.8, 1.1] }),
-          P(GEO.cyl, c2.trim, 0.09, 0.35, -0.32, 0.1, 0.28, 0.1, { glow: 1.3 }),
-          P(GEO.cyl, c2.trim, -0.09, 0.35, -0.32, 0.1, 0.28, 0.1, { glow: 1.3 }),
+          ...named(
+            "pack",
+            P(GEO.box, c2.metal, 0, 0.33, -0.23, 0.36, 0.36, 0.16, { shade: [0.8, 1.1] }),
+            P(GEO.cyl, c2.trim, 0.09, 0.35, -0.32, 0.1, 0.28, 0.1, { glow: 1.3 }),
+            P(GEO.cyl, c2.trim, -0.09, 0.35, -0.32, 0.1, 0.28, 0.1, { glow: 1.3 })
+          ),
           P(GEO.torus, 14255162, 0, 0.54, -0.23, 0.22, 0.22, 0.22, null, Math.PI / 2)
         );
         break;
@@ -44235,17 +44858,20 @@ void main() {
         p.push(
           T(c2.bodyDk, 0, 0.475, 0, 0.64, 0.5, 0.1, 0.38, 0.3),
           P(GEO.box, c2.trim, 0, 0.3, 0, 0.07, 0.6, 0.36, null, 0, 0, -0.72),
-          P(GEO.cyl, tone(c2.trim, 0.85), -0.13, 0.36, -0.25, 0.13, 0.5, 0.13, null, 0, 0, 0.35),
-          P(GEO.box, c2.accent, -0.25, 0.69, -0.25, 0.03, 0.15, 0.07, null, 0, 0, 0.35),
-          P(GEO.box, c2.accent, -0.215, 0.67, -0.29, 0.03, 0.15, 0.07, null, 0, 0.8, 0.35),
-          P(GEO.box, c2.accent, -0.275, 0.66, -0.21, 0.03, 0.15, 0.07, null, 0, -0.6, 0.35),
+          ...named(
+            "quiver",
+            P(GEO.cyl, tone2(c2.trim, 0.85), -0.13, 0.36, -0.25, 0.13, 0.5, 0.13, null, 0, 0, 0.35),
+            P(GEO.box, c2.accent, -0.25, 0.69, -0.25, 0.03, 0.15, 0.07, null, 0, 0, 0.35),
+            P(GEO.box, c2.accent, -0.215, 0.67, -0.29, 0.03, 0.15, 0.07, null, 0, 0.8, 0.35),
+            P(GEO.box, c2.accent, -0.275, 0.66, -0.21, 0.03, 0.15, 0.07, null, 0, -0.6, 0.35)
+          ),
           P(GEO.box, c2.trim, 0.2, 0, 0.12, 0.12, 0.12, 0.08)
         );
         break;
       case "pomp":
         p.push(
-          T(c2.shirt, 0, 0.45, 0, 0.56, 0.74, 0.17, 0.3, 0.34, { top: tone(c2.shirt, 1.05) }),
-          P(GEO.box, tone(c2.shirt, 0.86), 0, 0.535, 0, 0.3, 0.035, 0.3),
+          T(c2.shirt, 0, 0.45, 0, 0.56, 0.74, 0.17, 0.3, 0.34, { top: tone2(c2.shirt, 1.05) }),
+          P(GEO.box, tone2(c2.shirt, 0.86), 0, 0.535, 0, 0.3, 0.035, 0.3),
           P(GEO.box, c2.metal, 0, 0.015, 0.156, 0.11, 0.1, 0.03),
           // the jacket over the shoulder: its yoke on top, ending where the left fist grips it (SLUNG),
           // and the sheepskin collar; the rest hangs from the tail
@@ -44265,25 +44891,30 @@ void main() {
           P(GEO.box, c2.body, -0.205, 0.595, -0.06, 0.045, 0.2, 0.3, { top: c2.bodyLt }),
           P(GEO.box, c2.trim, 0.165, 0.56, 0.12, 0.11, 0.15, 0.04, null, 0, 0, -0.35),
           P(GEO.box, c2.trim, -0.165, 0.56, 0.12, 0.11, 0.15, 0.04, null, 0, 0, 0.35),
-          // puffs that shrink as they climb and drift back, ending in a thread
-          P(GEO.ico, 1840688, -0.39, 0.6, -0.06, 0.25, 0.21, 0.25, { glow: 0.3 }),
-          P(GEO.ico, 2628938, -0.47, 0.75, -0.14, 0.18, 0.17, 0.18, { glow: 0.5 }, 0.6, 0.4, 0),
-          P(GEO.ico, 3286110, -0.42, 0.89, -0.23, 0.13, 0.13, 0.13, { glow: 0.8 }, 0.2, 1.1, 0.5),
-          P(GEO.ico, 4139648, -0.5, 0.99, -0.32, 0.085, 0.09, 0.085, { glow: 1.1 }, 1, 0.3, 0.2),
-          P(GEO.cone4, 4861850, -0.46, 1.08, -0.4, 0.05, 0.17, 0.05, { glow: 1.3 }, -0.8, 0, 0.1),
-          P(GEO.ico, 2628938, -0.54, 0.62, -0.19, 0.1, 0.1, 0.1, { glow: 0.6 }, 0.4, 0.9, 0)
+          ...named(
+            "puffs",
+            P(GEO.ico, 1840688, -0.39, 0.6, -0.06, 0.25, 0.21, 0.25, { glow: 0.3 }),
+            P(GEO.ico, 2628938, -0.47, 0.75, -0.14, 0.18, 0.17, 0.18, { glow: 0.5 }, 0.6, 0.4, 0),
+            P(GEO.ico, 3286110, -0.42, 0.89, -0.23, 0.13, 0.13, 0.13, { glow: 0.8 }, 0.2, 1.1, 0.5),
+            P(GEO.ico, 4139648, -0.5, 0.99, -0.32, 0.085, 0.09, 0.085, { glow: 1.1 }, 1, 0.3, 0.2),
+            P(GEO.cone4, 4861850, -0.46, 1.08, -0.4, 0.05, 0.17, 0.05, { glow: 1.3 }, -0.8, 0, 0.1),
+            P(GEO.ico, 2628938, -0.54, 0.62, -0.19, 0.1, 0.1, 0.1, { glow: 0.6 }, 0.4, 0.9, 0)
+          )
         );
         break;
       case "spiky":
         p.push(
           P(GEO.box, c2.bodyDk, 0, 0.015, 0, 0.4, 0.06, 0.27),
-          T(c2.body, 0, 0.55, 5e-3, 0.27, 0.25, 0.14, 0.25, 0.23, { top: c2.bodyLt }),
-          P(GEO.box, tone(c2.body, 0.55), 0, 0.555, 0.122, 0.014, 0.13, 0.012),
-          P(GEO.box, c2.trim, 0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 }),
-          P(GEO.box, c2.trim, -0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 }),
-          P(GEO.box, tone(c2.body, 0.62), 0, 0.27, 0.152, 0.014, 0.5, 0.012)
+          ...named(
+            "collar",
+            T(c2.body, 0, 0.55, 5e-3, 0.27, 0.25, 0.14, 0.25, 0.23, { top: c2.bodyLt }),
+            P(GEO.box, tone2(c2.body, 0.55), 0, 0.555, 0.122, 0.014, 0.13, 0.012),
+            P(GEO.box, c2.trim, 0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 }),
+            P(GEO.box, c2.trim, -0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 })
+          )
         );
-        for (const [y, z] of [[0.45, 0.171], [0.37, 0.165], [0.29, 0.158], [0.21, 0.151], [0.13, 0.145]]) p.push(P(GEO.box, c2.trim, 0, y, z, 0.042, 0.042, 0.022, { glow: 0.25 }));
+        p.push(...named("buttons", P(GEO.box, tone2(c2.body, 0.62), 0, 0.27, 0.152, 0.014, 0.5, 0.012)));
+        for (const [y, z] of [[0.45, 0.171], [0.37, 0.165], [0.29, 0.158], [0.21, 0.151], [0.13, 0.145]]) p.push(...named("buttons", P(GEO.box, c2.trim, 0, y, z, 0.042, 0.042, 0.022, { glow: 0.25 })));
         break;
       case "scribble": {
         const at = (y) => {
@@ -44308,31 +44939,34 @@ void main() {
           const a = Math.PI / 2 + i * 4 * Math.PI / 5;
           star.push([-0.1 + Math.cos(a) * 0.06, 0.355 + Math.sin(a) * 0.06, front(0.355) + 2e-3]);
         }
-        for (let i = 0; i < 5; i++) p.push(stroke(c2.trim, star[i], star[(i + 1) % 5], 0.014, 8e-3));
+        for (let i = 0; i < 5; i++) p.push(...named("star", stroke(c2.trim, star[i], star[(i + 1) % 5], 0.014, 8e-3)));
         break;
       }
       case "shaggy": {
         const front = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * ((y - 0.195) / 0.3)) / 2;
-        const skin = tone(c2.skin, 0.9);
+        const skin = tone2(c2.skin, 0.9);
         p.push(
           T(c2.body, 0, 0.3, -0.035, 0.46, 0.63, 0.52, 0.24, 0.28, { top: c2.bodyLt }),
-          P(GEO.box, tone(c2.body, 0.78), 0, 0.06, -0.075, 0.48, 0.05, 0.19),
+          P(GEO.box, tone2(c2.body, 0.78), 0, 0.06, -0.075, 0.48, 0.05, 0.19),
           P(GEO.box, c2.trim, 0, 0.56, -0.1, 0.36, 0.1, 0.1)
         );
         for (const s2 of [1, -1]) {
           p.push(
             P(GEO.box, c2.body, s2 * 0.2, 0.3, 0.145, 0.15, 0.5, 0.05, { top: c2.bodyLt }, 0, 0, -s2 * 0.12),
             P(GEO.box, 12175830, s2 * 0.128, 0.3, 0.172, 0.014, 0.48, 0.012, null, 0, 0, -s2 * 0.12),
-            P(GEO.box, tone(c2.body, 0.7), s2 * 0.2, 0.06, 0.15, 0.155, 0.05, 0.055),
+            P(GEO.box, tone2(c2.body, 0.7), s2 * 0.2, 0.06, 0.15, 0.155, 0.05, 0.055),
             P(GEO.box, c2.trim, s2 * 0.17, 0.52, 0.1, 0.13, 0.12, 0.2, null, -0.3, 0, s2 * 0.45),
             P(GEO.box, skin, s2 * 0.062, 0.405, front(0.405) + 4e-3, 0.11, 0.075, 0.012)
           );
           for (const y of [0.3, 0.23, 0.16]) p.push(P(GEO.box, skin, s2 * 0.032, y, front(y) + 3e-3, 0.05, 0.045, 0.01));
         }
         p.push(
-          stroke(2763312, [0.075, 0.535, 0.1], [0.012, 0.47, front(0.47) + 6e-3], 0.012, 0.012),
-          stroke(2763312, [-0.075, 0.535, 0.1], [-0.012, 0.47, front(0.47) + 6e-3], 0.012, 0.012),
-          P(GEO.cone4, 16052194, 0, 0.435, front(0.435) + 0.012, 0.045, 0.075, 0.02, null, Math.PI)
+          ...named(
+            "tooth",
+            stroke(2763312, [0.075, 0.535, 0.1], [0.012, 0.47, front(0.47) + 6e-3], 0.012, 0.012),
+            stroke(2763312, [-0.075, 0.535, 0.1], [-0.012, 0.47, front(0.47) + 6e-3], 0.012, 0.012),
+            P(GEO.cone4, 16052194, 0, 0.435, front(0.435) + 0.012, 0.045, 0.075, 0.02, null, Math.PI)
+          )
         );
         break;
       }
@@ -44342,8 +44976,7 @@ void main() {
           P(GEO.cyl, 13218442, 0, 0.42, -0.25, 0.2, 0.52, 0.2, null, 0, 0, Math.PI / 2),
           P(GEO.box, 5916214, 0.14, 0.42, -0.25, 0.04, 0.22, 0.22),
           P(GEO.box, 5916214, -0.14, 0.42, -0.25, 0.04, 0.22, 0.22),
-          P(GEO.ico, 16771488, 0.27, -0.06, 0.07, 0.16, 0.2, 0.16, { glow: 1.5 }),
-          P(GEO.box, 5916214, 0.27, 0.06, 0.07, 0.07, 0.05, 0.07)
+          ...named("gourd", P(GEO.ico, 16771488, 0.27, -0.06, 0.07, 0.16, 0.2, 0.16, { glow: 1.5 }), P(GEO.box, 5916214, 0.27, 0.06, 0.07, 0.07, 0.05, 0.07))
         );
     }
     return p;
@@ -44353,19 +44986,18 @@ void main() {
     const eyes = (col2, glow2) => {
       for (const s2 of [1, -1]) p.push(P(GEO.box, col2, s2 * 0.085, 0.205, 0.168, 0.07, 0.075, 0.02, glow2 ? { glow: glow2 } : null));
     };
-    const nose = () => p.push(P(GEO.box, tone(c2.skin, 0.88), 0, 0.14, 0.172, 0.05, 0.06, 0.035));
+    const nose = () => p.push(P(GEO.box, tone2(c2.skin, 0.88), 0, 0.14, 0.172, 0.05, 0.06, 0.035));
     switch (kind) {
       case "helm":
         eyes(c2.eye);
         p.push(
-          T(c2.metal, 0, 0.335, -5e-3, 0.43, 0.36, 0.19, 0.43, 0.36, { top: tone(c2.metal, 1.18) }),
-          P(GEO.box, tone(c2.metal, 0.82), 0, 0.13, -0.16, 0.42, 0.26, 0.1),
-          P(GEO.box, tone(c2.metal, 0.9), 0.195, 0.14, 0.02, 0.045, 0.22, 0.26),
-          P(GEO.box, tone(c2.metal, 0.9), -0.195, 0.14, 0.02, 0.045, 0.22, 0.26),
+          T(c2.metal, 0, 0.335, -5e-3, 0.43, 0.36, 0.19, 0.43, 0.36, { top: tone2(c2.metal, 1.18) }),
+          P(GEO.box, tone2(c2.metal, 0.82), 0, 0.13, -0.16, 0.42, 0.26, 0.1),
+          P(GEO.box, tone2(c2.metal, 0.9), 0.195, 0.14, 0.02, 0.045, 0.22, 0.26),
+          P(GEO.box, tone2(c2.metal, 0.9), -0.195, 0.14, 0.02, 0.045, 0.22, 0.26),
           P(GEO.box, c2.trim, 0, 0.255, 0, 0.445, 0.045, 0.445),
           P(GEO.box, c2.trim, 0, 0.17, 0.19, 0.05, 0.17, 0.03),
-          P(GEO.box, c2.accent, 0, 0.48, -0.05, 0.07, 0.13, 0.38, { shade: [0.8, 1.1] }),
-          P(GEO.box, c2.accent, 0, 0.36, -0.235, 0.07, 0.2, 0.06)
+          ...named("crest", P(GEO.box, c2.accent, 0, 0.48, -0.05, 0.07, 0.13, 0.38, { shade: [0.8, 1.1] }), P(GEO.box, c2.accent, 0, 0.36, -0.235, 0.07, 0.2, 0.06))
         );
         break;
       case "cap":
@@ -44389,7 +45021,7 @@ void main() {
           P(GEO.cyl, c2.metal, -0.19, 0.2, 0, 0.15, 0.05, 0.15, null, 0, 0, Math.PI / 2),
           P(GEO.cyl, c2.metal, 0.11, 0.56, -0.05, 0.028, 0.3, 0.028),
           P(GEO.ico, c2.trim, 0.11, 0.74, -0.05, 0.11, 0.11, 0.11, { glow: 2.2 }),
-          P(GEO.box, tone(c2.skin, 0.75), 0, 0.07, 0.156, 0.16, 0.03, 0.02)
+          P(GEO.box, tone2(c2.skin, 0.75), 0, 0.07, 0.156, 0.16, 0.03, 0.02)
         );
         break;
       case "hood":
@@ -44400,7 +45032,7 @@ void main() {
           T(c2.body, 0, 0.405, -0.02, 0.43, 0.3, 0.11, 0.41, 0.28, { top: c2.bodyLt }),
           P(GEO.box, c2.bodyDk, 0.195, 0.2, -0.01, 0.045, 0.4, 0.3),
           P(GEO.box, c2.bodyDk, -0.195, 0.2, -0.01, 0.045, 0.4, 0.3),
-          P(GEO.cone4, c2.body, 0, 0.44, -0.2, 0.24, 0.3, 0.24, null, -0.9),
+          ...named("peak", P(GEO.cone4, c2.body, 0, 0.44, -0.2, 0.24, 0.3, 0.24, null, -0.9)),
           P(GEO.box, c2.hair, 0, 0.335, 0.15, 0.3, 0.06, 0.05),
           P(GEO.box, c2.accent, 0, 0.03, 0.02, 0.35, 0.08, 0.34)
         );
@@ -44411,12 +45043,15 @@ void main() {
           P(GEO.cyl12, c2.trim, 0, 0.36, 0, 0.92, 0.03, 0.8),
           P(GEO.box, c2.trim, 0.36, 0.385, 0, 0.14, 0.03, 0.5, null, 0, 0, 0.5),
           P(GEO.box, c2.trim, -0.36, 0.385, 0, 0.14, 0.03, 0.5, null, 0, 0, -0.5),
-          T(c2.trim, 0, 0.45, 0, 0.4, 0.38, 0.17, 0.33, 0.3, { top: tone(c2.trim, 1.18) }),
+          T(c2.trim, 0, 0.45, 0, 0.4, 0.38, 0.17, 0.33, 0.3, { top: tone2(c2.trim, 1.18) }),
           P(GEO.box, c2.bodyDk, 0, 0.395, 0, 0.415, 0.045, 0.395),
           P(GEO.box, c2.metal, 0, 0.395, 0.2, 0.07, 0.05, 0.02),
-          P(GEO.box, c2.accent, 0, 0.1, 0.168, 0.33, 0.17, 0.04, { shade: [0.8, 1.05] }),
-          P(GEO.cone4, c2.accent, 0, -0.015, 0.16, 0.2, 0.12, 0.05, null, Math.PI),
-          P(GEO.box, c2.accent, 0, 0.12, -0.17, 0.12, 0.09, 0.05),
+          ...named(
+            "bandana",
+            P(GEO.box, c2.accent, 0, 0.1, 0.168, 0.33, 0.17, 0.04, { shade: [0.8, 1.05] }),
+            P(GEO.cone4, c2.accent, 0, -0.015, 0.16, 0.2, 0.12, 0.05, null, Math.PI),
+            P(GEO.box, c2.accent, 0, 0.12, -0.17, 0.12, 0.09, 0.05)
+          ),
           P(GEO.box, c2.hair, 0, 0.2, -0.13, 0.37, 0.26, 0.1),
           P(GEO.box, c2.hair, 0.085, 0.262, 0.17, 0.1, 0.03, 0.03),
           P(GEO.box, c2.hair, -0.085, 0.262, 0.17, 0.1, 0.03, 0.03)
@@ -44424,18 +45059,18 @@ void main() {
         break;
       case "mask":
         p.push(
-          T(c2.metal, 0, 0.2, 0.02, 0.4, 0.4, 0.4, 0.36, 0.38, { top: tone(c2.metal, 1.15), shade: [0.75, 1.05] }),
-          P(GEO.box, tone(c2.metal, 0.7), 0, 0.21, 0.205, 0.3, 0.31, 0.03),
+          T(c2.metal, 0, 0.2, 0.02, 0.4, 0.4, 0.4, 0.36, 0.38, { top: tone2(c2.metal, 1.15), shade: [0.75, 1.05] }),
+          P(GEO.box, tone2(c2.metal, 0.7), 0, 0.21, 0.205, 0.3, 0.31, 0.03),
           P(GEO.box, 1708560, 0, 0.235, 0.222, 0.25, 0.075, 0.012),
           P(GEO.box, c2.trim, 0, 0.235, 0.226, 0.22, 0.04, 0.012, { glow: 2.4 }),
-          P(GEO.box, tone(c2.metal, 0.55), 0.07, 0.1, 0.222, 0.02, 0.1, 0.012),
-          P(GEO.box, tone(c2.metal, 0.55), 0, 0.1, 0.222, 0.02, 0.1, 0.012),
-          P(GEO.box, tone(c2.metal, 0.55), -0.07, 0.1, 0.222, 0.02, 0.1, 0.012),
+          P(GEO.box, tone2(c2.metal, 0.55), 0.07, 0.1, 0.222, 0.02, 0.1, 0.012),
+          P(GEO.box, tone2(c2.metal, 0.55), 0, 0.1, 0.222, 0.02, 0.1, 0.012),
+          P(GEO.box, tone2(c2.metal, 0.55), -0.07, 0.1, 0.222, 0.02, 0.1, 0.012),
           P(GEO.box, c2.accent, 0, 0.385, 0.02, 0.42, 0.05, 0.42),
-          P(GEO.cyl, tone(c2.metal, 0.8), 0.215, 0.12, 0.06, 0.12, 0.07, 0.12, null, 0, 0, Math.PI / 2),
-          P(GEO.cyl, tone(c2.metal, 0.8), -0.215, 0.12, 0.06, 0.12, 0.07, 0.12, null, 0, 0, Math.PI / 2),
-          P(GEO.cyl, tone(c2.metal, 0.65), 0.12, 0.47, -0.1, 0.075, 0.16, 0.075),
-          P(GEO.cyl, tone(c2.metal, 0.65), -0.12, 0.44, -0.1, 0.075, 0.1, 0.075),
+          P(GEO.cyl, tone2(c2.metal, 0.8), 0.215, 0.12, 0.06, 0.12, 0.07, 0.12, null, 0, 0, Math.PI / 2),
+          P(GEO.cyl, tone2(c2.metal, 0.8), -0.215, 0.12, 0.06, 0.12, 0.07, 0.12, null, 0, 0, Math.PI / 2),
+          P(GEO.cyl, tone2(c2.metal, 0.65), 0.12, 0.47, -0.1, 0.075, 0.16, 0.075),
+          P(GEO.cyl, tone2(c2.metal, 0.65), -0.12, 0.44, -0.1, 0.075, 0.1, 0.075),
           P(GEO.ico, c2.trim, 0.12, 0.57, -0.1, 0.07, 0.05, 0.07, { glow: 2 })
         );
         break;
@@ -44453,7 +45088,7 @@ void main() {
           P(GEO.box, c2.hair, 0, 0.43, -0.16, 0.33, 0.11, 0.17, null, 0.35),
           P(GEO.box, c2.hair, 0.085, 0.264, 0.17, 0.11, 0.04, 0.03),
           P(GEO.box, c2.hair, -0.085, 0.264, 0.17, 0.11, 0.04, 0.03),
-          P(GEO.box, tone(c2.skin, 0.7), 0, 0.07, 0.158, 0.13, 0.025, 0.02)
+          P(GEO.box, tone2(c2.skin, 0.7), 0, 0.07, 0.158, 0.13, 0.025, 0.02)
         );
         break;
       case "fringe":
@@ -44461,7 +45096,7 @@ void main() {
         nose();
         p.push(
           P(GEO.box, c2.hair, 0, 0.2, -0.115, 0.39, 0.36, 0.16),
-          T(c2.hair, 0, 0.41, -0.01, 0.42, 0.37, 0.13, 0.4, 0.34, { top: tone(c2.hair, 2.2) }),
+          T(c2.hair, 0, 0.41, -0.01, 0.42, 0.37, 0.13, 0.4, 0.34, { top: tone2(c2.hair, 2.2) }),
           P(GEO.box, c2.hair, 0.178, 0.25, -0.01, 0.035, 0.24, 0.3),
           P(GEO.box, c2.hair, -0.178, 0.25, -0.01, 0.035, 0.24, 0.3),
           // the fringe: locks hanging over the brow, the longest between the eyes and outside them
@@ -44493,9 +45128,9 @@ void main() {
         }
         nose();
         p.push(
-          P(GEO.box, tone(c2.skin, 0.72), 0, 0.075, 0.158, 0.075, 0.018, 0.02),
+          P(GEO.box, tone2(c2.skin, 0.72), 0, 0.075, 0.158, 0.075, 0.018, 0.02),
           P(GEO.box, c2.hair, 0, 0.22, -0.11, 0.39, 0.38, 0.17),
-          T(c2.hair, 0, 0.41, -0.01, 0.41, 0.36, 0.12, 0.38, 0.33, { top: tone(c2.hair, 2.2) }),
+          T(c2.hair, 0, 0.41, -0.01, 0.41, 0.36, 0.12, 0.38, 0.33, { top: tone2(c2.hair, 2.2) }),
           P(GEO.box, c2.hair, 0.178, 0.27, -0.01, 0.035, 0.2, 0.3),
           P(GEO.box, c2.hair, -0.178, 0.27, -0.01, 0.035, 0.2, 0.3),
           // a few short locks down over the brow
@@ -44536,12 +45171,12 @@ void main() {
           p.push(
             P(GEO.box, c2.eye, s2 * 0.085, 0.198, 0.168, 0.07, 0.05, 0.02),
             P(GEO.box, c2.body, s2 * 0.085 - 0.014, 0.196, 0.176, 0.024, 0.028, 8e-3, { glow: 0.8 }),
-            P(GEO.box, tone(c2.skin, 0.84), s2 * 0.085, 0.229, 0.171, 0.085, 0.024, 0.022)
+            P(GEO.box, tone2(c2.skin, 0.84), s2 * 0.085, 0.229, 0.171, 0.085, 0.024, 0.022)
           );
         }
         nose();
         p.push(
-          P(GEO.box, tone(c2.skin, 0.62), 0.02, 0.078, 0.16, 0.1, 0.02, 0.02, null, 0, 0, 0.14),
+          P(GEO.box, tone2(c2.skin, 0.62), 0.02, 0.078, 0.16, 0.1, 0.02, 0.02, null, 0, 0, 0.14),
           P(GEO.box, c2.hair, 0, 0.21, -0.12, 0.4, 0.38, 0.17),
           T(c2.hair, 0, 0.405, -0.01, 0.42, 0.38, 0.13, 0.41, 0.36, { shade: [0.86, 1.04] }),
           P(GEO.box, c2.hair, 0.18, 0.25, -0.01, 0.04, 0.26, 0.3),
@@ -44559,7 +45194,7 @@ void main() {
           T(c2.body, 0, 0.41, -0.01, 0.45, 0.36, 0.12, 0.43, 0.42, { top: c2.bodyLt }),
           P(GEO.box, c2.bodyDk, 0.2, 0.2, 0.015, 0.05, 0.42, 0.37),
           P(GEO.box, c2.bodyDk, -0.2, 0.2, 0.015, 0.05, 0.42, 0.37),
-          P(GEO.cone4, c2.body, 0, 0.5, -0.17, 0.2, 0.4, 0.2, null, -1.15),
+          ...named("peak", P(GEO.cone4, c2.body, 0, 0.5, -0.17, 0.2, 0.4, 0.2, null, -1.15)),
           P(GEO.box, c2.trim, 0, 0.355, 0.19, 0.37, 0.035, 0.05),
           P(GEO.box, c2.accent, 0, 0.015, 0.02, 0.38, 0.07, 0.36),
           P(GEO.ico, c2.accent, 0, 0.015, 0.21, 0.09, 0.09, 0.05, { glow: 1.6 })
@@ -44569,16 +45204,19 @@ void main() {
       default:
         eyes(c2.eye);
         p.push(
-          P(GEO.cyl12, tone(c2.trim, 0.88), 0, 0.37, 0, 0.98, 0.03, 0.98),
-          P(GEO.cone8, c2.trim, 0, 0.5, 0, 0.74, 0.26, 0.74, { top: tone(c2.trim, 1.15) }),
-          P(GEO.cyl12, c2.bodyDk, 0, 0.395, 0, 0.6, 0.04, 0.6),
+          ...named(
+            "hat",
+            P(GEO.cyl12, tone2(c2.trim, 0.88), 0, 0.37, 0, 0.98, 0.03, 0.98),
+            P(GEO.cone8, c2.trim, 0, 0.5, 0, 0.74, 0.26, 0.74, { top: tone2(c2.trim, 1.15) }),
+            P(GEO.cyl12, c2.bodyDk, 0, 0.395, 0, 0.6, 0.04, 0.6),
+            P(GEO.ico, 8372042, 0.2, 0.47, 0.12, 0.16, 0.1, 0.16),
+            P(GEO.ico, 6266940, -0.16, 0.5, -0.14, 0.2, 0.1, 0.2)
+          ),
           T(c2.hair, 0, 0.03, 0.13, 0.1, 0.28, 0.24, 0.06, 0.1),
           P(GEO.box, c2.hair, 0.085, 0.262, 0.17, 0.1, 0.035, 0.03),
           P(GEO.box, c2.hair, -0.085, 0.262, 0.17, 0.1, 0.035, 0.03),
           P(GEO.box, c2.hair, 0, 0.2, -0.13, 0.37, 0.28, 0.1),
-          P(GEO.ico, 8372042, 0.2, 0.47, 0.12, 0.16, 0.1, 0.16),
-          P(GEO.ico, 6266940, -0.16, 0.5, -0.14, 0.2, 0.1, 0.2),
-          P(GEO.box, tone(c2.skin, 0.88), 0, 0.15, 0.172, 0.06, 0.07, 0.04)
+          P(GEO.box, tone2(c2.skin, 0.88), 0, 0.15, 0.172, 0.06, 0.07, 0.04)
         );
     }
     return p;
@@ -44620,38 +45258,38 @@ void main() {
     [[-0.08, 0.33, -0.21], [-0.2, -0.4, -0.9], 0.18, 0.13]
   ];
   function stroke(color, a, b, w, d) {
-    _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    const len = _v.length();
-    _eu.setFromQuaternion(_q5.setFromUnitVectors(_up2, _v.normalize()));
+    _v2.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const len = _v2.length();
+    _eu.setFromQuaternion(_q6.setFromUnitVectors(_up2, _v2.normalize()));
     return P(GEO.box, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, null, _eu.x, _eu.y, _eu.z);
   }
   function tuft(color, at, dir, len, w) {
-    _v.fromArray(dir).normalize();
-    _eu.setFromQuaternion(_q5.setFromUnitVectors(_up2, _v));
-    return P(GEO.cone4, color, at[0] + _v.x * len / 2, at[1] + _v.y * len / 2, at[2] + _v.z * len / 2, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
+    _v2.fromArray(dir).normalize();
+    _eu.setFromQuaternion(_q6.setFromUnitVectors(_up2, _v2));
+    return P(GEO.cone4, color, at[0] + _v2.x * len / 2, at[1] + _v2.y * len / 2, at[2] + _v2.z * len / 2, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
   }
   function spike(color, x, y, z, len, w) {
-    _v.set(x, y, z).normalize();
-    _eu.setFromQuaternion(_q5.setFromUnitVectors(_up2, _v));
+    _v2.set(x, y, z).normalize();
+    _eu.setFromQuaternion(_q6.setFromUnitVectors(_up2, _v2));
     const d = 0.17 + len / 2;
-    return P(GEO.cone4, color, CROWN[0] + _v.x * d, CROWN[1] + _v.y * d, CROWN[2] + _v.z * d, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
+    return P(GEO.cone4, color, CROWN[0] + _v2.x * d, CROWN[1] + _v2.y * d, CROWN[2] + _v2.z * d, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
   }
   var QUIFF_AT = [0, 0.42, -0.1];
   function quiffParts(c2) {
     return [
       // a slab raked up toward the front, and a roll across its lip
-      P(GEO.box, c2.hair, 0, 0.065, 0.17, 0.35, 0.19, 0.4, { top: tone(c2.hair, 2.4) }, -0.32),
-      P(GEO.cyl, c2.hair, 0, 0.135, 0.365, 0.25, 0.35, 0.25, { top: tone(c2.hair, 2.6) }, 0, 0, Math.PI / 2),
+      P(GEO.box, c2.hair, 0, 0.065, 0.17, 0.35, 0.19, 0.4, { top: tone2(c2.hair, 2.4) }, -0.32),
+      P(GEO.cyl, c2.hair, 0, 0.135, 0.365, 0.25, 0.35, 0.25, { top: tone2(c2.hair, 2.6) }, 0, 0, Math.PI / 2),
       // hidden in the scalp at rest; it fills the gap under the slab when the quiff lifts
       P(GEO.box, c2.hair, 0, -0.06, 0.14, 0.34, 0.18, 0.18)
     ];
   }
   function upperArmParts(c2, kind, s2) {
-    if (kind === "pomp") return [P(GEO.box, c2.shirt, s2 * 0.015, -0.03, 0, 0.23, 0.19, 0.25, { top: tone(c2.shirt, 1.05) }), T(c2.skin, s2 * 0.01, -0.19, 0, 0.145, 0.19, 0.26, 0.15, 0.2, { shade: [0.9, 1.05] })];
+    if (kind === "pomp") return [P(GEO.box, c2.shirt, s2 * 0.015, -0.03, 0, 0.23, 0.19, 0.25, { top: tone2(c2.shirt, 1.05) }), T(c2.skin, s2 * 0.01, -0.19, 0, 0.145, 0.19, 0.26, 0.15, 0.2, { shade: [0.9, 1.05] })];
     if (kind === "scribble") return [P(GEO.ico, c2.trim, 0, -0.01, 0, 0.11, 0.11, 0.11), T(c2.trim, 0, -0.16, 0, 0.07, 0.075, 0.3, 0.07, 0.075)];
     if (kind === "spiky") return [P(GEO.box, c2.body, 0, -0.03, 0, 0.16, 0.14, 0.18, { top: c2.bodyLt }), T(c2.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.15)];
     const p = [P(GEO.box, c2.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c2.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
-    if (kind === "helm") p.push(T(c2.metal, s2 * 0.03, 0.01, 0, 0.26, 0.2, 0.13, 0.27, 0.22, { top: tone(c2.metal, 1.15) }), P(GEO.box, c2.trim, s2 * 0.03, -0.06, 0, 0.27, 0.03, 0.28));
+    if (kind === "helm") p.push(T(c2.metal, s2 * 0.03, 0.01, 0, 0.26, 0.2, 0.13, 0.27, 0.22, { top: tone2(c2.metal, 1.15) }), P(GEO.box, c2.trim, s2 * 0.03, -0.06, 0, 0.27, 0.03, 0.28));
     if (kind === "antenna") p.push(P(GEO.ico, c2.metal, s2 * 0.02, -0.01, 0, 0.24, 0.22, 0.24));
     return p;
   }
@@ -44674,7 +45312,7 @@ void main() {
           P(GEO.box, c2.bodyDk, 0, -0.215, 0, 0.125, 0.045, 0.125),
           P(GEO.box, c2.trim, 0.064, -0.215, 0.03, 0.012, 0.025, 0.025, { glow: 0.25 }),
           P(GEO.box, c2.skin, 0, -0.3, 5e-3, 0.09, 0.15, 0.11, { shade: [0.9, 1.05] }),
-          P(GEO.box, tone(c2.skin, 0.92), 0, -0.27, 0.085, 0.04, 0.045, 0.09, null, -0.45)
+          P(GEO.box, tone2(c2.skin, 0.92), 0, -0.27, 0.085, 0.04, 0.045, 0.09, null, -0.45)
         ];
       case "scribble":
         return [
@@ -44685,7 +45323,7 @@ void main() {
         ];
       case "shaggy":
         return [
-          P(GEO.box, tone(c2.body, 0.9), 0, -0.025, 0, 0.15, 0.08, 0.15, { top: c2.bodyLt }),
+          P(GEO.box, tone2(c2.body, 0.9), 0, -0.025, 0, 0.15, 0.08, 0.15, { top: c2.bodyLt }),
           T(c2.skin, 0, -0.14, 0, 0.1, 0.115, 0.22, 0.1, 0.115),
           P(GEO.box, c2.accent, 0, -0.215, 0, 0.12, 0.035, 0.12),
           P(GEO.box, c2.skin, 0, -0.29, 5e-3, 0.11, 0.11, 0.12)
@@ -44707,23 +45345,23 @@ void main() {
     return [
       P(GEO.box, 5913122, 0, -0.01, -0.07, 0.05, 0.085, 0.16),
       P(GEO.box, c2.metal, 0, 0, 0.1, 0.085, 0.075, 0.18),
-      P(GEO.box, tone(c2.metal, 0.6), 0.021, 0.01, 0.34, 0.038, 0.045, 0.34),
-      P(GEO.box, tone(c2.metal, 0.6), -0.021, 0.01, 0.34, 0.038, 0.045, 0.34)
+      P(GEO.box, tone2(c2.metal, 0.6), 0.021, 0.01, 0.34, 0.038, 0.045, 0.34),
+      P(GEO.box, tone2(c2.metal, 0.6), -0.021, 0.01, 0.34, 0.038, 0.045, 0.34)
     ];
   }
   function crayonParts(color) {
-    const wrap = tone(color, 0.78);
+    const wrap = tone2(color, 0.78);
     return [
       P(GEO.cyl, color, 0, 0, 0.11, 0.085, 0.42, 0.085, null, Math.PI / 2),
       P(GEO.cyl, wrap, 0, 0, 0.09, 0.094, 0.26, 0.094, null, Math.PI / 2),
       P(GEO.cyl, 1776420, 0, 0, 0.21, 0.098, 0.018, 0.098, null, Math.PI / 2),
       P(GEO.cone8, color, 0, 4e-3, 0.37, 0.085, 0.1, 0.085, { glow: 0.25 }, Math.PI / 2, 0, 0),
-      P(GEO.box, tone(color, 1.15), 0, 0.03, 0.335, 0.05, 0.012, 0.05, { glow: 0.3 }, -0.6)
+      P(GEO.box, tone2(color, 1.15), 0, 0.03, 0.335, 0.05, 0.012, 0.05, { glow: 0.3 }, -0.6)
     ];
   }
   function boardParts(c2) {
     const ice = c2.board;
-    const deep = tone(ice, 0.62);
+    const deep = tone2(ice, 0.62);
     const p = [
       P(GEO.box, ice, 0, 0, 0, 0.42, 0.07, 0.72, { glow: 0.35, shade: [0.85, 1.1] }),
       P(GEO.cone4, ice, 0, 0, 0.56, 0.42, 0.4, 0.07, { glow: 0.35 }, Math.PI / 2),
@@ -44735,13 +45373,13 @@ void main() {
     ];
     for (const s2 of [1, -1]) {
       p.push(P(GEO.cone4, ice, s2 * 0.1, 0, -0.55, 0.18, 0.14, 0.06, { glow: 0.35 }, -Math.PI / 2));
-      for (const z of [-0.25, -0.04, 0.17, 0.34]) p.push(P(GEO.cone4, tone(ice, 1.08), s2 * 0.255, 0, z + s2 * 0.04, 0.05, 0.09, 0.04, { glow: 0.5 }, 0, 0, -s2 * (Math.PI / 2)));
+      for (const z of [-0.25, -0.04, 0.17, 0.34]) p.push(P(GEO.cone4, tone2(ice, 1.08), s2 * 0.255, 0, z + s2 * 0.04, 0.05, 0.09, 0.04, { glow: 0.5 }, 0, 0, -s2 * (Math.PI / 2)));
     }
     return p;
   }
   function combParts(color) {
-    const p = [P(GEO.box, color, 0, 0.02, 0.15, 0.022, 0.04, 0.25, { top: tone(color, 1.3) })];
-    for (let i = 0; i < 6; i++) p.push(P(GEO.box, tone(color, 0.8), 0, -0.02, 0.09 + i * 0.03, 0.016, 0.045, 0.014));
+    const p = [P(GEO.box, color, 0, 0.02, 0.15, 0.022, 0.04, 0.25, { top: tone2(color, 1.3) })];
+    for (let i = 0; i < 6; i++) p.push(P(GEO.box, tone2(color, 0.8), 0, -0.02, 0.09 + i * 0.03, 0.016, 0.045, 0.014));
     return p;
   }
   function thighParts(c2, kind) {
@@ -44773,16 +45411,16 @@ void main() {
         T(c2.skin, 0, -0.17, 0, 0.11, 0.13, 0.32, 0.12, 0.14),
         P(GEO.box, c2.trim, 0, -0.33, 0, 0.12, 0.02, 0.13),
         P(GEO.box, c2.boots, 0, -0.395, 0.05, 0.13, 0.07, 0.26, { shade: [0.85, 1.02] }),
-        P(GEO.box, tone(c2.boots, 0.95), 0, -0.405, 0.195, 0.125, 0.05, 0.05),
-        P(GEO.box, tone(c2.boots, 0.78), 0, -0.432, 0.05, 0.13, 0.014, 0.3)
+        P(GEO.box, tone2(c2.boots, 0.95), 0, -0.405, 0.195, 0.125, 0.05, 0.05),
+        P(GEO.box, tone2(c2.boots, 0.78), 0, -0.432, 0.05, 0.13, 0.014, 0.3)
       ];
     }
     const p = [
-      T(tone(c2.legs, 0.9), 0, -0.13, 0, 0.13, 0.15, 0.26, 0.14, 0.16),
+      T(tone2(c2.legs, 0.9), 0, -0.13, 0, 0.13, 0.15, 0.26, 0.14, 0.16),
       T(c2.boots, 0, -0.27, 0, 0.16, 0.17, 0.2, 0.18, 0.18),
       P(GEO.box, c2.boots, 0, -0.395, 0.05, 0.165, 0.09, 0.3),
-      P(GEO.box, tone(c2.boots, 0.55), 0, -0.432, 0.05, 0.172, 0.026, 0.31),
-      P(GEO.box, kind === "cap" ? c2.accent : kind === "pomp" ? tone(c2.legs, 1.25) : kind === "spiky" ? tone(c2.legs, 0.7) : c2.trim, 0, -0.17, 0, 0.185, 0.045, 0.2)
+      P(GEO.box, tone2(c2.boots, 0.55), 0, -0.432, 0.05, 0.172, 0.026, 0.31),
+      P(GEO.box, kind === "cap" ? c2.accent : kind === "pomp" ? tone2(c2.legs, 1.25) : kind === "spiky" ? tone2(c2.legs, 0.7) : c2.trim, 0, -0.17, 0, 0.185, 0.045, 0.2)
     ];
     if (kind === "helm") p.push(P(GEO.box, c2.metal, 0, -0.01, 0.075, 0.14, 0.13, 0.05), P(GEO.box, c2.metal, 0, -0.2, 0.088, 0.12, 0.2, 0.03));
     if (kind === "antenna") p.push(P(GEO.box, c2.trim, 0, -0.3, 0.092, 0.08, 0.05, 0.012, { glow: 1.2 }));
@@ -44797,7 +45435,7 @@ void main() {
       case "helm":
         return [T(c2.accent, 0, -0.31, -0.02, 0.54, 0.4, 0.62, 0.03, 0.04, { shade: [0.72, 1.05] }), P(GEO.box, c2.trim, 0, -0.6, -0.02, 0.546, 0.04, 0.036)];
       case "cap":
-        return [P(GEO.box, c2.accent, 0, 0, 0, 0.14, 0.1, 0.1), P(GEO.box, c2.accent, 0.06, -0.22, -0.01, 0.1, 0.44, 0.03, { shade: [0.8, 1.05] }), P(GEO.box, tone(c2.accent, 0.82), -0.05, -0.17, -0.035, 0.09, 0.34, 0.03)];
+        return [P(GEO.box, c2.accent, 0, 0, 0, 0.14, 0.1, 0.1), P(GEO.box, c2.accent, 0.06, -0.22, -0.01, 0.1, 0.44, 0.03, { shade: [0.8, 1.05] }), P(GEO.box, tone2(c2.accent, 0.82), -0.05, -0.17, -0.035, 0.09, 0.34, 0.03)];
       case "antenna":
         return [
           P(GEO.box, c2.bodyDk, 0.11, -0.17, 0, 0.19, 0.34, 0.03),
@@ -44839,8 +45477,8 @@ void main() {
       case "hood":
         return [
           T(c2.bodyDk, 0, -0.34, -0.02, 0.6, 0.46, 0.68, 0.03, 0.04, { shade: [0.7, 1.05] }),
-          P(GEO.box, tone(c2.bodyDk, 0.85), -0.18, -0.7, -0.02, 0.16, 0.08, 0.03),
-          P(GEO.box, tone(c2.bodyDk, 0.85), 0.13, -0.69, -0.02, 0.2, 0.06, 0.03)
+          P(GEO.box, tone2(c2.bodyDk, 0.85), -0.18, -0.7, -0.02, 0.16, 0.08, 0.03),
+          P(GEO.box, tone2(c2.bodyDk, 0.85), 0.13, -0.69, -0.02, 0.2, 0.06, 0.03)
         ];
       default:
         return [
@@ -44927,9 +45565,9 @@ void main() {
   var _x2 = new Vector3();
   var _y2 = new Vector3();
   var _z2 = new Vector3();
-  var _m7 = new Matrix4();
+  var _m8 = new Matrix4();
   var _n2 = new Matrix4();
-  var _q5 = new Quaternion();
+  var _q6 = new Quaternion();
   var _qa = new Quaternion();
   var _qb = new Quaternion();
   var _ka = new Vector3();
@@ -44949,13 +45587,13 @@ void main() {
     const fl = Math.hypot(fy, fz);
     _y2.set(0, fy / fl, fz / fl);
     _z2.set(0, -fz / fl, fy / fl);
-    _m7.makeBasis(_x2.set(1, 0, 0), _y2, _z2).transpose();
+    _m8.makeBasis(_x2.set(1, 0, 0), _y2, _z2).transpose();
     _y2.copy(to).normalize();
     _z2.copy(pole).addScaledVector(_y2, -pole.dot(_y2));
     if (_z2.lengthSq() < 1e-6) _z2.set(-1, 0, 0).addScaledVector(_y2, _y2.x);
     _z2.normalize();
     _x2.crossVectors(_y2, _z2);
-    q.setFromRotationMatrix(_n2.makeBasis(_x2, _y2, _z2).multiply(_m7));
+    q.setFromRotationMatrix(_n2.makeBasis(_x2, _y2, _z2).multiply(_m8));
     return bend;
   }
   var POSE = ["lean", "roll", "twist", "drop", "head", "armL", "armR", "elbL", "elbR", "sprL", "sprR", "legL", "legR", "kneeL", "kneeR", "splay", "tail"];
@@ -44990,6 +45628,9 @@ void main() {
       this.kit = [];
       this.held = [];
       this.kind = this.face = "";
+      this.skin = "";
+      this.extras = [];
+      this.lift = 0;
     }
     /** One faceted mesh from parts, in the hero's material. */
     mesh(parts) {
@@ -44998,15 +45639,23 @@ void main() {
       m.receiveShadow = this.shadows !== false;
       return m;
     }
-    setCharacter(ch) {
-      const c2 = palette(ch.look);
-      const face = ch.look.head;
-      this.wisp = ch.look.wisp || 0;
-      this.slung = !!ch.look.slung;
-      this.sign = !!ch.look.sign;
-      this.slouch = ch.look.slouch || 0;
-      this.carry = !!ch.look.carry;
+    /**
+     * Build the figure for hero `ch`, in its skin `skinId` (skins.js) or, with none or one it does
+     * not have, in its own look.
+     */
+    setCharacter(ch, skinId = "") {
+      const skin = skinOf(ch.id, skinId);
+      const look = skin ? { ...ch.look, ...skin.look } : ch.look;
+      const c2 = palette(look);
+      const face = look.head;
+      this.skin = skin ? skin.id : "";
+      this.wisp = look.wisp || 0;
+      this.slung = !!look.slung;
+      this.sign = !!look.sign;
+      this.slouch = look.slouch || 0;
+      this.carry = !!look.carry;
       this.glide = ch.base && ch.base.freeSlide || 0;
+      this.lift = look.lift || 0;
       this.rideW = 0;
       const kind = BODY[face] || (TAIL_AT[face] ? face : "hat");
       const g = this.group;
@@ -45015,35 +45664,36 @@ void main() {
         o.traverse((m) => m.geometry && m.geometry.dispose());
       }
       const mk = (parts) => this.mesh(parts);
+      const dress = (slot, base, s2) => skin && skin[slot] ? skin[slot](c2, base, s2) : base();
       const body = new Group();
-      body.position.y = HIP;
+      body.position.y = HIP + this.lift;
       body.rotation.order = "YXZ";
-      body.add(mk(pelvisParts(c2, kind)));
+      body.add(mk(dress("pelvis", () => pelvisParts(c2, kind))));
       const chest = new Group();
       chest.position.y = 0.1;
-      chest.add(mk(torsoParts(c2, kind)));
+      chest.add(mk(dress("torso", () => torsoParts(c2, kind))));
       const head = new Group();
       head.position.y = 0.58;
-      head.add(mk(headParts(c2, face)));
+      head.add(mk(dress("head", () => headParts(c2, face))));
       let quiff = null;
       if (face === "pomp") {
         quiff = new Group();
         quiff.position.fromArray(QUIFF_AT);
-        quiff.add(mk(quiffParts(c2)));
+        quiff.add(mk(dress("quiff", () => quiffParts(c2))));
         head.add(quiff);
       }
       this.quiffA = this.quiffV = 0;
       const tail = new Group();
-      tail.position.fromArray(TAIL_AT[kind]);
-      tail.add(mk(tailParts(c2, kind)));
+      tail.position.fromArray(skin && skin.tailAt || TAIL_AT[kind]);
+      tail.add(mk(dress("tail", () => tailParts(c2, kind))));
       chest.add(head, tail);
       const arm = (s2) => {
         const shoulder = new Group();
         shoulder.position.set(s2 * (0.355 - (SLIM[kind] || 0)), 0.44, 0);
-        shoulder.add(mk(upperArmParts(c2, kind, s2)));
+        shoulder.add(mk(dress("upperArm", () => upperArmParts(c2, kind, s2), s2)));
         const fore = new Group();
         fore.position.y = -0.3;
-        fore.add(mk(foreArmParts(c2, kind)));
+        fore.add(mk(dress("foreArm", () => foreArmParts(c2, kind), s2)));
         shoulder.add(fore);
         chest.add(shoulder);
         return [shoulder, fore];
@@ -45051,10 +45701,10 @@ void main() {
       const leg = (s2) => {
         const hip = new Group();
         hip.position.set(s2 * 0.125, -0.02, 0);
-        hip.add(mk(thighParts(c2, kind)));
+        hip.add(mk(dress("thigh", () => thighParts(c2, kind), s2)));
         const shin = new Group();
         shin.position.y = -THIGH;
-        shin.add(mk(shinParts(c2, kind)));
+        shin.add(mk(dress("shin", () => shinParts(c2, kind), s2)));
         hip.add(shin);
         body.add(hip);
         return [hip, shin];
@@ -45072,16 +45722,16 @@ void main() {
         foreR.add(o);
         return o;
       };
-      const gun = kind === "pomp" ? inFist(gunParts(c2)) : null;
-      const crayon = kind === "scribble" ? inFist(crayonParts(ch.look.crayon || 15764004)) : null;
-      this.introId = INTROS[ch.look.intro] ? ch.look.intro : "";
+      const gun = kind === "pomp" ? inFist(dress("gun", () => gunParts(c2))) : null;
+      const crayon = kind === "scribble" ? inFist(dress("crayon", () => crayonParts(look.crayon || 15764004))) : null;
+      this.introId = INTROS[look.intro] ? look.intro : "";
       this.intro = null;
       const comb = this.introId === "comb" ? inFist(combParts(c2.legs)) : null;
       if (comb) comb.visible = false;
       let board = null;
       if (this.carry) {
         board = new Group();
-        board.add(mk(boardParts(c2)));
+        board.add(mk(dress("board", () => boardParts(c2))));
         g.add(board);
       }
       this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, board };
@@ -45101,13 +45751,24 @@ void main() {
       head.rotation.x = -this.slouch * 0.75;
       this.signW = this.sign ? 1 : 0;
       if (this.sign) this.holdSign(1);
+      this.extras = [];
+      if (skin && skin.pieces) for (const p of skin.pieces(c2)) this.extras.push(this.hang(p));
       this.kind = kind;
       this.face = face;
       this.kit = [{ id: ch.weapon, evo: false }];
-      this.held = ch.look.holds || [];
+      this.held = look.holds || [];
       this.gear = [];
       this.worn = null;
       this.wear(null);
+    }
+    /** Hang a piece (gear.js, skins.js) from the figure's joint `p.bone`: { bone, at, rot, parts, anim, trail }. */
+    hang(p) {
+      const obj = new Group();
+      obj.position.fromArray(p.at || [0, 0, 0]);
+      if (p.rot) obj.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
+      if (p.parts.length) obj.add(this.mesh(p.parts));
+      this.rig[p.bone].add(obj);
+      return { ...p, at: obj.position.toArray(), obj };
     }
     /**
      * Put on the gear for a set of weapons: a run's weapons ({ def, evo }), or entries { id, evo },
@@ -45133,16 +45794,7 @@ void main() {
         p.obj.traverse((m) => m.geometry && m.geometry.dispose());
       }
       this.gear = [];
-      for (const p of gearPieces(this.worn, this.kind, this.face, this.held)) {
-        const bone = this.rig[p.bone];
-        if (!bone) continue;
-        const obj = new Group();
-        obj.position.fromArray(p.at || [0, 0, 0]);
-        if (p.rot) obj.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
-        obj.add(this.mesh(p.parts));
-        bone.add(obj);
-        this.gear.push({ ...p, at: obj.position.toArray(), obj });
-      }
+      for (const p of gearPieces(this.worn, this.kind, this.face, this.held)) if (this.rig[p.bone]) this.gear.push(this.hang(p));
       return true;
     }
     /**
@@ -45298,7 +45950,7 @@ void main() {
       const p = this.pose;
       for (const key of POSE) p[key] = lerp2(p[key], t[key], k);
       r.body.rotation.set(p.lean, RIDE_TURN * rw, p.roll);
-      r.body.position.y = HIP - p.drop + RIDE_LIFT * rw;
+      r.body.position.y = HIP - p.drop + RIDE_LIFT * rw + this.lift;
       r.chest.rotation.set(this.slouch, p.twist, 0);
       r.head.rotation.set(p.head - p.lean * 0.5 - this.slouch * 0.75, lerp2(-p.twist * 0.8, -RIDE_TURN - p.twist, rw), 0);
       r.armL.rotation.set(-p.armL, 0, p.sprL);
@@ -45329,17 +45981,17 @@ void main() {
       if (this.intro) this.flourish(dt);
       if (this.wisp && this.sign && this.fx && this.group.visible && this.signW > 0.6 && Math.random() < dt * 14) {
         r.chest.updateWorldMatrix(true, false);
-        _v.set((Math.random() - 0.5) * 0.08, SIGN.at[1] - 0.06, SIGN.at[2] + 0.03).applyMatrix4(r.chest.matrixWorld);
-        this.fx.puff(_v.x, _v.y, _v.z, this.wisp, (Math.random() - 0.5) * 0.3, -0.5 - Math.random() * 0.4, (Math.random() - 0.5) * 0.3, 0.6, 0, 0.22);
+        _v2.set((Math.random() - 0.5) * 0.08, SIGN.at[1] - 0.06, SIGN.at[2] + 0.03).applyMatrix4(r.chest.matrixWorld);
+        this.fx.puff(_v2.x, _v2.y, _v2.z, this.wisp, (Math.random() - 0.5) * 0.3, -0.5 - Math.random() * 0.4, (Math.random() - 0.5) * 0.3, 0.6, 0, 0.22);
       } else if (this.wisp && !this.sign && this.fx && this.group.visible && Math.random() < dt * 16) {
         const cy = -Math.cos(fy);
         const sy = -Math.sin(fy);
         const lx = -0.4 + (Math.random() - 0.5) * 0.16;
         const lz = -0.12;
-        this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
+        this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + this.lift + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
       }
       if (r.board) this.placeBoard();
-      if (this.gear.length) this.moveGear(dt, hs);
+      if (this.gear.length || this.extras.length) this.moveGear(dt, hs);
     }
     /**
      * Kai's board where it is this frame: under his right arm (CARRY), or under his feet (RIDE), or
@@ -45369,8 +46021,8 @@ void main() {
         const fore = s2 > 0 ? r.foreL : r.foreR;
         _ka.set(s2 * SIGN.at[0], SIGN.at[1] + breath, SIGN.at[2]).sub(arm.position);
         _pole.set(s2 * SIGN.pole[0], SIGN.pole[1], SIGN.pole[2]).normalize();
-        const bend = reach(_ka, _pole, _q5);
-        arm.quaternion.slerp(_q5, w);
+        const bend = reach(_ka, _pole, _q6);
+        arm.quaternion.slerp(_q6, w);
         fore.rotation.x = lerp2(fore.rotation.x, -bend, w);
       }
     }
@@ -45420,8 +46072,8 @@ void main() {
       if (!it.hand) it.hand = _ka.clone();
       else it.hand.lerp(_ka, 1 - Math.exp(-24 * dt));
       _pole.copy(a.pole).lerp(b.pole, f2);
-      const bend = reach(_ka.copy(it.hand).sub(r.armR.position), _pole, _q5);
-      r.armR.quaternion.slerp(_q5, w);
+      const bend = reach(_ka.copy(it.hand).sub(r.armR.position), _pole, _q6);
+      r.armR.quaternion.slerp(_q6, w);
       r.foreR.rotation.x = lerp2(r.foreR.rotation.x, -bend, w);
       const held = r.comb;
       if (held && def.aim) {
@@ -45447,7 +46099,7 @@ void main() {
         const u = 1 - it.spin;
         _eu.set((1 - u * u * u) * Math.PI * 2, 0, 0);
         if (!s2) gun.quaternion.identity();
-        gun.quaternion.multiply(_q5.setFromEuler(_eu));
+        gun.quaternion.multiply(_q6.setFromEuler(_eu));
         if (it.spin >= 1) it.spin = -1;
       }
     }
@@ -45468,17 +46120,22 @@ void main() {
         if (r.comb) r.comb.visible = what === "comb";
       } else if (what === "tug") this.quiffV += 2.5;
     }
-    /** The gear that moves on its own (a halo bobbing, stones circling), and what burns or sparks off it. */
+    /**
+     * The gear and the skin's pieces that move on their own (a halo bobbing, stones circling, a key
+     * turning), and what burns or drifts off them.
+     */
     moveGear(dt, hs) {
       const fx = this.fx && this.group.visible ? this.fx : null;
-      for (const p of this.gear) {
-        if (p.anim) p.anim(p.obj, this.time, p);
-        const tr = p.trail;
-        if (!tr || !fx) continue;
-        if (Math.random() >= dt * (tr.rate + (tr.run || 0) * Math.max(0, hs - 3))) continue;
-        p.obj.updateWorldMatrix(true, false);
-        _v.fromArray(tr.at).applyMatrix4(p.obj.matrixWorld);
-        fx.puff(_v.x, _v.y, _v.z, tr.color, (Math.random() - 0.5) * 0.3, tr.rise === void 0 ? 0.5 : tr.rise, (Math.random() - 0.5) * 0.3, 0.35, 0, tr.size);
+      for (const list of [this.gear, this.extras]) {
+        for (const p of list) {
+          if (p.anim) p.anim(p.obj, this.time, p);
+          const tr = p.trail;
+          if (!tr || !fx) continue;
+          if (Math.random() >= dt * (tr.rate + (tr.run || 0) * Math.max(0, hs - 3))) continue;
+          p.obj.updateWorldMatrix(true, false);
+          _v2.fromArray(tr.at).applyMatrix4(p.obj.matrixWorld);
+          fx.puff(_v2.x, _v2.y, _v2.z, tr.color, (Math.random() - 0.5) * 0.3, tr.rise === void 0 ? 0.5 : tr.rise, (Math.random() - 0.5) * 0.3, tr.life || 0.35, 0, tr.size);
+        }
       }
     }
     flash(on) {
@@ -46704,6 +47361,7 @@ void main() {
   var SILENCE = 12;
   var r23 = (v) => Math.round(v * 100) / 100;
   var heroOk = (id) => CHARACTERS.some((c2) => c2.id === id);
+  var skinOk = (id) => typeof id === "string" && /^[a-z0-9]{1,24}$/.test(id);
   var Versus = class {
     constructor(game) {
       this.g = game;
@@ -46712,8 +47370,8 @@ void main() {
       this.host = false;
       this.mode = "race";
       this.threat = THREAT_DEFAULT;
-      this.me = { hero: "rook", ready: false };
-      this.them = { hero: "rook", ready: false, here: false };
+      this.me = { hero: "rook", skin: "", ready: false };
+      this.them = { hero: "rook", skin: "", ready: false, here: false };
       this.seed = 0;
       this.round = 0;
       this.results = [];
@@ -46801,7 +47459,8 @@ void main() {
       this.note = "";
       this.me.ready = false;
       this.me.hero = heroOk(this.g.save && this.g.save.character) ? this.g.save.character : this.me.hero;
-      this.them = { hero: "rook", ready: false, here: false };
+      this.me.skin = this.savedSkin(this.me.hero);
+      this.them = { hero: "rook", skin: "", ready: false, here: false };
       this.threat = host ? threatIndex(this.g.settings ? this.g.settings.threat : void 0) : THREAT_DEFAULT;
       this.silent = 0;
       this.sendT = 0;
@@ -46816,7 +47475,11 @@ void main() {
     }
     /** `ask` wants the other side's lobby state back: for a player who has just come in from the result screen. */
     sendLobby(ask = false) {
-      this.send({ t: "lobby", hero: this.me.hero, ready: this.me.ready, mode: this.mode, threat: this.threat, ask });
+      this.send({ t: "lobby", hero: this.me.hero, skin: this.me.skin, ready: this.me.ready, mode: this.mode, threat: this.threat, ask });
+    }
+    /** The skin this player has picked for hero `id` (main.js: skinFor). */
+    savedSkin(id) {
+      return this.g.skinFor ? this.g.skinFor(id) : "";
     }
     /** The lobby screen redraws itself from this object whenever something in it moves. */
     changed() {
@@ -46825,6 +47488,14 @@ void main() {
     setHero(id) {
       if (this.phase !== "lobby" || !heroOk(id) || this.me.ready) return;
       this.me.hero = id;
+      this.me.skin = this.savedSkin(id);
+      this.sendLobby();
+      this.changed();
+    }
+    /** The player has picked another skin for their hero (it is in the save): the other game is told. */
+    skinChanged() {
+      if (this.phase !== "lobby" || this.me.ready) return;
+      this.me.skin = this.savedSkin(this.me.hero);
       this.sendLobby();
       this.changed();
     }
@@ -46924,7 +47595,10 @@ void main() {
         case "lobby":
           if (this.phase !== "lobby" && this.phase !== "over") break;
           this.them.here = true;
-          if (heroOk(m.hero)) this.them.hero = m.hero;
+          if (heroOk(m.hero)) {
+            this.them.hero = m.hero;
+            this.them.skin = skinOk(m.skin) ? m.skin : "";
+          }
           this.them.ready = !!m.ready;
           if (this.phase !== "lobby") break;
           if (m.ask) this.sendLobby();
@@ -47918,6 +48592,16 @@ void main() {
   var esc = (s2) => String(s2).replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
   var hex = (n) => "#" + n.toString(16).padStart(6, "0");
   var cardHex = (ch) => hex(ch.look.card === void 0 ? ch.look.body : ch.look.card);
+  var skinHex = (ch, skin) => {
+    const s2 = skinOf(ch.id, skin);
+    return s2 ? hex(s2.look.card === void 0 ? s2.look.body : s2.look.card) : cardHex(ch);
+  };
+  function skinsHtml(ch, cur, attr, off = false) {
+    const list = SKINS[ch.id] || [];
+    if (!list.length) return "";
+    const pill = (id, name, title) => `<button class="skin${id === cur ? " sel" : ""}" ${attr}="${id}" style="--sk:${skinHex(ch, id)}" title="${esc(title)}"${off ? " disabled" : ""}><i></i>${esc(name)}</button>`;
+    return `<div class="skins">${pill("", "Classic", `${ch.name} as ever`)}${list.map((s2) => pill(s2.id, s2.name, s2.blurb)).join("")}</div>`;
+  }
   var num4 = (v) => Math.round(v).toLocaleString("en-US");
   var BIND_HELP = "Click a key to change it, + to add another, \xD7 to remove it. Esc always pauses and cannot be changed.";
   var MAP_SIZE = 184;
@@ -48219,7 +48903,14 @@ void main() {
       const open = heroUnlocked(meta, ch);
       const w = WEAPON_BY_ID[ch.weapon];
       const ab = ABILITIES[ch.ability];
-      $("nameplate").innerHTML = `<div class="role">${esc(ch.title)}</div><h2>${esc(ch.name.toUpperCase())}</h2><span class="wp">${icon(w.id, w.icon)}${esc(w.name)}</span><p>${esc(ch.blurb)}</p>` + (ab ? `<p class="abil">${icon(ab.id)}<span><b>${esc(ab.name)}</b> \xB7 ${esc(g.input.label("ability"))} \xB7 ${ab.cd} s<br>${esc(ab.desc)}</span></p>` : "");
+      $("nameplate").innerHTML = `<div class="role">${esc(ch.title)}</div><h2>${esc(ch.name.toUpperCase())}</h2>${skinsHtml(ch, g.skinFor(ch.id), "data-skin")}<span class="wp">${icon(w.id, w.icon)}${esc(w.name)}</span><p>${esc(ch.blurb)}</p>` + (ab ? `<p class="abil">${icon(ab.id)}<span><b>${esc(ab.name)}</b> \xB7 ${esc(g.input.label("ability"))} \xB7 ${ab.cd} s<br>${esc(ab.desc)}</span></p>` : "");
+      for (const b of $("nameplate").querySelectorAll("[data-skin]")) {
+        b.onclick = () => {
+          if (b.dataset.skin === g.skinFor(ch.id) || !g.setSkin(ch.id, b.dataset.skin)) return;
+          this.buildTitle();
+          g.previewCharacter(ch.id, true);
+        };
+      }
       const lock = $("lockbox");
       lock.hidden = open;
       if (!open) {
@@ -48582,7 +49273,7 @@ void main() {
       const ch = run.character;
       const sw = WEAPON_BY_ID[ch.weapon];
       const p = $("portrait");
-      p.style.setProperty("--pc", cardHex(ch));
+      p.style.setProperty("--pc", skinHex(ch, g.skinFor ? g.skinFor(ch.id) : ""));
       p.innerHTML = icon(sw.id, sw.icon);
       p.title = `${ch.name}, ${ch.title}`;
       const ab = g.ability.def;
@@ -48761,13 +49452,13 @@ void main() {
       c2.fill();
     }
     mapGradients(c2, R) {
-      const cone = c2.createRadialGradient(R, R, 3, R, R, 64);
-      cone.addColorStop(0, "rgba(255,255,255,.26)");
-      cone.addColorStop(1, "rgba(255,255,255,0)");
+      const cone2 = c2.createRadialGradient(R, R, 3, R, R, 64);
+      cone2.addColorStop(0, "rgba(255,255,255,.26)");
+      cone2.addColorStop(1, "rgba(255,255,255,0)");
       const rim = c2.createRadialGradient(R, R, R * 0.62, R, R, R);
       rim.addColorStop(0, "rgba(6,9,14,0)");
       rim.addColorStop(1, "rgba(6,9,14,.62)");
-      return { cone, rim };
+      return { cone: cone2, rim };
     }
     banner(title, sub, color = "#fff") {
       const b = $("banner");
@@ -49555,10 +50246,11 @@ void main() {
       const vs = g.versus;
       const me = CHARACTERS.find((c2) => c2.id === vs.me.hero) || CHARACTERS[0];
       const foe = CHARACTERS.find((c2) => c2.id === vs.them.hero) || CHARACTERS[0];
-      const about = (ch) => {
+      const about = (ch, skin) => {
         const w = WEAPON_BY_ID[ch.weapon];
         const ab = ABILITIES[ch.ability];
-        return `<div class="vhero" style="--cc:${cardHex(ch)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3><p>${esc(w.name)}${ab ? " \xB7 " + esc(ab.name) : ""}</p></div></div><div class="note">${esc(ch.blurb)}${ab ? " " + esc(ab.name) + ": " + esc(ab.desc) : ""}</div>`;
+        const sk = skinOf(ch.id, skin);
+        return `<div class="vhero" style="--cc:${skinHex(ch, skin)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}${sk ? " \xB7 " + esc(sk.name) : ""}</div><h3>${esc(ch.name)}</h3><p>${esc(w.name)}${ab ? " \xB7 " + esc(ab.name) : ""}</p></div></div><div class="note">${esc(ch.blurb)}${ab ? " " + esc(ab.name) + ": " + esc(ab.desc) : ""}</div>`;
       };
       const who = vs.other;
       const status = !vs.them.here ? `Waiting for your ${who}\u2019s game\u2026` : vs.me.ready && vs.them.ready ? "Starting\u2026" : vs.me.ready ? `Waiting for your ${who} to ready up.` : vs.them.ready ? `Your ${who} is ready.` : "Pick a hero, then ready up.";
@@ -49566,12 +50258,19 @@ void main() {
       box.innerHTML = `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? " sel" : ""}" data-mode="${m.id}"${vs.host ? "" : " disabled"}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join("")}</div><div class="note" style="margin-top:6px">${vs.host ? "You are the host: you pick the mode." : "The host picks the mode."} ${rules}${vs.mode === "score" ? " " + esc("The score, as in a seeded run: " + scoreText()) : ""}</div>` + (vs.mode === "coop" ? `<div class="panel" style="margin-top:14px"><h4>Threat</h4>${threatHtml(threatIndex(vs.threat), !vs.host, "data-vthreat", vs.host ? "You pick it, and can change it during the run from the run menu." : "The host picks it, and can change it during the run.")}</div>` : "") + `<div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` + CHARACTERS.map((ch) => {
         const w = WEAPON_BY_ID[ch.weapon];
         return `<button class="char${ch.id === me.id ? " sel" : ""}" data-hero="${ch.id}" style="--cc:${cardHex(ch)}"${vs.me.ready ? " disabled" : ""}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
-      }).join("") + `</div><div class="note">${esc(me.blurb)}</div></div><div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? " ok" : ""}">${vs.them.ready ? "Ready" : vs.them.here ? "Choosing" : "Linking"}</span></h4>${about(foe)}</div></div><div class="row"><button class="btn big${vs.me.ready ? " ghost" : ""}" id="vs-ready">${vs.me.ready ? "Not ready" : "Ready"}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
+      }).join("") + `</div>${skinsHtml(me, vs.me.skin, "data-vskin", vs.me.ready)}<div class="note">${esc(me.blurb)}</div></div><div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? " ok" : ""}">${vs.them.ready ? "Ready" : vs.them.here ? "Choosing" : "Linking"}</span></h4>${about(foe, vs.them.skin)}</div></div><div class="row"><button class="btn big${vs.me.ready ? " ghost" : ""}" id="vs-ready">${vs.me.ready ? "Not ready" : "Ready"}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
       for (const b of box.querySelectorAll("[data-mode]")) b.onclick = () => vs.setMode(b.dataset.mode);
       for (const b of box.querySelectorAll("[data-vthreat]")) b.onclick = () => vs.setThreat(+b.dataset.vthreat);
       for (const b of box.querySelectorAll("[data-hero]")) {
         b.onclick = () => {
           vs.setHero(b.dataset.hero);
+          g.previewCharacter(vs.me.hero);
+        };
+      }
+      for (const b of box.querySelectorAll("[data-vskin]")) {
+        b.onclick = () => {
+          if (vs.me.ready || b.dataset.vskin === vs.me.skin || !g.setSkin(me.id, b.dataset.vskin)) return;
+          vs.skinChanged();
           g.previewCharacter(vs.me.hero);
         };
       }
@@ -50822,7 +51521,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     // ---------------------------------------------------------------- save / settings
     loadSave() {
-      this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: "rook", binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
+      this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: "rook", skins: {}, binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
       try {
         const raw = localStorage.getItem(SAVE_KEY);
         if (raw) {
@@ -50832,6 +51531,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
           this.save.settings.threat = threatIndex(this.save.settings.threat);
           Object.assign(this.save.records, d.records || {});
           if (d.character) this.save.character = d.character;
+          this.save.skins = normalizeSkins(d.skins);
           this.save.binds = normalizeBinds(d.binds);
           this.save.meta = normalizeMeta(d.meta);
           this.save.seeded = normalizeSeeded(d.seeded);
@@ -50869,6 +51569,20 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.audio.play(ok ? "levelup" : "denied", 0.6);
       if (ok) this.persist();
       return ok;
+    }
+    /** The skin hero `id` wears (skins.js): its id, or '' for the hero's own look. */
+    skinFor(id) {
+      const s2 = this.save.skins;
+      return s2 && skinOf(id, s2[id]) ? s2[id] : "";
+    }
+    /** Dress hero `heroId` in skin `skinId` ('' is its own look) from now on. False for a skin it does not have. */
+    setSkin(heroId, skinId) {
+      if (skinId && !skinOf(heroId, skinId)) return false;
+      const s2 = this.save.skins || (this.save.skins = {});
+      if (skinId) s2[heroId] = skinId;
+      else delete s2[heroId];
+      this.persist();
+      return true;
     }
     /** Called by the menus after any key binding change. */
     bindsChanged() {
@@ -51027,7 +51741,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     /** Stand hero `id` on the title screen; with `intro` (it has just been picked) it plays its flourish, if it has one. */
     previewCharacter(id, intro = false) {
       const ch = CHARACTERS.find((c2) => c2.id === id) || CHARACTERS[0];
-      this.model.setCharacter(ch);
+      this.model.setCharacter(ch, this.skinFor(ch.id));
       this.pc.reset();
       const spot = this.titleSpot || (this.titleSpot = this.findTitleSpot());
       this.pc.teleport(spot.x, spot.y, spot.z);
@@ -51044,7 +51758,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.audio.unlock();
       this.bankRun();
       this.resetRun(ch);
-      this.model.setCharacter(ch);
+      this.model.setCharacter(ch, this.skinFor(ch.id));
       this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
       this.applyStats(true);
       this.leaveTitleShot();
@@ -51072,7 +51786,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       sr.ladder = ladderOf(boardFor(store, sr));
       store.last = { seed: sr.seed, hero: sr.hero, threat: sr.threat };
       this.persist();
-      this.model.setCharacter(ch);
+      this.model.setCharacter(ch, this.skinFor(ch.id));
       this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
       this.applyStats(true);
       this.leaveTitleShot();
@@ -51128,7 +51842,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.practice = true;
       this.threat = THREAT_DEFAULT;
       this.station = null;
-      this.model.setCharacter(ch);
+      this.model.setCharacter(ch, this.skinFor(ch.id));
       this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
       this.applyStats(true);
       this.leaveTitleShot();
@@ -51164,7 +51878,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.resetRun(ch, mode !== "coop");
       this.vsMode = mode;
       this.threat = mode === "coop" ? threatIndex(this.versus.threat) : THREAT_DEFAULT;
-      this.model.setCharacter(ch);
+      this.model.setCharacter(ch, this.skinFor(ch.id));
       this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
       this.applyStats(true);
       this.leaveTitleShot();
@@ -51248,10 +51962,10 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         m.mat.needsUpdate = true;
         this.ghostHero = null;
       }
-      const hero = this.versus.them.hero;
-      if (this.ghostHero !== hero) {
-        this.ghostHero = hero;
-        m.setCharacter(CHARACTERS.find((c2) => c2.id === hero) || CHARACTERS[0]);
+      const { hero, skin } = this.versus.them;
+      if (this.ghostHero !== hero + "/" + skin) {
+        this.ghostHero = hero + "/" + skin;
+        m.setCharacter(CHARACTERS.find((c2) => c2.id === hero) || CHARACTERS[0], skin);
         m.group.traverse((o) => {
           o.castShadow = solid;
           o.receiveShadow = solid;
@@ -51580,6 +52294,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       m.slideFriction = s2.slideFriction;
       m.freeSlide = s2.freeSlide;
       m.dragStart = s2.dragStart;
+      m.uphill = s2.uphill;
       m.airAccel = s2.airAccel;
       this.hooks = {};
       for (const it of this.run.items) if (it.def.hook) this.hooks[it.def.hook] = it.count;

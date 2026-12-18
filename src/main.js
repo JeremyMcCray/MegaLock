@@ -17,6 +17,7 @@ import { CHARACTERS, TOMES, TOME_BY_ID, RARITIES, rollRarity, rollItem, computeS
 import { defaultMeta, normalizeMeta, metaStats, metaPerks, shardsFor, heroUnlocked, unlockByFeats, buyUpgrade, refundAll, buyHero } from './meta.js';
 import { makeAbility } from './abilities.js';
 import { PlayerModel } from './playermodel.js';
+import { skinOf, normalizeSkins } from './skins.js';
 import { Audio } from './audio.js';
 import { Input, normalizeBinds } from './input.js';
 import { UI } from './ui.js';
@@ -166,7 +167,7 @@ class Game {
   // ---------------------------------------------------------------- save / settings
 
   loadSave() {
-    this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: 'rook', binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
+    this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: 'rook', skins: {}, binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (raw) {
@@ -176,6 +177,7 @@ class Game {
         this.save.settings.threat = threatIndex(this.save.settings.threat);
         Object.assign(this.save.records, d.records || {});
         if (d.character) this.save.character = d.character;
+        this.save.skins = normalizeSkins(d.skins);
         this.save.binds = normalizeBinds(d.binds);
         this.save.meta = normalizeMeta(d.meta);
         this.save.seeded = normalizeSeeded(d.seeded);
@@ -221,6 +223,22 @@ class Game {
     this.audio.play(ok ? 'levelup' : 'denied', 0.6);
     if (ok) this.persist();
     return ok;
+  }
+
+  /** The skin hero `id` wears (skins.js): its id, or '' for the hero's own look. */
+  skinFor(id) {
+    const s = this.save.skins;
+    return s && skinOf(id, s[id]) ? s[id] : '';
+  }
+
+  /** Dress hero `heroId` in skin `skinId` ('' is its own look) from now on. False for a skin it does not have. */
+  setSkin(heroId, skinId) {
+    if (skinId && !skinOf(heroId, skinId)) return false;
+    const s = this.save.skins || (this.save.skins = {});
+    if (skinId) s[heroId] = skinId;
+    else delete s[heroId];
+    this.persist();
+    return true;
   }
 
   /** Called by the menus after any key binding change. */
@@ -386,7 +404,7 @@ class Game {
   /** Stand hero `id` on the title screen; with `intro` (it has just been picked) it plays its flourish, if it has one. */
   previewCharacter(id, intro = false) {
     const ch = CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
-    this.model.setCharacter(ch);
+    this.model.setCharacter(ch, this.skinFor(ch.id));
     this.pc.reset();
     const spot = this.titleSpot || (this.titleSpot = this.findTitleSpot());
     this.pc.teleport(spot.x, spot.y, spot.z);
@@ -405,7 +423,7 @@ class Game {
     this.audio.unlock();
     this.bankRun();
     this.resetRun(ch);
-    this.model.setCharacter(ch);
+    this.model.setCharacter(ch, this.skinFor(ch.id));
     this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
     this.applyStats(true);
     this.leaveTitleShot();
@@ -434,7 +452,7 @@ class Game {
     sr.ladder = ladderOf(boardFor(store, sr));
     store.last = { seed: sr.seed, hero: sr.hero, threat: sr.threat };
     this.persist();
-    this.model.setCharacter(ch);
+    this.model.setCharacter(ch, this.skinFor(ch.id));
     this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
     this.applyStats(true);
     this.leaveTitleShot();
@@ -494,7 +512,7 @@ class Game {
     this.practice = true;
     this.threat = THREAT_DEFAULT; // the dummies are what the course says they are
     this.station = null;
-    this.model.setCharacter(ch);
+    this.model.setCharacter(ch, this.skinFor(ch.id));
     this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
     this.applyStats(true);
     this.leaveTitleShot();
@@ -536,7 +554,7 @@ class Game {
     this.vsMode = mode;
     // a co-op run is played at the threat the host picked in the lobby; a 1v1 match is always Standard
     this.threat = mode === 'coop' ? threatIndex(this.versus.threat) : THREAT_DEFAULT;
-    this.model.setCharacter(ch);
+    this.model.setCharacter(ch, this.skinFor(ch.id));
     this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
     this.applyStats(true);
     this.leaveTitleShot();
@@ -627,10 +645,11 @@ class Game {
       m.mat.needsUpdate = true;
       this.ghostHero = null; // the shadows are set again below
     }
-    const hero = this.versus.them.hero;
-    if (this.ghostHero !== hero) {
-      this.ghostHero = hero;
-      m.setCharacter(CHARACTERS.find((c) => c.id === hero) || CHARACTERS[0]);
+    // in the skin the other player wears (one this game does not know is drawn as the hero's own look)
+    const { hero, skin } = this.versus.them;
+    if (this.ghostHero !== hero + '/' + skin) {
+      this.ghostHero = hero + '/' + skin;
+      m.setCharacter(CHARACTERS.find((c) => c.id === hero) || CHARACTERS[0], skin);
       m.group.traverse((o) => {
         o.castShadow = solid;
         o.receiveShadow = solid;
@@ -1004,6 +1023,7 @@ class Game {
     m.slideFriction = s.slideFriction;
     m.freeSlide = s.freeSlide;
     m.dragStart = s.dragStart;
+    m.uphill = s.uphill;
     m.airAccel = s.airAccel;
     this.hooks = {};
     for (const it of this.run.items) if (it.def.hook) this.hooks[it.def.hook] = it.count;

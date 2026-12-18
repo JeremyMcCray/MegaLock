@@ -1,6 +1,7 @@
 // Procedural low-poly hero: a jointed figure (hips, chest, head, shoulders, elbows, knees, and a
 // cape or scarf) built from tapered boxes and posed every frame from the movement state.
-// Characters differ by palette, headgear and the kit they carry (CHARACTERS[].look in data.js).
+// Characters differ by palette, headgear and the kit they carry (CHARACTERS[].look in data.js),
+// and each can wear a skin instead of its own look (skins.js).
 // Every weapon the hero holds is worn on the figure as well (gear.js).
 
 import * as THREE from 'three';
@@ -8,6 +9,7 @@ import { GEO, P, T, merge } from './geo.js';
 import { lit, hooks, GLOW_ATTR, RIM, HEADLIGHT, SEE_THROUGH } from './gfx.js';
 import { clamp, lerp } from './util.js';
 import { gearPieces } from './gear.js';
+import { skinOf } from './skins.js';
 
 const HIP = 0.88; // hip joint height when standing
 const THIGH = 0.42;
@@ -15,8 +17,10 @@ const _c = new THREE.Color();
 const _v = new THREE.Vector3();
 const tone = (hex, k) => _c.set(hex).multiplyScalar(k).getHex();
 
+// a look's own colours carry through, for a skin's parts that use them (skins.js)
 function palette(look) {
   return {
+    ...look,
     body: look.body,
     bodyLt: tone(look.body, 1.2),
     bodyDk: tone(look.body, 0.74),
@@ -27,12 +31,18 @@ function palette(look) {
     hair: look.hair || 0x3a2a22,
     accent: look.accent || look.trim,
     metal: look.metal || 0xaab6c6,
-    leather: 0x8a5a2b,
+    leather: look.leather || 0x8a5a2b,
     eye: 0x1b1e26,
     shirt: look.shirt === undefined ? null : look.shirt, // worn under an open jacket (Shank)
     rule: look.rule || 0x8fb0e6, // the rule lines on Scrawl's paper
     board: look.board || 0xa9ecff, // Kai's crystal surfboard
   };
+}
+
+/** Parts with a name, so that a skin can take them off (skins.js: without). */
+function named(name, ...parts) {
+  for (const p of parts) p.userData.part = name;
+  return parts;
 }
 
 // Everything below is built facing +Z, in metres, around the joint it hangs from.
@@ -76,20 +86,29 @@ function torsoParts(c, kind) {
         P(GEO.box, 0xf2efe6, 0, 0.3, 0.158, 0.03, 0.38, 0.02),
         P(GEO.box, c.accent, 0, 0.535, 0, 0.3, 0.1, 0.3),
         P(GEO.box, c.leather, 0, 0.3, 0, 0.07, 0.66, 0.36, null, 0, 0, 0.72),
-        P(GEO.box, tone(c.leather, 1.15), -0.26, 0.03, -0.1, 0.14, 0.26, 0.3),
-        P(GEO.box, tone(c.leather, 0.8), -0.335, 0.09, -0.1, 0.02, 0.15, 0.31),
-        P(GEO.box, 0xf2efe6, -0.25, 0.175, -0.1, 0.08, 0.05, 0.2),
+        ...named(
+          'satchel',
+          P(GEO.box, tone(c.leather, 1.15), -0.26, 0.03, -0.1, 0.14, 0.26, 0.3),
+          P(GEO.box, tone(c.leather, 0.8), -0.335, 0.09, -0.1, 0.02, 0.15, 0.31),
+          P(GEO.box, 0xf2efe6, -0.25, 0.175, -0.1, 0.08, 0.05, 0.2),
+        ),
       );
       break;
     case 'antenna': // gauges on the chest, a battery pack on the back
       p.push(
-        P(GEO.box, 0x2a2d3a, 0, 0.36, 0.158, 0.27, 0.16, 0.03),
-        P(GEO.box, c.trim, -0.05, 0.36, 0.176, 0.11, 0.05, 0.012, { glow: 1.6 }),
-        P(GEO.box, 0xff5a4a, 0.08, 0.38, 0.176, 0.04, 0.04, 0.012, { glow: 1.2 }),
+        ...named(
+          'gauges',
+          P(GEO.box, 0x2a2d3a, 0, 0.36, 0.158, 0.27, 0.16, 0.03),
+          P(GEO.box, c.trim, -0.05, 0.36, 0.176, 0.11, 0.05, 0.012, { glow: 1.6 }),
+          P(GEO.box, 0xff5a4a, 0.08, 0.38, 0.176, 0.04, 0.04, 0.012, { glow: 1.2 }),
+        ),
         P(GEO.box, c.bodyLt, 0, 0.5, -0.02, 0.4, 0.07, 0.3),
-        P(GEO.box, c.metal, 0, 0.33, -0.23, 0.36, 0.36, 0.16, { shade: [0.8, 1.1] }),
-        P(GEO.cyl, c.trim, 0.09, 0.35, -0.32, 0.1, 0.28, 0.1, { glow: 1.3 }),
-        P(GEO.cyl, c.trim, -0.09, 0.35, -0.32, 0.1, 0.28, 0.1, { glow: 1.3 }),
+        ...named(
+          'pack',
+          P(GEO.box, c.metal, 0, 0.33, -0.23, 0.36, 0.36, 0.16, { shade: [0.8, 1.1] }),
+          P(GEO.cyl, c.trim, 0.09, 0.35, -0.32, 0.1, 0.28, 0.1, { glow: 1.3 }),
+          P(GEO.cyl, c.trim, -0.09, 0.35, -0.32, 0.1, 0.28, 0.1, { glow: 1.3 }),
+        ),
         P(GEO.torus, 0xd9843a, 0, 0.54, -0.23, 0.22, 0.22, 0.22, null, Math.PI / 2),
       );
       break;
@@ -97,10 +116,13 @@ function torsoParts(c, kind) {
       p.push(
         T(c.bodyDk, 0, 0.475, 0, 0.64, 0.5, 0.1, 0.38, 0.3),
         P(GEO.box, c.trim, 0, 0.3, 0, 0.07, 0.6, 0.36, null, 0, 0, -0.72),
-        P(GEO.cyl, tone(c.trim, 0.85), -0.13, 0.36, -0.25, 0.13, 0.5, 0.13, null, 0, 0, 0.35),
-        P(GEO.box, c.accent, -0.25, 0.69, -0.25, 0.03, 0.15, 0.07, null, 0, 0, 0.35),
-        P(GEO.box, c.accent, -0.215, 0.67, -0.29, 0.03, 0.15, 0.07, null, 0, 0.8, 0.35),
-        P(GEO.box, c.accent, -0.275, 0.66, -0.21, 0.03, 0.15, 0.07, null, 0, -0.6, 0.35),
+        ...named(
+          'quiver',
+          P(GEO.cyl, tone(c.trim, 0.85), -0.13, 0.36, -0.25, 0.13, 0.5, 0.13, null, 0, 0, 0.35),
+          P(GEO.box, c.accent, -0.25, 0.69, -0.25, 0.03, 0.15, 0.07, null, 0, 0, 0.35),
+          P(GEO.box, c.accent, -0.215, 0.67, -0.29, 0.03, 0.15, 0.07, null, 0, 0.8, 0.35),
+          P(GEO.box, c.accent, -0.275, 0.66, -0.21, 0.03, 0.15, 0.07, null, 0, -0.6, 0.35),
+        ),
         P(GEO.box, c.trim, 0.2, 0.0, 0.12, 0.12, 0.12, 0.08),
       );
       break;
@@ -128,25 +150,31 @@ function torsoParts(c, kind) {
         P(GEO.box, c.trim, 0.165, 0.56, 0.12, 0.11, 0.15, 0.04, null, 0, 0, -0.35),
         P(GEO.box, c.trim, -0.165, 0.56, 0.12, 0.11, 0.15, 0.04, null, 0, 0, 0.35),
         // puffs that shrink as they climb and drift back, ending in a thread
-        P(GEO.ico, 0x1c1630, -0.39, 0.6, -0.06, 0.25, 0.21, 0.25, { glow: 0.3 }),
-        P(GEO.ico, 0x281d4a, -0.47, 0.75, -0.14, 0.18, 0.17, 0.18, { glow: 0.5 }, 0.6, 0.4, 0),
-        P(GEO.ico, 0x32245e, -0.42, 0.89, -0.23, 0.13, 0.13, 0.13, { glow: 0.8 }, 0.2, 1.1, 0.5),
-        P(GEO.ico, 0x3f2a80, -0.5, 0.99, -0.32, 0.085, 0.09, 0.085, { glow: 1.1 }, 1, 0.3, 0.2),
-        P(GEO.cone4, 0x4a2f9a, -0.46, 1.08, -0.4, 0.05, 0.17, 0.05, { glow: 1.3 }, -0.8, 0, 0.1),
-        P(GEO.ico, 0x281d4a, -0.54, 0.62, -0.19, 0.1, 0.1, 0.1, { glow: 0.6 }, 0.4, 0.9, 0),
+        ...named(
+          'puffs',
+          P(GEO.ico, 0x1c1630, -0.39, 0.6, -0.06, 0.25, 0.21, 0.25, { glow: 0.3 }),
+          P(GEO.ico, 0x281d4a, -0.47, 0.75, -0.14, 0.18, 0.17, 0.18, { glow: 0.5 }, 0.6, 0.4, 0),
+          P(GEO.ico, 0x32245e, -0.42, 0.89, -0.23, 0.13, 0.13, 0.13, { glow: 0.8 }, 0.2, 1.1, 0.5),
+          P(GEO.ico, 0x3f2a80, -0.5, 0.99, -0.32, 0.085, 0.09, 0.085, { glow: 1.1 }, 1, 0.3, 0.2),
+          P(GEO.cone4, 0x4a2f9a, -0.46, 1.08, -0.4, 0.05, 0.17, 0.05, { glow: 1.3 }, -0.8, 0, 0.1),
+          P(GEO.ico, 0x281d4a, -0.54, 0.62, -0.19, 0.1, 0.1, 0.1, { glow: 0.6 }, 0.4, 0.9, 0),
+        ),
       );
       break;
     case 'spiky': // school uniform: a collar standing up to the jaw, a row of brass buttons down the front
       p.push(
         P(GEO.box, c.bodyDk, 0, 0.015, 0, 0.4, 0.06, 0.27),
-        T(c.body, 0, 0.55, 0.005, 0.27, 0.25, 0.14, 0.25, 0.23, { top: c.bodyLt }),
-        P(GEO.box, tone(c.body, 0.55), 0, 0.555, 0.122, 0.014, 0.13, 0.012),
-        P(GEO.box, c.trim, 0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 }),
-        P(GEO.box, c.trim, -0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 }),
-        P(GEO.box, tone(c.body, 0.62), 0, 0.27, 0.152, 0.014, 0.5, 0.012),
+        ...named(
+          'collar',
+          T(c.body, 0, 0.55, 0.005, 0.27, 0.25, 0.14, 0.25, 0.23, { top: c.bodyLt }),
+          P(GEO.box, tone(c.body, 0.55), 0, 0.555, 0.122, 0.014, 0.13, 0.012),
+          P(GEO.box, c.trim, 0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 }),
+          P(GEO.box, c.trim, -0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 }),
+        ),
       );
-      // each button sits on the slope of the jacket front
-      for (const [y, z] of [[0.45, 0.171], [0.37, 0.165], [0.29, 0.158], [0.21, 0.151], [0.13, 0.145]]) p.push(P(GEO.box, c.trim, 0, y, z, 0.042, 0.042, 0.022, { glow: 0.25 }));
+      // each button sits on the slope of the jacket front, down the seam
+      p.push(...named('buttons', P(GEO.box, tone(c.body, 0.62), 0, 0.27, 0.152, 0.014, 0.5, 0.012)));
+      for (const [y, z] of [[0.45, 0.171], [0.37, 0.165], [0.29, 0.158], [0.21, 0.151], [0.13, 0.145]]) p.push(...named('buttons', P(GEO.box, c.trim, 0, y, z, 0.042, 0.042, 0.022, { glow: 0.25 })));
       break;
     case 'scribble': {
       // a sheet of notebook paper: rule lines all the way round, the red margin down his left side,
@@ -175,7 +203,7 @@ function torsoParts(c, kind) {
         const a = Math.PI / 2 + (i * 4 * Math.PI) / 5;
         star.push([-0.1 + Math.cos(a) * 0.06, 0.355 + Math.sin(a) * 0.06, front(0.355) + 0.002]);
       }
-      for (let i = 0; i < 5; i++) p.push(stroke(c.trim, star[i], star[(i + 1) % 5], 0.014, 0.008));
+      for (let i = 0; i < 5; i++) p.push(...named('star', stroke(c.trim, star[i], star[(i + 1) % 5], 0.014, 0.008)));
       break;
     }
     case 'shaggy': {
@@ -200,9 +228,12 @@ function torsoParts(c, kind) {
         for (const y of [0.3, 0.23, 0.16]) p.push(P(GEO.box, skin, s * 0.032, y, front(y) + 0.003, 0.05, 0.045, 0.01));
       }
       p.push(
-        stroke(0x2a2a30, [0.075, 0.535, 0.1], [0.012, 0.47, front(0.47) + 0.006], 0.012, 0.012),
-        stroke(0x2a2a30, [-0.075, 0.535, 0.1], [-0.012, 0.47, front(0.47) + 0.006], 0.012, 0.012),
-        P(GEO.cone4, 0xf4efe2, 0, 0.435, front(0.435) + 0.012, 0.045, 0.075, 0.02, null, Math.PI),
+        ...named(
+          'tooth',
+          stroke(0x2a2a30, [0.075, 0.535, 0.1], [0.012, 0.47, front(0.47) + 0.006], 0.012, 0.012),
+          stroke(0x2a2a30, [-0.075, 0.535, 0.1], [-0.012, 0.47, front(0.47) + 0.006], 0.012, 0.012),
+          P(GEO.cone4, 0xf4efe2, 0, 0.435, front(0.435) + 0.012, 0.045, 0.075, 0.02, null, Math.PI),
+        ),
       );
       break;
     }
@@ -212,8 +243,7 @@ function torsoParts(c, kind) {
         P(GEO.cyl, 0xc9b28a, 0, 0.42, -0.25, 0.2, 0.52, 0.2, null, 0, 0, Math.PI / 2),
         P(GEO.box, 0x5a4636, 0.14, 0.42, -0.25, 0.04, 0.22, 0.22),
         P(GEO.box, 0x5a4636, -0.14, 0.42, -0.25, 0.04, 0.22, 0.22),
-        P(GEO.ico, 0xffe9a0, 0.27, -0.06, 0.07, 0.16, 0.2, 0.16, { glow: 1.5 }),
-        P(GEO.box, 0x5a4636, 0.27, 0.06, 0.07, 0.07, 0.05, 0.07),
+        ...named('gourd', P(GEO.ico, 0xffe9a0, 0.27, -0.06, 0.07, 0.16, 0.2, 0.16, { glow: 1.5 }), P(GEO.box, 0x5a4636, 0.27, 0.06, 0.07, 0.07, 0.05, 0.07)),
       );
   }
   return p;
@@ -235,8 +265,7 @@ function headParts(c, kind) {
         P(GEO.box, tone(c.metal, 0.9), -0.195, 0.14, 0.02, 0.045, 0.22, 0.26),
         P(GEO.box, c.trim, 0, 0.255, 0, 0.445, 0.045, 0.445),
         P(GEO.box, c.trim, 0, 0.17, 0.19, 0.05, 0.17, 0.03),
-        P(GEO.box, c.accent, 0, 0.48, -0.05, 0.07, 0.13, 0.38, { shade: [0.8, 1.1] }),
-        P(GEO.box, c.accent, 0, 0.36, -0.235, 0.07, 0.2, 0.06),
+        ...named('crest', P(GEO.box, c.accent, 0, 0.48, -0.05, 0.07, 0.13, 0.38, { shade: [0.8, 1.1] }), P(GEO.box, c.accent, 0, 0.36, -0.235, 0.07, 0.2, 0.06)),
       );
       break;
     case 'cap':
@@ -271,7 +300,7 @@ function headParts(c, kind) {
         T(c.body, 0, 0.405, -0.02, 0.43, 0.3, 0.11, 0.41, 0.28, { top: c.bodyLt }),
         P(GEO.box, c.bodyDk, 0.195, 0.2, -0.01, 0.045, 0.4, 0.3),
         P(GEO.box, c.bodyDk, -0.195, 0.2, -0.01, 0.045, 0.4, 0.3),
-        P(GEO.cone4, c.body, 0, 0.44, -0.2, 0.24, 0.3, 0.24, null, -0.9),
+        ...named('peak', P(GEO.cone4, c.body, 0, 0.44, -0.2, 0.24, 0.3, 0.24, null, -0.9)),
         P(GEO.box, c.hair, 0, 0.335, 0.15, 0.3, 0.06, 0.05),
         P(GEO.box, c.accent, 0, 0.03, 0.02, 0.35, 0.08, 0.34),
       );
@@ -285,9 +314,12 @@ function headParts(c, kind) {
         T(c.trim, 0, 0.45, 0, 0.4, 0.38, 0.17, 0.33, 0.3, { top: tone(c.trim, 1.18) }),
         P(GEO.box, c.bodyDk, 0, 0.395, 0, 0.415, 0.045, 0.395),
         P(GEO.box, c.metal, 0, 0.395, 0.2, 0.07, 0.05, 0.02),
-        P(GEO.box, c.accent, 0, 0.1, 0.168, 0.33, 0.17, 0.04, { shade: [0.8, 1.05] }),
-        P(GEO.cone4, c.accent, 0, -0.015, 0.16, 0.2, 0.12, 0.05, null, Math.PI),
-        P(GEO.box, c.accent, 0, 0.12, -0.17, 0.12, 0.09, 0.05),
+        ...named(
+          'bandana',
+          P(GEO.box, c.accent, 0, 0.1, 0.168, 0.33, 0.17, 0.04, { shade: [0.8, 1.05] }),
+          P(GEO.cone4, c.accent, 0, -0.015, 0.16, 0.2, 0.12, 0.05, null, Math.PI),
+          P(GEO.box, c.accent, 0, 0.12, -0.17, 0.12, 0.09, 0.05),
+        ),
         P(GEO.box, c.hair, 0, 0.2, -0.13, 0.37, 0.26, 0.1),
         P(GEO.box, c.hair, 0.085, 0.262, 0.17, 0.1, 0.03, 0.03),
         P(GEO.box, c.hair, -0.085, 0.262, 0.17, 0.1, 0.03, 0.03),
@@ -436,7 +468,7 @@ function headParts(c, kind) {
         T(c.body, 0, 0.41, -0.01, 0.45, 0.36, 0.12, 0.43, 0.42, { top: c.bodyLt }),
         P(GEO.box, c.bodyDk, 0.2, 0.2, 0.015, 0.05, 0.42, 0.37),
         P(GEO.box, c.bodyDk, -0.2, 0.2, 0.015, 0.05, 0.42, 0.37),
-        P(GEO.cone4, c.body, 0, 0.5, -0.17, 0.2, 0.4, 0.2, null, -1.15),
+        ...named('peak', P(GEO.cone4, c.body, 0, 0.5, -0.17, 0.2, 0.4, 0.2, null, -1.15)),
         P(GEO.box, c.trim, 0, 0.355, 0.19, 0.37, 0.035, 0.05),
         P(GEO.box, c.accent, 0, 0.015, 0.02, 0.38, 0.07, 0.36),
         P(GEO.ico, c.accent, 0, 0.015, 0.21, 0.09, 0.09, 0.05, { glow: 1.6 }),
@@ -446,15 +478,18 @@ function headParts(c, kind) {
     default:
       eyes(c.eye);
       p.push(
-        P(GEO.cyl12, tone(c.trim, 0.88), 0, 0.37, 0, 0.98, 0.03, 0.98),
-        P(GEO.cone8, c.trim, 0, 0.5, 0, 0.74, 0.26, 0.74, { top: tone(c.trim, 1.15) }),
-        P(GEO.cyl12, c.bodyDk, 0, 0.395, 0, 0.6, 0.04, 0.6),
+        ...named(
+          'hat',
+          P(GEO.cyl12, tone(c.trim, 0.88), 0, 0.37, 0, 0.98, 0.03, 0.98),
+          P(GEO.cone8, c.trim, 0, 0.5, 0, 0.74, 0.26, 0.74, { top: tone(c.trim, 1.15) }),
+          P(GEO.cyl12, c.bodyDk, 0, 0.395, 0, 0.6, 0.04, 0.6),
+          P(GEO.ico, 0x7fbf4a, 0.2, 0.47, 0.12, 0.16, 0.1, 0.16),
+          P(GEO.ico, 0x5fa03c, -0.16, 0.5, -0.14, 0.2, 0.1, 0.2),
+        ),
         T(c.hair, 0, 0.03, 0.13, 0.1, 0.28, 0.24, 0.06, 0.1),
         P(GEO.box, c.hair, 0.085, 0.262, 0.17, 0.1, 0.035, 0.03),
         P(GEO.box, c.hair, -0.085, 0.262, 0.17, 0.1, 0.035, 0.03),
         P(GEO.box, c.hair, 0, 0.2, -0.13, 0.37, 0.28, 0.1),
-        P(GEO.ico, 0x7fbf4a, 0.2, 0.47, 0.12, 0.16, 0.1, 0.16),
-        P(GEO.ico, 0x5fa03c, -0.16, 0.5, -0.14, 0.2, 0.1, 0.2),
         P(GEO.box, tone(c.skin, 0.88), 0, 0.15, 0.172, 0.06, 0.07, 0.04),
       );
   }
@@ -953,6 +988,11 @@ export class PlayerModel {
     this.kit = [];
     this.held = [];
     this.kind = this.face = '';
+    // the skin it wears (skins.js; '' is the hero's own look), what that hangs on it that moves on
+    // its own, and how far it raises the figure (wheels, sandals)
+    this.skin = '';
+    this.extras = [];
+    this.lift = 0;
   }
 
   /** One faceted mesh from parts, in the hero's material. */
@@ -963,16 +1003,24 @@ export class PlayerModel {
     return m;
   }
 
-  setCharacter(ch) {
-    const c = palette(ch.look);
-    const face = ch.look.head;
-    this.wisp = ch.look.wisp || 0;
-    this.slung = !!ch.look.slung;
-    this.sign = !!ch.look.sign;
-    this.slouch = ch.look.slouch || 0;
-    this.carry = !!ch.look.carry;
+  /**
+   * Build the figure for hero `ch`, in its skin `skinId` (skins.js) or, with none or one it does
+   * not have, in its own look.
+   */
+  setCharacter(ch, skinId = '') {
+    const skin = skinOf(ch.id, skinId);
+    const look = skin ? { ...ch.look, ...skin.look } : ch.look;
+    const c = palette(look);
+    const face = look.head;
+    this.skin = skin ? skin.id : '';
+    this.wisp = look.wisp || 0;
+    this.slung = !!look.slung;
+    this.sign = !!look.sign;
+    this.slouch = look.slouch || 0;
+    this.carry = !!look.carry;
     // and the speed past which he is up on it whatever he is doing (his slides stop slowing there)
     this.glide = (ch.base && ch.base.freeSlide) || 0;
+    this.lift = look.lift || 0;
     this.rideW = 0;
     const kind = BODY[face] || (TAIL_AT[face] ? face : 'hat');
     const g = this.group;
@@ -981,35 +1029,37 @@ export class PlayerModel {
       o.traverse((m) => m.geometry && m.geometry.dispose());
     }
     const mk = (parts) => this.mesh(parts);
+    // each piece of the figure as the skin has it, or the hero's own (`base`) where it has none
+    const dress = (slot, base, s) => (skin && skin[slot] ? skin[slot](c, base, s) : base());
     const body = new THREE.Group(); // pivots at the hips
-    body.position.y = HIP;
+    body.position.y = HIP + this.lift;
     body.rotation.order = 'YXZ'; // a turn on the spot (riding a board side-on) comes before the lean
-    body.add(mk(pelvisParts(c, kind)));
+    body.add(mk(dress('pelvis', () => pelvisParts(c, kind))));
     const chest = new THREE.Group(); // pivots at the waist
     chest.position.y = 0.1;
-    chest.add(mk(torsoParts(c, kind)));
+    chest.add(mk(dress('torso', () => torsoParts(c, kind))));
     const head = new THREE.Group();
     head.position.y = 0.58;
-    head.add(mk(headParts(c, face)));
+    head.add(mk(dress('head', () => headParts(c, face))));
     let quiff = null;
     if (face === 'pomp') {
       quiff = new THREE.Group();
       quiff.position.fromArray(QUIFF_AT);
-      quiff.add(mk(quiffParts(c)));
+      quiff.add(mk(dress('quiff', () => quiffParts(c))));
       head.add(quiff);
     }
     this.quiffA = this.quiffV = 0;
     const tail = new THREE.Group();
-    tail.position.fromArray(TAIL_AT[kind]);
-    tail.add(mk(tailParts(c, kind)));
+    tail.position.fromArray((skin && skin.tailAt) || TAIL_AT[kind]);
+    tail.add(mk(dress('tail', () => tailParts(c, kind))));
     chest.add(head, tail);
     const arm = (s) => {
       const shoulder = new THREE.Group();
       shoulder.position.set(s * (0.355 - (SLIM[kind] || 0)), 0.44, 0);
-      shoulder.add(mk(upperArmParts(c, kind, s)));
+      shoulder.add(mk(dress('upperArm', () => upperArmParts(c, kind, s), s)));
       const fore = new THREE.Group();
       fore.position.y = -0.3;
-      fore.add(mk(foreArmParts(c, kind)));
+      fore.add(mk(dress('foreArm', () => foreArmParts(c, kind), s)));
       shoulder.add(fore);
       chest.add(shoulder);
       return [shoulder, fore];
@@ -1017,10 +1067,10 @@ export class PlayerModel {
     const leg = (s) => {
       const hip = new THREE.Group();
       hip.position.set(s * 0.125, -0.02, 0);
-      hip.add(mk(thighParts(c, kind)));
+      hip.add(mk(dress('thigh', () => thighParts(c, kind), s)));
       const shin = new THREE.Group();
       shin.position.y = -THIGH;
-      shin.add(mk(shinParts(c, kind)));
+      shin.add(mk(dress('shin', () => shinParts(c, kind), s)));
       hip.add(shin);
       body.add(hip);
       return [hip, shin];
@@ -1039,9 +1089,9 @@ export class PlayerModel {
       foreR.add(o);
       return o;
     };
-    const gun = kind === 'pomp' ? inFist(gunParts(c)) : null;
-    const crayon = kind === 'scribble' ? inFist(crayonParts(ch.look.crayon || 0xf08a24)) : null;
-    this.introId = INTROS[ch.look.intro] ? ch.look.intro : '';
+    const gun = kind === 'pomp' ? inFist(dress('gun', () => gunParts(c))) : null;
+    const crayon = kind === 'scribble' ? inFist(dress('crayon', () => crayonParts(look.crayon || 0xf08a24))) : null;
+    this.introId = INTROS[look.intro] ? look.intro : '';
     this.intro = null;
     const comb = this.introId === 'comb' ? inFist(combParts(c.legs)) : null;
     if (comb) comb.visible = false;
@@ -1049,7 +1099,7 @@ export class PlayerModel {
     let board = null;
     if (this.carry) {
       board = new THREE.Group();
-      board.add(mk(boardParts(c)));
+      board.add(mk(dress('board', () => boardParts(c))));
       g.add(board);
     }
     this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, board };
@@ -1072,14 +1122,27 @@ export class PlayerModel {
     head.rotation.x = -this.slouch * 0.75;
     this.signW = this.sign ? 1 : 0;
     if (this.sign) this.holdSign(1);
+    // what the skin hangs on the figure that moves on its own (a key that turns, wings that beat)
+    this.extras = [];
+    if (skin && skin.pieces) for (const p of skin.pieces(c)) this.extras.push(this.hang(p));
     // dressed in the hero's own weapon until told otherwise; one already in hand is not worn again
     this.kind = kind;
     this.face = face;
     this.kit = [{ id: ch.weapon, evo: false }];
-    this.held = ch.look.holds || [];
+    this.held = look.holds || [];
     this.gear = [];
     this.worn = null;
     this.wear(null);
+  }
+
+  /** Hang a piece (gear.js, skins.js) from the figure's joint `p.bone`: { bone, at, rot, parts, anim, trail }. */
+  hang(p) {
+    const obj = new THREE.Group();
+    obj.position.fromArray(p.at || [0, 0, 0]);
+    if (p.rot) obj.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
+    if (p.parts.length) obj.add(this.mesh(p.parts));
+    this.rig[p.bone].add(obj);
+    return { ...p, at: obj.position.toArray(), obj };
   }
 
   /**
@@ -1106,16 +1169,7 @@ export class PlayerModel {
       p.obj.traverse((m) => m.geometry && m.geometry.dispose());
     }
     this.gear = [];
-    for (const p of gearPieces(this.worn, this.kind, this.face, this.held)) {
-      const bone = this.rig[p.bone];
-      if (!bone) continue;
-      const obj = new THREE.Group();
-      obj.position.fromArray(p.at || [0, 0, 0]);
-      if (p.rot) obj.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
-      obj.add(this.mesh(p.parts));
-      bone.add(obj);
-      this.gear.push({ ...p, at: obj.position.toArray(), obj });
-    }
+    for (const p of gearPieces(this.worn, this.kind, this.face, this.held)) if (this.rig[p.bone]) this.gear.push(this.hang(p));
     return true;
   }
 
@@ -1290,7 +1344,7 @@ export class PlayerModel {
     const p = this.pose;
     for (const key of POSE) p[key] = lerp(p[key], t[key], k);
     r.body.rotation.set(p.lean, RIDE_TURN * rw, p.roll);
-    r.body.position.y = HIP - p.drop + RIDE_LIFT * rw;
+    r.body.position.y = HIP - p.drop + RIDE_LIFT * rw + this.lift;
     // a slouch tips the chest forward; the head mostly keeps looking ahead, so it juts (and on a
     // board, it looks back round along the board the way it is going)
     r.chest.rotation.set(this.slouch, p.twist, 0);
@@ -1336,10 +1390,10 @@ export class PlayerModel {
       const sy = -Math.sin(fy);
       const lx = -0.4 + (Math.random() - 0.5) * 0.16;
       const lz = -0.12;
-      this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
+      this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + this.lift + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
     }
     if (r.board) this.placeBoard();
-    if (this.gear.length) this.moveGear(dt, hs);
+    if (this.gear.length || this.extras.length) this.moveGear(dt, hs);
   }
 
   /**
@@ -1482,18 +1536,23 @@ export class PlayerModel {
     } else if (what === 'tug') this.quiffV += 2.5;
   }
 
-  /** The gear that moves on its own (a halo bobbing, stones circling), and what burns or sparks off it. */
+  /**
+   * The gear and the skin's pieces that move on their own (a halo bobbing, stones circling, a key
+   * turning), and what burns or drifts off them.
+   */
   moveGear(dt, hs) {
     const fx = this.fx && this.group.visible ? this.fx : null;
-    for (const p of this.gear) {
-      if (p.anim) p.anim(p.obj, this.time, p);
-      const tr = p.trail;
-      if (!tr || !fx) continue;
-      // `rate` puffs a second standing still, and `run` more for every m/s over a walk
-      if (Math.random() >= dt * (tr.rate + (tr.run || 0) * Math.max(0, hs - 3))) continue;
-      p.obj.updateWorldMatrix(true, false);
-      _v.fromArray(tr.at).applyMatrix4(p.obj.matrixWorld);
-      fx.puff(_v.x, _v.y, _v.z, tr.color, (Math.random() - 0.5) * 0.3, tr.rise === undefined ? 0.5 : tr.rise, (Math.random() - 0.5) * 0.3, 0.35, 0, tr.size);
+    for (const list of [this.gear, this.extras]) {
+      for (const p of list) {
+        if (p.anim) p.anim(p.obj, this.time, p);
+        const tr = p.trail;
+        if (!tr || !fx) continue;
+        // `rate` puffs a second standing still, and `run` more for every m/s over a walk
+        if (Math.random() >= dt * (tr.rate + (tr.run || 0) * Math.max(0, hs - 3))) continue;
+        p.obj.updateWorldMatrix(true, false);
+        _v.fromArray(tr.at).applyMatrix4(p.obj.matrixWorld);
+        fx.puff(_v.x, _v.y, _v.z, tr.color, (Math.random() - 0.5) * 0.3, tr.rise === undefined ? 0.5 : tr.rise, (Math.random() - 0.5) * 0.3, tr.life || 0.35, 0, tr.size);
+      }
     }
   }
 

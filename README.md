@@ -161,10 +161,33 @@ Three things about the horde hold at every level:
   slides barely slow. When the time is up the ice melts. A slide on the ice faster than 17.5 m/s
   keeps it freezing under him wherever he goes, and none of it melts, until he drops below that
   speed. Faster than 17.5 m/s his slides lose nothing to friction, and his soft speed cap starts
-  at 17.6 m/s rather than everyone else's 14, so on the flat a slide that fast never ends. There,
-  on the ice and down any slope he surfs, he drops the board under his feet and rides it. Dusty, Kiln and Nyx each open by a deed (beat a boss, reach level
+  at 17.6 m/s rather than everyone else's 14, so on the flat a slide that fast never ends. A hill
+  pulls his slides back half as hard as anyone's going up it and just as hard down it, so he rides
+  hills like waves. There, on the ice and down any slope he surfs, he drops the board under his
+  feet and rides it. Dusty, Kiln and Nyx each open by a deed (beat a boss, reach level
   30, win a run) or can be bought with shards from the title screen. Pick Shank there (or click him again) and he tucks the
   shotgun into his belt, runs a comb through his pompadour and draws it again with a spin.
+- **Skins.** Every hero has a second look to wear. Pick it from the row of buttons under the
+  hero's name on the title screen (Classic is the hero's own), or under Your hero in the
+  multiplayer lobby. A skin is only a look: the weapon, the ability, the stats and what the hero
+  holds stay the hero's. The pick is kept for each hero in the save, a locked hero can be dressed
+  ahead of time, and a co-op partner or rival sees you in yours. They cost nothing.
+
+  | Hero | Skin | |
+  |---|---|---|
+  | Rook | Checkmate | The white rook off a chessboard: ivory plate over ebony cloth, a castle turret for a helm, a checkered cape |
+  | Zip | Roller Disco | Hot pink satin, headphones over the cap, a boombox where the satchel was, roller skates with wheels that light up |
+  | Volt | Wind-Up | A tin toy robot: pressed-tin plates, a dial on his chest, and a brass key in his back that never stops turning |
+  | Juno | Red Fox | A russet hood with fox ears, a white ruff, black paws and a bushy tail that streams out behind her at a run |
+  | Moss | Toadstool | A spotted red mushroom cap for a hat, a glowing mushroom on his belt, spores drifting off him |
+  | Shank | Prom King | A powder-blue tux jacket, ruffles, a bow tie and sash, a gold-plated sawn-off and a crown that bounces on his quiff |
+  | Jinwoo | Daybreak | His shadow turned inside out: a white coat stitched with gold, golden hair, light rising off his shoulder |
+  | Megumi | Summer Festival | An indigo yukata and orange obi, wooden geta, a wolf mask pushed up on the side of his head |
+  | Scrawl | Blueprint | White lines on blueprint paper ruled into a grid, a house drawn on his chest, a pencil instead of the crayon |
+  | Kai Frost | Aloha | A coral shirt with flowers, shades, a lei, sun-bleached hair and a wooden longboard, carried and ridden as the ice one |
+  | Dusty | Star Ranger | A space cowboy: white duster, moon boots, a visor glowing under the brim, a marshal's star, spurs that spark |
+  | Kiln | Jack-o'-Lantern | A pumpkin head with a carved grin lit from inside, a patched coat, embers drifting up off him |
+  | Nyx | Luna Moth | Great lime-green wings with trailing tails and eyespots that beat slowly, feathered antennae, a ruff of white fuzz |
 - **Practice** (title screen). A course with no timer and no horde: a bunny hop lane, dash-jump
   gaps, mantle steps, a wall-jump chimney, a slide hill with a kicker, a bounce pad, strafe pillars
   and a yard of training dummies. Each station says what it trains when you walk into it. Nothing
@@ -323,15 +346,16 @@ player.
 npm install        # three + esbuild
 npm run build      # bundles src/main.js -> game.js (what index.html loads)
 npm run watch      # rebuild on change
-npm test           # 38 scripted movement checks, then 127 checks of upgrades, unlocks, evolutions,
+npm test           # 52 scripted movement checks, then 248 checks of upgrades, unlocks, evolutions,
                    # stats, key bindings, held keys, the practice course, the card tray's
-                   # queue, the shrine circuit, golden statues and the newest heroes' weapons and abilities, then 60 checks of
-                   # the dev toolkit's commands, then 112 checks of versus (two stand-in games
+                   # queue, the shrine circuit, golden statues, the skins kept in the save and the newest heroes' weapons and abilities, then 60 checks of
+                   # the dev toolkit's commands, then 185 checks of versus (two stand-in games
                    # linked in memory play a full Seed Race and a full Horde War; who wins a
-                   # round, shared cards and maps, match codes, a rival who leaves or goes
-                   # quiet), then 40 checks of the art: every model sculpts
+                   # round, shared cards and maps, match codes, the skin each wears, a rival who leaves or goes
+                   # quiet), then 78 checks of the art: every model sculpts
                    # into sound geometry within its triangle budget, the hero wears what it holds,
-                   # every material finds its patch points in the three.js shaders, then 114 checks of co-op (two
+                   # every hero in every skin stays in budget and stands on the ground, a skin changes
+                   # only the look, every material finds its patch points in the three.js shaders, then 114 checks of co-op (two
                    # stand-in games share a horde and a boss, go down and get each other up,
                    # take the portal together, wipe, and carry on alone when one leaves),
                    # then 58 checks of how the horde scales (the threat levels, the
@@ -342,10 +366,11 @@ npm test           # 38 scripted movement checks, then 127 checks of upgrades, u
                    # from one to the other)
                    # (node, no browser)
 node tests/fuzz.test.mjs 16 300     # random-input fuzz on 16 generated maps, 300 s each
-node tools/modelshots.mjs [heroes gear enemies bosses trees scatter props fx]
+node tools/modelshots.mjs [heroes skins gear enemies bosses trees scatter props fx]
                    # contact sheets of the models, drawn in node (no browser, no graphics card)
                    # -> <temp dir>/megalock_models; --yaw degrees  --size pixels  --rough 1.8 (Minimal's creatures)
                    # gear: each weapon worn on its own; heroes --gear sixgun,halo+ (+ evolved, or all) dresses them
+                   # skins: each hero beside itself in each of its skins, front and back (--only, --gear work here too)
 python3 tools/smoke.py --secs 300 --bot fight          # headless bot run (needs playwright + chromium)
 python3 tools/shots.py                                  # staged screenshots -> <temp dir>/megalock_shots
 python3 tools/realflow.py                               # real clicks/keys/pointer-lock path
@@ -386,6 +411,7 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `src/data.js` | Rarities, characters (with their ability and how they unlock), tomes, items, shrine boons, golden statue buffs (`STATUE_BUFFS`), stat math, XP curve. |
 | `src/fx.js` | Immediate-mode instancing batch (and the models it draws: gems, coins, shots, the axe, arrows), particles, lightning, rings, damage numbers. |
 | `src/playermodel.js` | Procedural hero rig and its pose logic. |
+| `src/skins.js` | The heroes' skins (`SKINS`): what each is called, the colours it lays over the hero's own look, and the parts it adds to or takes off the figure, piece by piece (a skin names the piece and gets the hero's own parts to change). The header lists what a skin can set. Which skin each hero wears is kept in the save (`main.js`: `skinFor`, `setSkin`). Start here to add a skin. |
 | `src/gear.js` | What the hero wears for each weapon it holds, and where on the figure each piece hangs. |
 | `src/ui.js` + `index.html` | HUD, minimap, the card tray, menus. CSS lives in `index.html`. |
 | `src/audio.js` | WebAudio synthesised sound effects. |

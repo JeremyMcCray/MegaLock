@@ -161,6 +161,8 @@ const PING_EVERY = 1; // and between keep-alives in the lobby
 const SILENCE = 12; // seconds without a word before the rival counts as gone
 const r2 = (v) => Math.round(v * 100) / 100;
 const heroOk = (id) => CHARACTERS.some((c) => c.id === id);
+// a skin is only a name here: the model draws one it does not know as the hero's own look (skins.js)
+const skinOk = (id) => typeof id === 'string' && /^[a-z0-9]{1,24}$/.test(id);
 
 export class Versus {
   constructor(game) {
@@ -173,8 +175,9 @@ export class Versus {
     this.host = false;
     this.mode = 'race';
     this.threat = THREAT_DEFAULT; // the threat level of a co-op run (config.js: THREAT). The host picks it; the 1v1 modes do not use it.
-    this.me = { hero: 'rook', ready: false };
-    this.them = { hero: 'rook', ready: false, here: false };
+    // each player's hero, and the skin they wear it in ('' for its own look)
+    this.me = { hero: 'rook', skin: '', ready: false };
+    this.them = { hero: 'rook', skin: '', ready: false, here: false };
     this.seed = 0;
     this.round = 0;
     this.results = []; // per round: 'me' or 'them'; a High Score Challenge can also end in a 'draw'
@@ -281,7 +284,8 @@ export class Versus {
     this.note = '';
     this.me.ready = false;
     this.me.hero = heroOk(this.g.save && this.g.save.character) ? this.g.save.character : this.me.hero;
-    this.them = { hero: 'rook', ready: false, here: false };
+    this.me.skin = this.savedSkin(this.me.hero);
+    this.them = { hero: 'rook', skin: '', ready: false, here: false };
     // the host's own pick from the title screen is where the lobby starts
     this.threat = host ? threatIndex(this.g.settings ? this.g.settings.threat : undefined) : THREAT_DEFAULT;
     this.silent = 0;
@@ -299,7 +303,12 @@ export class Versus {
 
   /** `ask` wants the other side's lobby state back: for a player who has just come in from the result screen. */
   sendLobby(ask = false) {
-    this.send({ t: 'lobby', hero: this.me.hero, ready: this.me.ready, mode: this.mode, threat: this.threat, ask });
+    this.send({ t: 'lobby', hero: this.me.hero, skin: this.me.skin, ready: this.me.ready, mode: this.mode, threat: this.threat, ask });
+  }
+
+  /** The skin this player has picked for hero `id` (main.js: skinFor). */
+  savedSkin(id) {
+    return this.g.skinFor ? this.g.skinFor(id) : '';
   }
 
   /** The lobby screen redraws itself from this object whenever something in it moves. */
@@ -310,6 +319,15 @@ export class Versus {
   setHero(id) {
     if (this.phase !== 'lobby' || !heroOk(id) || this.me.ready) return;
     this.me.hero = id;
+    this.me.skin = this.savedSkin(id);
+    this.sendLobby();
+    this.changed();
+  }
+
+  /** The player has picked another skin for their hero (it is in the save): the other game is told. */
+  skinChanged() {
+    if (this.phase !== 'lobby' || this.me.ready) return;
+    this.me.skin = this.savedSkin(this.me.hero);
     this.sendLobby();
     this.changed();
   }
@@ -419,7 +437,10 @@ export class Versus {
         // a rival already back in the lobby is heard from the result screen too
         if (this.phase !== 'lobby' && this.phase !== 'over') break;
         this.them.here = true;
-        if (heroOk(m.hero)) this.them.hero = m.hero;
+        if (heroOk(m.hero)) {
+          this.them.hero = m.hero;
+          this.them.skin = skinOk(m.skin) ? m.skin : '';
+        }
         this.them.ready = !!m.ready;
         if (this.phase !== 'lobby') break;
         if (m.ask) this.sendLobby();

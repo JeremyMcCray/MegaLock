@@ -14,6 +14,7 @@ import { PlayerController } from '../src/player.js';
 import { GAME } from '../src/config.js';
 import { mulberry32 } from '../src/util.js';
 import { Projectiles } from '../src/combat.js';
+import { normalizeSkins } from '../src/skins.js';
 
 let failed = 0;
 const results = [];
@@ -59,6 +60,47 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   const dirty = normalizeMeta({ shards: -5, earned: 'x', up: { hide: 99, bogus: 3, edge: 2.7 }, heroes: ['nyx', 'nobody', 'rook'] });
   check('a damaged save is cleaned', dirty.shards === 0 && dirty.up.hide === hide.max && dirty.up.edge === 2 && !('bogus' in dirty.up) && dirty.heroes.includes('nyx') && !dirty.heroes.includes('nobody'), JSON.stringify(dirty));
   check('a missing save gives the defaults', JSON.stringify(normalizeMeta(null)) === JSON.stringify(defaultMeta()));
+
+  // the skin each hero wears (skins.js) is kept in the save, one per hero
+  const skins = normalizeSkins(JSON.parse('{"rook":"checkmate","zip":"checkmate","volt":"nonsense","nobody":"disco","juno":5,"__proto__":{"moss":"toadstool"},"kai":"aloha"}'));
+  check('a damaged list of skins keeps only skins their heroes have', JSON.stringify(skins) === '{"rook":"checkmate","kai":"aloha"}', JSON.stringify(skins));
+  check('and a missing or mangled one is an empty list', [null, undefined, 'rook', 3, [], ['checkmate']].every((v) => JSON.stringify(normalizeSkins(v)) === '{}'));
+}
+
+{
+  // a skin picked for a hero is kept for that hero (the real Game methods, on a stand-in), and the
+  // hero stands on the title screen in it
+  const had = globalThis.window;
+  globalThis.window = { addEventListener() {} }; // main.js waits for the page before it starts
+  const { Game } = await import('../src/main.js');
+  globalThis.window = had;
+  const g = Object.create(Game.prototype);
+  let built = '';
+  let saved = 0;
+  Object.assign(g, {
+    save: { skins: {} },
+    persist() {
+      saved++;
+    },
+    model: {
+      setCharacter(ch, skin) {
+        built = `${ch.id}/${skin}`;
+      },
+      playIntro() {},
+    },
+    pc: { reset() {}, teleport() {} },
+    titleSpot: { x: 0, y: 0, z: 0 },
+  });
+  check('a skin picked for a hero is kept for that hero', g.setSkin('rook', 'checkmate') === true && g.save.skins.rook === 'checkmate' && saved === 1 && g.skinFor('rook') === 'checkmate' && g.skinFor('zip') === '');
+  check('another hero’s skin, or one there is not, is refused', g.setSkin('rook', 'aloha') === false && g.setSkin('rook', 'nonsense') === false && g.skinFor('rook') === 'checkmate' && saved === 1);
+  g.previewCharacter('rook');
+  const shown = built;
+  g.setSkin('rook', '');
+  g.previewCharacter('rook');
+  check('the hero stands on the title screen in it, and in its own look again once that is picked', shown === 'rook/checkmate' && built === 'rook/' && !('rook' in g.save.skins) && saved === 2, `${shown}, then ${built}`);
+  const old = Object.create(Game.prototype);
+  old.save = {};
+  check('a save from before there were skins wears none', old.skinFor('kai') === '');
 }
 
 // ---------------------------------------------------------------- shards
@@ -1119,6 +1161,8 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     check('Kai’s slides lose nothing above 17.5 m/s; no one else’s', computeStats(runOf('kai')).freeSlide === 17.5 && others.every((v) => v === 0));
     const caps = CHARACTERS.filter((c) => c.id !== 'kai').map((c) => computeStats(runOf(c.id)).dragStart);
     check('and his soft speed cap starts at 17.6 m/s, everyone else’s at 14', computeStats(runOf('kai')).dragStart === 17.6 && caps.every((v) => v === 14), caps.join(', '));
+    const hills = CHARACTERS.filter((c) => c.id !== 'kai').map((c) => computeStats(runOf(c.id)).uphill);
+    check('and a hill pulls him back half as hard as anyone else', computeStats(runOf('kai')).uphill === 0.5 && hills.every((v) => v === 1), hills.join(', '));
   }
 }
 

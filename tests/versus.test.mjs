@@ -524,6 +524,24 @@ function table() {
   check('each sees the hero the other picked, locked heroes included', a.them.hero === 'zip' && b.them.hero === 'nyx' && a.me.hero === 'nyx');
   a.setHero('nobody');
   check('an unknown hero is refused', a.me.hero === 'nyx');
+  // the skin each player wears their hero in comes from their own save (main.js: skinFor) and goes across with the hero
+  check('a player with no skins picked wears their hero’s own look', a.me.skin === '' && b.them.skin === '');
+  A.skinFor = (id) => (id === 'nyx' ? 'lunamoth' : '');
+  B.skinFor = (id) => (id === 'zip' ? 'disco' : '');
+  a.skinChanged();
+  b.skinChanged();
+  la.pump();
+  check('each sees the skin the other wears their hero in', a.me.skin === 'lunamoth' && b.them.skin === 'lunamoth' && a.them.skin === 'disco');
+  b.setHero('rook');
+  la.pump();
+  check('a hero picked without one is seen in its own look', a.them.hero === 'rook' && a.them.skin === '');
+  b.setHero('zip');
+  la.pump();
+  check('and back in the skin when the hero that wears it is picked again', a.them.skin === 'disco');
+  for (const bad of ['<b>', { id: 'disco' }, 'x'.repeat(40), 7]) a.receive({ t: 'lobby', hero: 'zip', skin: bad, ready: false });
+  const unclear = a.them.skin;
+  a.receive({ t: 'lobby', hero: 'zip', skin: 'disco', ready: false });
+  check('a skin that could not be one is dropped', unclear === '' && a.them.skin === 'disco');
   b.setMode('war');
   la.pump();
   check('only the host picks the mode', a.mode === 'race' && b.mode === 'race');
@@ -536,7 +554,10 @@ function table() {
   b.setReady(true);
   b.setHero('rook');
   check('a ready player cannot swap hero', b.me.hero === 'zip');
+  B.skinFor = () => '';
+  b.skinChanged();
   la.pump();
+  check('nor skin', b.me.skin === 'disco' && a.them.skin === 'disco');
   a.setReady(true);
   la.pump();
   check('both ready starts the same match on both sides', a.phase === 'count' && b.phase === 'count' && a.seed === b.seed && a.seed > 0 && a.mode === 'war' && b.mode === 'war' && A.log[0] === 'start:nyx:war' && B.log[0] === 'start:zip:war');

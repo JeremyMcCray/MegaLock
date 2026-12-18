@@ -27,6 +27,7 @@ const { GEAR_IDS } = await import('../src/gear.js');
 const { WEAPONS, WEAPON_BY_ID, makeWeapon, evolveWeapon } = await import('../src/weapons.js');
 const { geoFor } = await import('../src/objects.js');
 const { CHARACTERS } = await import('../src/data.js');
+const { SKINS } = await import('../src/skins.js');
 const { LOOKS } = await import('../src/look.js');
 const { mulberry32 } = await import('../src/util.js');
 const { INK_LAYER } = await import('../src/gfx.js');
@@ -129,29 +130,36 @@ const scene = new THREE.Scene();
   check('no creature costs more than 2,200 triangles', !heavy.length, heavy.join(', ') || `heaviest ${most}`);
 }
 
+// every hero in its own look ('') and in each of its skins (skins.js)
+const LOOKS_OF = (ch) => ['', ...(SKINS[ch.id] || []).map((s) => s.id)];
+
 {
   // the heroes keep the faceted build they always had: no sculpting, no ink line, plain shading
   const bad = [];
   let most = 0;
+  let heaviest = '';
   for (const ch of CHARACTERS) {
-    const pm = new PlayerModel(new THREE.Group());
-    pm.setCharacter(ch);
-    let tris = 0;
-    let bodies = 0;
-    pm.group.traverse((o) => {
-      if (!o.isMesh) return;
-      if (o.userData.ink) bad.push(`${ch.id}: has an ink line`);
-      bodies++;
-      tris += trisOf(o.geometry);
-      const f = faults(o.geometry);
-      if (f) bad.push(`${ch.id}: ${f}`);
-    });
-    if (bodies < 10) bad.push(`${ch.id}: only ${bodies} parts`);
-    if (!pm.mat.isMeshLambertMaterial || !pm.mat.flatShading) bad.push(`${ch.id}: not flat shaded`);
-    most = Math.max(most, tris);
+    for (const skin of LOOKS_OF(ch)) {
+      const who = skin ? `${ch.id}/${skin}` : ch.id;
+      const pm = new PlayerModel(new THREE.Group());
+      pm.setCharacter(ch, skin);
+      let tris = 0;
+      let bodies = 0;
+      pm.group.traverse((o) => {
+        if (!o.isMesh) return;
+        if (o.userData.ink) bad.push(`${who}: has an ink line`);
+        bodies++;
+        tris += trisOf(o.geometry);
+        const f = faults(o.geometry);
+        if (f) bad.push(`${who}: ${f}`);
+      });
+      if (bodies < 10) bad.push(`${who}: only ${bodies} parts`);
+      if (!pm.mat.isMeshLambertMaterial || !pm.mat.flatShading) bad.push(`${who}: not flat shaded`);
+      if (tris > most) [most, heaviest] = [tris, who];
+    }
   }
-  check('every hero builds in its faceted style, without sculpting or ink', !bad.length, bad.join('; '));
-  check('no hero costs more than 3,000 triangles', most <= 3000, `heaviest ${most}`);
+  check('every hero builds in its faceted style, without sculpting or ink, in every skin', !bad.length, bad.join('; '));
+  check('no hero costs more than 3,000 triangles, in any skin', most <= 3000, `heaviest ${heaviest} ${most}`);
 
   // Shank carries his jacket over his left shoulder and keeps that hand on it, whatever the rest of him does
   const posed = (id, state) => {
@@ -228,9 +236,9 @@ const scene = new THREE.Scene();
   // Kai carries his board under his right arm, and rides it on his ice and down the slopes he surfs
   {
     const V = (x, y, z) => new THREE.Vector3(x, y, z);
-    const look = (ride, state, speed, frames, mantle = null) => {
+    const look = (ride, state, speed, frames, mantle = null, skin = '') => {
       const pm = new PlayerModel(new THREE.Group());
-      pm.setCharacter(CHARACTERS.find((c) => c.id === 'kai'));
+      pm.setCharacter(CHARACTERS.find((c) => c.id === 'kai'), skin);
       pm.ride = ride;
       const pc = { vel: { x: 0, y: 0, z: -speed }, state, mantle, slamming: false, groundN: { x: 0, y: 1, z: 0 }, wallNx: 1, wallNz: 0 };
       for (let i = 0; i < frames; i++) pm.update(1 / 60, pc, 0, 0, 0, Math.PI);
@@ -272,6 +280,13 @@ const scene = new THREE.Scene();
     const rook = new PlayerModel(new THREE.Group());
     rook.setCharacter(CHARACTERS.find((c) => c.id === 'rook'));
     check('no one else carries a board', !rook.rig.board);
+    // in his Aloha skin the board is a wooden longboard, carried and ridden the same way: as wide
+    // across as the ice, so his hand still finds its rail
+    const [tuckedA, riddenA] = [look(false, 'RUN', 8, 60, null, 'aloha'), look(true, 'RUN', 9, 60, null, 'aloha')];
+    const kai = new PlayerModel(new THREE.Group());
+    kai.setCharacter(CHARACTERS.find((c) => c.id === 'kai'), 'aloha');
+    const wide = new THREE.Box3().setFromBufferAttribute(kai.rig.board.children[0].geometry.attributes.position).max.x;
+    check('in his Aloha skin he carries and rides a longboard just the same', tucked(tuckedA) && ridden(riddenA) && wide > 0.2 && wide < 0.24, `${fmt(tuckedA)}; ${fmt(riddenA)}; ${wide.toFixed(3)} from its middle to its rail`);
   }
 
   // Shank's pompadour bounces through a jump the way his jacket does
@@ -398,32 +413,37 @@ const scene = new THREE.Scene();
 
   const bad = [];
   let worst = 0;
+  let heaviest = '';
   for (const ch of CHARACTERS) {
-    const pm = new PlayerModel(new THREE.Group());
-    pm.setCharacter(ch);
-    pm.wear([]);
-    const bare = meshes(pm);
-    const base = tris(pm);
-    const cost = [];
-    for (const id of GEAR_IDS) {
-      for (const evo of [false, true]) {
-        pm.wear([{ id, evo }]);
-        const held = (ch.look.holds || []).includes(id);
-        if (!held && meshes(pm) <= bare) bad.push(`${ch.id}: nothing worn for ${id}${evo ? '+' : ''}`);
-        pm.group.traverse((o) => {
-          if (!o.isMesh) return;
-          const f = faults(o.geometry);
-          if (f) bad.push(`${ch.id} ${id}: ${f}`);
-        });
-        if (evo) cost.push(tris(pm) - base);
+    for (const skin of LOOKS_OF(ch)) {
+      const who = skin ? `${ch.id}/${skin}` : ch.id;
+      const pm = new PlayerModel(new THREE.Group());
+      pm.setCharacter(ch, skin);
+      pm.wear([]);
+      const bare = meshes(pm);
+      const base = tris(pm);
+      const cost = [];
+      for (const id of GEAR_IDS) {
+        for (const evo of [false, true]) {
+          pm.wear([{ id, evo }]);
+          const held = (ch.look.holds || []).includes(id);
+          if (!held && meshes(pm) <= bare) bad.push(`${who}: nothing worn for ${id}${evo ? '+' : ''}`);
+          pm.group.traverse((o) => {
+            if (!o.isMesh) return;
+            const f = faults(o.geometry);
+            if (f) bad.push(`${who} ${id}: ${f}`);
+          });
+          if (evo) cost.push(tris(pm) - base);
+        }
       }
+      // four weapon slots: the four heaviest pieces at once
+      cost.sort((a, b) => b - a);
+      const all = base + cost[0] + cost[1] + cost[2] + cost[3];
+      if (all > worst) [worst, heaviest] = [all, who];
     }
-    // four weapon slots: the four heaviest pieces at once
-    cost.sort((a, b) => b - a);
-    worst = Math.max(worst, base + cost[0] + cost[1] + cost[2] + cost[3]);
   }
-  check('every piece of gear builds into sound geometry on every hero, plain and evolved', !bad.length, bad.slice(0, 6).join('; '));
-  check('a hero wearing its four heaviest evolved weapons stays inside the 3,000 triangle budget', worst <= 3000, `heaviest ${worst}`);
+  check('every piece of gear builds into sound geometry on every hero, plain and evolved, in every skin', !bad.length, bad.slice(0, 6).join('; '));
+  check('a hero wearing its four heaviest evolved weapons stays inside the 3,000 triangle budget, in any skin', worst <= 3000, `heaviest ${heaviest} ${worst}`);
 
   // dressed from the run's weapon list, and only again when that list changes
   const dusty = new PlayerModel(new THREE.Group());
@@ -479,6 +499,117 @@ const scene = new THREE.Scene();
   const fast = { vel: { x: 0, y: 0, z: -14 }, state: 'RUN', mantle: null, slamming: false };
   for (let i = 0; i < 600; i++) zip.update(1 / 60, fast, 0, 0, 0, 0);
   check('the heel jets only burn on the move', standing === 0 && puffs > 60, `${standing} standing, ${puffs} running`);
+}
+
+{
+  // every hero has a second look to wear: a skin (skins.js). A skin is only a look: what the
+  // figure holds and the way it carries itself stay the hero's own
+  const hero = (id) => CHARACTERS.find((c) => c.id === id);
+  const build = (ch, skin, fx = null) => {
+    const pm = new PlayerModel(new THREE.Group(), fx);
+    pm.setCharacter(ch, skin);
+    return pm;
+  };
+  // how a figure looks, as numbers: its triangles and the colours they are painted
+  const print = (pm) => {
+    let n = 0;
+    const cols = new Set();
+    pm.group.traverse((o) => {
+      if (!o.isMesh) return;
+      n += trisOf(o.geometry);
+      const c = o.geometry.attributes.color;
+      for (let i = 0; i < c.count; i += 3) cols.add(`${c.getX(i).toFixed(2)} ${c.getY(i).toFixed(2)} ${c.getZ(i).toFixed(2)}`);
+    });
+    return { n, cols };
+  };
+  const same = (a, b) => a.n === b.n && a.cols.size === b.cols.size && [...a.cols].every((k) => b.cols.has(k));
+  // what a figure holds and how it carries itself
+  const kit = (pm) => [pm.kind, pm.face, ...['gun', 'crayon', 'board', 'quiff', 'comb'].map((k) => !!pm.rig[k]), pm.sign, pm.carry, pm.slung, !!pm.wisp, pm.introId, pm.slouch, pm.held.join(), pm.kit.map((w) => w.id).join()].join('|');
+
+  const missing = CHARACTERS.filter((c) => !(SKINS[c.id] || []).length).map((c) => c.id);
+  check('every hero has a skin to wear', !missing.length, missing.join(', '));
+  const strays = Object.keys(SKINS).filter((id) => !hero(id));
+  check('every skin belongs to a hero there is', !strays.length, strays.join(', '));
+  const unnamed = [];
+  for (const [id, list] of Object.entries(SKINS)) {
+    for (const s of list) if (!/^[a-z0-9]{1,24}$/.test(s.id) || list.filter((o) => o.id === s.id).length > 1 || !s.name || !s.blurb || !s.look || !(s.look.card >= 0)) unnamed.push(`${id}/${s.id}`);
+  }
+  check('each has an id of its own that can go in a message, a name, a line about it and a colour for its card', !unnamed.length, unnamed.join(', '));
+
+  const alike = [];
+  const odd = [];
+  const changed = [];
+  for (const ch of CHARACTERS) {
+    const own = build(ch, '');
+    const p0 = print(own);
+    // a skin the hero does not have (another hero's, or nothing like one) is its own look
+    const other = Object.entries(SKINS).find(([id]) => id !== ch.id)[1][0].id;
+    for (const bogus of ['nonsense', other, '__proto__', null]) if (!same(print(build(ch, bogus)), p0)) odd.push(`${ch.id}/${bogus}`);
+    for (const s of SKINS[ch.id] || []) {
+      const pm = build(ch, s.id);
+      const p = print(pm);
+      // most of the colours it is painted in are new
+      const kept = [...p.cols].filter((k) => p0.cols.has(k)).length / p.cols.size;
+      if (kept > 0.5) alike.push(`${ch.id}/${s.id} keeps ${(kept * 100).toFixed(0)}% of its colours`);
+      if (kit(pm) !== kit(own)) changed.push(`${ch.id}/${s.id}: ${kit(own)} became ${kit(pm)}`);
+    }
+  }
+  check('a skin changes how the hero looks', !alike.length, alike.join('; '));
+  check('a skin the hero does not have is its own look', !odd.length, odd.join(', '));
+  check('and no skin changes what the hero holds or the way it carries itself', !changed.length, changed.join('; '));
+
+  // every figure stands on the ground: on its soles, its wheels or the teeth of its sandals
+  const floating = [];
+  for (const ch of CHARACTERS) {
+    for (const skin of LOOKS_OF(ch)) {
+      const pm = build(ch, skin);
+      pm.wear([]);
+      pm.group.updateMatrixWorld(true);
+      const low = new THREE.Box3().setFromObject(pm.group, true).min.y;
+      if (Math.abs(low) > 0.02) floating.push(`${ch.id}/${skin} ${low.toFixed(3)}`);
+    }
+  }
+  check('every figure stands on the ground, in every skin, wheels and sandals and all', !floating.length, floating.join(', '));
+  const run = { vel: { x: 0, y: 0, z: -8 }, state: 'RUN', mantle: null, slamming: false };
+  const [sneakers, skates] = [build(hero('zip'), ''), build(hero('zip'), 'disco')];
+  for (let i = 0; i < 60; i++) for (const pm of [sneakers, skates]) pm.update(1 / 60, run, 0, 0, 0, 0);
+  check('and on the run too: on skates Zip runs a wheel higher than in sneakers', Math.abs(skates.rig.body.position.y - sneakers.rig.body.position.y - skates.lift) < 1e-6 && skates.lift > 0.05);
+
+  // what moves on its own: Volt's key turns, Nyx's wings beat, spores and embers drift up
+  const still = { vel: { x: 0, y: 0, z: 0 }, state: 'RUN', mantle: null, slamming: false };
+  const volt = build(hero('volt'), 'windup');
+  const key = volt.extras[0].obj;
+  volt.update(1 / 60, still, 0, 0, 0, 0);
+  const k0 = key.rotation.z;
+  for (let i = 0; i < 30; i++) volt.update(1 / 60, still, 0, 0, 0, 0);
+  check('the Wind-Up key turns in Volt’s back while he stands', key.parent === volt.rig.chest && Math.abs(key.rotation.z - k0) > 0.5);
+  const nyx = build(hero('nyx'), 'lunamoth');
+  const [wl, wr] = nyx.extras.map((p) => p.obj);
+  const beat = [];
+  for (let i = 0; i < 90; i++) {
+    nyx.update(1 / 60, still, 0, 0, 0, 0);
+    beat.push(wl.rotation.y);
+  }
+  check('the Luna Moth’s wings hang from the body on Nyx’s back and beat, swept back either side', wl.parent === nyx.rig.tail && wr.parent === nyx.rig.tail && Math.max(...beat) - Math.min(...beat) > 0.2 && wl.rotation.y > 0.2 && wr.rotation.y < -0.2 && Math.abs(wl.rotation.y + wr.rotation.y) < 1e-9);
+  // (puffs counted with no weapon worn: the halo and the ember wand give off their own)
+  const drift = (id, skin) => {
+    let n = 0;
+    const pm = build(hero(id), skin, { puff: () => n++ });
+    pm.wear([]);
+    for (let i = 0; i < 600; i++) pm.update(1 / 60, still, 0, 0, 0, 0);
+    return n;
+  };
+  const spores = drift('moss', 'toadstool');
+  const embers = drift('kiln', 'lantern');
+  check('spores drift off the toadstool and embers off the pumpkin, and nothing off Moss or Kiln as they were', spores > 10 && embers > 10 && drift('moss', '') === 0 && drift('kiln', '') === 0, `${spores} spores, ${embers} embers`);
+
+  // the Prom King's crown rides Shank's quiff, so it bounces with it; Blueprint Scrawl holds a
+  // pencil where the crayon was, its point out in front
+  const king = build(hero('shank'), 'promking');
+  check('the Prom King’s crown rides the quiff', trisOf(king.rig.quiff.children[0].geometry) > trisOf(build(hero('shank'), '').rig.quiff.children[0].geometry) + 50);
+  const scrawl = build(hero('scrawl'), 'blueprint');
+  const tip = new THREE.Box3().setFromBufferAttribute(scrawl.rig.crayon.children[0].geometry.attributes.position).max.z;
+  check('Blueprint Scrawl holds a pencil in his fist, its point out in front', scrawl.rig.crayon.parent === scrawl.rig.foreR && tip > 0.38, `point at ${tip.toFixed(3)}`);
 }
 
 {

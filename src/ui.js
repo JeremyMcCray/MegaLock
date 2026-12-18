@@ -12,12 +12,29 @@ import { icon } from './icons.js';
 import { MODES, ATTACKS, WAR, SCORE_STAGES, styleMul } from './versus.js';
 import { RtcLink, LocalLink, rtcSupported, localSupported, readCode, CODE_LENGTH } from './net.js';
 import { SEED_MAX, NAME_MAX, cleanSeed, cleanName, randomSeed, scoreText, encodeChallenge, decodeChallenge, challengeFile, challengeFileName, resultText, boardFor, addRival, boardRows, nextRung, recentBoards } from './seeded.js';
+import { SKINS, skinOf } from './skins.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 /** A hero's colour in the menus: the body's, unless the look names another for its card. */
 const cardHex = (ch) => hex(ch.look.card === undefined ? ch.look.body : ch.look.card);
+/** The same for the skin `skin` of hero `ch` (skins.js), or the hero's own colour for none. */
+const skinHex = (ch, skin) => {
+  const s = skinOf(ch.id, skin);
+  return s ? hex(s.look.card === undefined ? s.look.body : s.look.card) : cardHex(ch);
+};
+
+/**
+ * The skins hero `ch` can wear, as a row of buttons, its own look first: `cur` is the one it wears
+ * and `attr` the attribute each button carries the skin's id in ('' for the hero's own look).
+ */
+function skinsHtml(ch, cur, attr, off = false) {
+  const list = SKINS[ch.id] || [];
+  if (!list.length) return '';
+  const pill = (id, name, title) => `<button class="skin${id === cur ? ' sel' : ''}" ${attr}="${id}" style="--sk:${skinHex(ch, id)}" title="${esc(title)}"${off ? ' disabled' : ''}><i></i>${esc(name)}</button>`;
+  return `<div class="skins">${pill('', 'Classic', `${ch.name} as ever`)}${list.map((s) => pill(s.id, s.name, s.blurb)).join('')}</div>`;
+}
 const num = (v) => Math.round(v).toLocaleString('en-US');
 
 const BIND_HELP = 'Click a key to change it, + to add another, × to remove it. Esc always pauses and cannot be changed.';
@@ -337,8 +354,17 @@ export class UI {
     const w = WEAPON_BY_ID[ch.weapon];
     const ab = ABILITIES[ch.ability];
     $('nameplate').innerHTML =
-      `<div class="role">${esc(ch.title)}</div><h2>${esc(ch.name.toUpperCase())}</h2><span class="wp">${icon(w.id, w.icon)}${esc(w.name)}</span><p>${esc(ch.blurb)}</p>` +
+      `<div class="role">${esc(ch.title)}</div><h2>${esc(ch.name.toUpperCase())}</h2>${skinsHtml(ch, g.skinFor(ch.id), 'data-skin')}<span class="wp">${icon(w.id, w.icon)}${esc(w.name)}</span><p>${esc(ch.blurb)}</p>` +
       (ab ? `<p class="abil">${icon(ab.id)}<span><b>${esc(ab.name)}</b> · ${esc(g.input.label('ability'))} · ${ab.cd} s<br>${esc(ab.desc)}</span></p>` : '');
+    // a skin is picked for the hero on show (a locked one too, to be worn once it is open), and the
+    // hero shows it off with its flourish, as when it is picked
+    for (const b of $('nameplate').querySelectorAll('[data-skin]')) {
+      b.onclick = () => {
+        if (b.dataset.skin === g.skinFor(ch.id) || !g.setSkin(ch.id, b.dataset.skin)) return;
+        this.buildTitle();
+        g.previewCharacter(ch.id, true);
+      };
+    }
     // a locked hero can be looked at, and opened here by deed or by shards
     const lock = $('lockbox');
     lock.hidden = open;
@@ -747,11 +773,11 @@ export class UI {
     $('weapons').innerHTML = w;
     $('tomes').innerHTML = t;
     $('items').innerHTML = run.items.map((it) => slot('item', icon(it.def.id, it.def.icon), it.count > 1 ? 'x' + it.count : '', `${it.def.name}: ${it.def.desc}`, `--rc:${RARITIES[it.def.rarity].color}`)).join('');
-    // the portrait: the character's colours and their starting weapon
+    // the portrait: the character's colours (the skin's, if it wears one) and their starting weapon
     const ch = run.character;
     const sw = WEAPON_BY_ID[ch.weapon];
     const p = $('portrait');
-    p.style.setProperty('--pc', cardHex(ch));
+    p.style.setProperty('--pc', skinHex(ch, g.skinFor ? g.skinFor(ch.id) : ''));
     p.innerHTML = icon(sw.id, sw.icon);
     p.title = `${ch.name}, ${ch.title}`;
     const ab = g.ability.def;
@@ -1830,10 +1856,11 @@ export class UI {
     const vs = g.versus;
     const me = CHARACTERS.find((c) => c.id === vs.me.hero) || CHARACTERS[0];
     const foe = CHARACTERS.find((c) => c.id === vs.them.hero) || CHARACTERS[0];
-    const about = (ch) => {
+    const about = (ch, skin) => {
       const w = WEAPON_BY_ID[ch.weapon];
       const ab = ABILITIES[ch.ability];
-      return `<div class="vhero" style="--cc:${cardHex(ch)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3><p>${esc(w.name)}${ab ? ' · ' + esc(ab.name) : ''}</p></div></div><div class="note">${esc(ch.blurb)}${ab ? ' ' + esc(ab.name) + ': ' + esc(ab.desc) : ''}</div>`;
+      const sk = skinOf(ch.id, skin);
+      return `<div class="vhero" style="--cc:${skinHex(ch, skin)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}${sk ? ' · ' + esc(sk.name) : ''}</div><h3>${esc(ch.name)}</h3><p>${esc(w.name)}${ab ? ' · ' + esc(ab.name) : ''}</p></div></div><div class="note">${esc(ch.blurb)}${ab ? ' ' + esc(ab.name) + ': ' + esc(ab.desc) : ''}</div>`;
     };
     const who = vs.other; // 'rival', or 'partner' in co-op
     const status = !vs.them.here ? `Waiting for your ${who}’s game…` : vs.me.ready && vs.them.ready ? 'Starting…' : vs.me.ready ? `Waiting for your ${who} to ready up.` : vs.them.ready ? `Your ${who} is ready.` : 'Pick a hero, then ready up.';
@@ -1847,14 +1874,22 @@ export class UI {
         const w = WEAPON_BY_ID[ch.weapon];
         return `<button class="char${ch.id === me.id ? ' sel' : ''}" data-hero="${ch.id}" style="--cc:${cardHex(ch)}"${vs.me.ready ? ' disabled' : ''}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
       }).join('') +
-      `</div><div class="note">${esc(me.blurb)}</div></div>` +
-      `<div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? ' ok' : ''}">${vs.them.ready ? 'Ready' : vs.them.here ? 'Choosing' : 'Linking'}</span></h4>${about(foe)}</div></div>` +
+      `</div>${skinsHtml(me, vs.me.skin, 'data-vskin', vs.me.ready)}<div class="note">${esc(me.blurb)}</div></div>` +
+      `<div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? ' ok' : ''}">${vs.them.ready ? 'Ready' : vs.them.here ? 'Choosing' : 'Linking'}</span></h4>${about(foe, vs.them.skin)}</div></div>` +
       `<div class="row"><button class="btn big${vs.me.ready ? ' ghost' : ''}" id="vs-ready">${vs.me.ready ? 'Not ready' : 'Ready'}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
     for (const b of box.querySelectorAll('[data-mode]')) b.onclick = () => vs.setMode(b.dataset.mode);
     for (const b of box.querySelectorAll('[data-vthreat]')) b.onclick = () => vs.setThreat(+b.dataset.vthreat);
     for (const b of box.querySelectorAll('[data-hero]')) {
       b.onclick = () => {
         vs.setHero(b.dataset.hero);
+        g.previewCharacter(vs.me.hero);
+      };
+    }
+    // the skin is kept in the save, as on the title screen, and the other game is told
+    for (const b of box.querySelectorAll('[data-vskin]')) {
+      b.onclick = () => {
+        if (vs.me.ready || b.dataset.vskin === vs.me.skin || !g.setSkin(me.id, b.dataset.vskin)) return;
+        vs.skinChanged();
         g.previewCharacter(vs.me.hero);
       };
     }

@@ -32,6 +32,7 @@ export class PlayerController {
       slideFriction: 1,
       freeSlide: 0, // a slide faster than this (m/s) loses nothing to friction; 0 for none (Kai: 17.5)
       dragStart: M.DRAG_START, // where the soft speed cap starts (m/s; Kai: 17.6)
+      uphill: 1, // how much of a hill's pull back a slide up it feels (Kai: 0.5)
       airAccel: 1,
       dashDist: 1,
     };
@@ -592,8 +593,22 @@ export class PlayerController {
     this.slideT += dt;
     if (n.y < M.SLIDE_SLOPE_NY) {
       // gravity projected onto the slope, horizontal part. Downhill slides speed up, uphill ones die.
-      v.x += M.GRAVITY * n.y * n.x * dt;
-      v.z += M.GRAVITY * n.y * n.z * dt;
+      let gx = M.GRAVITY * n.y * n.x;
+      let gz = M.GRAVITY * n.y * n.z;
+      // Kai feels only part of the pull back up a hill (`uphill`); the pull down it, and round
+      // toward downhill across it, he feels like anyone
+      const hs = Math.hypot(v.x, v.z);
+      if (this.mods.uphill !== 1 && hs > 0.01) {
+        const ux = v.x / hs;
+        const uz = v.z / hs;
+        const back = gx * ux + gz * uz;
+        if (back < 0) {
+          gx -= back * (1 - this.mods.uphill) * ux;
+          gz -= back * (1 - this.mods.uphill) * uz;
+        }
+      }
+      v.x += gx * dt;
+      v.z += gz * dt;
       // [DL] slopes keep resetting the friction penalty timer to 0.6 s
       this.slidePenaltyAt = Math.max(this.slidePenaltyAt, this.slideT + M.SLIDE_DELAY_RUN);
     }

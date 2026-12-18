@@ -1,7 +1,7 @@
 // Draws the game's models to PNG contact sheets without a browser or a graphics card: a small
 // software rasteriser with the game's cel bands and an ink line, so shapes can be judged from node.
 //   node tools/modelshots.mjs [group ...] [--out dir] [--size px] [--yaw deg] [--only id,id] [--rough n] [--gear id,id+|all|all+]
-// Groups: heroes gear enemies bosses trees scatter props fx (default: all but gear).
+// Groups: heroes skins gear enemies bosses trees scatter props fx (default: all but skins and gear).
 // One core, a few seconds. Sheets go to <temp dir>/megalock_models unless --out is given.
 
 import fs from 'node:fs';
@@ -258,6 +258,28 @@ for (const grp of groups) {
       tiles.push({ name: ch.id + ' back', items: gather(pm.group), yaw: Math.PI - 0.6, pitch: 0.2 });
     }
     sheet('heroes.png', tiles, 4);
+  } else if (grp === 'skins') {
+    // each hero in its own look and then in each of its skins, front and back (--gear dresses them too)
+    const { PlayerModel } = await import('../src/playermodel.js');
+    const { CHARACTERS } = await import('../src/data.js');
+    const { SKINS } = await import('../src/skins.js');
+    const { GEAR_IDS } = await import('../src/gear.js');
+    const tiles = [];
+    for (const ch of CHARACTERS) {
+      if (ONLY && !ONLY.includes(ch.id)) continue;
+      for (const skin of ['', ...(SKINS[ch.id] || []).map((s) => s.id)]) {
+        const m = new PlayerModel(new THREE.Group());
+        m.setCharacter(ch, skin);
+        if (GEAR) {
+          const ids = GEAR === 'all' || GEAR === 'all+' ? GEAR_IDS.map((id) => id + (GEAR === 'all+' ? '+' : '')) : GEAR.split(',');
+          m.wear(ids.map((s) => ({ id: s.replace('+', ''), evo: s.endsWith('+') })));
+        }
+        const name = skin ? `${ch.id}/${skin}` : ch.id;
+        tiles.push({ name, items: gather(m.group), pitch: 0.12 });
+        tiles.push({ name: name + ' back', items: gather(m.group), yaw: Math.PI - 0.6, pitch: 0.2 });
+      }
+    }
+    sheet('skins.png', tiles, 4);
   } else if (grp === 'gear') {
     // each weapon worn on its own, front and back, plain and evolved; --only picks the heroes to take turns
     const { PlayerModel } = await import('../src/playermodel.js');

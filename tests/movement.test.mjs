@@ -304,6 +304,45 @@ function run(pc, inp, sec, each) {
   );
 }
 
+// 11c. Kai on a hill: half the pull back up it, all of the pull down it ------------------------
+// (the test world's slope falls 1 m in 3 along +x past x = 40, so -x is uphill)
+{
+  const hill = (x, vx, vz, uphill, secs) => {
+    const s = make(x, 60);
+    s.pc.mods.uphill = uphill;
+    s.pc.vel.x = vx;
+    s.pc.vel.z = vz;
+    s.inp.crouch = true;
+    s.inp.crouchPressed = true;
+    run(s.pc, s.inp, 0.05);
+    const start = s.pc.hspeed;
+    const y0 = s.pc.pos.y;
+    let top = y0;
+    run(s.pc, s.inp, secs, () => (top = Math.max(top, s.pc.pos.y)));
+    return { start, end: s.pc.hspeed, vx: s.pc.vel.x, vz: s.pc.vel.z, climb: top - y0 };
+  };
+  // the slope's own pull, horizontal: g · n.y · n.x for a 1-in-3 slope
+  const pull = M.GRAVITY * 0.3;
+  const flat = hill(-150, -16, 0, 1, 0.5);
+  const up = hill(100, -16, 0, 1, 0.5);
+  const kaiUp = hill(100, -16, 0, 0.5, 0.5);
+  const lost = (r) => r.start - r.end - (flat.start - flat.end); // what the hill took, over the flat
+  check(
+    'up a hill a slide of Kai’s loses half what anyone’s does to it',
+    Math.abs(lost(up) - pull * 0.5) < 0.2 && Math.abs(lost(kaiUp) - pull * 0.25) < 0.2,
+    `hill took ${lost(up).toFixed(2)} m/s from anyone, ${lost(kaiUp).toFixed(2)} from Kai in 0.5 s (${(pull * 0.5).toFixed(2)} and ${(pull * 0.25).toFixed(2)} expected)`,
+  );
+  const down = hill(60, 16, 0, 1, 0.5);
+  const kaiDown = hill(60, 16, 0, 0.5, 0.5);
+  check('down it he gains every bit anyone does', kaiDown.end === down.end && down.end > down.start, `${down.start.toFixed(2)} -> ${down.end.toFixed(2)} and ${kaiDown.end.toFixed(2)} m/s`);
+  const across = hill(100, 0, 16, 1, 0.5);
+  const kaiAcross = hill(100, 0, 16, 0.5, 0.5);
+  check('across it, it pulls him round downhill as it does anyone', kaiAcross.vx === across.vx && kaiAcross.vz === across.vz && across.vx > 2, `downhill ${across.vx.toFixed(2)} m/s`);
+  const climb = hill(100, -12, 0, 1, 3);
+  const kaiClimb = hill(100, -12, 0, 0.5, 3);
+  check('so from the same speed he rides almost twice as high up it', kaiClimb.climb > climb.climb * 1.8, `${climb.climb.toFixed(2)} m against ${kaiClimb.climb.toFixed(2)} m`);
+}
+
 // 12. down dash + wall slide -----------------------------------------------------------
 {
   const { pc, inp } = make(-150, 60);
