@@ -37835,6 +37835,85 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
         40,
         true
       );
+      const wolf = (fur, dark, eye) => merge(
+        [
+          part(GEO.box, fur, 0, 0.6, 0.08, 0.3, 0.3, 0.72, 0.08, 0, 0, { shade: [0.75, 1.1] }),
+          part(taperBox(0.38, 0.3, 0.36, 0.3), fur, 0, 0.66, -0.3, 1, 0.42, 1, 0.25, 0, 0, { shade: [0.8, 1.1] }),
+          part(GEO.box, fur, 0, 0.84, -0.6, 0.27, 0.24, 0.28, -0.1),
+          part(taperBox(0.2, 0.13, 0.2, 0.13), dark, 0, 0.8, -0.82, 1, 0.24, 1, -Math.PI / 2 + 0.12),
+          part(GEO.box, dark, 0, 0.67, -0.78, 0.15, 0.05, 0.22, -0.45),
+          part(GEO.cone4, fur, 0.085, 1.02, -0.55, 0.09, 0.2, 0.07, 0, 0, -0.2),
+          part(GEO.cone4, fur, -0.085, 1.02, -0.55, 0.09, 0.2, 0.07, 0, 0, 0.2),
+          part(GEO.box, eye, 0.08, 0.88, -0.743, 0.065, 0.03, 0.02, -0.1, 0, -0.25, { glow: 3 }),
+          part(GEO.box, eye, -0.08, 0.88, -0.743, 0.065, 0.03, 0.02, -0.1, 0, 0.25, { glow: 3 }),
+          part(GEO.cone4, 15922426, 0.045, 0.73, -0.9, 0.04, 0.08, 0.04, Math.PI, 0, 0, { glow: 0.6 }),
+          part(GEO.cone4, 15922426, -0.045, 0.73, -0.9, 0.04, 0.08, 0.04, Math.PI, 0, 0, { glow: 0.6 }),
+          part(taperBox(0.11, 0.08), fur, 0.1, 0.36, -0.42, 1, 0.5, 1, 0.75),
+          part(taperBox(0.11, 0.08), fur, -0.1, 0.38, -0.36, 1, 0.5, 1, 0.55),
+          part(taperBox(0.12, 0.08), fur, 0.1, 0.38, 0.42, 1, 0.5, 1, -0.85),
+          part(taperBox(0.12, 0.08), fur, -0.1, 0.4, 0.38, 1, 0.5, 1, -0.65),
+          part(GEO.cone4, dark, 0, 0.7, 0.62, 0.13, 0.46, 0.1, Math.PI / 2 - 0.35)
+        ],
+        { raw: true }
+      );
+      this.def("wolf", wolf(1777712, 856088, 9416959), solid, 48, true);
+      this.def("wolfpale", wolf(13226206, 8621218, 8363263), solid, 24, true);
+      const hide = 1448486;
+      const hide2 = 2436160;
+      const horn = 13884919;
+      this.def(
+        "ox",
+        merge(
+          [
+            part(GEO.box, hide, 0, 0.92, 0.2, 0.74, 0.66, 1.2, 0.06, 0, 0, { shade: [0.7, 1.1] }),
+            part(taperBox(0.8, 0.9, 0.7, 0.62), hide2, 0, 0.85, -0.42, 1, 0.82, 1, 0, 0, 0, { shade: [0.7, 1.1] }),
+            part(GEO.cone4, hide2, 0, 1.36, -0.32, 0.3, 0.3, 0.42, -0.3),
+            part(GEO.cone4, hide2, 0, 1.3, 0.05, 0.24, 0.24, 0.36, -0.5),
+            part(GEO.box, hide, 0, 0.74, -0.98, 0.48, 0.44, 0.42, -0.35),
+            part(GEO.box, hide2, 0, 0.58, -1.18, 0.36, 0.26, 0.2, -0.35),
+            part(GEO.cone4, horn, 0.4, 0.97, -1.02, 0.15, 0.66, 0.15, -0.9, 0, -1.05, { glow: 0.9 }),
+            part(GEO.cone4, horn, -0.4, 0.97, -1.02, 0.15, 0.66, 0.15, -0.9, 0, 1.05, { glow: 0.9 }),
+            part(GEO.box, 9416959, 0.15, 0.8, -1.2, 0.08, 0.04, 0.02, -0.35, 0, -0.2, { glow: 3 }),
+            part(GEO.box, 9416959, -0.15, 0.8, -1.2, 0.08, 0.04, 0.02, -0.35, 0, 0.2, { glow: 3 }),
+            part(taperBox(0.24, 0.18, 0.26, 0.2), hide, 0.25, 0.32, -0.56, 1, 0.66, 1, 0.45),
+            part(taperBox(0.24, 0.18, 0.26, 0.2), hide, -0.25, 0.34, -0.42, 1, 0.66, 1, 0.2),
+            part(taperBox(0.24, 0.18, 0.26, 0.2), hide, 0.24, 0.34, 0.62, 1, 0.66, 1, -0.5),
+            part(taperBox(0.24, 0.18, 0.26, 0.2), hide, -0.24, 0.33, 0.7, 1, 0.66, 1, -0.3),
+            part(GEO.cone4, hide2, 0, 0.98, 0.86, 0.09, 0.42, 0.09, Math.PI / 2 + 0.35)
+          ],
+          { raw: true }
+        ),
+        solid,
+        16,
+        true
+      );
+      const plume = 1711918;
+      const plume2 = 2897232;
+      this.def(
+        "nue",
+        merge(
+          [
+            part(GEO.oct, plume, 0, 0, 0.05, 0.5, 0.48, 0.9),
+            part(GEO.box, plume, 0, 0.2, -0.4, 0.36, 0.32, 0.32, 0.1),
+            part(GEO.cone4, plume2, 0.12, 0.42, -0.36, 0.09, 0.18, 0.08, 0, 0, -0.35),
+            part(GEO.cone4, plume2, -0.12, 0.42, -0.36, 0.09, 0.18, 0.08, 0, 0, 0.35),
+            part(GEO.cone4, 12175080, 0, 0.13, -0.6, 0.09, 0.16, 0.09, -Math.PI / 2 - 0.4, 0, 0, { glow: 0.5 }),
+            part(GEO.box, 9416959, 0.085, 0.24, -0.563, 0.08, 0.06, 0.02, 0, 0, 0, { glow: 3 }),
+            part(GEO.box, 9416959, -0.085, 0.24, -0.563, 0.08, 0.06, 0.02, 0, 0, 0, { glow: 3 }),
+            part(taperBox(0.5, 0.2, 0.04, 0.03), plume2, 0.62, 0.1, 0.05, 1, 1.1, 1, 0.15, 0, -1.3, { shade: [1.1, 0.7] }),
+            part(taperBox(0.5, 0.2, 0.04, 0.03), plume2, -0.62, 0.1, 0.05, 1, 1.1, 1, 0.15, 0, 1.3, { shade: [1.1, 0.7] }),
+            part(GEO.cone4, plume, 1.22, 0.27, 0.12, 0.16, 0.42, 0.04, 0, 0, -1.6),
+            part(GEO.cone4, plume, -1.22, 0.27, 0.12, 0.16, 0.42, 0.04, 0, 0, 1.6),
+            part(taperBox(0.18, 0.4, 0.04, 0.03), plume2, 0, -0.02, 0.62, 1, 0.45, 1, Math.PI / 2 - 0.2),
+            part(GEO.cone4, horn, 0.1, -0.28, -0.12, 0.06, 0.16, 0.06, -2.4, 0, 0),
+            part(GEO.cone4, horn, -0.1, -0.28, -0.12, 0.06, 0.16, 0.06, -2.4, 0, 0)
+          ],
+          { raw: true }
+        ),
+        solid,
+        16,
+        true
+      );
       const ice = 10479871;
       const hub = 2912138;
       this.def(
@@ -37899,7 +37978,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       this.def("zdisc", ringed(0), decal("zdisc", false, 0.62), 300);
       this.def("zring", ringed(0.86), decal("zring", true, 1), 120);
       this.def("zthick", ringed(0.6), decal("zthick", true, 1), 80);
-      this.def("zsoft", ringed(0), decal("zsoft", false, 0.42), 60);
+      this.def("zsoft", ringed(0), decal("zsoft", false, 0.42), 96);
       const lane = () => new PlaneGeometry(2, 1, 2, 28).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
       this.def("zfill", lane(), decal("zfill", false, 0.7), 64);
       this.def("zlane", lane(), decal("zlane", true, 1), 64);
@@ -38845,15 +38924,15 @@ void main() {
         );
       }
       case "bloat": {
-        const spike = 3806224;
+        const spike2 = 3806224;
         const parts = [
           ell(15229482, 0, 0.84, 0, 0.75, 0.72, 0.75, { top: 16752714, shade: [0.75, 1.1], glow: 0.35 }),
           ell(16765562, 0, 0.62, 0.42, 0.42, 0.36, 0.36, { glow: 0.9, kc: 0.08 }),
-          ell(spike, 0, 0.7, 0.7, 0.2, 0.035, 0.06, { detail: true }),
+          ell(spike2, 0, 0.7, 0.7, 0.2, 0.035, 0.06, { detail: true }),
           ...both((s2) => [
-            ell(spike, s2 * 0.3, 0.1, 0.1, 0.19, 0.13, 0.26, leg(s2 > 0 ? 0 : 3.14, 0.6, 0.3)),
+            ell(spike2, s2 * 0.3, 0.1, 0.1, 0.19, 0.13, 0.26, leg(s2 > 0 ? 0 : 3.14, 0.6, 0.3)),
             ell(2363912, s2 * 0.27, 1.02, 0.66, 0.085, 0.12, 0.06, { detail: true, rot: [0, 0, -s2 * 0.5] }),
-            cap(spike, s2 * 0.14, 1.2, 0.62, s2 * 0.42, 1.3, 0.58, 0.05, 0.035, { detail: true })
+            cap(spike2, s2 * 0.14, 1.2, 0.62, s2 * 0.42, 1.3, 0.58, 0.05, 0.035, { detail: true })
           ])
         ];
         for (const d of [[0, 1, 0], [0.82, 0.5, 0], [-0.82, 0.5, 0], [0, 0.5, -0.86], [0.55, 0.72, -0.5], [-0.55, 0.72, -0.5], [0.6, 0.7, 0.45], [-0.6, 0.7, 0.45], [0.62, 0.1, -0.7], [-0.62, 0.1, -0.7]]) {
@@ -38861,7 +38940,7 @@ void main() {
           const x = d[0] / l;
           const y = d[1] / l;
           const z = d[2] / l;
-          parts.push(cap(spike, x * 0.66, 0.84 + y * 0.64, z * 0.66, x * 1.08, 0.84 + y * 1.06, z * 1.08, 0.15, 0.025, { k: 0.05, kc: 0.03 }));
+          parts.push(cap(spike2, x * 0.66, 0.84 + y * 0.64, z * 0.66, x * 1.08, 0.84 + y * 1.06, z * 1.08, 0.15, 0.025, { k: 0.05, kc: 0.03 }));
         }
         return groundShade(sculpt(parts, { cell: 0.105 * q, floor: 0, detailLevel: dl }), 0, 0.8, 0.8);
       }
@@ -40449,11 +40528,12 @@ void main() {
       perLevel: { maxHp: 2, regen: 0.04 },
       look: { body: 8228682, trim: 12165242, skin: 14272936, head: "hat", legs: 6971976, boots: 9071176, hair: 15262936 }
     },
-    // `look.body` is Shank's jacket and Jinwoo's coat. `shirt` is what is worn under an open jacket,
-    // `slung` keeps the left hand up on a jacket carried over that shoulder, and `card` is the colour
-    // of the hero's card in the menus where the body colour would not read. `holds` names weapons the
-    // model already has in its hands, so they are not worn on the figure as well (gear.js). `intro`
-    // is the flourish the hero plays when picked on the title screen (playermodel.js: INTROS).
+    // `look.body` is Shank's jacket, Jinwoo's coat and Megumi's uniform. `shirt` is what is worn under
+    // an open jacket, `slung` keeps the left hand up on a jacket carried over that shoulder, and
+    // `card` is the colour of the hero's card in the menus where the body colour would not read.
+    // `holds` names weapons the model already has in its hands, so they are not worn on the figure as
+    // well (gear.js). `intro` is the flourish the hero plays when picked on the title screen
+    // (playermodel.js: INTROS).
     {
       id: "shank",
       name: "Shank",
@@ -40475,6 +40555,19 @@ void main() {
       base: { maxHp: 85, crit: 0.1 },
       perLevel: { critDmg: 0.02 },
       look: { body: 2368047, trim: 4866662, skin: 15125944, head: "fringe", legs: 1512989, boots: 986900, accent: 10116351, hair: 855314, metal: 13225952, card: 3878008, wisp: 6963152, holds: ["daggers"] }
+    },
+    // `sign` keeps both hands locked together in front of the chest (playermodel.js: SIGN), with
+    // shadow dripping from them in the `wisp` colour; `slouch` tips the chest forward (radians).
+    {
+      id: "megumi",
+      name: "Megumi",
+      title: "Shadow Tamer",
+      weapon: "dogs",
+      ability: "tenshadows",
+      blurb: "Lets his shadows do the fighting. Ability recharge starts 10% faster; 0.8% faster every level.",
+      base: { maxHp: 95, abilityCd: 0.9 },
+      perLevel: { abilityCd: -8e-3 },
+      look: { body: 1909040, trim: 13215054, skin: 15389634, head: "spiky", legs: 1645607, boots: 1119e3, accent: 8363263, hair: 921622, card: 2834298, wisp: 3494080, sign: true, slouch: 0.26, holds: ["dogs"] }
     },
     // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
     // them for free (`test` reads the saved records).
@@ -42159,8 +42252,129 @@ void main() {
         }
         g.audio.play("swing", 0.22, 1.7);
       }
+    },
+    // ------------------------------------------------------------------ Divine Dogs
+    {
+      id: "dogs",
+      name: "Divine Dogs",
+      icon: "\u25E3",
+      desc: "A pair of shadow wolves lunge out of your shadow and bite the nearest enemy, close in. Extra projectiles send another pair after the next one.",
+      base: { damage: 14, cooldown: 1.05, count: 1, size: 1, knock: 3 },
+      ups: [U.dmg(3), U.cd(), U.size(0.12), U.count(0.35), U.knock(1)],
+      reach: (w, g) => 6 * sizeOf(w, g),
+      /** The wolves out of the shadow on this stage. A new stage starts with none. */
+      pack(w, g) {
+        if (w.world !== g.world || !w.wolves) {
+          w.world = g.world;
+          w.wolves = [];
+        }
+        return w.wolves;
+      },
+      update(w, g, dt) {
+        const pack = this.pack(w, g);
+        for (let i = pack.length - 1; i >= 0; i--) if (this.step(pack[i], w, g, dt)) pack.splice(i, 1);
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        const prey = targets(g, n, this.reach(w, g));
+        if (!prey[0]) {
+          w.t = 0.12;
+          return;
+        }
+        w.t = cdOf(w, g);
+        const p = g.pc.pos;
+        for (let i = 0; i < n; i++) {
+          const e = prey[i];
+          const dx = e.x - p.x;
+          const dz = e.z - p.z;
+          const d = Math.hypot(dx, dz) || 1;
+          for (const side of [1, -1]) {
+            const x = p.x - dz / d * side * 0.55;
+            const z = p.z + dx / d * side * 0.55;
+            pack.push({ e, id: e.id, side, pale: side < 0, t: -(i * 0.07 + (side < 0 ? 0.08 : 0)), x0: x, y0: p.y, z0: z, x, y: p.y, z, yaw: Math.atan2(-dx, -dz), bit: false });
+          }
+        }
+        if (pack.length > 24) pack.splice(0, pack.length - 24);
+        g.audio.play("roar", 0.13, 2.4);
+      },
+      /** One wolf's frame: out of the shadow, the leap, the bite, back down. Returns true when it is gone. */
+      step(wf, w, g, dt) {
+        wf.t += dt;
+        if (wf.t < WOLF_RISE) return false;
+        const e = wf.e;
+        const live = e.alive && e.id === wf.id;
+        if (wf.t < WOLF_RISE + WOLF_LEAP) {
+          if (live) {
+            const dx = e.x - wf.x0;
+            const dz = e.z - wf.z0;
+            const d = Math.hypot(dx, dz) || 1;
+            const stop = Math.max(0, d - e.r - 0.35);
+            wf.tx = wf.x0 + dx / d * stop - dz / d * wf.side * 0.3;
+            wf.tz = wf.z0 + dz / d * stop + dx / d * wf.side * 0.3;
+            wf.ty = e.y;
+            wf.yaw = Math.atan2(-dx, -dz);
+          } else if (wf.tx === void 0) {
+            wf.tx = wf.x0;
+            wf.tz = wf.z0;
+            wf.ty = wf.y0;
+          }
+          const k = (wf.t - WOLF_RISE) / WOLF_LEAP;
+          const f2 = 1 - (1 - k) * (1 - k);
+          wf.x = wf.x0 + (wf.tx - wf.x0) * f2;
+          wf.z = wf.z0 + (wf.tz - wf.z0) * f2;
+          wf.y = wf.y0 + (wf.ty - wf.y0) * f2 + Math.sin(k * Math.PI) * 0.8;
+          return false;
+        }
+        if (!wf.bit) {
+          wf.bit = true;
+          wf.y = wf.ty === void 0 ? wf.y0 : wf.ty;
+          const prey = live && Math.hypot(e.x - wf.x, e.z - wf.z) <= e.r + 1.6 && Math.abs(e.y - wf.y) < 4 ? e : g.enemies.nearest(wf.x, wf.z, 2.5);
+          if (prey) {
+            const dx = prey.x - wf.x;
+            const dz = prey.z - wf.z;
+            const d = Math.hypot(dx, dz) || 1;
+            const dmg = dmgOf(w, g);
+            g.hitEnemy(prey, dmg, w, dx / d, dz / d, w.s.knock);
+            g.fx.slash(wf.x, wf.y + 0.75, wf.z, wf.yaw, 1.05, wf.pale ? 15133951 : 8363263, wf.side * 1.2);
+            if (w.evo) {
+              const R = 2.4 * sizeOf(w, g);
+              g.enemies.forRadius(prey.x, prey.z, R, (o, od) => {
+                if (o === prey || Math.abs(o.y - prey.y) > 3) return;
+                const ok = od > 0.01 ? 1 / od : 0;
+                g.hitEnemy(o, dmg * 0.5, w, (o.x - prey.x) * ok, (o.z - prey.z) * ok, w.s.knock * 0.5);
+              });
+              g.fx.ring(prey.x, prey.y + 0.3, prey.z, 0.3, R, 0.22, 10466559);
+            }
+            g.audio.play("swing", 0.2, 0.75);
+          }
+        }
+        return wf.t >= WOLF_RISE + WOLF_LEAP + WOLF_SINK;
+      },
+      draw(w, g, batch) {
+        if (!w.wolves || w.world !== g.world) return;
+        const s2 = (w.evo ? 1.15 : 0.92) * Math.sqrt(sizeOf(w, g));
+        for (const wf of w.wolves) {
+          if (wf.t < 0) continue;
+          const up = Math.min(1, wf.t / WOLF_RISE);
+          const down = clamp2((wf.t - WOLF_RISE - WOLF_LEAP) / WOLF_SINK, 0, 1);
+          const k = Math.max(0.05, up * (1 - down));
+          const leap = clamp2((wf.t - WOLF_RISE) / WOLF_LEAP, 0, 1);
+          const pitch = wf.t < WOLF_RISE ? 0.5 * (1 - up) : leap < 1 ? 0.45 - leap * 0.65 : -0.2 * (1 - down);
+          batch.add(wf.pale ? "wolfpale" : "wolf", wf.x, wf.y - (1 - k) * 0.6 * s2, wf.z, s2, s2 * k, s2, pitch, wf.yaw, 0);
+          const pool = wf.t < WOLF_RISE + 0.1 ? 1 - Math.max(0, wf.t - WOLF_RISE) / 0.1 : down > 0 ? Math.sin(down * Math.PI) : 0;
+          if (pool > 0) {
+            const px2 = wf.t < WOLF_RISE + 0.1 ? wf.x0 : wf.x;
+            const pz2 = wf.t < WOLF_RISE + 0.1 ? wf.z0 : wf.z;
+            const py2 = g.world.surfaceAt(px2, pz2, (wf.t < WOLF_RISE + 0.1 ? wf.y0 : wf.y) + 1) + 0.06;
+            batch.add("zsoft", px2, py2, pz2, 1.1 * s2 * pool, 1, 1.1 * s2 * pool, 0, 0, 0, 263434);
+          }
+        }
+      }
     }
   ];
+  var WOLF_RISE = 0.12;
+  var WOLF_LEAP = 0.22;
+  var WOLF_SINK = 0.24;
   var WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
   var EVO_LEVEL = 7;
   var EVOLUTIONS = {
@@ -42178,7 +42392,8 @@ void main() {
     vortex: { tome: "pull", name: "Event Horizon", desc: "Stronger pull that drags gems and coins to you, then collapses in a heavy blast.", mul: { damage: 1.3, size: 1.2 } },
     chakram: { tome: "leech", name: "Bloodwheel", desc: "A much larger disc that mends you a little with every cut.", mul: { damage: 1.2, size: 1.4 } },
     shotgun: { tome: "plating", name: "Street Sweeper", desc: "A wider blast that hits as hard at the end of its reach as it does up close.", mul: { damage: 1.15 } },
-    daggers: { tome: "shadow", name: "Umbral Fangs", desc: "Wider, heavier cuts, and each one throws a blade of shadow on through everything in its path.", mul: { damage: 1.25, size: 1.15 } }
+    daggers: { tome: "shadow", name: "Umbral Fangs", desc: "Wider, heavier cuts, and each one throws a blade of shadow on through everything in its path.", mul: { damage: 1.25, size: 1.15 } },
+    dogs: { tome: "barbs", name: "Moonless Pack", desc: "Bigger wolves, and every bite tears into everything packed round the enemy bitten.", mul: { damage: 1.25, size: 1.15 } }
   };
   function makeWeapon(def) {
     return { def, level: 1, s: { ...def.base }, t: 0.3, queue: 0, qt: 0, qi: 0, dealt: 0, kills: 0, evo: null };
@@ -42706,8 +42921,105 @@ void main() {
           batch.add("zring", s2.x, s2.y + 0.14, s2.z, 0.85 * k, 1, 0.85 * k, 0, g.time * 1.5, 0, 9067775);
         }
       }
+    },
+    // ------------------------------------------------------------------ Megumi
+    tenshadows: {
+      id: "tenshadows",
+      name: "Ten Shadows",
+      cd: 18,
+      desc: "Five shadow beasts rise out of your shadow, and each charges in a straight line through every enemy in its way.",
+      use(g, ab) {
+        const st = herd(g, ab);
+        const p = g.pc.pos;
+        const n = 5 + Math.round(g.stats.count);
+        const list = [];
+        g.enemies.forRadius(p.x, p.z, 30, (e, d) => list.push({ e, d: d * (e.boss ? 0.25 : e.elite ? 0.6 : 1) }));
+        list.sort((a, b) => a.d - b.d);
+        const ahead = Math.atan2(-Math.cos(g.cam.yaw), -Math.sin(g.cam.yaw));
+        const size = Math.sqrt(g.stats.size);
+        for (let i = 0; i < n; i++) {
+          const to = list.length ? list[i % list.length].e : null;
+          const a = to ? Math.atan2(to.z - p.z, to.x - p.x) + (i >= list.length ? (Math.random() - 0.5) * 0.5 : 0) : ahead + (i - (n - 1) / 2) * 0.3;
+          const dx = Math.cos(a);
+          const dz = Math.sin(a);
+          const x = p.x + dx * 1.2;
+          const z = p.z + dz * 1.2;
+          const y = g.world.surfaceAt(x, z, p.y + 1.5);
+          const kind = BEASTS[i % BEASTS.length];
+          st.beasts.push({ kind, x, y, z, dx, dz, yaw: Math.atan2(-dx, -dz), t: -i * 0.07, run: 0, gone: 0, hit: /* @__PURE__ */ new Set(), s: size });
+          g.fx.burst(x, y + 0.3, z, 3494080, 10, 2.5, 0.6, -4, 1.5);
+        }
+        while (st.beasts.length > 16) st.beasts.shift();
+        ab.t = n * 0.07 + BEAST_RISE + BEAST_RANGE / BEAST_SPEED + BEAST_SINK + 0.3;
+        g.fx.ring(p.x, p.y + 0.2, p.z, 0.4, 2.6, 0.45, 8363263, "zthick");
+        g.camShake(0.25);
+        g.audio.play("roar", 0.5, 1.1);
+        g.audio.play("shrine", 0.5, 0.5);
+      },
+      tick(g, ab, dt) {
+        const st = herd(g, ab);
+        const dmg = power(g, 30, 4);
+        const speed = BEAST_SPEED * g.stats.projSpeed;
+        const edge = g.world.half ? g.world.half - 4 : Infinity;
+        for (let i = st.beasts.length - 1; i >= 0; i--) {
+          const b = st.beasts[i];
+          b.t += dt;
+          if (b.t < BEAST_RISE) continue;
+          if (b.gone > 0 || ab.t <= 0) {
+            b.gone += dt;
+            if (b.gone >= BEAST_SINK || ab.t <= 0) {
+              g.fx.burst(b.x, b.y + 0.6, b.z, 3494080, 8, 3, 0.4, -3);
+              st.beasts.splice(i, 1);
+            }
+            continue;
+          }
+          const step = speed * dt;
+          b.x += b.dx * step;
+          b.z += b.dz * step;
+          b.run += step;
+          b.y += (g.world.surfaceAt(b.x, b.z, b.y + 1.2) - b.y) * Math.min(1, dt * 12);
+          const R = (b.kind === "ox" ? 1.7 : 1.25) * b.s;
+          const knock = b.kind === "ox" ? 11 : 6;
+          g.enemies.forRadius(b.x, b.z, R, (e) => {
+            if (b.hit.has(e.id) || Math.abs(e.y - b.y) > 3.5) return;
+            b.hit.add(e.id);
+            g.hitEnemy(e, dmg, ab.stat, b.dx, b.dz, knock);
+            g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 8363263, 5, 4, 0.25, 4, 1);
+          });
+          if (Math.random() < dt * 30) g.fx.puff(b.x + (Math.random() - 0.5) * 0.6, b.y + 0.3 + Math.random() * 0.8, b.z + (Math.random() - 0.5) * 0.6, 3494080, -b.dx * 2, 0.5, -b.dz * 2, 0.45, 0, 0.45);
+          if (b.run >= BEAST_RANGE || Math.hypot(b.x, b.z) > edge) b.gone = 1e-6;
+        }
+      },
+      draw(g, ab, batch) {
+        if (!ab.beasts || ab.world !== g.world) return;
+        for (const b of ab.beasts) {
+          if (b.t < 0) continue;
+          const s2 = b.s;
+          const up = Math.min(1, b.t / BEAST_RISE);
+          const down = Math.min(1, b.gone / BEAST_SINK);
+          const k = Math.max(0.05, up * (1 - down));
+          const running = b.t >= BEAST_RISE && !b.gone;
+          const lift = b.kind === "nue" ? 1.3 * s2 * k : Math.abs(Math.sin(b.run * 0.9)) * (running ? 0.22 : 0) * s2;
+          const pitch = up < 1 ? 0.55 * (1 - up) : running ? b.kind === "nue" ? -0.1 : Math.sin(b.run * 0.9) * 0.12 : -0.4 * down;
+          batch.add(b.kind, b.x, b.y - (1 - k) * 0.9 * s2 + lift, b.z, s2, s2 * k, s2, pitch, b.yaw, 0);
+          const pool = up < 1 ? Math.min(1, b.t / 0.1) : b.gone > 0 ? Math.sin(down * Math.PI) : Math.max(0, 1 - (b.t - BEAST_RISE) / 0.15);
+          if (pool > 0) batch.add("zsoft", b.x, g.world.surfaceAt(b.x, b.z, b.y + 1) + 0.06, b.z, 1.6 * s2 * pool, 1, 1.6 * s2 * pool, 0, 0, 0, 263434);
+        }
+      }
     }
   };
+  var BEASTS = ["ox", "wolf", "nue"];
+  var BEAST_RISE = 0.35;
+  var BEAST_SPEED = 24;
+  var BEAST_RANGE = 26;
+  var BEAST_SINK = 0.3;
+  function herd(g, ab) {
+    if (ab.world !== g.world || !ab.beasts) {
+      ab.world = g.world;
+      ab.beasts = [];
+    }
+    return ab;
+  }
   var RISE = 0.45;
   function field(g, ab) {
     if (ab.world !== g.world || !ab.graves) {
@@ -42733,6 +43045,8 @@ void main() {
   var BRASS = 14266970;
   var GOLD = 16762949;
   var IVORY = 15392710;
+  var SHADOW = 1777712;
+  var SHADOW_DK = 856088;
   var HEAD = {
     helm: { y: 0.44, r: 0.235, halo: 0.68 },
     cap: { y: 0.43, r: 0.215, halo: 0.62 },
@@ -42743,9 +43057,10 @@ void main() {
     fringe: { y: 0.46, r: 0.225, halo: 0.7 },
     brim: { y: 0.45, r: 0.215, halo: 0.68 },
     mask: { y: 0.43, r: 0.215, halo: 0.68 },
-    veil: { y: 0.47, r: 0.235, halo: 0.74 }
+    veil: { y: 0.47, r: 0.235, halo: 0.74 },
+    spiky: { y: 0.47, r: 0.235, halo: 0.9 }
   };
-  var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26 };
+  var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215 };
   var BELT_BACK = { pomp: -0.31 };
   var SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
   var _q4 = new Quaternion();
@@ -43024,6 +43339,22 @@ void main() {
         if (evo) p.push(P(GEO.box, 11832063, s2 * 0.122, 0, 0, 4e-3, 0.19, 0.014, { glow: 2.2 }));
         return { bone: s2 > 0 ? "shinL" : "shinR", at: [0, -0.14, -5e-3], parts: p };
       });
+    },
+    // a wolf of shadow curled on the right shoulder, its head up and looking ahead; evolved, a pale
+    // one has joined it, the pair of them side by side
+    dogs({ kind, evo }) {
+      const top = SHOULDER[kind] || 0.05;
+      const wolf = (fur, dark, x, z, k) => [
+        P(GEO.box, fur, x, top + 0.1 * k, z, 0.15 * k, 0.13 * k, 0.16 * k),
+        P(GEO.box, dark, x, top + 0.075 * k, z + 0.11 * k, 0.085 * k, 0.07 * k, 0.09 * k),
+        P(GEO.cone4, fur, x + 0.045 * k, top + 0.19 * k, z - 0.02 * k, 0.05 * k, 0.1 * k, 0.04 * k, null, 0, 0, -0.2),
+        P(GEO.cone4, fur, x - 0.045 * k, top + 0.19 * k, z - 0.02 * k, 0.05 * k, 0.1 * k, 0.04 * k, null, 0, 0, 0.2),
+        P(GEO.box, 9416959, x + 0.038 * k, top + 0.12 * k, z + 0.081 * k, 0.035 * k, 0.02 * k, 0.01, { glow: 2.6 }),
+        P(GEO.box, 9416959, x - 0.038 * k, top + 0.12 * k, z + 0.081 * k, 0.035 * k, 0.02 * k, 0.01, { glow: 2.6 })
+      ];
+      const p = [P(GEO.ico, SHADOW, -0.03, top - 0.01, -0.01, 0.25, 0.13, 0.26, { glow: 0.2 }), ...wolf(SHADOW, SHADOW_DK, -0.02, 0.01, 1.2)];
+      if (evo) p.push(...wolf(13226206, 8621218, -0.12, -0.1, 1));
+      return [{ bone: "armR", at: [0, 0, 0], parts: p, trail: { at: [-0.03, top + 0.05, 0], color: 3494080, rate: evo ? 3 : 1.6, size: 0.12, rise: 0.35 } }];
     }
   };
   var bob = (amp, rate) => (o, t, pc) => {
@@ -43079,17 +43410,18 @@ void main() {
     const p = [T(c2.legs, 0, 0.02, 0, 0.36, 0.42, 0.2, 0.24, 0.27)];
     if (kind === "helm" || kind === "hood" || kind === "hat") p.push(T(kind === "helm" ? c2.accent : c2.bodyDk, 0, 0.01, 0, 0.5, 0.44, 0.16, 0.34, 0.29, { shade: [0.8, 1] }));
     if (kind === "fringe") p.push(T(c2.body, 0, -0.02, 0.01, 0.5, 0.44, 0.22, 0.33, 0.29, { shade: [0.8, 1] }));
+    if (kind === "spiky") p.push(T(c2.body, 0, 0, 5e-3, 0.45, 0.42, 0.16, 0.31, 0.29, { shade: [0.8, 1] }));
     return p;
   }
   function torsoParts(c2, kind) {
     const open = c2.shirt !== null;
+    const slim = SLIM[kind] || 0;
     const p = [
-      T(open ? tone(c2.shirt, 0.8) : c2.bodyDk, 0, 0.1, 0, 0.38, 0.43, 0.2, 0.25, 0.28),
-      T(open ? tone(c2.shirt, 0.92) : c2.body, 0, 0.345, 0, 0.43, 0.58, 0.3, 0.28, 0.33, { top: open ? c2.shirt : c2.bodyLt }),
-      P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3),
-      P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02),
+      T(open ? tone(c2.shirt, 0.8) : c2.bodyDk, 0, 0.1, 0, 0.38 - slim, 0.43 - slim, 0.2, 0.25, 0.28),
+      T(open ? tone(c2.shirt, 0.92) : c2.body, 0, 0.345, 0, 0.43 - slim, 0.58 - slim * 2, 0.3, 0.28, 0.33, { top: open ? c2.shirt : c2.bodyLt }),
       P(GEO.box, tone(c2.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15)
     ];
+    if (kind !== "spiky") p.push(P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
     switch (kind) {
       case "helm":
         p.push(
@@ -43162,6 +43494,17 @@ void main() {
           P(GEO.cone4, 4861850, -0.46, 1.08, -0.4, 0.05, 0.17, 0.05, { glow: 1.3 }, -0.8, 0, 0.1),
           P(GEO.ico, 2628938, -0.54, 0.62, -0.19, 0.1, 0.1, 0.1, { glow: 0.6 }, 0.4, 0.9, 0)
         );
+        break;
+      case "spiky":
+        p.push(
+          P(GEO.box, c2.bodyDk, 0, 0.015, 0, 0.4, 0.06, 0.27),
+          T(c2.body, 0, 0.55, 5e-3, 0.27, 0.25, 0.14, 0.25, 0.23, { top: c2.bodyLt }),
+          P(GEO.box, tone(c2.body, 0.55), 0, 0.555, 0.122, 0.014, 0.13, 0.012),
+          P(GEO.box, c2.trim, 0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 }),
+          P(GEO.box, c2.trim, -0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 }),
+          P(GEO.box, tone(c2.body, 0.62), 0, 0.27, 0.152, 0.014, 0.5, 0.012)
+        );
+        for (const [y, z] of [[0.45, 0.171], [0.37, 0.165], [0.29, 0.158], [0.21, 0.151], [0.13, 0.145]]) p.push(P(GEO.box, c2.trim, 0, y, z, 0.042, 0.042, 0.022, { glow: 0.25 }));
         break;
       default:
         p.push(
@@ -43310,6 +43653,28 @@ void main() {
           P(GEO.cone4, c2.hair, 0, 0.3, -0.21, 0.16, 0.2, 0.12, null, -1.9)
         );
         break;
+      case "spiky":
+        for (const s2 of [1, -1]) {
+          p.push(
+            P(GEO.box, c2.eye, s2 * 0.085, 0.198, 0.168, 0.075, 0.045, 0.02),
+            // heavy brows drawn down toward the nose
+            P(GEO.box, c2.hair, s2 * 0.088, 0.245, 0.172, 0.1, 0.026, 0.02, null, 0, 0, s2 * 0.16)
+          );
+        }
+        nose();
+        p.push(
+          P(GEO.box, tone(c2.skin, 0.72), 0, 0.075, 0.158, 0.075, 0.018, 0.02),
+          P(GEO.box, c2.hair, 0, 0.22, -0.11, 0.39, 0.38, 0.17),
+          T(c2.hair, 0, 0.41, -0.01, 0.41, 0.36, 0.12, 0.38, 0.33, { top: tone(c2.hair, 2.2) }),
+          P(GEO.box, c2.hair, 0.178, 0.27, -0.01, 0.035, 0.2, 0.3),
+          P(GEO.box, c2.hair, -0.178, 0.27, -0.01, 0.035, 0.2, 0.3),
+          // a few short locks down over the brow
+          P(GEO.cone4, c2.hair, 0.02, 0.31, 0.178, 0.1, 0.17, 0.06, null, Math.PI, 0, -0.15),
+          P(GEO.cone4, c2.hair, -0.1, 0.33, 0.176, 0.1, 0.13, 0.06, null, Math.PI, 0, 0.3),
+          P(GEO.cone4, c2.hair, 0.13, 0.33, 0.172, 0.09, 0.12, 0.06, null, Math.PI, 0, -0.35)
+        );
+        for (const [x, y, z, len, w] of SPIKES) p.push(spike(c2.hair, x, y, z, len, w));
+        break;
       case "veil":
         p.push(
           P(GEO.box, 854550, 0, 0.19, 0.03, 0.34, 0.37, 0.31),
@@ -43341,6 +43706,31 @@ void main() {
     }
     return p;
   }
+  var SPIKES = [
+    [0.05, 1, 0.12, 0.32, 0.17],
+    [0.38, 0.9, 0.35, 0.27, 0.15],
+    [-0.36, 0.9, 0.3, 0.28, 0.15],
+    [0.12, 0.75, 0.68, 0.22, 0.14],
+    [0.78, 0.6, 0.08, 0.3, 0.15],
+    [-0.76, 0.62, -0.04, 0.3, 0.15],
+    [0.96, 0.16, -0.12, 0.22, 0.13],
+    [-0.95, 0.22, -0.16, 0.23, 0.13],
+    [0.3, 0.82, -0.55, 0.3, 0.16],
+    [-0.34, 0.85, -0.48, 0.3, 0.16],
+    [0.55, 0.36, -0.8, 0.27, 0.15],
+    [-0.58, 0.3, -0.78, 0.27, 0.15],
+    [0, 0.5, -0.92, 0.28, 0.16],
+    [0.22, -0.3, -0.96, 0.18, 0.13],
+    [-0.24, -0.26, -0.96, 0.18, 0.13]
+  ];
+  var CROWN = [0, 0.3, -0.04];
+  var _up2 = new Vector3(0, 1, 0);
+  function spike(color, x, y, z, len, w) {
+    _v.set(x, y, z).normalize();
+    _eu.setFromQuaternion(_q5.setFromUnitVectors(_up2, _v));
+    const d = 0.17 + len / 2;
+    return P(GEO.cone4, color, CROWN[0] + _v.x * d, CROWN[1] + _v.y * d, CROWN[2] + _v.z * d, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
+  }
   var QUIFF_AT = [0, 0.42, -0.1];
   function quiffParts(c2) {
     return [
@@ -43353,6 +43743,7 @@ void main() {
   }
   function upperArmParts(c2, kind, s2) {
     if (kind === "pomp") return [P(GEO.box, c2.shirt, s2 * 0.015, -0.03, 0, 0.23, 0.19, 0.25, { top: tone(c2.shirt, 1.05) }), T(c2.skin, s2 * 0.01, -0.19, 0, 0.145, 0.19, 0.26, 0.15, 0.2, { shade: [0.9, 1.05] })];
+    if (kind === "spiky") return [P(GEO.box, c2.body, 0, -0.03, 0, 0.16, 0.14, 0.18, { top: c2.bodyLt }), T(c2.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.15)];
     const p = [P(GEO.box, c2.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c2.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
     if (kind === "helm") p.push(T(c2.metal, s2 * 0.03, 0.01, 0, 0.26, 0.2, 0.13, 0.27, 0.22, { top: tone(c2.metal, 1.15) }), P(GEO.box, c2.trim, s2 * 0.03, -0.06, 0, 0.27, 0.03, 0.28));
     if (kind === "antenna") p.push(P(GEO.ico, c2.metal, s2 * 0.02, -0.01, 0, 0.24, 0.22, 0.24));
@@ -43370,6 +43761,14 @@ void main() {
           P(GEO.box, c2.trim, 0, -0.29, 0.085, 0.13, 0.035, 0.03),
           P(GEO.cone4, c2.metal, 0, -0.29, 0.25, 0.075, 0.32, 0.03, { glow: 0.35 }, Math.PI / 2),
           P(GEO.box, c2.accent, 0, -0.29, 0.2, 0.012, 0.036, 0.2, { glow: 1.6 })
+        ];
+      case "spiky":
+        return [
+          T(c2.body, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12),
+          P(GEO.box, c2.bodyDk, 0, -0.215, 0, 0.125, 0.045, 0.125),
+          P(GEO.box, c2.trim, 0.064, -0.215, 0.03, 0.012, 0.025, 0.025, { glow: 0.25 }),
+          P(GEO.box, c2.skin, 0, -0.3, 5e-3, 0.09, 0.15, 0.11, { shade: [0.9, 1.05] }),
+          P(GEO.box, tone(c2.skin, 0.92), 0, -0.27, 0.085, 0.04, 0.045, 0.09, null, -0.45)
         ];
       case "helm":
         return [T(c2.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13), T(c2.metal, 0, -0.15, 0, 0.135, 0.155, 0.15, 0.135, 0.155), P(GEO.box, 5916214, 0, -0.285, 5e-3, 0.12, 0.11, 0.13)];
@@ -43406,14 +43805,16 @@ void main() {
       T(c2.boots, 0, -0.27, 0, 0.16, 0.17, 0.2, 0.18, 0.18),
       P(GEO.box, c2.boots, 0, -0.395, 0.05, 0.165, 0.09, 0.3),
       P(GEO.box, tone(c2.boots, 0.55), 0, -0.432, 0.05, 0.172, 0.026, 0.31),
-      P(GEO.box, kind === "cap" ? c2.accent : kind === "pomp" ? tone(c2.legs, 1.25) : c2.trim, 0, -0.17, 0, 0.185, 0.045, 0.2)
+      P(GEO.box, kind === "cap" ? c2.accent : kind === "pomp" ? tone(c2.legs, 1.25) : kind === "spiky" ? tone(c2.legs, 0.7) : c2.trim, 0, -0.17, 0, 0.185, 0.045, 0.2)
     ];
     if (kind === "helm") p.push(P(GEO.box, c2.metal, 0, -0.01, 0.075, 0.14, 0.13, 0.05), P(GEO.box, c2.metal, 0, -0.2, 0.088, 0.12, 0.2, 0.03));
     if (kind === "antenna") p.push(P(GEO.box, c2.trim, 0, -0.3, 0.092, 0.08, 0.05, 0.012, { glow: 1.2 }));
     return p;
   }
   var BODY = { brim: "cap", mask: "antenna", veil: "hood" };
-  var TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15] };
+  var TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135] };
+  var TAIL_SWING = { spiky: 0.35 };
+  var SLIM = { spiky: 0.04 };
   function tailParts(c2, kind) {
     switch (kind) {
       case "helm":
@@ -43446,6 +43847,8 @@ void main() {
           P(GEO.box, c2.bodyDk, 0.265, -0.3, 0.1, 0.03, 0.6, 0.22, { shade: [0.75, 1.05] }),
           P(GEO.box, c2.bodyDk, -0.265, -0.3, 0.1, 0.03, 0.6, 0.22, { shade: [0.75, 1.05] })
         ];
+      case "spiky":
+        return [T(c2.body, 0, -0.08, -8e-3, 0.4, 0.4, 0.16, 0.03, 0.035, { shade: [0.75, 1] })];
       case "hood":
         return [
           T(c2.bodyDk, 0, -0.34, -0.02, 0.6, 0.46, 0.68, 0.03, 0.04, { shade: [0.7, 1.05] }),
@@ -43461,6 +43864,8 @@ void main() {
     }
   }
   var SLUNG = { armL: 0.9, elbL: 2.75, sprL: 0.25 };
+  var SIGN = { at: [0.045, 0.31, 0.32], pole: [0.55, -1, -0.15] };
+  var SIGN_FREE = /* @__PURE__ */ new Set(["MANTLE", "WALL SLIDE", "SLIDE", "SURF"]);
   var BELT2 = [-0.1, 0.05, -0.24];
   var POCKET = [-0.17, -0.03, -0.2];
   var TEMPLE = [-0.25, 0.13, 0.09];
@@ -43562,6 +43967,9 @@ void main() {
       this.fx = fx;
       this.wisp = 0;
       this.slung = false;
+      this.sign = false;
+      this.signW = 0;
+      this.slouch = 0;
       this.quiffA = 0;
       this.quiffV = 0;
       this.group = new Group();
@@ -43592,6 +44000,8 @@ void main() {
       const face = ch.look.head;
       this.wisp = ch.look.wisp || 0;
       this.slung = !!ch.look.slung;
+      this.sign = !!ch.look.sign;
+      this.slouch = ch.look.slouch || 0;
       const kind = BODY[face] || (TAIL_AT[face] ? face : "hat");
       const g = this.group;
       while (g.children.length) {
@@ -43622,7 +44032,7 @@ void main() {
       chest.add(head, tail);
       const arm = (s2) => {
         const shoulder = new Group();
-        shoulder.position.set(s2 * 0.355, 0.44, 0);
+        shoulder.position.set(s2 * (0.355 - (SLIM[kind] || 0)), 0.44, 0);
         shoulder.add(mk(upperArmParts(c2, kind, s2)));
         const fore = new Group();
         fore.position.y = -0.3;
@@ -43666,6 +44076,11 @@ void main() {
         armL.rotation.set(-SLUNG.armL, 0, SLUNG.sprL);
         foreL.rotation.x = -SLUNG.elbL;
       }
+      this.tailSwing = TAIL_SWING[kind] || 1;
+      chest.rotation.x = this.slouch;
+      head.rotation.x = -this.slouch * 0.75;
+      this.signW = this.sign ? 1 : 0;
+      if (this.sign) this.holdSign(1);
       this.kind = kind;
       this.face = face;
       this.kit = [{ id: ch.weapon, evo: false }];
@@ -43859,8 +44274,8 @@ void main() {
       for (const key of POSE) p[key] = lerp2(p[key], t[key], k);
       r.body.rotation.set(p.lean, 0, p.roll);
       r.body.position.y = HIP - p.drop;
-      r.chest.rotation.y = p.twist;
-      r.head.rotation.set(p.head - p.lean * 0.5, -p.twist * 0.8, 0);
+      r.chest.rotation.set(this.slouch, p.twist, 0);
+      r.head.rotation.set(p.head - p.lean * 0.5 - this.slouch * 0.75, -p.twist * 0.8, 0);
       r.armL.rotation.set(-p.armL, 0, p.sprL);
       r.armR.rotation.set(-p.armR, 0, -p.sprR);
       r.foreL.rotation.x = -p.elbL;
@@ -43869,7 +44284,12 @@ void main() {
       r.legR.rotation.set(-p.legR - p.lean, 0, -p.splay);
       r.shinL.rotation.x = p.kneeL;
       r.shinR.rotation.x = p.kneeR;
-      r.tail.rotation.x = Math.max(0.05, p.tail + Math.sin(this.time * 9) * 0.05 * clamp2(hs / 8, 0, 1.4) - p.lean);
+      if (this.sign) {
+        const free = SIGN_FREE.has(st) || !!pc.mantle;
+        this.signW += ((free ? 0 : 1) - this.signW) * (1 - Math.exp(-14 * dt));
+        if (this.signW > 2e-3) this.holdSign(this.signW);
+      }
+      r.tail.rotation.x = Math.max(0.05, (p.tail + Math.sin(this.time * 9) * 0.05 * clamp2(hs / 8, 0, 1.4)) * this.tailSwing - p.lean);
       if (r.quiff) {
         const want2 = clamp2(-v.y / 28, -0.1, 0.275);
         const h = Math.min(dt, 1 / 30);
@@ -43882,7 +44302,11 @@ void main() {
       this.group.position.set(x, y, z);
       this.group.rotation.y = fy + Math.PI;
       if (this.intro) this.flourish(dt);
-      if (this.wisp && this.fx && this.group.visible && Math.random() < dt * 16) {
+      if (this.wisp && this.sign && this.fx && this.group.visible && this.signW > 0.6 && Math.random() < dt * 14) {
+        r.chest.updateWorldMatrix(true, false);
+        _v.set((Math.random() - 0.5) * 0.08, SIGN.at[1] - 0.06, SIGN.at[2] + 0.03).applyMatrix4(r.chest.matrixWorld);
+        this.fx.puff(_v.x, _v.y, _v.z, this.wisp, (Math.random() - 0.5) * 0.3, -0.5 - Math.random() * 0.4, (Math.random() - 0.5) * 0.3, 0.6, 0, 0.22);
+      } else if (this.wisp && !this.sign && this.fx && this.group.visible && Math.random() < dt * 16) {
         const cy = -Math.cos(fy);
         const sy = -Math.sin(fy);
         const lx = -0.4 + (Math.random() - 0.5) * 0.16;
@@ -43890,6 +44314,23 @@ void main() {
         this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
       }
       if (this.gear.length) this.moveGear(dt, hs);
+    }
+    /**
+     * Both hands locked together in front of the chest (SIGN), laid over the pose already set by
+     * `w` (0..1): each arm reaches its fist to the spot, elbows out and down.
+     */
+    holdSign(w) {
+      const r = this.rig;
+      const breath = Math.sin(this.time * 2.1) * 6e-3;
+      for (const s2 of [1, -1]) {
+        const arm = s2 > 0 ? r.armL : r.armR;
+        const fore = s2 > 0 ? r.foreL : r.foreR;
+        _ka.set(s2 * SIGN.at[0], SIGN.at[1] + breath, SIGN.at[2]).sub(arm.position);
+        _pole.set(s2 * SIGN.pole[0], SIGN.pole[1], SIGN.pole[2]).normalize();
+        const bend = reach(_ka, _pole, _q5);
+        arm.quaternion.slerp(_q5, w);
+        fore.rotation.x = lerp2(fore.rotation.x, -bend, w);
+      }
     }
     /** Starts the hero's flourish (INTROS), if it has one and is not in the middle of it. Returns whether it started. */
     playIntro() {
@@ -44508,6 +44949,7 @@ void main() {
     chakram: ring(12, 12, 5.2, 2.4) + BLADE + rot(90, BLADE) + rot(180, BLADE) + rot(270, BLADE) + c(12, 12, 1.3),
     shotgun: f("M1.5 6.6h13.2V9H1.5z") + f("M1.5 9.9h13.2v2.4H1.5z", 0.8) + f("M14.7 6h3.9l3.9 9.6-3.4 1.4-2.7-4.7h-1.7z") + f("M5.5 13.2h6.2v2.3H5.5z", 0.9) + s("M15.2 12.6c.2 1.9 1.9 2.2 2.6.9", 1.3),
     daggers: rot(38, DAGGER) + rot(-38, DAGGER),
+    dogs: f("M3.5 2.5l5.7 5h5.6l5.7-5 .8 8.6-4.6 5.3L12 21.5l-4.7-5.1-4.6-5.3z") + cutf("M6.8 10.6l3.6 1.5-.8 1.5zM17.2 10.6l-3.6 1.5.8 1.5z") + cutc(12, 18.2, 1.3),
     // ---------------------------------------------------------------- tomes
     might: f("M12 2l2.3 3.2V14H9.7V5.2z") + f("M7 14h10v2.2H7z") + f("M11 16.2h2V20h-2z") + c(12, 21, 1.5),
     haste: ring(12, 13.5, 7, 2) + s("M12 13.5v-4M12 13.5l3 1.8M10 2.5h4M12 2.5V6", 2),
@@ -44574,6 +45016,7 @@ void main() {
     blink: f("M6 7l4 5-4 5-4-5z", 0.5) + s("M11.2 12h2.2", 2, 0.7) + f("M18 5.5l4.5 6.5-4.5 6.5-4.5-6.5z"),
     stickem: fanned(-34, 0.7, SHANK) + fanned(34, 0.7, SHANK) + SHANK + s("M6 21.5h12", 2.4),
     arise: c(12, 7.6, 3.4) + f("M5.2 19.5c0-4.4 3-7.3 6.8-7.3s6.8 2.9 6.8 7.3z") + cutc(10.7, 7.6, 0.8) + cutc(13.3, 7.6, 0.8) + s("M2.5 21h19", 2.2) + s("M2.8 10.5l1.9-2.4 1.9 2.4M17.4 10.5l1.9-2.4 1.9 2.4", 1.6, 0.7),
+    tenshadows: f("M12 7.5c3.7 0 6.3 2.4 6.3 6.1 0 3.4-2.4 6-4 7.9h-4.6c-1.6-1.9-4-4.5-4-7.9 0-3.7 2.6-6.1 6.3-6.1z") + s("M6.4 10.2C3.4 9.6 1.9 7 2.5 3.6M17.6 10.2c3-.6 4.5-3.2 3.9-6.6", 2.3) + cutc(9.4, 12.8, 1.1) + cutc(14.6, 12.8, 1.1) + cutc(10.6, 18.6, 0.8) + cutc(13.4, 18.6, 0.8),
     // ---------------------------------------------------------------- shared
     shard: f("M12 1.8l6.2 7.2L12 22.2 5.8 9z") + cut("M5.8 9h12.4M12 1.8v20.4", 1.2),
     lock: '<rect x="5" y="10.5" width="14" height="11" rx="2.2"/>' + s("M8 10.5V7.6a4 4 0 0 1 8 0v2.9", 2.3) + cutc(12, 15.6, 1.7),

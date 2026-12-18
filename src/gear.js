@@ -21,6 +21,8 @@ const LEATHER_DK = 0x5a3820;
 const BRASS = 0xd9b25a;
 const GOLD = 0xffc845;
 const IVORY = 0xeadfc6;
+const SHADOW = 0x1b2030;
+const SHADOW_DK = 0x0d1018;
 
 // Where things sit on each figure. All in metres, in the space of the joint named.
 // Head space, by headgear: the height and radius of a crown resting on it, and the height a halo floats at.
@@ -35,10 +37,11 @@ const HEAD = {
   brim: { y: 0.45, r: 0.215, halo: 0.68 },
   mask: { y: 0.43, r: 0.215, halo: 0.68 },
   veil: { y: 0.47, r: 0.235, halo: 0.74 },
+  spiky: { y: 0.47, r: 0.235, halo: 0.9 },
 };
 // Chest space, by outfit: how far back the gear on the back has to sit to clear what is already
 // there (cape, quiver, bedroll, battery pack, jacket), and the same for the small of the back.
-const BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26 };
+const BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215 };
 const BELT_BACK = { pomp: -0.31 };
 // Upper-arm space, by outfit: the top of the shoulder (pauldrons and padding sit higher).
 const SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
@@ -347,6 +350,23 @@ const BUILD = {
       if (evo) p.push(P(GEO.box, 0xb48aff, s * 0.122, 0, 0, 0.004, 0.19, 0.014, { glow: 2.2 }));
       return { bone: s > 0 ? 'shinL' : 'shinR', at: [0, -0.14, -0.005], parts: p };
     });
+  },
+
+  // a wolf of shadow curled on the right shoulder, its head up and looking ahead; evolved, a pale
+  // one has joined it, the pair of them side by side
+  dogs({ kind, evo }) {
+    const top = SHOULDER[kind] || 0.05;
+    const wolf = (fur, dark, x, z, k) => [
+      P(GEO.box, fur, x, top + 0.1 * k, z, 0.15 * k, 0.13 * k, 0.16 * k),
+      P(GEO.box, dark, x, top + 0.075 * k, z + 0.11 * k, 0.085 * k, 0.07 * k, 0.09 * k),
+      P(GEO.cone4, fur, x + 0.045 * k, top + 0.19 * k, z - 0.02 * k, 0.05 * k, 0.1 * k, 0.04 * k, null, 0, 0, -0.2),
+      P(GEO.cone4, fur, x - 0.045 * k, top + 0.19 * k, z - 0.02 * k, 0.05 * k, 0.1 * k, 0.04 * k, null, 0, 0, 0.2),
+      P(GEO.box, 0x8fb0ff, x + 0.038 * k, top + 0.12 * k, z + 0.081 * k, 0.035 * k, 0.02 * k, 0.01, { glow: 2.6 }),
+      P(GEO.box, 0x8fb0ff, x - 0.038 * k, top + 0.12 * k, z + 0.081 * k, 0.035 * k, 0.02 * k, 0.01, { glow: 2.6 }),
+    ];
+    const p = [P(GEO.ico, SHADOW, -0.03, top - 0.01, -0.01, 0.25, 0.13, 0.26, { glow: 0.2 }), ...wolf(SHADOW, SHADOW_DK, -0.02, 0.01, 1.2)];
+    if (evo) p.push(...wolf(0xc9d0de, 0x838ca2, -0.12, -0.1, 1));
+    return [{ bone: 'armR', at: [0, 0, 0], parts: p, trail: { at: [-0.03, top + 0.05, 0], color: 0x3550c0, rate: evo ? 3 : 1.6, size: 0.12, rise: 0.35 } }];
   },
 };
 

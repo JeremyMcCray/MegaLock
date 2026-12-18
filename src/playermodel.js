@@ -41,18 +41,21 @@ function pelvisParts(c, kind) {
   if (kind === 'helm' || kind === 'hood' || kind === 'hat') p.push(T(kind === 'helm' ? c.accent : c.bodyDk, 0, 0.01, 0, 0.5, 0.44, 0.16, 0.34, 0.29, { shade: [0.8, 1] }));
   // the long coat is closed to the hip in front; the rest of its skirt hangs from the tail
   if (kind === 'fringe') p.push(T(c.body, 0, -0.02, 0.01, 0.5, 0.44, 0.22, 0.33, 0.29, { shade: [0.8, 1] }));
+  // the school jacket comes down just over the hips
+  if (kind === 'spiky') p.push(T(c.body, 0, 0.0, 0.005, 0.45, 0.42, 0.16, 0.31, 0.29, { shade: [0.8, 1] }));
   return p;
 }
 
 function torsoParts(c, kind) {
   const open = c.shirt !== null; // the jacket is off: the torso is the shirt
+  const slim = SLIM[kind] || 0;
   const p = [
-    T(open ? tone(c.shirt, 0.8) : c.bodyDk, 0, 0.1, 0, 0.38, 0.43, 0.2, 0.25, 0.28),
-    T(open ? tone(c.shirt, 0.92) : c.body, 0, 0.345, 0, 0.43, 0.58, 0.3, 0.28, 0.33, { top: open ? c.shirt : c.bodyLt }),
-    P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3),
-    P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02),
+    T(open ? tone(c.shirt, 0.8) : c.bodyDk, 0, 0.1, 0, 0.38 - slim, 0.43 - slim, 0.2, 0.25, 0.28),
+    T(open ? tone(c.shirt, 0.92) : c.body, 0, 0.345, 0, 0.43 - slim, 0.58 - slim * 2, 0.3, 0.28, 0.33, { top: open ? c.shirt : c.bodyLt }),
     P(GEO.box, tone(c.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15),
   ];
+  // the belt and its buckle, unless a jacket is buttoned down over them
+  if (kind !== 'spiky') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
   switch (kind) {
     case 'helm': // breastplate and crest badge (his cleaver hangs at the hip: gear.js)
       p.push(
@@ -125,6 +128,18 @@ function torsoParts(c, kind) {
         P(GEO.cone4, 0x4a2f9a, -0.46, 1.08, -0.4, 0.05, 0.17, 0.05, { glow: 1.3 }, -0.8, 0, 0.1),
         P(GEO.ico, 0x281d4a, -0.54, 0.62, -0.19, 0.1, 0.1, 0.1, { glow: 0.6 }, 0.4, 0.9, 0),
       );
+      break;
+    case 'spiky': // school uniform: a collar standing up to the jaw, a row of brass buttons down the front
+      p.push(
+        P(GEO.box, c.bodyDk, 0, 0.015, 0, 0.4, 0.06, 0.27),
+        T(c.body, 0, 0.55, 0.005, 0.27, 0.25, 0.14, 0.25, 0.23, { top: c.bodyLt }),
+        P(GEO.box, tone(c.body, 0.55), 0, 0.555, 0.122, 0.014, 0.13, 0.012),
+        P(GEO.box, c.trim, 0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 }),
+        P(GEO.box, c.trim, -0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 }),
+        P(GEO.box, tone(c.body, 0.62), 0, 0.27, 0.152, 0.014, 0.5, 0.012),
+      );
+      // each button sits on the slope of the jacket front
+      for (const [y, z] of [[0.45, 0.171], [0.37, 0.165], [0.29, 0.158], [0.21, 0.151], [0.13, 0.145]]) p.push(P(GEO.box, c.trim, 0, y, z, 0.042, 0.042, 0.022, { glow: 0.25 }));
       break;
     default: // hermit: wrap-over robe, bedroll, a glowing gourd on the belt
       p.push(
@@ -274,6 +289,29 @@ function headParts(c, kind) {
         P(GEO.cone4, c.hair, 0, 0.3, -0.21, 0.16, 0.2, 0.12, null, -1.9),
       );
       break;
+    case 'spiky': // a mass of black spikes standing out every which way over half-shut eyes
+      for (const s of [1, -1]) {
+        p.push(
+          P(GEO.box, c.eye, s * 0.085, 0.198, 0.168, 0.075, 0.045, 0.02),
+          // heavy brows drawn down toward the nose
+          P(GEO.box, c.hair, s * 0.088, 0.245, 0.172, 0.1, 0.026, 0.02, null, 0, 0, s * 0.16),
+        );
+      }
+      nose();
+      p.push(
+        P(GEO.box, tone(c.skin, 0.72), 0, 0.075, 0.158, 0.075, 0.018, 0.02),
+        P(GEO.box, c.hair, 0, 0.22, -0.11, 0.39, 0.38, 0.17),
+        T(c.hair, 0, 0.41, -0.01, 0.41, 0.36, 0.12, 0.38, 0.33, { top: tone(c.hair, 2.2) }),
+        P(GEO.box, c.hair, 0.178, 0.27, -0.01, 0.035, 0.2, 0.3),
+        P(GEO.box, c.hair, -0.178, 0.27, -0.01, 0.035, 0.2, 0.3),
+        // a few short locks down over the brow
+        P(GEO.cone4, c.hair, 0.02, 0.31, 0.178, 0.1, 0.17, 0.06, null, Math.PI, 0, -0.15),
+        P(GEO.cone4, c.hair, -0.1, 0.33, 0.176, 0.1, 0.13, 0.06, null, Math.PI, 0, 0.3),
+        P(GEO.cone4, c.hair, 0.13, 0.33, 0.172, 0.09, 0.12, 0.06, null, Math.PI, 0, -0.35),
+      );
+      // and the spikes, out from a point in the middle of the crown
+      for (const [x, y, z, len, w] of SPIKES) p.push(spike(c.hair, x, y, z, len, w));
+      break;
     case 'veil': // deep cowl, nothing inside it but two lights
       p.push(
         P(GEO.box, 0x0d0a16, 0, 0.19, 0.03, 0.34, 0.37, 0.31),
@@ -306,6 +344,35 @@ function headParts(c, kind) {
   return p;
 }
 
+// Megumi's hair: each spike's direction out from the crown (head space), its length and its width
+const SPIKES = [
+  [0.05, 1, 0.12, 0.32, 0.17],
+  [0.38, 0.9, 0.35, 0.27, 0.15],
+  [-0.36, 0.9, 0.3, 0.28, 0.15],
+  [0.12, 0.75, 0.68, 0.22, 0.14],
+  [0.78, 0.6, 0.08, 0.3, 0.15],
+  [-0.76, 0.62, -0.04, 0.3, 0.15],
+  [0.96, 0.16, -0.12, 0.22, 0.13],
+  [-0.95, 0.22, -0.16, 0.23, 0.13],
+  [0.3, 0.82, -0.55, 0.3, 0.16],
+  [-0.34, 0.85, -0.48, 0.3, 0.16],
+  [0.55, 0.36, -0.8, 0.27, 0.15],
+  [-0.58, 0.3, -0.78, 0.27, 0.15],
+  [0, 0.5, -0.92, 0.28, 0.16],
+  [0.22, -0.3, -0.96, 0.18, 0.13],
+  [-0.24, -0.26, -0.96, 0.18, 0.13],
+];
+const CROWN = [0, 0.3, -0.04];
+const _up = new THREE.Vector3(0, 1, 0);
+
+/** One spike of hair standing out from the crown along (x, y, z). */
+function spike(color, x, y, z, len, w) {
+  _v.set(x, y, z).normalize();
+  _eu.setFromQuaternion(_q.setFromUnitVectors(_up, _v));
+  const d = 0.17 + len / 2;
+  return P(GEO.cone4, color, CROWN[0] + _v.x * d, CROWN[1] + _v.y * d, CROWN[2] + _v.z * d, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
+}
+
 // The pompadour's quiff is its own piece so it can bounce. It hinges at the back of the crown
 // (head space), and the parts below are placed around that hinge.
 const QUIFF_AT = [0, 0.42, -0.1];
@@ -324,6 +391,8 @@ function quiffParts(c) {
 function upperArmParts(c, kind, s) {
   // short sleeves stretched over big arms
   if (kind === 'pomp') return [P(GEO.box, c.shirt, s * 0.015, -0.03, 0, 0.23, 0.19, 0.25, { top: tone(c.shirt, 1.05) }), T(c.skin, s * 0.01, -0.19, 0, 0.145, 0.19, 0.26, 0.15, 0.2, { shade: [0.9, 1.05] })];
+  // narrow shoulders in a fitted jacket
+  if (kind === 'spiky') return [P(GEO.box, c.body, 0, -0.03, 0, 0.16, 0.14, 0.18, { top: c.bodyLt }), T(c.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.15)];
   const p = [P(GEO.box, c.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
   if (kind === 'helm') p.push(T(c.metal, s * 0.03, 0.01, 0, 0.26, 0.2, 0.13, 0.27, 0.22, { top: tone(c.metal, 1.15) }), P(GEO.box, c.trim, s * 0.03, -0.06, 0, 0.27, 0.03, 0.28));
   if (kind === 'antenna') p.push(P(GEO.ico, c.metal, s * 0.02, -0.01, 0, 0.24, 0.22, 0.24));
@@ -342,6 +411,14 @@ function foreArmParts(c, kind) {
         P(GEO.box, c.trim, 0, -0.29, 0.085, 0.13, 0.035, 0.03),
         P(GEO.cone4, c.metal, 0, -0.29, 0.25, 0.075, 0.32, 0.03, { glow: 0.35 }, Math.PI / 2),
         P(GEO.box, c.accent, 0, -0.29, 0.2, 0.012, 0.036, 0.2, { glow: 1.6 }),
+      ];
+    case 'spiky': // jacket sleeves with a brass button at the cuff, and a hand held flat for the sign, thumb up
+      return [
+        T(c.body, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12),
+        P(GEO.box, c.bodyDk, 0, -0.215, 0, 0.125, 0.045, 0.125),
+        P(GEO.box, c.trim, 0.064, -0.215, 0.03, 0.012, 0.025, 0.025, { glow: 0.25 }),
+        P(GEO.box, c.skin, 0, -0.3, 0.005, 0.09, 0.15, 0.11, { shade: [0.9, 1.05] }),
+        P(GEO.box, tone(c.skin, 0.92), 0, -0.27, 0.085, 0.04, 0.045, 0.09, null, -0.45),
       ];
     case 'helm':
       return [T(c.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13), T(c.metal, 0, -0.15, 0, 0.135, 0.155, 0.15, 0.135, 0.155), P(GEO.box, 0x5a4636, 0, -0.285, 0.005, 0.12, 0.11, 0.13)];
@@ -386,7 +463,7 @@ function shinParts(c, kind) {
     T(c.boots, 0, -0.27, 0, 0.16, 0.17, 0.2, 0.18, 0.18),
     P(GEO.box, c.boots, 0, -0.395, 0.05, 0.165, 0.09, 0.3),
     P(GEO.box, tone(c.boots, 0.55), 0, -0.432, 0.05, 0.172, 0.026, 0.31),
-    P(GEO.box, kind === 'cap' ? c.accent : kind === 'pomp' ? tone(c.legs, 1.25) : c.trim, 0, -0.17, 0, 0.185, 0.045, 0.2),
+    P(GEO.box, kind === 'cap' ? c.accent : kind === 'pomp' ? tone(c.legs, 1.25) : kind === 'spiky' ? tone(c.legs, 0.7) : c.trim, 0, -0.17, 0, 0.185, 0.045, 0.2),
   ];
   if (kind === 'helm') p.push(P(GEO.box, c.metal, 0, -0.01, 0.075, 0.14, 0.13, 0.05), P(GEO.box, c.metal, 0, -0.2, 0.088, 0.12, 0.2, 0.03));
   if (kind === 'antenna') p.push(P(GEO.box, c.trim, 0, -0.3, 0.092, 0.08, 0.05, 0.012, { glow: 1.2 }));
@@ -396,7 +473,11 @@ function shinParts(c, kind) {
 // where the cape, scarf or coat-tails hang from (chest space), and what they are
 // the newer heroes wear their own heads over one of the existing outfits
 const BODY = { brim: 'cap', mask: 'antenna', veil: 'hood' };
-const TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15] };
+const TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135] };
+// how far the tail swings with speed and falls: a short jacket's hem only flips up a little
+const TAIL_SWING = { spiky: 0.35 };
+// how much narrower in the shoulders an outfit is cut (each side, metres)
+const SLIM = { spiky: 0.04 };
 
 function tailParts(c, kind) {
   switch (kind) {
@@ -430,6 +511,8 @@ function tailParts(c, kind) {
         P(GEO.box, c.bodyDk, 0.265, -0.3, 0.1, 0.03, 0.6, 0.22, { shade: [0.75, 1.05] }),
         P(GEO.box, c.bodyDk, -0.265, -0.3, 0.1, 0.03, 0.6, 0.22, { shade: [0.75, 1.05] }),
       ];
+    case 'spiky': // the back of the jacket's hem, which lifts a little on the run
+      return [T(c.body, 0, -0.08, -0.008, 0.4, 0.4, 0.16, 0.03, 0.035, { shade: [0.75, 1] })];
     case 'hood':
       return [
         T(c.bodyDk, 0, -0.34, -0.02, 0.6, 0.46, 0.68, 0.03, 0.04, { shade: [0.7, 1.05] }),
@@ -447,6 +530,10 @@ function tailParts(c, kind) {
 
 // the left arm of a hero who carries his jacket over that shoulder: folded up, elbow out, fist at the collar
 const SLUNG = { armL: 0.9, elbL: 2.75, sprL: 0.25 };
+// Megumi's hand sign: where the left fist is held (chest space; the right one is its mirror), with
+// the elbows out and down, and the states where he needs his hands and lets it go
+const SIGN = { at: [0.045, 0.31, 0.32], pole: [0.55, -1, -0.15] };
+const SIGN_FREE = new Set(['MANTLE', 'WALL SLIDE', 'SLIDE', 'SURF']);
 
 // A flourish the hero plays when picked on the title screen (look.intro names it). It moves the
 // right hand through `keys`, easing from each to the next; times are in seconds from the start.
@@ -573,6 +660,10 @@ export class PlayerModel {
     this.fx = fx;
     this.wisp = 0;
     this.slung = false;
+    // Megumi's hand sign: whether the hero holds one, and how far into it the arms are (0..1)
+    this.sign = false;
+    this.signW = 0;
+    this.slouch = 0;
     // the quiff's spring: how far it is lifted (radians, + is up and back) and how fast it is moving
     this.quiffA = 0;
     this.quiffV = 0;
@@ -608,6 +699,8 @@ export class PlayerModel {
     const face = ch.look.head;
     this.wisp = ch.look.wisp || 0;
     this.slung = !!ch.look.slung;
+    this.sign = !!ch.look.sign;
+    this.slouch = ch.look.slouch || 0;
     const kind = BODY[face] || (TAIL_AT[face] ? face : 'hat');
     const g = this.group;
     while (g.children.length) {
@@ -638,7 +731,7 @@ export class PlayerModel {
     chest.add(head, tail);
     const arm = (s) => {
       const shoulder = new THREE.Group();
-      shoulder.position.set(s * 0.355, 0.44, 0);
+      shoulder.position.set(s * (0.355 - (SLIM[kind] || 0)), 0.44, 0);
       shoulder.add(mk(upperArmParts(c, kind, s)));
       const fore = new THREE.Group();
       fore.position.y = -0.3;
@@ -684,6 +777,12 @@ export class PlayerModel {
       armL.rotation.set(-SLUNG.armL, 0, SLUNG.sprL);
       foreL.rotation.x = -SLUNG.elbL;
     }
+    this.tailSwing = TAIL_SWING[kind] || 1;
+    // the same for a slouch and a sign: standing that way from the first frame
+    chest.rotation.x = this.slouch;
+    head.rotation.x = -this.slouch * 0.75;
+    this.signW = this.sign ? 1 : 0;
+    if (this.sign) this.holdSign(1);
     // dressed in the hero's own weapon until told otherwise; one already in hand is not worn again
     this.kind = kind;
     this.face = face;
@@ -895,8 +994,9 @@ export class PlayerModel {
     for (const key of POSE) p[key] = lerp(p[key], t[key], k);
     r.body.rotation.set(p.lean, 0, p.roll);
     r.body.position.y = HIP - p.drop;
-    r.chest.rotation.y = p.twist;
-    r.head.rotation.set(p.head - p.lean * 0.5, -p.twist * 0.8, 0);
+    // a slouch tips the chest forward; the head mostly keeps looking ahead, so it juts
+    r.chest.rotation.set(this.slouch, p.twist, 0);
+    r.head.rotation.set(p.head - p.lean * 0.5 - this.slouch * 0.75, -p.twist * 0.8, 0);
     r.armL.rotation.set(-p.armL, 0, p.sprL);
     r.armR.rotation.set(-p.armR, 0, -p.sprR);
     r.foreL.rotation.x = -p.elbL;
@@ -905,8 +1005,14 @@ export class PlayerModel {
     r.legR.rotation.set(-p.legR - p.lean, 0, -p.splay);
     r.shinL.rotation.x = p.kneeL;
     r.shinR.rotation.x = p.kneeR;
+    if (this.sign) {
+      // the hands stay locked together in front of him, except where he needs them
+      const free = SIGN_FREE.has(st) || !!pc.mantle;
+      this.signW += ((free ? 0 : 1) - this.signW) * (1 - Math.exp(-14 * dt));
+      if (this.signW > 0.002) this.holdSign(this.signW);
+    }
     // cloth streams behind with speed and lifts in a fall, but never swings through the back
-    r.tail.rotation.x = Math.max(0.05, p.tail + Math.sin(this.time * 9) * 0.05 * clamp(hs / 8, 0, 1.4) - p.lean);
+    r.tail.rotation.x = Math.max(0.05, (p.tail + Math.sin(this.time * 9) * 0.05 * clamp(hs / 8, 0, 1.4)) * this.tailSwing - p.lean);
     if (r.quiff) {
       // the pompadour follows the same rise and fall as the jacket, but on a loose spring: the take-off
       // squashes it down over the brow, the fall throws it up, and it flops and bounces on landing
@@ -921,7 +1027,12 @@ export class PlayerModel {
     this.group.position.set(x, y, z);
     this.group.rotation.y = fy + Math.PI; // model is built facing +Z, yaw 0 looks down -Z
     if (this.intro) this.flourish(dt);
-    if (this.wisp && this.fx && this.group.visible && Math.random() < dt * 16) {
+    if (this.wisp && this.sign && this.fx && this.group.visible && this.signW > 0.6 && Math.random() < dt * 14) {
+      // shadow dripping from the locked hands
+      r.chest.updateWorldMatrix(true, false);
+      _v.set((Math.random() - 0.5) * 0.08, SIGN.at[1] - 0.06, SIGN.at[2] + 0.03).applyMatrix4(r.chest.matrixWorld);
+      this.fx.puff(_v.x, _v.y, _v.z, this.wisp, (Math.random() - 0.5) * 0.3, -0.5 - Math.random() * 0.4, (Math.random() - 0.5) * 0.3, 0.6, 0, 0.22);
+    } else if (this.wisp && !this.sign && this.fx && this.group.visible && Math.random() < dt * 16) {
       // shadow lifting off the right shoulder, which is at the model's -X
       const cy = -Math.cos(fy);
       const sy = -Math.sin(fy);
@@ -930,6 +1041,24 @@ export class PlayerModel {
       this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
     }
     if (this.gear.length) this.moveGear(dt, hs);
+  }
+
+  /**
+   * Both hands locked together in front of the chest (SIGN), laid over the pose already set by
+   * `w` (0..1): each arm reaches its fist to the spot, elbows out and down.
+   */
+  holdSign(w) {
+    const r = this.rig;
+    const breath = Math.sin(this.time * 2.1) * 0.006;
+    for (const s of [1, -1]) {
+      const arm = s > 0 ? r.armL : r.armR;
+      const fore = s > 0 ? r.foreL : r.foreR;
+      _ka.set(s * SIGN.at[0], SIGN.at[1] + breath, SIGN.at[2]).sub(arm.position);
+      _pole.set(s * SIGN.pole[0], SIGN.pole[1], SIGN.pole[2]).normalize();
+      const bend = reach(_ka, _pole, _q);
+      arm.quaternion.slerp(_q, w);
+      fore.rotation.x = lerp(fore.rotation.x, -bend, w);
+    }
   }
 
   /** Starts the hero's flourish (INTROS), if it has one and is not in the middle of it. Returns whether it started. */

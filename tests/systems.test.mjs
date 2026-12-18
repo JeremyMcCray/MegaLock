@@ -75,7 +75,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
 {
   const m = defaultMeta();
   const locked = CHARACTERS.filter((c) => c.unlock);
-  check('three heroes start locked, seven open', locked.length === 3 && m.heroes.length === 7, `${locked.length} locked, ${m.heroes.length} open`);
+  check('three heroes start locked, eight open', locked.length === 3 && m.heroes.length === 8, `${locked.length} locked, ${m.heroes.length} open`);
   check('locked heroes are locked', locked.every((c) => !heroUnlocked(m, c)) && heroUnlocked(m, CHARACTER_BY_ID.rook));
   check('a hero costs shards', !buyHero(m, CHARACTER_BY_ID.dusty));
   m.shards = CHARACTER_BY_ID.dusty.unlock.cost;
@@ -467,7 +467,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   }
 }
 
-// ---------------------------------------------------------------- Shank and Jinwoo: their weapons and abilities
+// ---------------------------------------------------------------- Shank, Jinwoo and Megumi: their weapons and abilities
 {
   let ids = 0;
   const foe = (x, z, o = {}) => ({ id: ++ids, x, y: 0, z, r: 0.5, h: 1.6, alive: true, boss: false, elite: false, ...o });
@@ -649,6 +649,107 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     game.ability = makeAbility('bulwark');
     game.killEnemy({ alive: true, x: 1, y: 2, z: 3, h: 1, boss: false, remote: false }, null);
     check('other heroes keep no such list', game.kills === 2 && !game.ability.graves);
+  }
+
+  const meg = CHARACTER_BY_ID.megumi;
+  check('Megumi is open from the start, with Divine Dogs and Ten Shadows', meg && !meg.unlock && meg.weapon === 'dogs' && meg.ability === 'tenshadows' && (meg.look.holds || []).includes('dogs'));
+  const megStats = computeStats(runOf('megumi', { level: 21 }));
+  check('his ability recharges quicker as he levels', Math.abs(megStats.abilityCd - (0.9 - 0.008 * 20)) < 1e-9, megStats.abilityCd.toFixed(3));
+
+  // Divine Dogs
+  {
+    const run = (w, g, secs) => {
+      for (let t = 0; t < secs; t += 1 / 60) w.def.update(w, g, 1 / 60);
+    };
+    const close = foe(0, -3);
+    const far = foe(0, -12);
+    const g = arena('megumi', [close, far]);
+    const w = makeWeapon(WEAPON_BY_ID.dogs);
+    w.t = 0;
+    w.def.update(w, g, 1 / 60);
+    check('a pair of wolves comes up out of the shadow at the hero’s feet', w.wolves.length === 2 && w.wolves.some((f) => f.pale) && w.wolves.every((f) => Math.hypot(f.x0, f.z0) < 1 && f.e === close), `${w.wolves.length} wolves`);
+    check('nothing is bitten before the wolves reach it', g.hits.length === 0);
+    let drawn = 0;
+    run(w, g, 0.2);
+    w.def.draw(w, g, { add: () => drawn++ });
+    check('the wolves are drawn on their way', drawn >= 2);
+    run(w, g, 0.6);
+    const bites = on(g, close);
+    check('each wolf bites the nearest enemy once, and leaves the far one alone', bites.length === 2 && bites.every((h) => h.dmg === w.s.damage && h.w === w) && on(g, far).length === 0, `${bites.length} bites, ${on(g, far).length} far`);
+    check('then they sink back into the ground', w.wolves.length === 0);
+    check('close range: the reach is a few metres', w.def.reach(w, g) <= 7 && w.def.reach(w, g) >= 4);
+
+    const empty = arena('megumi', [foe(0, -20)]);
+    const w2 = makeWeapon(WEAPON_BY_ID.dogs);
+    w2.t = 0;
+    run(w2, empty, 0.5);
+    check('with nothing in reach no wolves come out', !w2.wolves.length && empty.hits.length === 0);
+
+    const a = foe(-2, -2);
+    const b = foe(3, 1);
+    const g3 = arena('megumi', [a, b]);
+    g3.stats.count = 1;
+    const w3 = makeWeapon(WEAPON_BY_ID.dogs);
+    w3.t = 0;
+    run(w3, g3, 0.8);
+    check('an extra projectile sends a second pair after the next enemy', on(g3, a).length === 2 && on(g3, b).length === 2, `${on(g3, a).length} and ${on(g3, b).length}`);
+
+    // Moonless Pack: the bite tears into what is packed round the one bitten
+    const prey = foe(0, -3);
+    const by = foe(1.4, -3.6);
+    const g4 = arena('megumi', [prey, by]);
+    const w4 = makeWeapon(WEAPON_BY_ID.dogs);
+    evolveWeapon(w4, { flags: {} });
+    w4.t = 0;
+    w4.def.update(w4, g4, 1 / 60);
+    run(w4, g4, 0.8);
+    check('Moonless Pack bites tear into the enemy beside the one bitten', weaponName(w4) === 'Moonless Pack' && on(g4, prey).length >= 2 && on(g4, by).some((h) => Math.abs(h.dmg - w4.s.damage * 0.5) < 1e-9), `${on(g4, prey).length} bites, ${on(g4, by).length} tears`);
+
+    w.t = 0;
+    w.def.update(w, g, 1 / 60);
+    g.world = { ...g.world };
+    w.def.update(w, g, 1 / 60);
+    check('a new stage starts with no wolves out', w.wolves.length === 0);
+  }
+
+  // Ten Shadows
+  {
+    // five lines out from the hero, an enemy at 8 m and another at 16 m on each
+    const lines = [0, 1, 2, 3, 4].map((i) => (i / 5) * Math.PI * 2 + 0.3);
+    const near = lines.map((a) => foe(Math.cos(a) * 8, Math.sin(a) * 8));
+    const behind = lines.map((a) => foe(Math.cos(a) * 16, Math.sin(a) * 16));
+    const g = arena('megumi', [...near, ...behind]);
+    const ab = makeAbility('tenshadows');
+    const tick = (secs) => {
+      for (let t = 0; t < secs && ab.t > 0; t += 1 / 60) {
+        ab.t -= 1 / 60;
+        ab.def.tick(g, ab, 1 / 60);
+      }
+    };
+    check('the ability is ready to call its beasts', ab.def.use(g, ab) !== false);
+    check('five beasts rise at the hero’s feet: an ox, a wolf and a great owl among them', ab.beasts.length === 5 && ['ox', 'wolf', 'nue'].every((k) => ab.beasts.some((b) => b.kind === k)) && ab.beasts.every((b) => Math.hypot(b.x, b.z) < 2));
+    tick(0.3);
+    check('nothing is struck while they are still rising', g.hits.length === 0);
+    let drawn = 0;
+    ab.def.draw(g, ab, { add: () => drawn++ });
+    check('the beasts are drawn as they rise', drawn >= 5);
+    const start = ab.beasts.map((b) => [b.x, b.z, b.dx, b.dz]);
+    tick(0.6);
+    const straight = ab.beasts.every((b, i) => Math.abs((b.x - start[i][0]) * start[i][3] - (b.z - start[i][1]) * start[i][2]) < 1e-6);
+    check('each charges in a straight line', ab.beasts.length === 5 && straight);
+    tick(5);
+    const once = [...near, ...behind].every((e) => on(g, e).length === 1);
+    check('each runs through both enemies on its line, striking each once', once && g.hits.every((h) => h.w === ab.stat && h.dmg > 0), [...near, ...behind].map((e) => on(g, e).length).join(','));
+    check('at the end of the run they sink away', ab.beasts.length === 0 && ab.t <= 0 && ab.stat.dealt > 0);
+
+    const lone = arena('megumi', []);
+    lone.stats.count = 2;
+    const ab2 = makeAbility('tenshadows');
+    ab2.def.use(lone, ab2);
+    check('with nothing in sight they charge out ahead, and extra projectiles are extra beasts', ab2.beasts.length === 7 && ab2.beasts.every((b) => b.dz < 0));
+    lone.world = { ...lone.world };
+    ab2.def.use(lone, ab2);
+    check('a new stage starts with only the beasts just called', ab2.beasts.length === 7);
   }
 }
 

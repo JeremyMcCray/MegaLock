@@ -393,7 +393,117 @@ export const ABILITIES = {
       }
     },
   },
+  // ------------------------------------------------------------------ Megumi
+  tenshadows: {
+    id: 'tenshadows',
+    name: 'Ten Shadows',
+    cd: 18,
+    desc: 'Five shadow beasts rise out of your shadow, and each charges in a straight line through every enemy in its way.',
+    use(g, ab) {
+      const st = herd(g, ab);
+      const p = g.pc.pos;
+      const n = 5 + Math.round(g.stats.count);
+      const list = [];
+      g.enemies.forRadius(p.x, p.z, 30, (e, d) => list.push({ e, d: d * (e.boss ? 0.25 : e.elite ? 0.6 : 1) }));
+      list.sort((a, b) => a.d - b.d);
+      const ahead = Math.atan2(-Math.cos(g.cam.yaw), -Math.sin(g.cam.yaw));
+      const size = Math.sqrt(g.stats.size);
+      for (let i = 0; i < n; i++) {
+        // one at each of the nearest enemies, then round again a little wide of them; with nothing
+        // in sight they fan out the way the camera looks
+        const to = list.length ? list[i % list.length].e : null;
+        const a = to ? Math.atan2(to.z - p.z, to.x - p.x) + (i >= list.length ? (Math.random() - 0.5) * 0.5 : 0) : ahead + (i - (n - 1) / 2) * 0.3;
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        // each rises at the hero's feet, on the side it is going to run
+        const x = p.x + dx * 1.2;
+        const z = p.z + dz * 1.2;
+        const y = g.world.surfaceAt(x, z, p.y + 1.5);
+        const kind = BEASTS[i % BEASTS.length];
+        st.beasts.push({ kind, x, y, z, dx, dz, yaw: Math.atan2(-dx, -dz), t: -i * 0.07, run: 0, gone: 0, hit: new Set(), s: size });
+        g.fx.burst(x, y + 0.3, z, 0x3550c0, 10, 2.5, 0.6, -4, 1.5);
+      }
+      while (st.beasts.length > 16) st.beasts.shift();
+      ab.t = n * 0.07 + BEAST_RISE + BEAST_RANGE / BEAST_SPEED + BEAST_SINK + 0.3;
+      g.fx.ring(p.x, p.y + 0.2, p.z, 0.4, 2.6, 0.45, 0x7f9cff, 'zthick');
+      g.camShake(0.25);
+      g.audio.play('roar', 0.5, 1.1);
+      g.audio.play('shrine', 0.5, 0.5);
+    },
+    tick(g, ab, dt) {
+      const st = herd(g, ab);
+      const dmg = power(g, 30, 4);
+      const speed = BEAST_SPEED * g.stats.projSpeed;
+      const edge = g.world.half ? g.world.half - 4 : Infinity;
+      for (let i = st.beasts.length - 1; i >= 0; i--) {
+        const b = st.beasts[i];
+        b.t += dt;
+        if (b.t < BEAST_RISE) continue; // still climbing out of the shadow
+        if (b.gone > 0 || ab.t <= 0) {
+          // sinking back into the ground at the end of its run
+          b.gone += dt;
+          if (b.gone >= BEAST_SINK || ab.t <= 0) {
+            g.fx.burst(b.x, b.y + 0.6, b.z, 0x3550c0, 8, 3, 0.4, -3);
+            st.beasts.splice(i, 1);
+          }
+          continue;
+        }
+        // straight on, whatever is in the way; it only follows the ground up and down
+        const step = speed * dt;
+        b.x += b.dx * step;
+        b.z += b.dz * step;
+        b.run += step;
+        b.y += (g.world.surfaceAt(b.x, b.z, b.y + 1.2) - b.y) * Math.min(1, dt * 12);
+        const R = (b.kind === 'ox' ? 1.7 : 1.25) * b.s;
+        const knock = b.kind === 'ox' ? 11 : 6;
+        g.enemies.forRadius(b.x, b.z, R, (e) => {
+          // each beast strikes an enemy once (records are reused, so by id)
+          if (b.hit.has(e.id) || Math.abs(e.y - b.y) > 3.5) return;
+          b.hit.add(e.id);
+          g.hitEnemy(e, dmg, ab.stat, b.dx, b.dz, knock);
+          g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 0x7f9cff, 5, 4, 0.25, 4, 1);
+        });
+        if (Math.random() < dt * 30) g.fx.puff(b.x + (Math.random() - 0.5) * 0.6, b.y + 0.3 + Math.random() * 0.8, b.z + (Math.random() - 0.5) * 0.6, 0x3550c0, -b.dx * 2, 0.5, -b.dz * 2, 0.45, 0, 0.45);
+        if (b.run >= BEAST_RANGE || Math.hypot(b.x, b.z) > edge) b.gone = 1e-6;
+      }
+    },
+    draw(g, ab, batch) {
+      if (!ab.beasts || ab.world !== g.world) return;
+      for (const b of ab.beasts) {
+        if (b.t < 0) continue;
+        const s = b.s;
+        // up out of the ground nose first, and back down into it at the end of the run
+        const up = Math.min(1, b.t / BEAST_RISE);
+        const down = Math.min(1, b.gone / BEAST_SINK);
+        const k = Math.max(0.05, up * (1 - down));
+        const running = b.t >= BEAST_RISE && !b.gone;
+        const lift = b.kind === 'nue' ? 1.3 * s * k : Math.abs(Math.sin(b.run * 0.9)) * (running ? 0.22 : 0) * s;
+        const pitch = up < 1 ? 0.55 * (1 - up) : running ? (b.kind === 'nue' ? -0.1 : Math.sin(b.run * 0.9) * 0.12) : -0.4 * down;
+        batch.add(b.kind, b.x, b.y - (1 - k) * 0.9 * s + lift, b.z, s, s * k, s, pitch, b.yaw, 0);
+        // the pool of shadow it comes out of and goes back into
+        const pool = up < 1 ? Math.min(1, b.t / 0.1) : b.gone > 0 ? Math.sin(down * Math.PI) : Math.max(0, 1 - (b.t - BEAST_RISE) / 0.15);
+        if (pool > 0) batch.add('zsoft', b.x, g.world.surfaceAt(b.x, b.z, b.y + 1) + 0.06, b.z, 1.6 * s * pool, 1, 1.6 * s * pool, 0, 0, 0, 0x04050a);
+      }
+    },
+  },
 };
+
+// Ten Shadows: the beasts it calls, in turn; how long one takes to rise, how fast and far it
+// charges, and how long it takes to sink again
+const BEASTS = ['ox', 'wolf', 'nue'];
+const BEAST_RISE = 0.35;
+const BEAST_SPEED = 24;
+const BEAST_RANGE = 26;
+const BEAST_SINK = 0.3;
+
+/** Ten Shadows' beasts on the stage being played. A new stage starts with none. */
+function herd(g, ab) {
+  if (ab.world !== g.world || !ab.beasts) {
+    ab.world = g.world;
+    ab.beasts = [];
+  }
+  return ab;
+}
 
 const RISE = 0.45; // seconds a shadow soldier takes to stand up
 

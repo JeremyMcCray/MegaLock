@@ -722,7 +722,136 @@ export const WEAPONS = [
       g.audio.play('swing', 0.22, 1.7);
     },
   },
+  // ------------------------------------------------------------------ Divine Dogs
+  {
+    id: 'dogs',
+    name: 'Divine Dogs',
+    icon: '◣',
+    desc: 'A pair of shadow wolves lunge out of your shadow and bite the nearest enemy, close in. Extra projectiles send another pair after the next one.',
+    base: { damage: 14, cooldown: 1.05, count: 1, size: 1, knock: 3 },
+    ups: [U.dmg(3), U.cd(), U.size(0.12), U.count(0.35), U.knock(1)],
+    reach: (w, g) => 6 * sizeOf(w, g),
+    /** The wolves out of the shadow on this stage. A new stage starts with none. */
+    pack(w, g) {
+      if (w.world !== g.world || !w.wolves) {
+        w.world = g.world;
+        w.wolves = [];
+      }
+      return w.wolves;
+    },
+    update(w, g, dt) {
+      const pack = this.pack(w, g);
+      for (let i = pack.length - 1; i >= 0; i--) if (this.step(pack[i], w, g, dt)) pack.splice(i, 1);
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const prey = targets(g, n, this.reach(w, g));
+      if (!prey[0]) {
+        w.t = 0.12; // nothing close enough to bite: look again shortly
+        return;
+      }
+      w.t = cdOf(w, g);
+      const p = g.pc.pos;
+      for (let i = 0; i < n; i++) {
+        const e = prey[i];
+        const dx = e.x - p.x;
+        const dz = e.z - p.z;
+        const d = Math.hypot(dx, dz) || 1;
+        // a pair out of the shadow at the hero's feet, one either side, the pale one a beat behind
+        for (const side of [1, -1]) {
+          const x = p.x - (dz / d) * side * 0.55;
+          const z = p.z + (dx / d) * side * 0.55;
+          pack.push({ e, id: e.id, side, pale: side < 0, t: -(i * 0.07 + (side < 0 ? 0.08 : 0)), x0: x, y0: p.y, z0: z, x, y: p.y, z, yaw: Math.atan2(-dx, -dz), bit: false });
+        }
+      }
+      if (pack.length > 24) pack.splice(0, pack.length - 24);
+      g.audio.play('roar', 0.13, 2.4);
+    },
+    /** One wolf's frame: out of the shadow, the leap, the bite, back down. Returns true when it is gone. */
+    step(wf, w, g, dt) {
+      wf.t += dt;
+      if (wf.t < WOLF_RISE) return false;
+      const e = wf.e;
+      const live = e.alive && e.id === wf.id;
+      if (wf.t < WOLF_RISE + WOLF_LEAP) {
+        // the leap ends beside the enemy, the two of the pair on either side of it
+        if (live) {
+          const dx = e.x - wf.x0;
+          const dz = e.z - wf.z0;
+          const d = Math.hypot(dx, dz) || 1;
+          const stop = Math.max(0, d - e.r - 0.35);
+          wf.tx = wf.x0 + (dx / d) * stop - (dz / d) * wf.side * 0.3;
+          wf.tz = wf.z0 + (dz / d) * stop + (dx / d) * wf.side * 0.3;
+          wf.ty = e.y;
+          wf.yaw = Math.atan2(-dx, -dz);
+        } else if (wf.tx === undefined) {
+          wf.tx = wf.x0;
+          wf.tz = wf.z0;
+          wf.ty = wf.y0;
+        }
+        const k = (wf.t - WOLF_RISE) / WOLF_LEAP;
+        const f = 1 - (1 - k) * (1 - k);
+        wf.x = wf.x0 + (wf.tx - wf.x0) * f;
+        wf.z = wf.z0 + (wf.tz - wf.z0) * f;
+        wf.y = wf.y0 + (wf.ty - wf.y0) * f + Math.sin(k * Math.PI) * 0.8;
+        return false;
+      }
+      if (!wf.bit) {
+        wf.bit = true;
+        wf.y = wf.ty === undefined ? wf.y0 : wf.ty;
+        // the one it went for, or, if that is gone, whatever is right there
+        const prey = live && Math.hypot(e.x - wf.x, e.z - wf.z) <= e.r + 1.6 && Math.abs(e.y - wf.y) < 4 ? e : g.enemies.nearest(wf.x, wf.z, 2.5);
+        if (prey) {
+          const dx = prey.x - wf.x;
+          const dz = prey.z - wf.z;
+          const d = Math.hypot(dx, dz) || 1;
+          const dmg = dmgOf(w, g);
+          g.hitEnemy(prey, dmg, w, dx / d, dz / d, w.s.knock);
+          g.fx.slash(wf.x, wf.y + 0.75, wf.z, wf.yaw, 1.05, wf.pale ? 0xe6ecff : 0x7f9cff, wf.side * 1.2);
+          if (w.evo) {
+            // Moonless Pack: the bite tears into everything packed round the one bitten
+            const R = 2.4 * sizeOf(w, g);
+            g.enemies.forRadius(prey.x, prey.z, R, (o, od) => {
+              if (o === prey || Math.abs(o.y - prey.y) > 3) return;
+              const ok = od > 0.01 ? 1 / od : 0;
+              g.hitEnemy(o, dmg * 0.5, w, (o.x - prey.x) * ok, (o.z - prey.z) * ok, w.s.knock * 0.5);
+            });
+            g.fx.ring(prey.x, prey.y + 0.3, prey.z, 0.3, R, 0.22, 0x9fb4ff);
+          }
+          g.audio.play('swing', 0.2, 0.75);
+        }
+      }
+      return wf.t >= WOLF_RISE + WOLF_LEAP + WOLF_SINK;
+    },
+    draw(w, g, batch) {
+      if (!w.wolves || w.world !== g.world) return;
+      const s = (w.evo ? 1.15 : 0.92) * Math.sqrt(sizeOf(w, g));
+      for (const wf of w.wolves) {
+        if (wf.t < 0) continue;
+        // up out of the ground, nose first, and back down into it after the bite
+        const up = Math.min(1, wf.t / WOLF_RISE);
+        const down = clamp((wf.t - WOLF_RISE - WOLF_LEAP) / WOLF_SINK, 0, 1);
+        const k = Math.max(0.05, up * (1 - down));
+        const leap = clamp((wf.t - WOLF_RISE) / WOLF_LEAP, 0, 1);
+        const pitch = wf.t < WOLF_RISE ? 0.5 * (1 - up) : leap < 1 ? 0.45 - leap * 0.65 : -0.2 * (1 - down);
+        batch.add(wf.pale ? 'wolfpale' : 'wolf', wf.x, wf.y - (1 - k) * 0.6 * s, wf.z, s, s * k, s, pitch, wf.yaw, 0);
+        // the pool of shadow it comes out of, and goes back into
+        const pool = wf.t < WOLF_RISE + 0.1 ? 1 - Math.max(0, wf.t - WOLF_RISE) / 0.1 : down > 0 ? Math.sin(down * Math.PI) : 0;
+        if (pool > 0) {
+          const px = wf.t < WOLF_RISE + 0.1 ? wf.x0 : wf.x;
+          const pz = wf.t < WOLF_RISE + 0.1 ? wf.z0 : wf.z;
+          const py = g.world.surfaceAt(px, pz, (wf.t < WOLF_RISE + 0.1 ? wf.y0 : wf.y) + 1) + 0.06;
+          batch.add('zsoft', px, py, pz, 1.1 * s * pool, 1, 1.1 * s * pool, 0, 0, 0, 0x04050a);
+        }
+      }
+    },
+  },
 ];
+
+// Divine Dogs: seconds a wolf takes to come up out of the shadow, to leap, and to sink after the bite
+const WOLF_RISE = 0.12;
+const WOLF_LEAP = 0.22;
+const WOLF_SINK = 0.24;
 
 export const WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 
@@ -746,6 +875,7 @@ export const EVOLUTIONS = {
   chakram: { tome: 'leech', name: 'Bloodwheel', desc: 'A much larger disc that mends you a little with every cut.', mul: { damage: 1.2, size: 1.4 } },
   shotgun: { tome: 'plating', name: 'Street Sweeper', desc: 'A wider blast that hits as hard at the end of its reach as it does up close.', mul: { damage: 1.15 } },
   daggers: { tome: 'shadow', name: 'Umbral Fangs', desc: 'Wider, heavier cuts, and each one throws a blade of shadow on through everything in its path.', mul: { damage: 1.25, size: 1.15 } },
+  dogs: { tome: 'barbs', name: 'Moonless Pack', desc: 'Bigger wolves, and every bite tears into everything packed round the enemy bitten.', mul: { damage: 1.25, size: 1.15 } },
 };
 
 export function makeWeapon(def) {

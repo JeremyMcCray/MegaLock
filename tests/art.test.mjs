@@ -168,6 +168,44 @@ const scene = new THREE.Scene();
   check('Shank is built with his left hand up on his jacket, and it stays there on the run and in a dash', run.built < -2.5 && run.left < -2.5 && dash.left < -2.5 && Math.abs(run.up - dash.up) < 0.01 && run.right > -2, `${run.built.toFixed(2)} built, ${run.left.toFixed(2)} running, ${dash.left.toFixed(2)} dashing`);
   check('the other heroes swing both arms', rook.built === 0 && rook.left > -2);
 
+  // Megumi keeps his hands locked together in front of his chest, and lets go where he needs them
+  {
+    const fists = (id, state, speed = 0, frames = 90) => {
+      const pm = new PlayerModel(new THREE.Group());
+      pm.setCharacter(CHARACTERS.find((c) => c.id === id));
+      const pc = { vel: { x: 0, y: state === 'AIR' ? 3 : 0, z: -speed }, state, mantle: null, slamming: false, groundN: { x: 0, y: 1, z: 0 }, wallNx: 1, wallNz: 0 };
+      for (let i = 0; i < frames; i++) pm.update(1 / 60, pc, 0, 0, 0, Math.PI);
+      // facing +Z in the world: the model's own front
+      pm.group.rotation.y = 0;
+      pm.group.updateMatrixWorld(true);
+      const r = pm.rig;
+      const at = (fore) => fore.localToWorld(new THREE.Vector3(0, -0.29, 0));
+      const chest = r.chest.localToWorld(new THREE.Vector3(0, 0.3, 0));
+      const L = at(r.foreL);
+      const R = at(r.foreR);
+      return { gap: L.distanceTo(R), ahead: Math.min(L.z, R.z) - chest.z, height: (L.y + R.y) / 2 - chest.y, chestTip: r.chest.rotation.x, head: r.head.rotation.x };
+    };
+    const built = (() => {
+      const pm = new PlayerModel(new THREE.Group());
+      pm.setCharacter(CHARACTERS.find((c) => c.id === 'megumi'));
+      pm.group.updateMatrixWorld(true);
+      return pm.rig.foreL.localToWorld(new THREE.Vector3(0, -0.29, 0)).distanceTo(pm.rig.foreR.localToWorld(new THREE.Vector3(0, -0.29, 0)));
+    })();
+    const stand = fists('megumi', 'RUN');
+    const run = fists('megumi', 'RUN', 8);
+    const air = fists('megumi', 'AIR', 6);
+    const slide = fists('megumi', 'SLIDE', 12);
+    const mantle = fists('megumi', 'MANTLE');
+    const rook = fists('rook', 'RUN');
+    const together = (f) => f.gap < 0.16 && f.ahead > 0.15 && Math.abs(f.height) < 0.2;
+    const fmt = (f) => `gap ${f.gap.toFixed(2)} ahead ${f.ahead.toFixed(2)} up ${f.height.toFixed(2)}`;
+    check('Megumi is built with his hands together in the sign', built < 0.16, built.toFixed(3));
+    check('he holds the sign in front of his chest standing, on the run and in the air', together(stand) && together(run) && together(air), [stand, run, air].map(fmt).join('; '));
+    check('and lets it go to slide and to climb', slide.gap > 0.3 && mantle.gap > 0.3, `${slide.gap.toFixed(2)} sliding, ${mantle.gap.toFixed(2)} climbing`);
+    check('he stands slouched, chin pushed forward', stand.chestTip > 0.2 && stand.head < 0, `chest ${stand.chestTip.toFixed(2)}, head ${stand.head.toFixed(2)}`);
+    check('the other heroes keep their hands apart and stand straight', rook.gap > 0.5 && rook.chestTip === 0, fmt(rook));
+  }
+
   // Shank's pompadour bounces through a jump the way his jacket does
   {
     const pm = new PlayerModel(new THREE.Group());

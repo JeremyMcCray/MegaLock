@@ -278,6 +278,91 @@ export class Batch {
       40,
       true,
     );
+    // Megumi's shadow beasts, faceted like the shadow soldiers and facing -z with their feet at the
+    // origin. A wolf (Divine Dogs, and one of the Ten Shadows) leaps with its legs stretched fore
+    // and aft and its jaws open; they come as a black one and a pale one.
+    const wolf = (fur, dark, eye) =>
+      merge(
+        [
+          part(GEO.box, fur, 0, 0.6, 0.08, 0.3, 0.3, 0.72, 0.08, 0, 0, { shade: [0.75, 1.1] }),
+          part(taperBox(0.38, 0.3, 0.36, 0.3), fur, 0, 0.66, -0.3, 1, 0.42, 1, 0.25, 0, 0, { shade: [0.8, 1.1] }),
+          part(GEO.box, fur, 0, 0.84, -0.6, 0.27, 0.24, 0.28, -0.1),
+          part(taperBox(0.2, 0.13, 0.2, 0.13), dark, 0, 0.8, -0.82, 1, 0.24, 1, -Math.PI / 2 + 0.12),
+          part(GEO.box, dark, 0, 0.67, -0.78, 0.15, 0.05, 0.22, -0.45),
+          part(GEO.cone4, fur, 0.085, 1.02, -0.55, 0.09, 0.2, 0.07, 0, 0, -0.2),
+          part(GEO.cone4, fur, -0.085, 1.02, -0.55, 0.09, 0.2, 0.07, 0, 0, 0.2),
+          part(GEO.box, eye, 0.08, 0.88, -0.743, 0.065, 0.03, 0.02, -0.1, 0, -0.25, { glow: 3 }),
+          part(GEO.box, eye, -0.08, 0.88, -0.743, 0.065, 0.03, 0.02, -0.1, 0, 0.25, { glow: 3 }),
+          part(GEO.cone4, 0xf2f4fa, 0.045, 0.73, -0.9, 0.04, 0.08, 0.04, Math.PI, 0, 0, { glow: 0.6 }),
+          part(GEO.cone4, 0xf2f4fa, -0.045, 0.73, -0.9, 0.04, 0.08, 0.04, Math.PI, 0, 0, { glow: 0.6 }),
+          part(taperBox(0.11, 0.08), fur, 0.1, 0.36, -0.42, 1, 0.5, 1, 0.75),
+          part(taperBox(0.11, 0.08), fur, -0.1, 0.38, -0.36, 1, 0.5, 1, 0.55),
+          part(taperBox(0.12, 0.08), fur, 0.1, 0.38, 0.42, 1, 0.5, 1, -0.85),
+          part(taperBox(0.12, 0.08), fur, -0.1, 0.4, 0.38, 1, 0.5, 1, -0.65),
+          part(GEO.cone4, dark, 0, 0.7, 0.62, 0.13, 0.46, 0.1, Math.PI / 2 - 0.35),
+        ],
+        { raw: true },
+      );
+    this.def('wolf', wolf(0x1b2030, 0x0d1018, 0x8fb0ff), solid, 48, true);
+    this.def('wolfpale', wolf(0xc9d0de, 0x838ca2, 0x7f9cff), solid, 24, true);
+    // an ox with its head down to charge, horns forward
+    const hide = 0x161a26;
+    const hide2 = 0x252c40;
+    const horn = 0xd3ddf7;
+    this.def(
+      'ox',
+      merge(
+        [
+          part(GEO.box, hide, 0, 0.92, 0.2, 0.74, 0.66, 1.2, 0.06, 0, 0, { shade: [0.7, 1.1] }),
+          part(taperBox(0.8, 0.9, 0.7, 0.62), hide2, 0, 0.85, -0.42, 1, 0.82, 1, 0, 0, 0, { shade: [0.7, 1.1] }),
+          part(GEO.cone4, hide2, 0, 1.36, -0.32, 0.3, 0.3, 0.42, -0.3),
+          part(GEO.cone4, hide2, 0, 1.3, 0.05, 0.24, 0.24, 0.36, -0.5),
+          part(GEO.box, hide, 0, 0.74, -0.98, 0.48, 0.44, 0.42, -0.35),
+          part(GEO.box, hide2, 0, 0.58, -1.18, 0.36, 0.26, 0.2, -0.35),
+          part(GEO.cone4, horn, 0.4, 0.97, -1.02, 0.15, 0.66, 0.15, -0.9, 0, -1.05, { glow: 0.9 }),
+          part(GEO.cone4, horn, -0.4, 0.97, -1.02, 0.15, 0.66, 0.15, -0.9, 0, 1.05, { glow: 0.9 }),
+          part(GEO.box, 0x8fb0ff, 0.15, 0.8, -1.2, 0.08, 0.04, 0.02, -0.35, 0, -0.2, { glow: 3 }),
+          part(GEO.box, 0x8fb0ff, -0.15, 0.8, -1.2, 0.08, 0.04, 0.02, -0.35, 0, 0.2, { glow: 3 }),
+          part(taperBox(0.24, 0.18, 0.26, 0.2), hide, 0.25, 0.32, -0.56, 1, 0.66, 1, 0.45),
+          part(taperBox(0.24, 0.18, 0.26, 0.2), hide, -0.25, 0.34, -0.42, 1, 0.66, 1, 0.2),
+          part(taperBox(0.24, 0.18, 0.26, 0.2), hide, 0.24, 0.34, 0.62, 1, 0.66, 1, -0.5),
+          part(taperBox(0.24, 0.18, 0.26, 0.2), hide, -0.24, 0.33, 0.7, 1, 0.66, 1, -0.3),
+          part(GEO.cone4, hide2, 0, 0.98, 0.86, 0.09, 0.42, 0.09, Math.PI / 2 + 0.35),
+        ],
+        { raw: true },
+      ),
+      solid,
+      16,
+      true,
+    );
+    // a great owl of shadow, wings spread, that flies its charge at head height
+    const plume = 0x1a1f2e;
+    const plume2 = 0x2c3550;
+    this.def(
+      'nue',
+      merge(
+        [
+          part(GEO.oct, plume, 0, 0, 0.05, 0.5, 0.48, 0.9),
+          part(GEO.box, plume, 0, 0.2, -0.4, 0.36, 0.32, 0.32, 0.1),
+          part(GEO.cone4, plume2, 0.12, 0.42, -0.36, 0.09, 0.18, 0.08, 0, 0, -0.35),
+          part(GEO.cone4, plume2, -0.12, 0.42, -0.36, 0.09, 0.18, 0.08, 0, 0, 0.35),
+          part(GEO.cone4, 0xb9c6e8, 0, 0.13, -0.6, 0.09, 0.16, 0.09, -Math.PI / 2 - 0.4, 0, 0, { glow: 0.5 }),
+          part(GEO.box, 0x8fb0ff, 0.085, 0.24, -0.563, 0.08, 0.06, 0.02, 0, 0, 0, { glow: 3 }),
+          part(GEO.box, 0x8fb0ff, -0.085, 0.24, -0.563, 0.08, 0.06, 0.02, 0, 0, 0, { glow: 3 }),
+          part(taperBox(0.5, 0.2, 0.04, 0.03), plume2, 0.62, 0.1, 0.05, 1, 1.1, 1, 0.15, 0, -1.3, { shade: [1.1, 0.7] }),
+          part(taperBox(0.5, 0.2, 0.04, 0.03), plume2, -0.62, 0.1, 0.05, 1, 1.1, 1, 0.15, 0, 1.3, { shade: [1.1, 0.7] }),
+          part(GEO.cone4, plume, 1.22, 0.27, 0.12, 0.16, 0.42, 0.04, 0, 0, -1.6),
+          part(GEO.cone4, plume, -1.22, 0.27, 0.12, 0.16, 0.42, 0.04, 0, 0, 1.6),
+          part(taperBox(0.18, 0.4, 0.04, 0.03), plume2, 0, -0.02, 0.62, 1, 0.45, 1, Math.PI / 2 - 0.2),
+          part(GEO.cone4, horn, 0.1, -0.28, -0.12, 0.06, 0.16, 0.06, -2.4, 0, 0),
+          part(GEO.cone4, horn, -0.1, -0.28, -0.12, 0.06, 0.16, 0.06, -2.4, 0, 0),
+        ],
+        { raw: true },
+      ),
+      solid,
+      16,
+      true,
+    );
     // a saw disc, toothed
     const ice = 0x9fe8ff;
     const hub = 0x2c6f8a;
@@ -345,7 +430,7 @@ export class Batch {
     this.def('zdisc', ringed(0), decal('zdisc', false, 0.62), 300);
     this.def('zring', ringed(0.86), decal('zring', true, 1), 120);
     this.def('zthick', ringed(0.6), decal('zthick', true, 1), 80);
-    this.def('zsoft', ringed(0), decal('zsoft', false, 0.42), 60);
+    this.def('zsoft', ringed(0), decal('zsoft', false, 0.42), 96);
     // a strip from z 0 to 1, cut into short segments so it follows the ground along its length
     const lane = () => new THREE.PlaneGeometry(2, 1, 2, 28).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
     this.def('zfill', lane(), decal('zfill', false, 0.7), 64);

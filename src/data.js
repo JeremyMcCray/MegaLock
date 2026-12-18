@@ -232,11 +232,12 @@ export const CHARACTERS = [
     perLevel: { maxHp: 2, regen: 0.04 },
     look: { body: 0x7d8f4a, trim: 0xb9a07a, skin: 0xd9c9a8, head: 'hat', legs: 0x6a6248, boots: 0x8a6a48, hair: 0xe8e4d8 },
   },
-  // `look.body` is Shank's jacket and Jinwoo's coat. `shirt` is what is worn under an open jacket,
-  // `slung` keeps the left hand up on a jacket carried over that shoulder, and `card` is the colour
-  // of the hero's card in the menus where the body colour would not read. `holds` names weapons the
-  // model already has in its hands, so they are not worn on the figure as well (gear.js). `intro`
-  // is the flourish the hero plays when picked on the title screen (playermodel.js: INTROS).
+  // `look.body` is Shank's jacket, Jinwoo's coat and Megumi's uniform. `shirt` is what is worn under
+  // an open jacket, `slung` keeps the left hand up on a jacket carried over that shoulder, and
+  // `card` is the colour of the hero's card in the menus where the body colour would not read.
+  // `holds` names weapons the model already has in its hands, so they are not worn on the figure as
+  // well (gear.js). `intro` is the flourish the hero plays when picked on the title screen
+  // (playermodel.js: INTROS).
   {
     id: 'shank',
     name: 'Shank',
@@ -258,6 +259,19 @@ export const CHARACTERS = [
     base: { maxHp: 85, crit: 0.1 },
     perLevel: { critDmg: 0.02 },
     look: { body: 0x24222f, trim: 0x4a4266, skin: 0xe6cdb8, head: 'fringe', legs: 0x17161d, boots: 0x0f0f14, accent: 0x9a5cff, hair: 0x0d0d12, metal: 0xc9cfe0, card: 0x3b2c78, wisp: 0x6a3fd0, holds: ['daggers'] },
+  },
+  // `sign` keeps both hands locked together in front of the chest (playermodel.js: SIGN), with
+  // shadow dripping from them in the `wisp` colour; `slouch` tips the chest forward (radians).
+  {
+    id: 'megumi',
+    name: 'Megumi',
+    title: 'Shadow Tamer',
+    weapon: 'dogs',
+    ability: 'tenshadows',
+    blurb: 'Lets his shadows do the fighting. Ability recharge starts 10% faster; 0.8% faster every level.',
+    base: { maxHp: 95, abilityCd: 0.9 },
+    perLevel: { abilityCd: -0.008 },
+    look: { body: 0x1d2130, trim: 0xc9a54e, skin: 0xead3c2, head: 'spiky', legs: 0x191c27, boots: 0x111318, accent: 0x7f9cff, hair: 0x0e1016, card: 0x2b3f7a, wisp: 0x3550c0, sign: true, slouch: 0.26, holds: ['dogs'] },
   },
   // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
   // them for free (`test` reads the saved records).
