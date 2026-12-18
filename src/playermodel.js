@@ -30,6 +30,7 @@ function palette(look) {
     leather: 0x8a5a2b,
     eye: 0x1b1e26,
     shirt: look.shirt === undefined ? null : look.shirt, // worn under an open jacket (Shank)
+    rule: look.rule || 0x8fb0e6, // the rule lines on Scrawl's paper
   };
 }
 
@@ -54,8 +55,8 @@ function torsoParts(c, kind) {
     T(open ? tone(c.shirt, 0.92) : c.body, 0, 0.345, 0, 0.43 - slim, 0.58 - slim * 2, 0.3, 0.28, 0.33, { top: open ? c.shirt : c.bodyLt }),
     P(GEO.box, tone(c.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15),
   ];
-  // the belt and its buckle, unless a jacket is buttoned down over them
-  if (kind !== 'spiky') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
+  // the belt and its buckle, unless a jacket is buttoned down over them or there is no belt to draw
+  if (kind !== 'spiky' && kind !== 'scribble') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
   switch (kind) {
     case 'helm': // breastplate and crest badge (his cleaver hangs at the hip: gear.js)
       p.push(
@@ -141,6 +142,36 @@ function torsoParts(c, kind) {
       // each button sits on the slope of the jacket front
       for (const [y, z] of [[0.45, 0.171], [0.37, 0.165], [0.29, 0.158], [0.21, 0.151], [0.13, 0.145]]) p.push(P(GEO.box, c.trim, 0, y, z, 0.042, 0.042, 0.022, { glow: 0.25 }));
       break;
+    case 'scribble': {
+      // a sheet of notebook paper: rule lines all the way round, the red margin down his left side,
+      // a ragged edge down his right where it was torn out of the pad, a star doodled on the chest
+      // and an ink line for a waist. The chest's two tapered boxes are 0..0.2 and 0.195..0.495 high;
+      // `at(y)` is the width and depth of the paper at a height.
+      const at = (y) => {
+        const lo = y < 0.195;
+        const k = lo ? y / 0.2 : (y - 0.195) / 0.3;
+        return lo ? [0.38 - slim + 0.05 * k, 0.25 + 0.03 * k] : [0.43 - slim + (0.15 - slim) * k, 0.28 + 0.05 * k];
+      };
+      for (const y of [0.075, 0.15, 0.245, 0.32, 0.395, 0.465]) {
+        const [w, d] = at(y);
+        p.push(P(GEO.box, c.rule, 0, y, 0, w + 0.006, 0.012, d + 0.006));
+      }
+      const [w0, d0] = at(0.005);
+      p.push(P(GEO.box, c.trim, 0, 0.005, 0, w0 + 0.01, 0.022, d0 + 0.01));
+      const front = (y) => at(y)[1] / 2 + 0.003;
+      p.push(stroke(c.accent, [0.12, 0.02, front(0.02)], [0.12, 0.195, front(0.195)], 0.016, 0.008), stroke(c.accent, [0.12, 0.195, front(0.195)], [0.12, 0.485, front(0.485)], 0.016, 0.008));
+      for (const [y, len] of [[0.24, 0.05], [0.3, 0.07], [0.36, 0.045], [0.42, 0.065], [0.47, 0.05]]) {
+        const x = -at(y)[0] / 2 + 0.01;
+        p.push(P(GEO.cone4, c.body, x - len / 2, y, 0, 0.05, len, 0.06, null, 0, 0, Math.PI / 2));
+      }
+      const star = [];
+      for (let i = 0; i < 5; i++) {
+        const a = Math.PI / 2 + (i * 4 * Math.PI) / 5;
+        star.push([-0.1 + Math.cos(a) * 0.06, 0.355 + Math.sin(a) * 0.06, front(0.355) + 0.002]);
+      }
+      for (let i = 0; i < 5; i++) p.push(stroke(c.trim, star[i], star[(i + 1) % 5], 0.014, 0.008));
+      break;
+    }
     default: // hermit: wrap-over robe, bedroll, a glowing gourd on the belt
       p.push(
         P(GEO.box, c.bodyLt, 0.05, 0.34, 0.158, 0.1, 0.36, 0.02, null, 0, 0, -0.4),
@@ -312,6 +343,35 @@ function headParts(c, kind) {
       // and the spikes, out from a point in the middle of the crown
       for (const [x, y, z, len, w] of SPIKES) p.push(spike(c.hair, x, y, z, len, w));
       break;
+    case 'scribble': {
+      // a face drawn in ballpoint: one big round eye and one small one, a brow cocked over the big
+      // one, a lopsided grin, and a ball of scribble for hair
+      for (const [x, y, r, look] of [[0.078, 0.215, 0.13, -0.008], [-0.088, 0.2, 0.085, -0.006]]) {
+        p.push(
+          P(GEO.cyl, c.trim, x, y, 0.162, r, 0.012, r, null, Math.PI / 2, 0, Math.PI / 8),
+          P(GEO.cyl, 0xffffff, x, y, 0.166, r * 0.8, 0.012, r * 0.8, null, Math.PI / 2, 0, Math.PI / 8),
+          P(GEO.box, c.eye, x + look, y - 0.008, 0.171, r * 0.3, r * 0.34, 0.01, null, 0, 0, Math.PI / 4),
+        );
+      }
+      p.push(
+        P(GEO.box, c.trim, 0.075, 0.31, 0.166, 0.11, 0.02, 0.012, null, 0, 0, 0.22),
+        P(GEO.box, c.trim, -0.088, 0.265, 0.165, 0.08, 0.018, 0.012, null, 0, 0, -0.08),
+      );
+      const grin = [[-0.095, 0.1], [-0.05, 0.07], [0.01, 0.062], [0.065, 0.074], [0.1, 0.105]];
+      for (let i = 0; i < grin.length - 1; i++) p.push(stroke(c.trim, [grin[i][0], grin[i][1], 0.157], [grin[i + 1][0], grin[i + 1][1], 0.158], 0.018, 0.01));
+      p.push(stroke(c.trim, [0.1, 0.105, 0.158], [0.124, 0.088, 0.156], 0.016, 0.01));
+      // the hair: one line of ink run back and forth over the crown until it is a tangle
+      const pts = [];
+      let seed = 7;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 18; i++) {
+        const th = 0.15 + rnd() * 1.3;
+        const ph = rnd() * Math.PI * 2;
+        pts.push([Math.sin(th) * Math.cos(ph) * 0.21, 0.335 + Math.cos(th) * 0.12, -0.02 + Math.sin(th) * Math.sin(ph) * 0.2]);
+      }
+      for (let i = 0; i < pts.length - 1; i++) p.push(stroke(c.hair, pts[i], pts[i + 1], 0.034, 0.034));
+      break;
+    }
     case 'veil': // deep cowl, nothing inside it but two lights
       p.push(
         P(GEO.box, 0x0d0a16, 0, 0.19, 0.03, 0.34, 0.37, 0.31),
@@ -365,6 +425,14 @@ const SPIKES = [
 const CROWN = [0, 0.3, -0.04];
 const _up = new THREE.Vector3(0, 1, 0);
 
+/** A straight line of ink (or anything else) from a to b: a box `w` wide and `d` deep along it. */
+function stroke(color, a, b, w, d) {
+  _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const len = _v.length();
+  _eu.setFromQuaternion(_q.setFromUnitVectors(_up, _v.normalize()));
+  return P(GEO.box, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, null, _eu.x, _eu.y, _eu.z);
+}
+
 /** One spike of hair standing out from the crown along (x, y, z). */
 function spike(color, x, y, z, len, w) {
   _v.set(x, y, z).normalize();
@@ -391,6 +459,8 @@ function quiffParts(c) {
 function upperArmParts(c, kind, s) {
   // short sleeves stretched over big arms
   if (kind === 'pomp') return [P(GEO.box, c.shirt, s * 0.015, -0.03, 0, 0.23, 0.19, 0.25, { top: tone(c.shirt, 1.05) }), T(c.skin, s * 0.01, -0.19, 0, 0.145, 0.19, 0.26, 0.15, 0.2, { shade: [0.9, 1.05] })];
+  // a stick-figure arm: a line of ink from a knob at the shoulder
+  if (kind === 'scribble') return [P(GEO.ico, c.trim, 0, -0.01, 0, 0.11, 0.11, 0.11), T(c.trim, 0, -0.16, 0, 0.07, 0.075, 0.3, 0.07, 0.075)];
   // narrow shoulders in a fitted jacket
   if (kind === 'spiky') return [P(GEO.box, c.body, 0, -0.03, 0, 0.16, 0.14, 0.18, { top: c.bodyLt }), T(c.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.15)];
   const p = [P(GEO.box, c.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
@@ -420,6 +490,13 @@ function foreArmParts(c, kind) {
         P(GEO.box, c.skin, 0, -0.3, 0.005, 0.09, 0.15, 0.11, { shade: [0.9, 1.05] }),
         P(GEO.box, tone(c.skin, 0.92), 0, -0.27, 0.085, 0.04, 0.045, 0.09, null, -0.45),
       ];
+    case 'scribble': // the ink line goes on down to a round paper hand, thumb up (the crayon is crayonParts)
+      return [
+        T(c.trim, 0, -0.12, 0, 0.065, 0.07, 0.24, 0.065, 0.07),
+        P(GEO.box, c.trim, 0, -0.215, 0, 0.1, 0.02, 0.1),
+        P(GEO.ico, c.skin, 0, -0.29, 0.01, 0.16, 0.15, 0.16),
+        P(GEO.box, c.skin, 0.055, -0.255, 0.05, 0.045, 0.07, 0.05, null, 0, 0, -0.3),
+      ];
     case 'helm':
       return [T(c.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13), T(c.metal, 0, -0.15, 0, 0.135, 0.155, 0.15, 0.135, 0.155), P(GEO.box, 0x5a4636, 0, -0.285, 0.005, 0.12, 0.11, 0.13)];
     case 'cap':
@@ -446,6 +523,19 @@ function gunParts(c) {
   ];
 }
 
+// a fat wax crayon held like a pointer, its tip forward and worn to a slant from use: wax, a
+// paper wrapper with a stripe round its end, and the tip
+function crayonParts(color) {
+  const wrap = tone(color, 0.78);
+  return [
+    P(GEO.cyl, color, 0, 0, 0.11, 0.085, 0.42, 0.085, null, Math.PI / 2),
+    P(GEO.cyl, wrap, 0, 0, 0.09, 0.094, 0.26, 0.094, null, Math.PI / 2),
+    P(GEO.cyl, 0x1b1b24, 0, 0, 0.21, 0.098, 0.018, 0.098, null, Math.PI / 2),
+    P(GEO.cone8, color, 0, 0.004, 0.37, 0.085, 0.1, 0.085, { glow: 0.25 }, Math.PI / 2, 0, 0),
+    P(GEO.box, tone(color, 1.15), 0, 0.03, 0.335, 0.05, 0.012, 0.05, { glow: 0.3 }, -0.6),
+  ];
+}
+
 // a pocket comb held by its end, sticking out of the front of the fist with its teeth down
 function combParts(color) {
   const p = [P(GEO.box, color, 0, 0.02, 0.15, 0.022, 0.04, 0.25, { top: tone(color, 1.3) })];
@@ -453,11 +543,22 @@ function combParts(color) {
   return p;
 }
 
-function thighParts(c) {
+function thighParts(c, kind) {
+  if (kind === 'scribble') return [T(c.legs, 0, -0.21, 0, 0.085, 0.095, THIGH, 0.085, 0.095)];
   return [T(c.legs, 0, -0.21, 0, 0.15, 0.2, THIGH, 0.16, 0.22, { shade: [0.85, 1.05] })];
 }
 
 function shinParts(c, kind) {
+  // a stick leg down into a big round paper shoe with an ink sole and a scribble of a lace
+  if (kind === 'scribble') {
+    return [
+      T(c.legs, 0, -0.15, 0, 0.075, 0.085, 0.3, 0.075, 0.085),
+      P(GEO.ico, c.boots, 0, -0.355, 0.055, 0.24, 0.17, 0.36, { shade: [0.85, 1.05] }),
+      P(GEO.box, c.trim, 0, -0.43, 0.055, 0.21, 0.03, 0.33),
+      P(GEO.box, c.trim, 0, -0.31, 0.135, 0.1, 0.014, 0.014, null, 0, 0, 0.25),
+      P(GEO.box, c.trim, 0, -0.335, 0.165, 0.09, 0.014, 0.014, null, 0, 0, -0.25),
+    ];
+  }
   const p = [
     T(tone(c.legs, 0.9), 0, -0.13, 0, 0.13, 0.15, 0.26, 0.14, 0.16),
     T(c.boots, 0, -0.27, 0, 0.16, 0.17, 0.2, 0.18, 0.18),
@@ -473,11 +574,11 @@ function shinParts(c, kind) {
 // where the cape, scarf or coat-tails hang from (chest space), and what they are
 // the newer heroes wear their own heads over one of the existing outfits
 const BODY = { brim: 'cap', mask: 'antenna', veil: 'hood' };
-const TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135] };
+const TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16] };
 // how far the tail swings with speed and falls: a short jacket's hem only flips up a little
 const TAIL_SWING = { spiky: 0.35 };
 // how much narrower in the shoulders an outfit is cut (each side, metres)
-const SLIM = { spiky: 0.04 };
+const SLIM = { spiky: 0.04, scribble: 0.03 };
 
 function tailParts(c, kind) {
   switch (kind) {
@@ -510,6 +611,14 @@ function tailParts(c, kind) {
         P(GEO.box, c.trim, -0.135, -0.655, 0, 0.3, 0.025, 0.036),
         P(GEO.box, c.bodyDk, 0.265, -0.3, 0.1, 0.03, 0.6, 0.22, { shade: [0.75, 1.05] }),
         P(GEO.box, c.bodyDk, -0.265, -0.3, 0.1, 0.03, 0.6, 0.22, { shade: [0.75, 1.05] }),
+      ];
+    case 'scribble': // a strip of the page, torn half off, flapping behind him with two rule lines across it
+      return [
+        T(c.body, 0, -0.27, -0.008, 0.12, 0.17, 0.54, 0.016, 0.016, { shade: [0.8, 1.05] }),
+        P(GEO.box, c.rule, 0, -0.16, -0.008, 0.162, 0.012, 0.022),
+        P(GEO.box, c.rule, 0, -0.34, -0.008, 0.142, 0.012, 0.022),
+        P(GEO.cone4, c.body, 0.03, -0.56, -0.008, 0.07, 0.07, 0.016, null, Math.PI),
+        P(GEO.cone4, c.body, -0.035, -0.555, -0.008, 0.06, 0.05, 0.016, null, Math.PI),
       ];
     case 'spiky': // the back of the jacket's hem, which lifts a little on the run
       return [T(c.body, 0, -0.08, -0.008, 0.4, 0.4, 0.16, 0.03, 0.035, { shade: [0.75, 1] })];
@@ -743,7 +852,7 @@ export class PlayerModel {
     const leg = (s) => {
       const hip = new THREE.Group();
       hip.position.set(s * 0.125, -0.02, 0);
-      hip.add(mk(thighParts(c)));
+      hip.add(mk(thighParts(c, kind)));
       const shin = new THREE.Group();
       shin.position.y = -THIGH;
       shin.add(mk(shinParts(c, kind)));
@@ -766,11 +875,12 @@ export class PlayerModel {
       return o;
     };
     const gun = kind === 'pomp' ? inFist(gunParts(c)) : null;
+    const crayon = kind === 'scribble' ? inFist(crayonParts(ch.look.crayon || 0xf08a24)) : null;
     this.introId = INTROS[ch.look.intro] ? ch.look.intro : '';
     this.intro = null;
     const comb = this.introId === 'comb' ? inFist(combParts(c.legs)) : null;
     if (comb) comb.visible = false;
-    this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb };
+    this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon };
     if (this.slung) {
       // the hand is on the jacket from the first frame, not on its way there
       Object.assign(this.pose, SLUNG);

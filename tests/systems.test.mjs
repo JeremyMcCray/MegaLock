@@ -75,7 +75,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
 {
   const m = defaultMeta();
   const locked = CHARACTERS.filter((c) => c.unlock);
-  check('three heroes start locked, eight open', locked.length === 3 && m.heroes.length === 8, `${locked.length} locked, ${m.heroes.length} open`);
+  check('three heroes start locked, nine open', locked.length === 3 && m.heroes.length === 9, `${locked.length} locked, ${m.heroes.length} open`);
   check('locked heroes are locked', locked.every((c) => !heroUnlocked(m, c)) && heroUnlocked(m, CHARACTER_BY_ID.rook));
   check('a hero costs shards', !buyHero(m, CHARACTER_BY_ID.dusty));
   m.shards = CHARACTER_BY_ID.dusty.unlock.cost;
@@ -467,7 +467,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   }
 }
 
-// ---------------------------------------------------------------- Shank, Jinwoo and Megumi: their weapons and abilities
+// ---------------------------------------------------------------- Shank, Jinwoo, Megumi and Scrawl: their weapons and abilities
 {
   let ids = 0;
   const foe = (x, z, o = {}) => ({ id: ++ids, x, y: 0, z, r: 0.5, h: 1.6, alive: true, boss: false, elite: false, ...o });
@@ -750,6 +750,128 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     lone.world = { ...lone.world };
     ab2.def.use(lone, ab2);
     check('a new stage starts with only the beasts just called', ab2.beasts.length === 7);
+  }
+
+  const scr = CHARACTER_BY_ID.scrawl;
+  check('Scrawl is open from the start, with Wax Scrawl and Fight Cloud, the crayon in his hand', scr && !scr.unlock && scr.weapon === 'crayon' && scr.ability === 'scuffle' && (scr.look.holds || []).includes('crayon'));
+  const scrStats = computeStats(runOf('scrawl', { level: 21 }));
+  check('he learns faster and gets luckier as he levels', Math.abs(scrStats.xp - 1.15) < 1e-9 && Math.abs(scrStats.luck - 0.2) < 1e-9, `xp ${scrStats.xp}, luck ${scrStats.luck.toFixed(3)}`);
+
+  // Wax Scrawl
+  {
+    const run = (w, g, secs) => {
+      for (let t = 0; t < secs; t += 1 / 60) w.def.update(w, g, 1 / 60);
+    };
+    const target = foe(0, -5);
+    const past = foe(0, -6.5);
+    const beyond = foe(0, -9.5);
+    const aside = foe(4, -6);
+    const behind = foe(0, 6);
+    const g = arena('scrawl', [target, past, beyond, aside, behind]);
+    const w = makeWeapon(WEAPON_BY_ID.crayon);
+    w.t = 0;
+    w.def.update(w, g, 1 / 60);
+    const line = w.strokes[0];
+    check('a line of crayon is scribbled from the hand out toward the nearest enemy', w.strokes.length === 1 && Math.hypot(line.pts[0], line.pts[2]) < 1 && line.pts[line.pts.length - 1] < -5, `${w.strokes.length} lines`);
+    w.def.update(w, g, 1 / 60);
+    check('nothing is cut before the tip of the line reaches it', g.hits.length === 0);
+    let drawn = 0;
+    w.def.draw(w, g, { add: () => drawn++ });
+    check('the line is drawn as it goes', drawn >= 1);
+    run(w, g, 0.3);
+    check('it cuts the enemy it was aimed at and the one just past it, once each', on(g, target).length === 1 && on(g, past).length === 1 && g.hits.every((h) => h.dmg === w.s.damage && h.w === w), `${on(g, target).length} and ${on(g, past).length}`);
+    check('and leaves alone what is beyond its end, off to the side and behind', !on(g, beyond).length && !on(g, aside).length && !on(g, behind).length);
+    run(w, g, 0.4);
+    check('then it fades away', w.strokes.length === 0);
+    check('its reach is middling: about ten metres', w.def.reach(w, g) >= 8 && w.def.reach(w, g) <= 12);
+
+    const empty = arena('scrawl', [foe(0, -20)]);
+    const w2 = makeWeapon(WEAPON_BY_ID.crayon);
+    w2.t = 0;
+    run(w2, empty, 0.5);
+    check('with nothing in reach no line is drawn', !w2.strokes.length && empty.hits.length === 0);
+
+    const a = foe(-3, -2);
+    const b = foe(4, 3);
+    const g3 = arena('scrawl', [a, b]);
+    g3.stats.count = 1;
+    const w3 = makeWeapon(WEAPON_BY_ID.crayon);
+    w3.t = 0;
+    w3.def.update(w3, g3, 1 / 60);
+    const colours = w3.strokes.map((s) => s.color);
+    run(w3, g3, 0.3);
+    check('an extra projectile scribbles a second line, in another colour, at the next enemy', colours.length === 2 && colours[0] !== colours[1] && on(g3, a).length === 1 && on(g3, b).length === 1, `${colours.length} lines, ${on(g3, a).length} and ${on(g3, b).length}`);
+
+    // Masterstroke: the line's end bursts into a tangle that cuts what is round it
+    const t4 = foe(0, -5);
+    const by = foe(0, -9.5);
+    const g4 = arena('scrawl', [t4, by]);
+    const w4 = makeWeapon(WEAPON_BY_ID.crayon);
+    evolveWeapon(w4, { flags: {} });
+    w4.t = 0;
+    run(w4, g4, 0.3);
+    const tangle = w4.strokes.some((s) => s.ball);
+    // the end is a little past the enemy aimed at, so that one is caught at the edge of the tangle as well
+    const dmgs = (e) => on(g4, e).map((h) => h.dmg / w4.s.damage).sort().map((v) => v.toFixed(2)).join();
+    check('Masterstroke lines end in a tangle that cuts the enemy past the end, and the one aimed at again', weaponName(w4) === 'Masterstroke' && tangle && dmgs(by) === '0.60' && dmgs(t4) === '0.60,1.00', `${dmgs(t4)} aimed at, ${dmgs(by)} past the end`);
+
+    w.t = 0;
+    w.def.update(w, g, 1 / 60);
+    g.world = { ...g.world };
+    w.def.update(w, g, 1 / 60);
+    check('a new stage starts with no lines on it', w.strokes.length === 0);
+  }
+
+  // Fight Cloud
+  {
+    const play = (g, ab, secs) => {
+      for (let t = 0; t < secs && ab.t > 0; t += 1 / 60) {
+        ab.t -= 1 / 60;
+        ab.def.tick(g, ab, 1 / 60);
+      }
+    };
+    const caught = foe(0, -6);
+    const away = foe(10, -6);
+    const g = arena('scrawl', [caught, away]);
+    const pulls = [];
+    const hit = g.hitEnemy;
+    g.hitEnemy = function (e, dmg, w, dx, dz) {
+      const c = ab.clouds[0];
+      pulls.push(dx * (e.x - c.x) + dz * (e.z - c.z));
+      return hit.call(this, e, dmg, w);
+    };
+    const ab = makeAbility('scuffle');
+    check('the ability is ready to scribble its cloud', ab.def.use(g, ab) !== false);
+    const c = ab.clouds[0];
+    check('one cloud starts in among the nearest enemy', ab.clouds.length === 1 && Math.hypot(c.x - caught.x, c.z - caught.z) < 1, ab.clouds.length ? `${Math.hypot(c.x - caught.x, c.z - caught.z).toFixed(2)} m off` : 'none');
+    play(g, ab, 0.5);
+    let drawn = 0;
+    ab.def.draw(g, ab, { add: () => drawn++ });
+    check('the cloud is drawn, with arms and legs flailing out of it', drawn >= 15, `${drawn} pieces`);
+    play(g, ab, 5);
+    check('it pummels what is caught inside it again and again', on(g, caught).length >= 15 && on(g, caught).every((h) => h.w === ab.stat && h.dmg > 0), `${on(g, caught).length} hits`);
+    check('and leaves alone what is out of its reach', on(g, away).length === 0);
+    check('every blow drags its enemy in toward the middle', pulls.length > 0 && pulls.every((v) => v <= 1e-9));
+    check('after 4 s it is gone', ab.clouds.length === 0 && ab.t <= 0 && ab.stat.dealt > 0);
+
+    const lone = foe(0, -22);
+    const g2 = arena('scrawl', [lone]);
+    const ab2 = makeAbility('scuffle');
+    ab2.def.use(g2, ab2);
+    const start = { x: ab2.clouds[0].x, z: ab2.clouds[0].z };
+    play(g2, ab2, 5);
+    check('with nothing close it starts a few metres ahead and tumbles after the nearest enemy', Math.hypot(start.x, start.z + 5) < 0.5 && on(g2, lone).length > 0, `started at ${start.x.toFixed(1)}, ${start.z.toFixed(1)}; ${on(g2, lone).length} hits`);
+
+    const big = arena('scrawl', []);
+    big.stats.count = 2;
+    const ab3 = makeAbility('scuffle');
+    ab3.def.use(big, ab3);
+    const plain = makeAbility('scuffle');
+    plain.def.use(arena('scrawl', []), plain);
+    check('extra projectiles make the cloud bigger', ab3.clouds[0].r > plain.clouds[0].r * 1.2, `${ab3.clouds[0].r.toFixed(2)} against ${plain.clouds[0].r.toFixed(2)}`);
+    big.world = { ...big.world };
+    ab3.def.use(big, ab3);
+    check('a new stage starts with only the cloud just drawn', ab3.clouds.length === 1);
   }
 }
 

@@ -9,7 +9,7 @@ fix where there is an obvious one. Ordered by how much it matters.
 | Check | Result | What it does not tell you |
 |---|---|---|
 | `npm test`: 38 scripted movement checks on a hand-built test world | All pass | Whether the numbers feel right |
-| `npm test`, second half (`tests/systems.test.mjs`): 127 checks of the Workshop maths, a damaged save, hero unlocks, the evolution table, the stat sheet, default key clashes, card keys against game keys, 90 s of mashed input on the practice course, keys held through a card screen, the card tray's queue (level-ups, reroll, banish, skip, shrine and chest cards in order) run on the real `Game` methods with a stand-in UI, the shrine circuit (par, the rarity floor, the same dice with and without a chain, and legs made, missed and skipped on the real `Interactables` with a stand-in game), and Shank's, Jinwoo's and Megumi's weapons and abilities on a flat stand-in field (what a blast and a cross-slash hit, shanks ricocheting through the real projectile code, soldiers rising, hunting, catching up and running out, wolves biting what is close and beasts charging straight through two enemies each) | All pass | Anything that needs the game running |
+| `npm test`, second half (`tests/systems.test.mjs`): 127 checks of the Workshop maths, a damaged save, hero unlocks, the evolution table, the stat sheet, default key clashes, card keys against game keys, 90 s of mashed input on the practice course, keys held through a card screen, the card tray's queue (level-ups, reroll, banish, skip, shrine and chest cards in order) run on the real `Game` methods with a stand-in UI, the shrine circuit (par, the rarity floor, the same dice with and without a chain, and legs made, missed and skipped on the real `Interactables` with a stand-in game), and Shank's, Jinwoo's, Megumi's and Scrawl's weapons and abilities on a flat stand-in field (what a blast and a cross-slash hit, shanks ricocheting through the real projectile code, soldiers rising, hunting, catching up and running out, wolves biting what is close, beasts charging straight through two enemies each, crayon lines cutting only what they pass over, the tangle at the end of an evolved line, and a fight cloud dragging in and pummelling what it catches) | All pass | Anything that needs the game running |
 | The card tray (level-up, shrine and chest cards offered during play instead of on a screen that stops it) | Its queue passes the node checks above. Its look was checked on static pages built from the real stylesheet and real cards at 960, 1280, 1600 and 1920 wide: it clears the health blade and the build rows. **It has not been run in the game in a browser**, and `features.py`, `bindflow.py`, `realflow.py`, `devflow.py`, `smoke.py` and `shots.py` were edited for it and **not run since**: the results in the rows below are from before the change | Whether the keys, the 250 ms guard on a new set and the tray's place on screen feel right in a fight; whether level-ups with no pause make the run too hard (the old screens were also a breather, and nothing was rebalanced) |
 | `tools/features.py`: 41 checks in headless Chromium. Workshop and hero purchase through the real buttons, banish, prize chest, peddler restock, all 13 evolutions taken through level-up offers and then fought with for 45 s each, all 8 abilities used by the bot over 75 s, lancers charging, the four elite modifiers, death payout, the Workshop revive, the practice course | All pass, no console errors | Whether any of it is fun, fair or readable. "Deals damage" is the bar the evolutions and abilities were held to |
 | Soak with the new systems: 600 s, three bosses, win screen, on into the second loop | No errors; a weapon evolved through the bot's own picks; 296 shards paid (with heavily boosted health and damage) | |
@@ -186,6 +186,27 @@ Specific suspects:
   the ground under them; the owl flies its charge at head height but strikes what the others
   strike. They are not sent to a co-op partner, who sees the damage numbers and nothing else. His
   hands stay in the sign through dashes and slams, which nobody has looked at.
+- **Scrawl** (`data.js`, `weapons.js`, `abilities.js`, `fx.js`, `gear.js`, `icons.js`,
+  `playermodel.js`) has never been played or seen in a browser, and neither `tools/features.py`
+  nor `tools/modelshots.mjs` has been run with him: **nobody has looked at the figure, the crayon
+  lines or the fight cloud at all**. The node checks prove what Wax Scrawl and Fight Cloud hit,
+  that the crayon is in his right fist with its tip forward, that his arms are thin, and that he
+  stays inside the triangle budget wearing four heavy weapons (2,824 of 3,000; he is the heaviest
+  hero at 1,220 bare). Untested by eye: whether the rule lines, margin and doodled star sit on the
+  chest's surface or sink into it, whether the scribbled hair reads as hair, the paper strip
+  flapping behind him, the lines drawing themselves out (75 m/s) and thinning away, and the
+  cloud's puffs, flailing limbs (a new set every 0.12 s) and whirling motion lines. Every number
+  is a first guess: Wax Scrawl a line of 15 every 0.9 s at the nearest enemy within 10 m, cutting
+  what is within 0.6 m of it, and running 2.5 m past the enemy; Masterstroke's tangle 60% to
+  everything within 2.2 m of the line's end, which usually catches the enemy aimed at a second
+  time; Fight Cloud 7 + 1.1 a level every 0.2 s for 4 s to everything within 2.4 m, tumbling at
+  7 m/s after the nearest enemy within 18 m, on 20 s. Extra projectiles make the cloud 15% bigger
+  each rather than adding clouds, which no other ability does. His bonuses are 15% more XP and 1%
+  more luck a level, so the luck reaches about 39% at level 40.
+- **Scrawl's lines and cloud** go through structures and follow only the ground under them; the
+  lines run at the height of the enemy aimed at. They are not sent to a co-op partner, who sees the
+  damage numbers and nothing else. Every blow of the cloud drags its enemy toward the middle,
+  which nobody has watched against a boss or a lancer's charge.
 - **Heavy Blast aims itself** at the nearest enemy, like the Cleaver, and not where the hero
   faces; the figure does not turn to the shot, so a blast can leave over his shoulder.
 - **Shadow soldiers** walk through structures as the horde does, follow only the ground under
@@ -282,8 +303,8 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
   it does not recognise.
 - **Characters** differ by starting weapon, a few base stats, per-level growth and one active
   ability. Dusty, Kiln and Nyx reuse the bodies of older ones under a new head (`BODY` in
-  `playermodel.js`); Shank, Jinwoo and Megumi have bodies of their own. Movement is identical for
-  all eleven.
+  `playermodel.js`); Shank, Jinwoo, Megumi and Scrawl have bodies of their own. Movement is
+  identical for all twelve.
 - **Weapons** have one evolution each and no other synergies. Evolved weapons keep levelling with
   the same upgrade table as before. The weapon's icon does not change when it evolves; the slot
   gets a gold border.

@@ -69,10 +69,11 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
   strapped to the thighs, Shadow Fang as knives in the boots, Afterburn as jets on the heels that
   burn as you run, Frost Nova as a pauldron of ice, Orbit Stones circling the waist, Singularity
   floating over the left shoulder, a Halo over the head, the Cleaver at the hip, the Ember Wand
-  through the belt, the Chakram between the shoulder blades and Divine Dogs as a wolf of shadow
-  curled on the right shoulder. An evolved weapon is worn in a grander form. Shank's shotgun and
-  Jinwoo's daggers are already in their hands, and Megumi's wolves already in his shadow, so those
-  three are not worn twice. A co-op partner or a rival is drawn wearing theirs.
+  through the belt, the Chakram between the shoulder blades, Divine Dogs as a wolf of shadow
+  curled on the right shoulder and Wax Scrawl as a crayon tucked behind the right ear. An evolved
+  weapon is worn in a grander form. Shank's shotgun, Jinwoo's daggers and Scrawl's crayon are
+  already in their hands, and Megumi's wolves already in his shadow, so those four are not worn
+  twice. A co-op partner or a rival is drawn wearing theirs.
 - **Banish.** With level-up cards in the tray, press B and then the number of a new weapon or tome:
   it is never offered again this run and you get three fresh cards. B again cancels. One banish and
   three rerolls per run to start with.
@@ -141,12 +142,16 @@ Three things about the horde hold at every level:
 - **Workshop** (title screen). Spend shards on permanent upgrades that apply to every hero: health,
   damage, speed and so on, plus extra rerolls and banishes, starting gold, more shards per run and
   one revive per run. Refund all gives every shard back, so nothing bought there is a mistake.
-- **Heroes.** Eleven in all. Eight are open from the start, Shank (a shotgun up close, a fan of
-  ricocheting shanks), Jinwoo (twin daggers, shadow soldiers raised where enemies fell) and Megumi
+- **Heroes.** Twelve in all. Nine are open from the start, Shank (a shotgun up close, a fan of
+  ricocheting shanks), Jinwoo (twin daggers, shadow soldiers raised where enemies fell), Megumi
   (a pair of shadow wolves that lunge out of his shadow to bite whatever is close, and Ten Shadows:
   an ox, a wolf and a great owl that rise from it and charge in straight lines through the crowd)
-  among them. Megumi keeps his hands locked together in a sign in front of him, letting go only to
-  slide, climb or ride a slope. Dusty, Kiln and Nyx each open by a deed (beat a boss, reach level
+  and Scrawl among them. Megumi keeps his hands locked together in a sign in front of him, letting
+  go only to slide, climb or ride a slope. Scrawl is a doodle come off a page of a notebook: a
+  sheet of ruled paper for a chest, stick-thin ink limbs, a scribble for hair and a wax crayon in
+  his fist. He scribbles jagged lines of crayon out through the nearest enemy, cutting everything
+  along them, and his Fight Cloud is a scuffle cloud with arms and legs flailing out of it that
+  tumbles after the horde, dragging in and pummelling whatever it catches. Dusty, Kiln and Nyx each open by a deed (beat a boss, reach level
   30, win a run) or can be bought with shards from the title screen. Pick Shank there (or click him again) and he tucks the
   shotgun into his belt, runs a comb through his pompadour and draws it again with a spin.
 - **Practice** (title screen). A course with no timer and no horde: a bunny hop lane, dash-jump

@@ -206,6 +206,25 @@ const scene = new THREE.Scene();
     check('the other heroes keep their hands apart and stand straight', rook.gap > 0.5 && rook.chestTip === 0, fmt(rook));
   }
 
+  // Scrawl carries his crayon in his right fist, tip out in front, and is drawn thin in the limbs
+  {
+    const pm = new PlayerModel(new THREE.Group());
+    pm.setCharacter(CHARACTERS.find((c) => c.id === 'scrawl'));
+    const pc = { vel: { x: 0, y: 0, z: 0 }, state: 'RUN', mantle: null, slamming: false };
+    for (let i = 0; i < 30; i++) pm.update(1 / 60, pc, 0, 0, 0, Math.PI);
+    pm.group.rotation.y = 0;
+    pm.group.updateMatrixWorld(true);
+    const r = pm.rig;
+    const fist = r.foreR.localToWorld(new THREE.Vector3(0, -0.29, 0));
+    const tip = r.crayon.localToWorld(new THREE.Vector3(0, 0, 0.4));
+    const width = (o) => new THREE.Box3().setFromObject(o.children[0]).getSize(new THREE.Vector3()).x;
+    const rook = new PlayerModel(new THREE.Group());
+    rook.setCharacter(CHARACTERS.find((c) => c.id === 'rook'));
+    check('Scrawl holds his crayon in his right fist, its tip out in front of it', r.crayon && r.crayon.parent === r.foreR && tip.z - fist.z > 0.3, r.crayon ? `tip ${(tip.z - fist.z).toFixed(2)} ahead` : 'no crayon');
+    check('no one else holds a crayon', !rook.rig.crayon);
+    check('his arms are thin lines of ink, half the width of anyone else’s', width(r.armL) < width(rook.rig.armL) * 0.7, `${width(r.armL).toFixed(3)} against ${width(rook.rig.armL).toFixed(3)}`);
+  }
+
   // Shank's pompadour bounces through a jump the way his jacket does
   {
     const pm = new PlayerModel(new THREE.Group());

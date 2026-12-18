@@ -846,7 +846,164 @@ export const WEAPONS = [
       }
     },
   },
+  // ------------------------------------------------------------------ Wax Scrawl
+  {
+    id: 'crayon',
+    name: 'Wax Scrawl',
+    icon: '✎',
+    desc: 'Scribbles a jagged line of crayon out through the nearest enemy, cutting everything along it. Extra projectiles scribble another line at the next one.',
+    base: { damage: 15, cooldown: 0.9, count: 1, size: 1, knock: 2 },
+    ups: [U.dmg(3), U.cd(), U.size(0.12), U.count(0.4), U.knock(1)],
+    reach: (w, g) => 10 * sizeOf(w, g),
+    /** The lines scribbled on this stage. A new stage starts with none. */
+    lines(w, g) {
+      if (w.world !== g.world || !w.strokes) {
+        w.world = g.world;
+        w.strokes = [];
+      }
+      return w.strokes;
+    },
+    update(w, g, dt) {
+      const lines = this.lines(w, g);
+      for (let i = lines.length - 1; i >= 0; i--) if (this.step(lines[i], w, g, dt)) lines.splice(i, 1);
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const prey = targets(g, n, this.reach(w, g));
+      if (!prey[0]) {
+        w.t = 0.12; // nothing in reach: look again shortly
+        return;
+      }
+      w.t = cdOf(w, g);
+      const p = g.pc.pos;
+      const size = sizeOf(w, g);
+      for (let i = 0; i < n; i++) {
+        const e = prey[i];
+        const dx = e.x - p.x;
+        const dz = e.z - p.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const ux = dx / d;
+        const uz = dz / d;
+        // from the hand, out through the enemy and a little past it, zig-zagging across the way
+        // it goes and rising or falling to meet the enemy's middle
+        const len = Math.max(4, d + 2.5 * size);
+        const y0 = p.y + 1.15;
+        const y1 = e.y + e.h * 0.45;
+        const steps = Math.max(3, Math.ceil(len / SCRAWL_STEP));
+        const pts = [];
+        for (let k = 0; k <= steps; k++) {
+          const along = 0.5 + ((len - 0.5) * k) / steps;
+          const swing = k === 0 ? 0 : (k % 2 ? 1 : -1) * SCRAWL_SWING * size * (0.7 + Math.random() * 0.6);
+          const y = y0 + (y1 - y0) * Math.min(1, along / d) + (Math.random() - 0.5) * 0.2;
+          pts.push(p.x + ux * along - uz * swing, y, p.z + uz * along + ux * swing);
+        }
+        lines.push(scrawlLine(pts, size, CRAYONS[i % CRAYONS.length], ux, uz));
+      }
+      if (lines.length > 16) lines.splice(0, lines.length - 16);
+      g.audio.play('swing', 0.16, 2.2);
+    },
+    /** One line's frame: the tip runs on, cutting what it passes over; then it fades. Returns true when it is gone. */
+    step(s, w, g, dt) {
+      if (s.drawn >= s.len) {
+        s.done += dt;
+        return s.done >= SCRAWL_FADE;
+      }
+      s.drawn = Math.min(s.len, s.drawn + SCRAWL_SPEED * g.stats.projSpeed * dt);
+      if (s.ball) return false;
+      const P = s.pts;
+      const W = SCRAWL_W * s.size;
+      const dmg = dmgOf(w, g);
+      // every stretch of line the tip has reached, each enemy cut once
+      for (; s.seg < s.at.length - 1 && s.at[s.seg] < s.drawn; s.seg++) {
+        const i = s.seg * 3;
+        const ax = P[i];
+        const ay = P[i + 1];
+        const az = P[i + 2];
+        const vx = P[i + 3] - ax;
+        const vy = P[i + 4] - ay;
+        const vz = P[i + 5] - az;
+        const l2 = vx * vx + vz * vz || 1;
+        g.enemies.forRadius(ax + vx / 2, az + vz / 2, Math.sqrt(l2) / 2 + W, (e) => {
+          if (s.hit.has(e.id)) return;
+          const k = clamp(((e.x - ax) * vx + (e.z - az) * vz) / l2, 0, 1);
+          const y = ay + vy * k;
+          if (Math.hypot(e.x - ax - vx * k, e.z - az - vz * k) > W + e.r || y < e.y - 1.2 || y > e.y + e.h + 1.2) return;
+          s.hit.add(e.id);
+          g.hitEnemy(e, dmg, w, s.dx, s.dz, w.s.knock);
+          g.fx.burst(e.x, y, e.z, s.color, 4, 3, 0.25, 6, 1, 0.22);
+        });
+      }
+      if (s.drawn >= s.len && w.evo && !s.burst) {
+        // Masterstroke: the line ends in a tangle of scribble that cuts everything round it
+        s.burst = true;
+        const n = s.pts.length;
+        const ex = s.pts[n - 3];
+        const ey = s.pts[n - 2];
+        const ez = s.pts[n - 1];
+        const R = 2.2 * s.size;
+        g.enemies.forRadius(ex, ez, R, (e, d) => {
+          if (Math.abs(e.y + e.h * 0.5 - ey) > 3) return;
+          const k = d > 0.01 ? 1 / d : 0;
+          g.hitEnemy(e, dmg * 0.6, w, (e.x - ex) * k, (e.z - ez) * k, w.s.knock);
+        });
+        const pts = [];
+        for (let k = 0; k < 14; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = R * 0.5 * (0.35 + Math.random() * 0.65);
+          pts.push(ex + Math.cos(a) * r, ey + (Math.random() - 0.5) * R * 0.5, ez + Math.sin(a) * r);
+        }
+        this.lines(w, g).push(scrawlLine(pts, s.size, s.color, s.dx, s.dz, true));
+        g.fx.ring(ex, ey - 0.8, ez, 0.3, R, 0.25, s.color);
+        g.audio.play('swing', 0.2, 1.3);
+      }
+      return false;
+    },
+    draw(w, g, batch) {
+      if (!w.strokes || w.world !== g.world) return;
+      for (const s of w.strokes) {
+        // a waxy stroke, heavier once evolved, that thins away to nothing as it fades
+        const th = (w.evo ? 0.2 : 0.15) * Math.sqrt(s.size) * clamp((1 - s.done / SCRAWL_FADE) * 1.6, 0, 1);
+        if (th < 0.005) continue;
+        const P = s.pts;
+        for (let i = 0; i < s.at.length - 1 && s.at[i] < s.drawn; i++) {
+          const j = i * 3;
+          const k = Math.min(1, (s.drawn - s.at[i]) / (s.at[i + 1] - s.at[i] || 1));
+          const ax = P[j];
+          const ay = P[j + 1];
+          const az = P[j + 2];
+          const vx = (P[j + 3] - ax) * k;
+          const vy = (P[j + 4] - ay) * k;
+          const vz = (P[j + 5] - az) * k;
+          const len = Math.hypot(vx, vy, vz);
+          if (len < 1e-3) continue;
+          batch.add('wax', ax + vx / 2, ay + vy / 2, az + vz / 2, th, th * 0.6, len + th * 0.8, -Math.asin(clamp(vy / len, -1, 1)), Math.atan2(vx, vz), 0, s.color);
+        }
+      }
+    },
+  },
 ];
+
+// Wax Scrawl: how fast a line is scribbled out (m/s), how far apart its zigs are and how far to
+// either side they swing (m, at size 1), how close to it an enemy is cut (m, at size 1), and how
+// long a finished line takes to fade
+const SCRAWL_SPEED = 75;
+const SCRAWL_STEP = 0.8;
+const SCRAWL_SWING = 0.42;
+const SCRAWL_W = 0.6;
+const SCRAWL_FADE = 0.35;
+// the box of crayons: the first line is always orange, extra lines take the next colours
+const CRAYONS = [0xf08a24, 0x2f6ee0, 0xe0463a, 0x3fae4a, 0x9a4fd0];
+
+/**
+ * A scribbled line as Wax Scrawl draws it: points (x, y, z flattened) and the distance along it to
+ * each, how much of it is drawn so far, and what it has cut. `ball` is the tangle Masterstroke
+ * leaves at a line's end, which is drawn but cuts nothing itself.
+ */
+function scrawlLine(pts, size, color, dx, dz, ball = false) {
+  const at = [0];
+  for (let i = 3; i < pts.length; i += 3) at.push(at[at.length - 1] + Math.hypot(pts[i] - pts[i - 3], pts[i + 1] - pts[i - 2], pts[i + 2] - pts[i - 1]));
+  return { pts, at, len: at[at.length - 1], drawn: 0, seg: 0, done: 0, hit: new Set(), size, color, dx, dz, ball, burst: false };
+}
 
 // Divine Dogs: seconds a wolf takes to come up out of the shadow, to leap, and to sink after the bite
 const WOLF_RISE = 0.12;
@@ -876,6 +1033,7 @@ export const EVOLUTIONS = {
   shotgun: { tome: 'plating', name: 'Street Sweeper', desc: 'A wider blast that hits as hard at the end of its reach as it does up close.', mul: { damage: 1.15 } },
   daggers: { tome: 'shadow', name: 'Umbral Fangs', desc: 'Wider, heavier cuts, and each one throws a blade of shadow on through everything in its path.', mul: { damage: 1.25, size: 1.15 } },
   dogs: { tome: 'barbs', name: 'Moonless Pack', desc: 'Bigger wolves, and every bite tears into everything packed round the enemy bitten.', mul: { damage: 1.25, size: 1.15 } },
+  crayon: { tome: 'insight', name: 'Masterstroke', desc: 'Bolder, heavier lines, and each one ends in a tangle of scribble that cuts everything round it.', mul: { damage: 1.25, size: 1.15 } },
 };
 
 export function makeWeapon(def) {

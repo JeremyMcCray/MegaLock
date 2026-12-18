@@ -273,6 +273,21 @@ export const CHARACTERS = [
     perLevel: { abilityCd: -0.008 },
     look: { body: 0x1d2130, trim: 0xc9a54e, skin: 0xead3c2, head: 'spiky', legs: 0x191c27, boots: 0x111318, accent: 0x7f9cff, hair: 0x0e1016, card: 0x2b3f7a, wisp: 0x3550c0, sign: true, slouch: 0.26, holds: ['dogs'] },
   },
+  // Scrawl is a sketch come off the page: `body` is the paper of the chest and `skin` of the head
+  // and hands, `trim` the ballpoint ink of the stick-thin arms and of every line drawn on him,
+  // `rule` the pale blue rule lines of the sheet and `accent` its red margin. `crayon` is the
+  // colour of the wax crayon in his fist.
+  {
+    id: 'scrawl',
+    name: 'Scrawl',
+    title: 'Living Doodle',
+    weapon: 'crayon',
+    ability: 'scuffle',
+    blurb: 'Scribbled in a hurry and never finished. Learns 15% faster; 1% luckier every level.',
+    base: { maxHp: 90, xp: 1.15 },
+    perLevel: { luck: 0.01 },
+    look: { body: 0xf3eddb, trim: 0x2a46a8, skin: 0xf7f2e4, head: 'scribble', legs: 0x2a46a8, boots: 0xf7f2e4, accent: 0xd8453a, hair: 0x1d2d78, rule: 0x8fb0e6, crayon: 0xf08a24, card: 0x2a46a8, holds: ['crayon'] },
+  },
   // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
   // them for free (`test` reads the saved records).
   {

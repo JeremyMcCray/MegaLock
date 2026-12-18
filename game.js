@@ -25427,8 +25427,8 @@
       state.ambient[0] = r;
       state.ambient[1] = g;
       state.ambient[2] = b;
-      const hash = state.hash;
-      if (hash.sunLength !== sunLength || hash.directionalLength !== directionalLength || hash.pointLength !== pointLength || hash.spotLength !== spotLength || hash.rectAreaLength !== rectAreaLength || hash.hemiLength !== hemiLength || hash.numSunShadows !== numSunShadows || hash.numDirectionalShadows !== numDirectionalShadows || hash.numPointShadows !== numPointShadows || hash.numSpotShadows !== numSpotShadows || hash.numSpotMaps !== numSpotMaps || hash.numLightProbes !== numLightProbes) {
+      const hash2 = state.hash;
+      if (hash2.sunLength !== sunLength || hash2.directionalLength !== directionalLength || hash2.pointLength !== pointLength || hash2.spotLength !== spotLength || hash2.rectAreaLength !== rectAreaLength || hash2.hemiLength !== hemiLength || hash2.numSunShadows !== numSunShadows || hash2.numDirectionalShadows !== numDirectionalShadows || hash2.numPointShadows !== numPointShadows || hash2.numSpotShadows !== numSpotShadows || hash2.numSpotMaps !== numSpotMaps || hash2.numLightProbes !== numLightProbes) {
         state.sun.length = sunLength;
         state.directional.length = directionalLength;
         state.spot.length = spotLength;
@@ -25451,18 +25451,18 @@
         state.spotLightMap.length = numSpotMaps;
         state.numSpotLightShadowsWithMaps = numSpotShadowsWithMaps;
         state.numLightProbes = numLightProbes;
-        hash.sunLength = sunLength;
-        hash.directionalLength = directionalLength;
-        hash.pointLength = pointLength;
-        hash.spotLength = spotLength;
-        hash.rectAreaLength = rectAreaLength;
-        hash.hemiLength = hemiLength;
-        hash.numSunShadows = numSunShadows;
-        hash.numDirectionalShadows = numDirectionalShadows;
-        hash.numPointShadows = numPointShadows;
-        hash.numSpotShadows = numSpotShadows;
-        hash.numSpotMaps = numSpotMaps;
-        hash.numLightProbes = numLightProbes;
+        hash2.sunLength = sunLength;
+        hash2.directionalLength = directionalLength;
+        hash2.pointLength = pointLength;
+        hash2.spotLength = spotLength;
+        hash2.rectAreaLength = rectAreaLength;
+        hash2.hemiLength = hemiLength;
+        hash2.numSunShadows = numSunShadows;
+        hash2.numDirectionalShadows = numDirectionalShadows;
+        hash2.numPointShadows = numPointShadows;
+        hash2.numSpotShadows = numSpotShadows;
+        hash2.numSpotMaps = numSpotMaps;
+        hash2.numLightProbes = numLightProbes;
         state.version = nextVersion++;
       }
     }
@@ -33677,20 +33677,20 @@ void main() {
     const hashAdditive = halfTolerance * hashMultiplier;
     for (let i = 0; i < vertexCount; i++) {
       const index = indices ? indices.getX(i) : i;
-      let hash = "";
+      let hash2 = "";
       for (let j = 0, l = attributeNames.length; j < l; j++) {
         const name = attributeNames[j];
         const attribute = geometry.getAttribute(name);
         const itemSize = attribute.itemSize;
         for (let k = 0; k < itemSize; k++) {
-          hash += `${Math.trunc(attribute[getters[k]](index) * hashMultiplier + hashAdditive)},`;
+          hash2 += `${Math.trunc(attribute[getters[k]](index) * hashMultiplier + hashAdditive)},`;
         }
       }
-      if (hash in hashToIndex) {
-        newIndices.push(hashToIndex[hash]);
+      if (hash2 in hashToIndex) {
+        newIndices.push(hashToIndex[hash2]);
       } else {
         sourceIndices.push(index);
-        hashToIndex[hash] = nextIndex;
+        hashToIndex[hash2] = nextIndex;
         newIndices.push(nextIndex);
         nextIndex++;
       }
@@ -37975,6 +37975,8 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       this.def("seed", ball2(10181887, 0.3, 0.3, 0.3, 2), hot, 20);
       this.def("orb", ball2(16727950, 0.31, 0.31, 0.31, 2), hot, 200);
       this.def("boulder", lump(7169628, 0.5, 8, [0.65, 1.15]), solid, 40, true, line);
+      this.def("wax", merge([part(GEO.box, 16777215, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.55, shade: [0.85, 1.05] })], { raw: true }), solid, 720);
+      this.def("scuff", lump(16777215, 0.46, 5, [0.8, 1.08]), solid, 64, true, line);
       this.def("zdisc", ringed(0), decal("zdisc", false, 0.62), 300);
       this.def("zring", ringed(0.86), decal("zring", true, 1), 120);
       this.def("zthick", ringed(0.6), decal("zthick", true, 1), 80);
@@ -39251,11 +39253,11 @@ void main() {
       const world = g.world;
       const pl = g.pc.pos;
       const pv = g.pc.vel;
-      const hash = this.hash;
-      hash.clear();
+      const hash2 = this.hash;
+      hash2.clear();
       for (let i = 0; i < this.list.length; i++) {
         const e = this.list[i];
-        if (e.alive) hash.insert(e.x, e.z, e);
+        if (e.alive) hash2.insert(e.x, e.z, e);
       }
       const knockDecay = Math.exp(-7 * dt);
       const PR = GAME.PLAY_RADIUS - 1;
@@ -39385,7 +39387,7 @@ void main() {
             }
           }
         }
-        const cell = hash.map.get(hash.key(Math.floor(e.x / hash.cell), Math.floor(e.z / hash.cell)));
+        const cell = hash2.map.get(hash2.key(Math.floor(e.x / hash2.cell), Math.floor(e.z / hash2.cell)));
         if (cell && cell.length > 1) {
           let n = 0;
           for (let j = 0; j < cell.length && n < 5; j++) {
@@ -40568,6 +40570,21 @@ void main() {
       base: { maxHp: 95, abilityCd: 0.9 },
       perLevel: { abilityCd: -8e-3 },
       look: { body: 1909040, trim: 13215054, skin: 15389634, head: "spiky", legs: 1645607, boots: 1119e3, accent: 8363263, hair: 921622, card: 2834298, wisp: 3494080, sign: true, slouch: 0.26, holds: ["dogs"] }
+    },
+    // Scrawl is a sketch come off the page: `body` is the paper of the chest and `skin` of the head
+    // and hands, `trim` the ballpoint ink of the stick-thin arms and of every line drawn on him,
+    // `rule` the pale blue rule lines of the sheet and `accent` its red margin. `crayon` is the
+    // colour of the wax crayon in his fist.
+    {
+      id: "scrawl",
+      name: "Scrawl",
+      title: "Living Doodle",
+      weapon: "crayon",
+      ability: "scuffle",
+      blurb: "Scribbled in a hurry and never finished. Learns 15% faster; 1% luckier every level.",
+      base: { maxHp: 90, xp: 1.15 },
+      perLevel: { luck: 0.01 },
+      look: { body: 15986139, trim: 2770600, skin: 16249572, head: "scribble", legs: 2770600, boots: 16249572, accent: 14173498, hair: 1912184, rule: 9416934, crayon: 15764004, card: 2770600, holds: ["crayon"] }
     },
     // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
     // them for free (`test` reads the saved records).
@@ -42370,8 +42387,149 @@ void main() {
           }
         }
       }
+    },
+    // ------------------------------------------------------------------ Wax Scrawl
+    {
+      id: "crayon",
+      name: "Wax Scrawl",
+      icon: "\u270E",
+      desc: "Scribbles a jagged line of crayon out through the nearest enemy, cutting everything along it. Extra projectiles scribble another line at the next one.",
+      base: { damage: 15, cooldown: 0.9, count: 1, size: 1, knock: 2 },
+      ups: [U.dmg(3), U.cd(), U.size(0.12), U.count(0.4), U.knock(1)],
+      reach: (w, g) => 10 * sizeOf(w, g),
+      /** The lines scribbled on this stage. A new stage starts with none. */
+      lines(w, g) {
+        if (w.world !== g.world || !w.strokes) {
+          w.world = g.world;
+          w.strokes = [];
+        }
+        return w.strokes;
+      },
+      update(w, g, dt) {
+        const lines = this.lines(w, g);
+        for (let i = lines.length - 1; i >= 0; i--) if (this.step(lines[i], w, g, dt)) lines.splice(i, 1);
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        const prey = targets(g, n, this.reach(w, g));
+        if (!prey[0]) {
+          w.t = 0.12;
+          return;
+        }
+        w.t = cdOf(w, g);
+        const p = g.pc.pos;
+        const size = sizeOf(w, g);
+        for (let i = 0; i < n; i++) {
+          const e = prey[i];
+          const dx = e.x - p.x;
+          const dz = e.z - p.z;
+          const d = Math.hypot(dx, dz) || 1;
+          const ux = dx / d;
+          const uz = dz / d;
+          const len = Math.max(4, d + 2.5 * size);
+          const y0 = p.y + 1.15;
+          const y1 = e.y + e.h * 0.45;
+          const steps = Math.max(3, Math.ceil(len / SCRAWL_STEP));
+          const pts = [];
+          for (let k = 0; k <= steps; k++) {
+            const along = 0.5 + (len - 0.5) * k / steps;
+            const swing = k === 0 ? 0 : (k % 2 ? 1 : -1) * SCRAWL_SWING * size * (0.7 + Math.random() * 0.6);
+            const y = y0 + (y1 - y0) * Math.min(1, along / d) + (Math.random() - 0.5) * 0.2;
+            pts.push(p.x + ux * along - uz * swing, y, p.z + uz * along + ux * swing);
+          }
+          lines.push(scrawlLine(pts, size, CRAYONS[i % CRAYONS.length], ux, uz));
+        }
+        if (lines.length > 16) lines.splice(0, lines.length - 16);
+        g.audio.play("swing", 0.16, 2.2);
+      },
+      /** One line's frame: the tip runs on, cutting what it passes over; then it fades. Returns true when it is gone. */
+      step(s2, w, g, dt) {
+        if (s2.drawn >= s2.len) {
+          s2.done += dt;
+          return s2.done >= SCRAWL_FADE;
+        }
+        s2.drawn = Math.min(s2.len, s2.drawn + SCRAWL_SPEED * g.stats.projSpeed * dt);
+        if (s2.ball) return false;
+        const P2 = s2.pts;
+        const W = SCRAWL_W * s2.size;
+        const dmg = dmgOf(w, g);
+        for (; s2.seg < s2.at.length - 1 && s2.at[s2.seg] < s2.drawn; s2.seg++) {
+          const i = s2.seg * 3;
+          const ax = P2[i];
+          const ay = P2[i + 1];
+          const az = P2[i + 2];
+          const vx = P2[i + 3] - ax;
+          const vy = P2[i + 4] - ay;
+          const vz = P2[i + 5] - az;
+          const l2 = vx * vx + vz * vz || 1;
+          g.enemies.forRadius(ax + vx / 2, az + vz / 2, Math.sqrt(l2) / 2 + W, (e) => {
+            if (s2.hit.has(e.id)) return;
+            const k = clamp2(((e.x - ax) * vx + (e.z - az) * vz) / l2, 0, 1);
+            const y = ay + vy * k;
+            if (Math.hypot(e.x - ax - vx * k, e.z - az - vz * k) > W + e.r || y < e.y - 1.2 || y > e.y + e.h + 1.2) return;
+            s2.hit.add(e.id);
+            g.hitEnemy(e, dmg, w, s2.dx, s2.dz, w.s.knock);
+            g.fx.burst(e.x, y, e.z, s2.color, 4, 3, 0.25, 6, 1, 0.22);
+          });
+        }
+        if (s2.drawn >= s2.len && w.evo && !s2.burst) {
+          s2.burst = true;
+          const n = s2.pts.length;
+          const ex = s2.pts[n - 3];
+          const ey = s2.pts[n - 2];
+          const ez = s2.pts[n - 1];
+          const R = 2.2 * s2.size;
+          g.enemies.forRadius(ex, ez, R, (e, d) => {
+            if (Math.abs(e.y + e.h * 0.5 - ey) > 3) return;
+            const k = d > 0.01 ? 1 / d : 0;
+            g.hitEnemy(e, dmg * 0.6, w, (e.x - ex) * k, (e.z - ez) * k, w.s.knock);
+          });
+          const pts = [];
+          for (let k = 0; k < 14; k++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = R * 0.5 * (0.35 + Math.random() * 0.65);
+            pts.push(ex + Math.cos(a) * r, ey + (Math.random() - 0.5) * R * 0.5, ez + Math.sin(a) * r);
+          }
+          this.lines(w, g).push(scrawlLine(pts, s2.size, s2.color, s2.dx, s2.dz, true));
+          g.fx.ring(ex, ey - 0.8, ez, 0.3, R, 0.25, s2.color);
+          g.audio.play("swing", 0.2, 1.3);
+        }
+        return false;
+      },
+      draw(w, g, batch) {
+        if (!w.strokes || w.world !== g.world) return;
+        for (const s2 of w.strokes) {
+          const th = (w.evo ? 0.2 : 0.15) * Math.sqrt(s2.size) * clamp2((1 - s2.done / SCRAWL_FADE) * 1.6, 0, 1);
+          if (th < 5e-3) continue;
+          const P2 = s2.pts;
+          for (let i = 0; i < s2.at.length - 1 && s2.at[i] < s2.drawn; i++) {
+            const j = i * 3;
+            const k = Math.min(1, (s2.drawn - s2.at[i]) / (s2.at[i + 1] - s2.at[i] || 1));
+            const ax = P2[j];
+            const ay = P2[j + 1];
+            const az = P2[j + 2];
+            const vx = (P2[j + 3] - ax) * k;
+            const vy = (P2[j + 4] - ay) * k;
+            const vz = (P2[j + 5] - az) * k;
+            const len = Math.hypot(vx, vy, vz);
+            if (len < 1e-3) continue;
+            batch.add("wax", ax + vx / 2, ay + vy / 2, az + vz / 2, th, th * 0.6, len + th * 0.8, -Math.asin(clamp2(vy / len, -1, 1)), Math.atan2(vx, vz), 0, s2.color);
+          }
+        }
+      }
     }
   ];
+  var SCRAWL_SPEED = 75;
+  var SCRAWL_STEP = 0.8;
+  var SCRAWL_SWING = 0.42;
+  var SCRAWL_W = 0.6;
+  var SCRAWL_FADE = 0.35;
+  var CRAYONS = [15764004, 3108576, 14698042, 4173386, 10112976];
+  function scrawlLine(pts, size, color, dx, dz, ball2 = false) {
+    const at = [0];
+    for (let i = 3; i < pts.length; i += 3) at.push(at[at.length - 1] + Math.hypot(pts[i] - pts[i - 3], pts[i + 1] - pts[i - 2], pts[i + 2] - pts[i - 1]));
+    return { pts, at, len: at[at.length - 1], drawn: 0, seg: 0, done: 0, hit: /* @__PURE__ */ new Set(), size, color, dx, dz, ball: ball2, burst: false };
+  }
   var WOLF_RISE = 0.12;
   var WOLF_LEAP = 0.22;
   var WOLF_SINK = 0.24;
@@ -42393,7 +42551,8 @@ void main() {
     chakram: { tome: "leech", name: "Bloodwheel", desc: "A much larger disc that mends you a little with every cut.", mul: { damage: 1.2, size: 1.4 } },
     shotgun: { tome: "plating", name: "Street Sweeper", desc: "A wider blast that hits as hard at the end of its reach as it does up close.", mul: { damage: 1.15 } },
     daggers: { tome: "shadow", name: "Umbral Fangs", desc: "Wider, heavier cuts, and each one throws a blade of shadow on through everything in its path.", mul: { damage: 1.25, size: 1.15 } },
-    dogs: { tome: "barbs", name: "Moonless Pack", desc: "Bigger wolves, and every bite tears into everything packed round the enemy bitten.", mul: { damage: 1.25, size: 1.15 } }
+    dogs: { tome: "barbs", name: "Moonless Pack", desc: "Bigger wolves, and every bite tears into everything packed round the enemy bitten.", mul: { damage: 1.25, size: 1.15 } },
+    crayon: { tome: "insight", name: "Masterstroke", desc: "Bolder, heavier lines, and each one ends in a tangle of scribble that cuts everything round it.", mul: { damage: 1.25, size: 1.15 } }
   };
   function makeWeapon(def) {
     return { def, level: 1, s: { ...def.base }, t: 0.3, queue: 0, qt: 0, qi: 0, dealt: 0, kills: 0, evo: null };
@@ -43006,8 +43165,164 @@ void main() {
           if (pool > 0) batch.add("zsoft", b.x, g.world.surfaceAt(b.x, b.z, b.y + 1) + 0.06, b.z, 1.6 * s2 * pool, 1, 1.6 * s2 * pool, 0, 0, 0, 263434);
         }
       }
+    },
+    // ------------------------------------------------------------------ Scrawl
+    scuffle: {
+      id: "scuffle",
+      name: "Fight Cloud",
+      cd: 20,
+      desc: "Scribble a fight cloud into the horde. For 4 s it tumbles after the nearest enemies, pulling in and pummelling everything caught inside it. Extra projectiles make it bigger.",
+      use(g, ab) {
+        const st = brawl(g, ab);
+        const p = g.pc.pos;
+        const e = g.enemies.nearestPriority(p.x, p.z, CLOUD_REACH);
+        let dx = -Math.sin(g.cam.yaw);
+        let dz = -Math.cos(g.cam.yaw);
+        let d = CLOUD_AHEAD;
+        if (e) {
+          dx = e.x - p.x;
+          dz = e.z - p.z;
+          d = Math.hypot(dx, dz) || 1;
+          dx /= d;
+          dz /= d;
+          d = Math.min(d, CLOUD_AHEAD + 4);
+        }
+        const x = p.x + dx * d;
+        const z = p.z + dz * d;
+        const y = g.world.surfaceAt(x, z, p.y + 2);
+        const r = CLOUD_R * Math.sqrt(g.stats.size) * (1 + 0.15 * Math.max(0, Math.round(g.stats.count)));
+        const life = CLOUD_LIFE * g.stats.duration;
+        st.clouds.push({ x, y, z, vx: dx * CLOUD_SPEED, vz: dz * CLOUD_SPEED, r, t: 0, life, beat: 0, seed: Math.random() * 100 });
+        while (st.clouds.length > 3) st.clouds.shift();
+        ab.t = Math.max(ab.t, life + 0.05);
+        g.fx.burst(x, y + r * 0.6, z, 15986139, 14, 5, 0.5, 4, 2, 0.45);
+        g.fx.ring(x, y + 0.2, z, 0.4, r * 1.3, 0.35, 2770600, "zthick");
+        g.camShake(0.2);
+        g.audio.play("boom", 0.45, 1.6);
+        g.audio.play("swing", 0.5, 0.9);
+      },
+      tick(g, ab, dt) {
+        const st = brawl(g, ab);
+        const dmg = power(g, 7, 1.1);
+        const edge = g.world.half ? g.world.half - 3 : Infinity;
+        for (let i = st.clouds.length - 1; i >= 0; i--) {
+          const c2 = st.clouds[i];
+          c2.t += dt;
+          if (c2.t >= c2.life || ab.t <= 0) {
+            g.fx.burst(c2.x, c2.y + c2.r * 0.6, c2.z, 15986139, 12, 4, 0.45, 3, 1.5, 0.4);
+            st.clouds.splice(i, 1);
+            continue;
+          }
+          const e = g.enemies.nearestPriority(c2.x, c2.z, CLOUD_REACH);
+          let wx = c2.vx;
+          let wz = c2.vz;
+          if (e) {
+            const dx = e.x - c2.x;
+            const dz = e.z - c2.z;
+            const d = Math.hypot(dx, dz) || 1;
+            const sp = d < c2.r * 0.5 ? CLOUD_SPEED * 0.3 : CLOUD_SPEED;
+            wx = dx / d * sp;
+            wz = dz / d * sp;
+          }
+          const k = Math.min(1, dt * 4);
+          c2.vx += (wx - c2.vx) * k;
+          c2.vz += (wz - c2.vz) * k;
+          c2.x += c2.vx * dt;
+          c2.z += c2.vz * dt;
+          const far = Math.hypot(c2.x, c2.z);
+          if (far > edge) {
+            c2.x *= edge / far;
+            c2.z *= edge / far;
+          }
+          c2.y += (g.world.surfaceAt(c2.x, c2.z, c2.y + 2) - c2.y) * Math.min(1, dt * 10);
+          c2.beat -= dt;
+          if (c2.beat <= 0) {
+            c2.beat += CLOUD_BEAT;
+            g.enemies.forRadius(c2.x, c2.z, c2.r, (o, d) => {
+              if (Math.abs(o.y - c2.y) > 3) return;
+              const n = d > 0.3 ? -1 / d : 0;
+              g.hitEnemy(o, dmg, ab.stat, (o.x - c2.x) * n, (o.z - c2.z) * n, 1.6);
+              if (Math.random() < 0.35) g.fx.burst(o.x, o.y + o.h * 0.8, o.z, 16769098, 3, 4, 0.3, 2, 2, 0.2);
+            });
+            g.audio.play("swing", 0.07, 1.3 + Math.random() * 0.7);
+          }
+          if (Math.random() < dt * 24) {
+            const a = Math.random() * Math.PI * 2;
+            g.fx.puff(c2.x + Math.cos(a) * c2.r * 0.7, c2.y + 0.2 + Math.random() * c2.r * 0.5, c2.z + Math.sin(a) * c2.r * 0.7, 15986139, Math.cos(a) * 1.5, 0.6, Math.sin(a) * 1.5, 0.4, 0, 0.4);
+          }
+        }
+      },
+      draw(g, ab, batch) {
+        if (!ab.clouds || ab.world !== g.world) return;
+        for (const c2 of ab.clouds) {
+          const r = c2.r;
+          const grow = Math.min(1, c2.t / 0.18) * Math.min(1, (c2.life - c2.t) / 0.2);
+          if (grow <= 0) continue;
+          const R = r * grow;
+          const t = c2.t;
+          const y = c2.y + R * 0.5;
+          for (let j = 0; j < 6; j++) {
+            const a = t * 6 + j * 1.047 + c2.seed;
+            const s2 = R * (0.62 + 0.1 * Math.sin(t * 13 + j * 2.1));
+            batch.add("scuff", c2.x + Math.cos(a) * R * 0.38, y + Math.sin(t * 9 + j * 1.7) * R * 0.18 + (j % 2 ? R * 0.12 : -R * 0.08), c2.z + Math.sin(a) * R * 0.38, s2 * 1.3, s2 * 1.1, s2 * 1.3, t * 3 + j, t * 2 + j * 0.7, 0, 15986139);
+          }
+          const frame = Math.floor(t / 0.12);
+          for (let j = 0; j < 4; j++) {
+            const h = hash(c2.seed + frame * 7.1 + j * 13.7);
+            const a = h * Math.PI * 2;
+            const up = (hash(h * 91.3) - 0.35) * 1.2;
+            const ox = Math.cos(a) * Math.cos(up);
+            const oy = Math.sin(up);
+            const oz = Math.sin(a) * Math.cos(up);
+            const len = R * 0.45;
+            const bx = c2.x + ox * R * 0.55;
+            const by = y + oy * R * 0.55;
+            const bz = c2.z + oz * R * 0.55;
+            batch.add("wax", bx + ox * len / 2, by + oy * len / 2, bz + oz * len / 2, 0.09 * R, 0.09 * R, len, -Math.asin(oy), Math.atan2(ox, oz), 0, 2770600);
+            batch.add("scuff", bx + ox * len, by + oy * len, bz + oz * len, R * 0.2, R * 0.2, R * 0.2, 0, a, 0, 16249572);
+          }
+          let px2 = 0;
+          let py2 = 0;
+          let pz2 = 0;
+          for (let j = 0; j <= 8; j++) {
+            const a = -t * 9 + j * 0.62 + c2.seed;
+            const rr = R * (0.85 + (j % 2 ? 0.12 : -0.05));
+            const x = c2.x + Math.cos(a) * rr;
+            const yy = y + Math.sin(a * 2 + t) * R * 0.25;
+            const z = c2.z + Math.sin(a) * rr;
+            if (j) {
+              const dx = x - px2;
+              const dy = yy - py2;
+              const dz = z - pz2;
+              const len = Math.hypot(dx, dy, dz) || 1e-3;
+              batch.add("wax", (x + px2) / 2, (yy + py2) / 2, (z + pz2) / 2, 0.06 * R, 0.04 * R, len, -Math.asin(clamp2(dy / len, -1, 1)), Math.atan2(dx, dz), 0, 2770600);
+            }
+            px2 = x;
+            py2 = yy;
+            pz2 = z;
+          }
+          batch.add("zsoft", c2.x, g.world.surfaceAt(c2.x, c2.z, c2.y + 1) + 0.06, c2.z, R * 1.1, 1, R * 1.1, 0, 0, 0, 1710626);
+        }
+      }
     }
   };
+  var CLOUD_REACH = 18;
+  var CLOUD_AHEAD = 5;
+  var CLOUD_R = 2.4;
+  var CLOUD_LIFE = 4;
+  var CLOUD_SPEED = 7;
+  var CLOUD_BEAT = 0.2;
+  var hash = (v) => {
+    const s2 = Math.sin(v * 12.9898) * 43758.5453;
+    return s2 - Math.floor(s2);
+  };
+  function brawl(g, ab) {
+    if (ab.world !== g.world || !ab.clouds) {
+      ab.world = g.world;
+      ab.clouds = [];
+    }
+    return ab;
+  }
   var BEASTS = ["ox", "wolf", "nue"];
   var BEAST_RISE = 0.35;
   var BEAST_SPEED = 24;
@@ -43058,9 +43373,11 @@ void main() {
     brim: { y: 0.45, r: 0.215, halo: 0.68 },
     mask: { y: 0.43, r: 0.215, halo: 0.68 },
     veil: { y: 0.47, r: 0.235, halo: 0.74 },
-    spiky: { y: 0.47, r: 0.235, halo: 0.9 }
+    spiky: { y: 0.47, r: 0.235, halo: 0.9 },
+    scribble: { y: 0.46, r: 0.23, halo: 0.78 }
   };
-  var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215 };
+  var EAR = { helm: 0.25, hood: 0.25, veil: 0.255, brim: 0.22, mask: 0.235 };
+  var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2 };
   var BELT_BACK = { pomp: -0.31 };
   var SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
   var _q4 = new Quaternion();
@@ -43355,6 +43672,21 @@ void main() {
       const p = [P(GEO.ico, SHADOW, -0.03, top - 0.01, -0.01, 0.25, 0.13, 0.26, { glow: 0.2 }), ...wolf(SHADOW, SHADOW_DK, -0.02, 0.01, 1.2)];
       if (evo) p.push(...wolf(13226206, 8621218, -0.12, -0.1, 1));
       return [{ bone: "armR", at: [0, 0, 0], parts: p, trail: { at: [-0.03, top + 0.05, 0], color: 3494080, rate: evo ? 3 : 1.6, size: 0.12, rise: 0.35 } }];
+    },
+    // a wax crayon tucked behind the right ear, tip forward; evolved, two more beside it
+    crayon({ face, evo }) {
+      const x = -(EAR[face] || 0.215);
+      const one = (color, y, z, a) => {
+        const wrap = new Color(color).multiplyScalar(0.78).getHex();
+        return [
+          P(GEO.cyl, color, x, y, z, 0.06, 0.3, 0.06, null, Math.PI / 2 + a, 0, 0),
+          P(GEO.cyl, wrap, x, y - Math.sin(a) * 0.02, z - 0.02, 0.066, 0.17, 0.066, null, Math.PI / 2 + a, 0, 0),
+          P(GEO.cone8, color, x, y + Math.sin(a) * 0.17, z + Math.cos(a) * 0.17, 0.06, 0.06, 0.06, evo ? { glow: 0.8 } : null, Math.PI / 2 + a, 0, 0)
+        ];
+      };
+      const p = one(15764004, 0.25, 0.01, -0.25);
+      if (evo) p.push(...one(3108576, 0.29, -0.02, -0.1), ...one(14698042, 0.21, 0, -0.4));
+      return [{ bone: "head", at: [0, 0, 0], parts: p }];
     }
   };
   var bob = (amp, rate) => (o, t, pc) => {
@@ -43402,8 +43734,10 @@ void main() {
       metal: look.metal || 11187910,
       leather: 9067051,
       eye: 1777190,
-      shirt: look.shirt === void 0 ? null : look.shirt
+      shirt: look.shirt === void 0 ? null : look.shirt,
       // worn under an open jacket (Shank)
+      rule: look.rule || 9416934
+      // the rule lines on Scrawl's paper
     };
   }
   function pelvisParts(c2, kind) {
@@ -43421,7 +43755,7 @@ void main() {
       T(open ? tone(c2.shirt, 0.92) : c2.body, 0, 0.345, 0, 0.43 - slim, 0.58 - slim * 2, 0.3, 0.28, 0.33, { top: open ? c2.shirt : c2.bodyLt }),
       P(GEO.box, tone(c2.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15)
     ];
-    if (kind !== "spiky") p.push(P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
+    if (kind !== "spiky" && kind !== "scribble") p.push(P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
     switch (kind) {
       case "helm":
         p.push(
@@ -43506,6 +43840,32 @@ void main() {
         );
         for (const [y, z] of [[0.45, 0.171], [0.37, 0.165], [0.29, 0.158], [0.21, 0.151], [0.13, 0.145]]) p.push(P(GEO.box, c2.trim, 0, y, z, 0.042, 0.042, 0.022, { glow: 0.25 }));
         break;
+      case "scribble": {
+        const at = (y) => {
+          const lo = y < 0.195;
+          const k = lo ? y / 0.2 : (y - 0.195) / 0.3;
+          return lo ? [0.38 - slim + 0.05 * k, 0.25 + 0.03 * k] : [0.43 - slim + (0.15 - slim) * k, 0.28 + 0.05 * k];
+        };
+        for (const y of [0.075, 0.15, 0.245, 0.32, 0.395, 0.465]) {
+          const [w, d] = at(y);
+          p.push(P(GEO.box, c2.rule, 0, y, 0, w + 6e-3, 0.012, d + 6e-3));
+        }
+        const [w0, d0] = at(5e-3);
+        p.push(P(GEO.box, c2.trim, 0, 5e-3, 0, w0 + 0.01, 0.022, d0 + 0.01));
+        const front = (y) => at(y)[1] / 2 + 3e-3;
+        p.push(stroke(c2.accent, [0.12, 0.02, front(0.02)], [0.12, 0.195, front(0.195)], 0.016, 8e-3), stroke(c2.accent, [0.12, 0.195, front(0.195)], [0.12, 0.485, front(0.485)], 0.016, 8e-3));
+        for (const [y, len] of [[0.24, 0.05], [0.3, 0.07], [0.36, 0.045], [0.42, 0.065], [0.47, 0.05]]) {
+          const x = -at(y)[0] / 2 + 0.01;
+          p.push(P(GEO.cone4, c2.body, x - len / 2, y, 0, 0.05, len, 0.06, null, 0, 0, Math.PI / 2));
+        }
+        const star = [];
+        for (let i = 0; i < 5; i++) {
+          const a = Math.PI / 2 + i * 4 * Math.PI / 5;
+          star.push([-0.1 + Math.cos(a) * 0.06, 0.355 + Math.sin(a) * 0.06, front(0.355) + 2e-3]);
+        }
+        for (let i = 0; i < 5; i++) p.push(stroke(c2.trim, star[i], star[(i + 1) % 5], 0.014, 8e-3));
+        break;
+      }
       default:
         p.push(
           P(GEO.box, c2.bodyLt, 0.05, 0.34, 0.158, 0.1, 0.36, 0.02, null, 0, 0, -0.4),
@@ -43675,6 +44035,32 @@ void main() {
         );
         for (const [x, y, z, len, w] of SPIKES) p.push(spike(c2.hair, x, y, z, len, w));
         break;
+      case "scribble": {
+        for (const [x, y, r, look] of [[0.078, 0.215, 0.13, -8e-3], [-0.088, 0.2, 0.085, -6e-3]]) {
+          p.push(
+            P(GEO.cyl, c2.trim, x, y, 0.162, r, 0.012, r, null, Math.PI / 2, 0, Math.PI / 8),
+            P(GEO.cyl, 16777215, x, y, 0.166, r * 0.8, 0.012, r * 0.8, null, Math.PI / 2, 0, Math.PI / 8),
+            P(GEO.box, c2.eye, x + look, y - 8e-3, 0.171, r * 0.3, r * 0.34, 0.01, null, 0, 0, Math.PI / 4)
+          );
+        }
+        p.push(
+          P(GEO.box, c2.trim, 0.075, 0.31, 0.166, 0.11, 0.02, 0.012, null, 0, 0, 0.22),
+          P(GEO.box, c2.trim, -0.088, 0.265, 0.165, 0.08, 0.018, 0.012, null, 0, 0, -0.08)
+        );
+        const grin = [[-0.095, 0.1], [-0.05, 0.07], [0.01, 0.062], [0.065, 0.074], [0.1, 0.105]];
+        for (let i = 0; i < grin.length - 1; i++) p.push(stroke(c2.trim, [grin[i][0], grin[i][1], 0.157], [grin[i + 1][0], grin[i + 1][1], 0.158], 0.018, 0.01));
+        p.push(stroke(c2.trim, [0.1, 0.105, 0.158], [0.124, 0.088, 0.156], 0.016, 0.01));
+        const pts = [];
+        let seed = 7;
+        const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+        for (let i = 0; i < 18; i++) {
+          const th = 0.15 + rnd() * 1.3;
+          const ph = rnd() * Math.PI * 2;
+          pts.push([Math.sin(th) * Math.cos(ph) * 0.21, 0.335 + Math.cos(th) * 0.12, -0.02 + Math.sin(th) * Math.sin(ph) * 0.2]);
+        }
+        for (let i = 0; i < pts.length - 1; i++) p.push(stroke(c2.hair, pts[i], pts[i + 1], 0.034, 0.034));
+        break;
+      }
       case "veil":
         p.push(
           P(GEO.box, 854550, 0, 0.19, 0.03, 0.34, 0.37, 0.31),
@@ -43725,6 +44111,12 @@ void main() {
   ];
   var CROWN = [0, 0.3, -0.04];
   var _up2 = new Vector3(0, 1, 0);
+  function stroke(color, a, b, w, d) {
+    _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const len = _v.length();
+    _eu.setFromQuaternion(_q5.setFromUnitVectors(_up2, _v.normalize()));
+    return P(GEO.box, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, null, _eu.x, _eu.y, _eu.z);
+  }
   function spike(color, x, y, z, len, w) {
     _v.set(x, y, z).normalize();
     _eu.setFromQuaternion(_q5.setFromUnitVectors(_up2, _v));
@@ -43743,6 +44135,7 @@ void main() {
   }
   function upperArmParts(c2, kind, s2) {
     if (kind === "pomp") return [P(GEO.box, c2.shirt, s2 * 0.015, -0.03, 0, 0.23, 0.19, 0.25, { top: tone(c2.shirt, 1.05) }), T(c2.skin, s2 * 0.01, -0.19, 0, 0.145, 0.19, 0.26, 0.15, 0.2, { shade: [0.9, 1.05] })];
+    if (kind === "scribble") return [P(GEO.ico, c2.trim, 0, -0.01, 0, 0.11, 0.11, 0.11), T(c2.trim, 0, -0.16, 0, 0.07, 0.075, 0.3, 0.07, 0.075)];
     if (kind === "spiky") return [P(GEO.box, c2.body, 0, -0.03, 0, 0.16, 0.14, 0.18, { top: c2.bodyLt }), T(c2.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.15)];
     const p = [P(GEO.box, c2.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c2.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
     if (kind === "helm") p.push(T(c2.metal, s2 * 0.03, 0.01, 0, 0.26, 0.2, 0.13, 0.27, 0.22, { top: tone(c2.metal, 1.15) }), P(GEO.box, c2.trim, s2 * 0.03, -0.06, 0, 0.27, 0.03, 0.28));
@@ -43770,6 +44163,13 @@ void main() {
           P(GEO.box, c2.skin, 0, -0.3, 5e-3, 0.09, 0.15, 0.11, { shade: [0.9, 1.05] }),
           P(GEO.box, tone(c2.skin, 0.92), 0, -0.27, 0.085, 0.04, 0.045, 0.09, null, -0.45)
         ];
+      case "scribble":
+        return [
+          T(c2.trim, 0, -0.12, 0, 0.065, 0.07, 0.24, 0.065, 0.07),
+          P(GEO.box, c2.trim, 0, -0.215, 0, 0.1, 0.02, 0.1),
+          P(GEO.ico, c2.skin, 0, -0.29, 0.01, 0.16, 0.15, 0.16),
+          P(GEO.box, c2.skin, 0.055, -0.255, 0.05, 0.045, 0.07, 0.05, null, 0, 0, -0.3)
+        ];
       case "helm":
         return [T(c2.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13), T(c2.metal, 0, -0.15, 0, 0.135, 0.155, 0.15, 0.135, 0.155), P(GEO.box, 5916214, 0, -0.285, 5e-3, 0.12, 0.11, 0.13)];
       case "cap":
@@ -43791,15 +44191,35 @@ void main() {
       P(GEO.box, tone(c2.metal, 0.6), -0.021, 0.01, 0.34, 0.038, 0.045, 0.34)
     ];
   }
+  function crayonParts(color) {
+    const wrap = tone(color, 0.78);
+    return [
+      P(GEO.cyl, color, 0, 0, 0.11, 0.085, 0.42, 0.085, null, Math.PI / 2),
+      P(GEO.cyl, wrap, 0, 0, 0.09, 0.094, 0.26, 0.094, null, Math.PI / 2),
+      P(GEO.cyl, 1776420, 0, 0, 0.21, 0.098, 0.018, 0.098, null, Math.PI / 2),
+      P(GEO.cone8, color, 0, 4e-3, 0.37, 0.085, 0.1, 0.085, { glow: 0.25 }, Math.PI / 2, 0, 0),
+      P(GEO.box, tone(color, 1.15), 0, 0.03, 0.335, 0.05, 0.012, 0.05, { glow: 0.3 }, -0.6)
+    ];
+  }
   function combParts(color) {
     const p = [P(GEO.box, color, 0, 0.02, 0.15, 0.022, 0.04, 0.25, { top: tone(color, 1.3) })];
     for (let i = 0; i < 6; i++) p.push(P(GEO.box, tone(color, 0.8), 0, -0.02, 0.09 + i * 0.03, 0.016, 0.045, 0.014));
     return p;
   }
-  function thighParts(c2) {
+  function thighParts(c2, kind) {
+    if (kind === "scribble") return [T(c2.legs, 0, -0.21, 0, 0.085, 0.095, THIGH, 0.085, 0.095)];
     return [T(c2.legs, 0, -0.21, 0, 0.15, 0.2, THIGH, 0.16, 0.22, { shade: [0.85, 1.05] })];
   }
   function shinParts(c2, kind) {
+    if (kind === "scribble") {
+      return [
+        T(c2.legs, 0, -0.15, 0, 0.075, 0.085, 0.3, 0.075, 0.085),
+        P(GEO.ico, c2.boots, 0, -0.355, 0.055, 0.24, 0.17, 0.36, { shade: [0.85, 1.05] }),
+        P(GEO.box, c2.trim, 0, -0.43, 0.055, 0.21, 0.03, 0.33),
+        P(GEO.box, c2.trim, 0, -0.31, 0.135, 0.1, 0.014, 0.014, null, 0, 0, 0.25),
+        P(GEO.box, c2.trim, 0, -0.335, 0.165, 0.09, 0.014, 0.014, null, 0, 0, -0.25)
+      ];
+    }
     const p = [
       T(tone(c2.legs, 0.9), 0, -0.13, 0, 0.13, 0.15, 0.26, 0.14, 0.16),
       T(c2.boots, 0, -0.27, 0, 0.16, 0.17, 0.2, 0.18, 0.18),
@@ -43812,9 +44232,9 @@ void main() {
     return p;
   }
   var BODY = { brim: "cap", mask: "antenna", veil: "hood" };
-  var TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135] };
+  var TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16] };
   var TAIL_SWING = { spiky: 0.35 };
-  var SLIM = { spiky: 0.04 };
+  var SLIM = { spiky: 0.04, scribble: 0.03 };
   function tailParts(c2, kind) {
     switch (kind) {
       case "helm":
@@ -43847,6 +44267,14 @@ void main() {
           P(GEO.box, c2.bodyDk, 0.265, -0.3, 0.1, 0.03, 0.6, 0.22, { shade: [0.75, 1.05] }),
           P(GEO.box, c2.bodyDk, -0.265, -0.3, 0.1, 0.03, 0.6, 0.22, { shade: [0.75, 1.05] })
         ];
+      case "scribble":
+        return [
+          T(c2.body, 0, -0.27, -8e-3, 0.12, 0.17, 0.54, 0.016, 0.016, { shade: [0.8, 1.05] }),
+          P(GEO.box, c2.rule, 0, -0.16, -8e-3, 0.162, 0.012, 0.022),
+          P(GEO.box, c2.rule, 0, -0.34, -8e-3, 0.142, 0.012, 0.022),
+          P(GEO.cone4, c2.body, 0.03, -0.56, -8e-3, 0.07, 0.07, 0.016, null, Math.PI),
+          P(GEO.cone4, c2.body, -0.035, -0.555, -8e-3, 0.06, 0.05, 0.016, null, Math.PI)
+        ];
       case "spiky":
         return [T(c2.body, 0, -0.08, -8e-3, 0.4, 0.4, 0.16, 0.03, 0.035, { shade: [0.75, 1] })];
       case "hood":
@@ -43869,7 +44297,7 @@ void main() {
   var BELT2 = [-0.1, 0.05, -0.24];
   var POCKET = [-0.17, -0.03, -0.2];
   var TEMPLE = [-0.25, 0.13, 0.09];
-  var EAR = [-0.25, 0.12, -0.13];
+  var EAR2 = [-0.25, 0.12, -0.13];
   var OFF = [-0.33, 0.14, 0.08];
   var primp = (t, at, more) => ({ t, head: true, at, pole: [-1, -0.35, 0.15], turn: 0.5, twist: 0.1, look: 0.3, nod: -0.08, tilt: 0.06, aim: 1, ...more });
   var INTROS = {
@@ -43891,14 +44319,14 @@ void main() {
         { t: 0.84, at: [-0.5, 0.3, 0.05], pole: [-1, -0.4, 0], turn: 0.25 },
         primp(1.05, OFF),
         primp(1.12, TEMPLE),
-        primp(1.36, EAR),
+        primp(1.36, EAR2),
         primp(1.52, OFF),
         primp(1.58, TEMPLE),
-        primp(1.82, EAR),
+        primp(1.82, EAR2),
         primp(1.98, OFF),
         primp(2.04, TEMPLE),
         // a slow last one, and a look at the result
-        primp(2.42, EAR, { nod: -0.14, look: 0.38 }),
+        primp(2.42, EAR2, { nod: -0.14, look: 0.38 }),
         primp(2.62, [-0.31, 0.1, -0.14], { nod: -0.14, look: 0.38 }),
         { t: 2.84, at: [-0.52, 0.28, -0.06], pole: [-1, -0.3, -0.2], turn: 0.2 },
         { t: 3.02, at: POCKET, pole: [-0.7, -0.1, -0.7], twist: -0.25 },
@@ -44044,7 +44472,7 @@ void main() {
       const leg = (s2) => {
         const hip = new Group();
         hip.position.set(s2 * 0.125, -0.02, 0);
-        hip.add(mk(thighParts(c2)));
+        hip.add(mk(thighParts(c2, kind)));
         const shin = new Group();
         shin.position.y = -THIGH;
         shin.add(mk(shinParts(c2, kind)));
@@ -44066,11 +44494,12 @@ void main() {
         return o;
       };
       const gun = kind === "pomp" ? inFist(gunParts(c2)) : null;
+      const crayon = kind === "scribble" ? inFist(crayonParts(ch.look.crayon || 15764004)) : null;
       this.introId = INTROS[ch.look.intro] ? ch.look.intro : "";
       this.intro = null;
       const comb = this.introId === "comb" ? inFist(combParts(c2.legs)) : null;
       if (comb) comb.visible = false;
-      this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb };
+      this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon };
       if (this.slung) {
         Object.assign(this.pose, SLUNG);
         armL.rotation.set(-SLUNG.armL, 0, SLUNG.sprL);
@@ -44950,6 +45379,7 @@ void main() {
     shotgun: f("M1.5 6.6h13.2V9H1.5z") + f("M1.5 9.9h13.2v2.4H1.5z", 0.8) + f("M14.7 6h3.9l3.9 9.6-3.4 1.4-2.7-4.7h-1.7z") + f("M5.5 13.2h6.2v2.3H5.5z", 0.9) + s("M15.2 12.6c.2 1.9 1.9 2.2 2.6.9", 1.3),
     daggers: rot(38, DAGGER) + rot(-38, DAGGER),
     dogs: f("M3.5 2.5l5.7 5h5.6l5.7-5 .8 8.6-4.6 5.3L12 21.5l-4.7-5.1-4.6-5.3z") + cutf("M6.8 10.6l3.6 1.5-.8 1.5zM17.2 10.6l-3.6 1.5.8 1.5z") + cutc(12, 18.2, 1.3),
+    crayon: rot(40, f("M9.6 6.5h4.8v12.5H9.6z") + f("M9.6 6.5L11.2 2h1.6l1.6 4.5z") + cut("M9.6 9.2h4.8M9.6 16.3h4.8", 1.3)) + s("M2.5 21.5c1.4-2.6 2.6.4 4-2s2.6.4 4-2", 1.7, 0.75),
     // ---------------------------------------------------------------- tomes
     might: f("M12 2l2.3 3.2V14H9.7V5.2z") + f("M7 14h10v2.2H7z") + f("M11 16.2h2V20h-2z") + c(12, 21, 1.5),
     haste: ring(12, 13.5, 7, 2) + s("M12 13.5v-4M12 13.5l3 1.8M10 2.5h4M12 2.5V6", 2),
@@ -45016,6 +45446,7 @@ void main() {
     blink: f("M6 7l4 5-4 5-4-5z", 0.5) + s("M11.2 12h2.2", 2, 0.7) + f("M18 5.5l4.5 6.5-4.5 6.5-4.5-6.5z"),
     stickem: fanned(-34, 0.7, SHANK) + fanned(34, 0.7, SHANK) + SHANK + s("M6 21.5h12", 2.4),
     arise: c(12, 7.6, 3.4) + f("M5.2 19.5c0-4.4 3-7.3 6.8-7.3s6.8 2.9 6.8 7.3z") + cutc(10.7, 7.6, 0.8) + cutc(13.3, 7.6, 0.8) + s("M2.5 21h19", 2.2) + s("M2.8 10.5l1.9-2.4 1.9 2.4M17.4 10.5l1.9-2.4 1.9 2.4", 1.6, 0.7),
+    scuffle: c(8.6, 13, 4.4) + c(13.6, 9.8, 4.8) + c(16.4, 14.6, 4) + c(11.2, 16.4, 3.8) + cut("M7 13.3c1.4-2.4 3.4-2.4 4.4 0s3.2 2.4 4.6-.4", 1.4) + s("M5 9L2.5 6.2M19.6 18.4l2.4 2.6M5.4 18.6l-2.6 2", 2.2) + c(2.6, 6, 1.6) + c(22, 21, 1.6) + f("M19.5 1.6l.9 1.9 2.1.3-1.5 1.5.4 2-1.9-1-1.9 1 .4-2-1.5-1.5 2.1-.3z"),
     tenshadows: f("M12 7.5c3.7 0 6.3 2.4 6.3 6.1 0 3.4-2.4 6-4 7.9h-4.6c-1.6-1.9-4-4.5-4-7.9 0-3.7 2.6-6.1 6.3-6.1z") + s("M6.4 10.2C3.4 9.6 1.9 7 2.5 3.6M17.6 10.2c3-.6 4.5-3.2 3.9-6.6", 2.3) + cutc(9.4, 12.8, 1.1) + cutc(14.6, 12.8, 1.1) + cutc(10.6, 18.6, 0.8) + cutc(13.4, 18.6, 0.8),
     // ---------------------------------------------------------------- shared
     shard: f("M12 1.8l6.2 7.2L12 22.2 5.8 9z") + cut("M5.8 9h12.4M12 1.8v20.4", 1.2),

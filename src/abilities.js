@@ -6,7 +6,7 @@
 // `use` returns false when the ability cannot fire right now (nothing is spent).
 // An ability may also have `draw(g, ab, batch)`, and `onKill(g, ab, enemy)` for every enemy that dies.
 
-import { TAU } from './util.js';
+import { TAU, clamp } from './util.js';
 
 /** Damage of an ability hit: a base that grows with the hero's level, times the run's damage bonuses. */
 const power = (g, base, perLevel) => (base + perLevel * g.level) * g.damageMul();
@@ -486,7 +486,178 @@ export const ABILITIES = {
       }
     },
   },
+  // ------------------------------------------------------------------ Scrawl
+  scuffle: {
+    id: 'scuffle',
+    name: 'Fight Cloud',
+    cd: 20,
+    desc: 'Scribble a fight cloud into the horde. For 4 s it tumbles after the nearest enemies, pulling in and pummelling everything caught inside it. Extra projectiles make it bigger.',
+    use(g, ab) {
+      const st = brawl(g, ab);
+      const p = g.pc.pos;
+      // it starts in among the nearest enemy, or a few metres ahead with nothing in sight
+      const e = g.enemies.nearestPriority(p.x, p.z, CLOUD_REACH);
+      let dx = -Math.sin(g.cam.yaw);
+      let dz = -Math.cos(g.cam.yaw);
+      let d = CLOUD_AHEAD;
+      if (e) {
+        dx = e.x - p.x;
+        dz = e.z - p.z;
+        d = Math.hypot(dx, dz) || 1;
+        dx /= d;
+        dz /= d;
+        d = Math.min(d, CLOUD_AHEAD + 4);
+      }
+      const x = p.x + dx * d;
+      const z = p.z + dz * d;
+      const y = g.world.surfaceAt(x, z, p.y + 2);
+      const r = CLOUD_R * Math.sqrt(g.stats.size) * (1 + 0.15 * Math.max(0, Math.round(g.stats.count)));
+      const life = CLOUD_LIFE * g.stats.duration;
+      st.clouds.push({ x, y, z, vx: dx * CLOUD_SPEED, vz: dz * CLOUD_SPEED, r, t: 0, life, beat: 0, seed: Math.random() * 100 });
+      while (st.clouds.length > 3) st.clouds.shift();
+      ab.t = Math.max(ab.t, life + 0.05);
+      g.fx.burst(x, y + r * 0.6, z, 0xf3eddb, 14, 5, 0.5, 4, 2, 0.45);
+      g.fx.ring(x, y + 0.2, z, 0.4, r * 1.3, 0.35, 0x2a46a8, 'zthick');
+      g.camShake(0.2);
+      g.audio.play('boom', 0.45, 1.6);
+      g.audio.play('swing', 0.5, 0.9);
+    },
+    tick(g, ab, dt) {
+      const st = brawl(g, ab);
+      const dmg = power(g, 7, 1.1);
+      const edge = g.world.half ? g.world.half - 3 : Infinity;
+      for (let i = st.clouds.length - 1; i >= 0; i--) {
+        const c = st.clouds[i];
+        c.t += dt;
+        if (c.t >= c.life || ab.t <= 0) {
+          g.fx.burst(c.x, c.y + c.r * 0.6, c.z, 0xf3eddb, 12, 4, 0.45, 3, 1.5, 0.4);
+          st.clouds.splice(i, 1);
+          continue;
+        }
+        // tumble after the nearest enemy, slowing to a scuffle once it is caught inside
+        const e = g.enemies.nearestPriority(c.x, c.z, CLOUD_REACH);
+        let wx = c.vx;
+        let wz = c.vz;
+        if (e) {
+          const dx = e.x - c.x;
+          const dz = e.z - c.z;
+          const d = Math.hypot(dx, dz) || 1;
+          const sp = d < c.r * 0.5 ? CLOUD_SPEED * 0.3 : CLOUD_SPEED;
+          wx = (dx / d) * sp;
+          wz = (dz / d) * sp;
+        }
+        const k = Math.min(1, dt * 4);
+        c.vx += (wx - c.vx) * k;
+        c.vz += (wz - c.vz) * k;
+        c.x += c.vx * dt;
+        c.z += c.vz * dt;
+        const far = Math.hypot(c.x, c.z);
+        if (far > edge) {
+          c.x *= edge / far;
+          c.z *= edge / far;
+        }
+        c.y += (g.world.surfaceAt(c.x, c.z, c.y + 2) - c.y) * Math.min(1, dt * 10);
+        // a beating every so often for everything inside, which drags it in toward the middle
+        c.beat -= dt;
+        if (c.beat <= 0) {
+          c.beat += CLOUD_BEAT;
+          g.enemies.forRadius(c.x, c.z, c.r, (o, d) => {
+            if (Math.abs(o.y - c.y) > 3) return;
+            const n = d > 0.3 ? -1 / d : 0;
+            g.hitEnemy(o, dmg, ab.stat, (o.x - c.x) * n, (o.z - c.z) * n, 1.6);
+            if (Math.random() < 0.35) g.fx.burst(o.x, o.y + o.h * 0.8, o.z, 0xffe04a, 3, 4, 0.3, 2, 2, 0.2);
+          });
+          g.audio.play('swing', 0.07, 1.3 + Math.random() * 0.7);
+        }
+        if (Math.random() < dt * 24) {
+          const a = Math.random() * Math.PI * 2;
+          g.fx.puff(c.x + Math.cos(a) * c.r * 0.7, c.y + 0.2 + Math.random() * c.r * 0.5, c.z + Math.sin(a) * c.r * 0.7, 0xf3eddb, Math.cos(a) * 1.5, 0.6, Math.sin(a) * 1.5, 0.4, 0, 0.4);
+        }
+      }
+    },
+    draw(g, ab, batch) {
+      if (!ab.clouds || ab.world !== g.world) return;
+      for (const c of ab.clouds) {
+        const r = c.r;
+        // swells in, churns, and shrinks away at the end
+        const grow = Math.min(1, c.t / 0.18) * Math.min(1, (c.life - c.t) / 0.2);
+        if (grow <= 0) continue;
+        const R = r * grow;
+        const t = c.t;
+        const y = c.y + R * 0.5;
+        // the cloud: puffs of paper rolling round one another
+        for (let j = 0; j < 6; j++) {
+          const a = t * 6 + j * 1.047 + c.seed;
+          const s = R * (0.62 + 0.1 * Math.sin(t * 13 + j * 2.1));
+          batch.add('scuff', c.x + Math.cos(a) * R * 0.38, y + Math.sin(t * 9 + j * 1.7) * R * 0.18 + (j % 2 ? R * 0.12 : -R * 0.08), c.z + Math.sin(a) * R * 0.38, s * 1.3, s * 1.1, s * 1.3, t * 3 + j, t * 2 + j * 0.7, 0, 0xf3eddb);
+        }
+        // arms and legs flailing out of it, a new set every beat of the scuffle, each with a fist or a shoe on the end
+        const frame = Math.floor(t / 0.12);
+        for (let j = 0; j < 4; j++) {
+          const h = hash(c.seed + frame * 7.1 + j * 13.7);
+          const a = h * Math.PI * 2;
+          const up = (hash(h * 91.3) - 0.35) * 1.2;
+          const ox = Math.cos(a) * Math.cos(up);
+          const oy = Math.sin(up);
+          const oz = Math.sin(a) * Math.cos(up);
+          const len = R * 0.45;
+          const bx = c.x + ox * R * 0.55;
+          const by = y + oy * R * 0.55;
+          const bz = c.z + oz * R * 0.55;
+          batch.add('wax', bx + (ox * len) / 2, by + (oy * len) / 2, bz + (oz * len) / 2, 0.09 * R, 0.09 * R, len, -Math.asin(oy), Math.atan2(ox, oz), 0, 0x2a46a8);
+          batch.add('scuff', bx + ox * len, by + oy * len, bz + oz * len, R * 0.2, R * 0.2, R * 0.2, 0, a, 0, 0xf7f2e4);
+        }
+        // and a scribble of motion lines whirling round it
+        let px = 0;
+        let py = 0;
+        let pz = 0;
+        for (let j = 0; j <= 8; j++) {
+          const a = -t * 9 + j * 0.62 + c.seed;
+          const rr = R * (0.85 + (j % 2 ? 0.12 : -0.05));
+          const x = c.x + Math.cos(a) * rr;
+          const yy = y + Math.sin(a * 2 + t) * R * 0.25;
+          const z = c.z + Math.sin(a) * rr;
+          if (j) {
+            const dx = x - px;
+            const dy = yy - py;
+            const dz = z - pz;
+            const len = Math.hypot(dx, dy, dz) || 1e-3;
+            batch.add('wax', (x + px) / 2, (yy + py) / 2, (z + pz) / 2, 0.06 * R, 0.04 * R, len, -Math.asin(clamp(dy / len, -1, 1)), Math.atan2(dx, dz), 0, 0x2a46a8);
+          }
+          px = x;
+          py = yy;
+          pz = z;
+        }
+        // its shadow on the ground
+        batch.add('zsoft', c.x, g.world.surfaceAt(c.x, c.z, c.y + 1) + 0.06, c.z, R * 1.1, 1, R * 1.1, 0, 0, 0, 0x1a1a22);
+      }
+    },
+  },
 };
+
+// Fight Cloud: how far it looks for enemies, where it starts with none in sight, its radius at
+// size 1, how long it lasts, how fast it tumbles after them, and how often it hits what is inside
+const CLOUD_REACH = 18;
+const CLOUD_AHEAD = 5;
+const CLOUD_R = 2.4;
+const CLOUD_LIFE = 4;
+const CLOUD_SPEED = 7;
+const CLOUD_BEAT = 0.2;
+
+/** A number in 0..1 that is always the same for the same input. */
+const hash = (v) => {
+  const s = Math.sin(v * 12.9898) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+/** Fight Cloud's clouds on the stage being played. A new stage starts with none. */
+function brawl(g, ab) {
+  if (ab.world !== g.world || !ab.clouds) {
+    ab.world = g.world;
+    ab.clouds = [];
+  }
+  return ab;
+}
 
 // Ten Shadows: the beasts it calls, in turn; how long one takes to rise, how fast and far it
 // charges, and how long it takes to sink again

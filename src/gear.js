@@ -38,10 +38,14 @@ const HEAD = {
   mask: { y: 0.43, r: 0.215, halo: 0.68 },
   veil: { y: 0.47, r: 0.235, halo: 0.74 },
   spiky: { y: 0.47, r: 0.235, halo: 0.9 },
+  scribble: { y: 0.46, r: 0.23, halo: 0.78 },
 };
+// Head space, by headgear: how far out from the middle of the head the right ear is, under
+// whatever covers it, for something tucked behind it.
+const EAR = { helm: 0.25, hood: 0.25, veil: 0.255, brim: 0.22, mask: 0.235 };
 // Chest space, by outfit: how far back the gear on the back has to sit to clear what is already
 // there (cape, quiver, bedroll, battery pack, jacket), and the same for the small of the back.
-const BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215 };
+const BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2 };
 const BELT_BACK = { pomp: -0.31 };
 // Upper-arm space, by outfit: the top of the shoulder (pauldrons and padding sit higher).
 const SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
@@ -367,6 +371,22 @@ const BUILD = {
     const p = [P(GEO.ico, SHADOW, -0.03, top - 0.01, -0.01, 0.25, 0.13, 0.26, { glow: 0.2 }), ...wolf(SHADOW, SHADOW_DK, -0.02, 0.01, 1.2)];
     if (evo) p.push(...wolf(0xc9d0de, 0x838ca2, -0.12, -0.1, 1));
     return [{ bone: 'armR', at: [0, 0, 0], parts: p, trail: { at: [-0.03, top + 0.05, 0], color: 0x3550c0, rate: evo ? 3 : 1.6, size: 0.12, rise: 0.35 } }];
+  },
+
+  // a wax crayon tucked behind the right ear, tip forward; evolved, two more beside it
+  crayon({ face, evo }) {
+    const x = -(EAR[face] || 0.215);
+    const one = (color, y, z, a) => {
+      const wrap = new THREE.Color(color).multiplyScalar(0.78).getHex();
+      return [
+        P(GEO.cyl, color, x, y, z, 0.06, 0.3, 0.06, null, Math.PI / 2 + a, 0, 0),
+        P(GEO.cyl, wrap, x, y - Math.sin(a) * 0.02, z - 0.02, 0.066, 0.17, 0.066, null, Math.PI / 2 + a, 0, 0),
+        P(GEO.cone8, color, x, y + Math.sin(a) * 0.17, z + Math.cos(a) * 0.17, 0.06, 0.06, 0.06, evo ? { glow: 0.8 } : null, Math.PI / 2 + a, 0, 0),
+      ];
+    };
+    const p = one(0xf08a24, 0.25, 0.01, -0.25);
+    if (evo) p.push(...one(0x2f6ee0, 0.29, -0.02, -0.1), ...one(0xe0463a, 0.21, 0.0, -0.4));
+    return [{ bone: 'head', at: [0, 0, 0], parts: p }];
   },
 };
 

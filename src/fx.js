@@ -425,6 +425,10 @@ export class Batch {
     this.def('seed', ball(0x9b5cff, 0.3, 0.3, 0.3, 2), hot, 20);
     this.def('orb', ball(0xff3f8e, 0.31, 0.31, 0.31, 2), hot, 200);
     this.def('boulder', lump(0x6d665c, 0.5, 8, [0.65, 1.15]), solid, 40, true, line);
+    // Scrawl's crayon: one straight stretch of a waxy line, a unit box along z, tinted per stroke
+    this.def('wax', merge([part(GEO.box, 0xffffff, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.55, shade: [0.85, 1.05] })], { raw: true }), solid, 720);
+    // a puff of the fight cloud: a lumpy ball of paper with an ink line round it, tinted per puff
+    this.def('scuff', lump(0xffffff, 0.46, 5, [0.8, 1.08]), solid, 64, true, line);
     // rings are additive (bright lines); filled discs blend normally, because additive fills wash
     // out to white on sunlit ground
     this.def('zdisc', ringed(0), decal('zdisc', false, 0.62), 300);
