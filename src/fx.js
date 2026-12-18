@@ -192,6 +192,14 @@ export class Batch {
     );
     this.def('bullet', ball(0xfff2a8, 0.08, 0.08, 0.55, 2), hot, 160);
     this.def('fire', ball(0xff8a2a, 0.35, 0.35, 0.35, 2), hot, 80);
+    // an arrow of light pointing along +z, flat side up, its middle at the origin: hung over a
+    // rally shrine, it points to the shrine the clock will run to from there. Tinted per arrow
+    this.def(
+      'pointer',
+      merge([part(GEO.box, 0xffffff, 0, 0, -0.3, 0.26, 0.12, 0.7), part(GEO.cone4, 0xffffff, 0, 0, 0.3, 0.75, 0.5, 0.2, Math.PI / 2, 0, 0)], { raw: true }),
+      hot,
+      32,
+    );
     // A double-bitted throwing axe: handle along y, blades along x. A blade is thin and sharp,
     // which is exactly what the sculpting grid cannot hold, so it is cut from sheet and bevelled.
     const steel = 0xdde3ea;
@@ -429,7 +437,6 @@ export class Batch {
     );
     const lump = (color, ry, seed, shade) => sculpt([ell(color, 0, 0, 0, 0.5, ry, 0.5, { bump: [0.05, 7, seed], shade })], { cell: 0.1, ao: 0.3 });
     this.def('stone', lump(0x9a9488, 0.45, 3, [0.7, 1.15]), solid, 40, true, line);
-    this.def('seed', ball(0x9b5cff, 0.3, 0.3, 0.3, 2), hot, 20);
     this.def('orb', ball(0xff3f8e, 0.31, 0.31, 0.31, 2), hot, 200);
     this.def('boulder', lump(0x6d665c, 0.5, 8, [0.65, 1.15]), solid, 40, true, line);
     // Scrawl's crayon: one straight stretch of a waxy line, a unit box along z, tinted per stroke

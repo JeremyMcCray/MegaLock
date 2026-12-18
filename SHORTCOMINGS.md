@@ -28,7 +28,7 @@ fix where there is an obvious one. Ordered by how much it matters.
 | The co-op screens (the lobby's third mode, the ALLY panel and its note, the downed pose, the revive ring, the red minimap diamond, the run menu, the BOTH DOWN screen) | The panel code is not reached by any test: the stand-in UI accepts any call. It builds | Everything: how they look, and whether they throw |
 | `tests/seeded.test.mjs` (eighth part of `npm test`): 110 checks of seeded runs. Seeds cleaned and made up; the same seed rolling the same dice and building the same maps, stage after stage and into a loop; the score and that it never falls; challenge codes written and read back for every hero and threat, found inside a message or a saved file, with every single wrong character caught; the boards in the save (a best, a worse run, rivals, a damaged save, old boards dropped). Then two stand-in games on the real `Game` methods play one seed: the Workshop left out, a locked hero open, the same level-up cards, boons and prize chest, the same next stage, the clock bonus, death and the board, a code carried from one to the other, the ladder of scores to pass, a restart, a run left from the pause menu, a dev run with no score, an ordinary run afterwards untouched | All pass | Anything in a browser: see section 10. Whether the score rewards the right things |
 | The seeded run screens (the title button, the Seeded run screen, the score panel in play, the score box on the end screen) | The real `UI` class and the real `Game` methods were run once in node against a page built by jsdom from the real `index.html`: 56 checks through real clicks, typing and key events. Typing a seed with the rest of the screen redrawing under it, the hero and threat pickers, a bad code and a good one, a challenge file opened, the panel's lines while behind and ahead, the pause menu's locked threat, the end screen's lines for a first score, a rival beaten and a worse run, Copy against a stand-in clipboard, Save as file as far as the text and the file name handed to the browser. That script was not kept | **Never seen in a browser.** jsdom lays nothing out: how any of it looks, at any window size, is unknown. The real clipboard and the real download from a page opened from disk (`file://`) were not tried |
-| The skins (`src/skins.js`): the fourteen figures, and the row of skin buttons on the title screen's nameplate and under Your hero in the multiplayer lobby | Every hero in every skin passes the art checks in `npm test` (sound geometry, the faceted style, inside its triangle budget with its four heaviest evolved weapons (3,000; Snik & Tusk 50,000), standing on the ground, holding what the hero holds). The figures were judged from `tools/modelshots.mjs skins` sheets, standing still, front and back, bare and with a crown, a halo and three weapons on the back. The buttons: the real `UI` class and the real `Game` methods were run once in node against a page built by jsdom from the real `index.html`, 15 checks through real clicks (a pick kept per hero and shown with the flourish, a locked hero dressed ahead, the lobby sending the skin, the partner's skin named, a ready player's buttons shut). That script was not kept | **Never seen in a browser or in motion.** How the button row looks beside the hero, at any window size; the figures running, sliding and riding: the Wind-Up key turning, the Luna Moth's wings beating, the spores and embers, Zip on his wheels and Megumi on geta. Below 900 px wide the nameplate is hidden, and the title screen's skin buttons with it |
+| The skins (`src/skins.js`): the thirteen figures, and the row of skin buttons on the title screen's nameplate and under Your hero in the multiplayer lobby | Every hero in every skin passes the art checks in `npm test` (sound geometry, the faceted style, inside its triangle budget with its four heaviest evolved weapons (3,000; Snik & Tusk 50,000), standing on the ground, holding what the hero holds). The figures were judged from `tools/modelshots.mjs skins` sheets, standing still, front and back, bare and with a crown, a halo and three weapons on the back. The buttons: the real `UI` class and the real `Game` methods were run once in node against a page built by jsdom from the real `index.html`, 15 checks through real clicks (a pick kept per hero and shown with the flourish, a locked hero dressed ahead, the lobby sending the skin, the partner's skin named, a ready player's buttons shut). That script was not kept | **Never seen in a browser or in motion.** How the button row looks beside the hero, at any window size; the figures running, sliding and riding: the Wind-Up key turning, the spores and embers, Zip on his wheels and Megumi on geta. Below 900 px wide the nameplate is hidden, and the title screen's skin buttons with it |
 | `tools/realflow.py`: real clicks, key events, pointer lock, pause/resume, level-up by key and click, in headless Chromium | Works | Other browsers; a real mouse |
 | `tools/bindflow.py`: key bindings through the real panel (add, replace, remove, take from another action, mouse button, wheel, Esc cancel, reload, reset), in headless Chromium | 34 checks pass | Fullscreen keyboard lock; side mouse buttons; other browsers |
 | Screenshots of title, play, level-up, pause, boss, final swarm, all three stages | Looked at, fixed what was wrong | Motion, animation, sound |
@@ -153,10 +153,10 @@ Specific suspects:
   a new behaviour) were not compared with each other. In the 45 s bot runs the evolved weapons
   dealt very different amounts, but those runs mixed four weapons at a time and say little.
   Suspects: Corona burns for 2% of max HP per tick, which scales with the Workshop and Vitality
-  with no cap; Galebow pierces everything; Event Horizon also pulls in every gem and coin near it.
+  with no cap; Galebow pierces everything.
 - **Abilities** (`src/abilities.js`). Cooldowns of 10 to 24 s and damage that grows with hero
   level are first guesses. Over 75 s at levels 6 to 8 the bot got 280 damage from Bulwark and
-  about 1,000 from Bloom, Fan Fire and Blink; that spread is probably too wide. Overdrive deals no
+  about 1,000 from Bloom and Fan Fire; that spread is probably too wide. Overdrive deals no
   damage by design, so its worth cannot be read from a number at all.
 - **Shank and Jinwoo** (`data.js`, `weapons.js`, `abilities.js`, `playermodel.js`) have never been
   played or seen in a browser. The node checks prove what their weapons and abilities hit; the
@@ -280,8 +280,7 @@ Specific suspects:
 - **Lancers and elite modifiers** (`enemies.js`). Charge speed 27 m/s, 0.8 s wind-up, 1.8× damage
   on a charge hit; warded elites take 60% less damage above half health; volatile ones leave a
   blast; splitting ones leave five small enemies. Modifiers start after 2.5 minutes. None tuned.
-- Evasion and thorns now have a tome each (Shadow, Barbs) and items, and Nyx starts with 15%
-  evasion. Evasion uses `e / (1 + e)`, so it cannot reach 100%, but nobody checked how strong a
+- Evasion and thorns now have a tome each (Shadow, Barbs) and items. Evasion uses `e / (1 + e)`, so it cannot reach 100%, but nobody checked how strong a
   stacked evasion build is.
 - Sprint (`MOVE.SPRINT_*`) only builds with no enemy within 11 m, so in practice it almost never
   applies.
@@ -366,9 +365,9 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
   inside a run. The save has no version number or migration beyond `normalizeMeta` dropping what
   it does not recognise.
 - **Characters** differ by starting weapon, a few base stats, per-level growth and one active
-  ability. Dusty, Kiln and Nyx reuse the bodies of older ones under a new head (`BODY` in
+  ability. Dusty and Kiln reuse the bodies of older ones under a new head (`BODY` in
   `playermodel.js`); Shank, Jinwoo, Megumi, Scrawl and Kai have bodies of their own, and Snik
-  rides a boar of his own (`tusk.js`). Movement is identical for all fourteen, except that Kai's ice speeds him up while he is on it and his slides
+  rides a boar of his own (`tusk.js`). Movement is identical for all thirteen, except that Kai's ice speeds him up while he is on it and his slides
   lose nothing to friction above 17.5 m/s, his soft speed cap starts at 17.6 m/s instead of 14, and
   a hill pulls his slides back half as hard going up it.
 - **Weapons** have one evolution each and no other synergies. Evolved weapons keep levelling with
@@ -411,8 +410,7 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
   on slopes or in a crowd. On the practice course nothing charges, so there is nowhere to learn it.
 - **Volatile elites** blast where they die after a short telegraph, including when your own
   weapons kill them on top of you. Whether that reads as fair has not been seen in motion.
-- **Abilities and structures:** Blink refuses when it finds no clear spot, checked only against
-  the generated maps the bot happened to stand on. Eruption puts each blast on whatever surface is
+- **Abilities and structures:** Eruption puts each blast on whatever surface is
   under that point, so used on a tower top most of the ring lands on the ground below.
 - Weapons, enemies and pickups still have no unit tests. `tools/features.py` exercises them in the
   browser and checks outcomes loosely (damage above zero, no console errors).
@@ -603,8 +601,8 @@ start, a hidden page) is unverified here too.
 - **You do not see your partner fight.** Their shots, blades, orbs, zones and ability effects
   are not sent. Enemies near them flash and fall over. Their hero is posed from its move state
   as in section 8.
-- **Pulls and pushes are local guesses.** A hit's knockback is sent with the hit. A vortex or
-  anything else that drags enemies moves only your own; a partner's enemy stays where its owner
+- **Pulls and pushes are local guesses.** A hit's knockback is sent with the hit. Anything that
+  drags enemies moves only your own; a partner's enemy stays where its owner
   says it is.
 - **A kill out of your sight pays you nothing** (beyond about 85 m, or past the 150 nearest).
   Splitting up is therefore worse for both players. On purpose, but untested as a rule.

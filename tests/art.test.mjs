@@ -676,7 +676,7 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
   for (let i = 0; i < 60; i++) for (const pm of [sneakers, skates]) pm.update(1 / 60, run, 0, 0, 0, 0);
   check('and on the run too: on skates Zip runs a wheel higher than in sneakers', Math.abs(skates.rig.body.position.y - sneakers.rig.body.position.y - skates.lift) < 1e-6 && skates.lift > 0.05);
 
-  // what moves on its own: Volt's key turns, Nyx's wings beat, spores and embers drift up
+  // what moves on its own: Volt's key turns, spores and embers drift up
   const still = { vel: { x: 0, y: 0, z: 0 }, state: 'RUN', mantle: null, slamming: false };
   const volt = build(hero('volt'), 'windup');
   const key = volt.extras[0].obj;
@@ -684,14 +684,6 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
   const k0 = key.rotation.z;
   for (let i = 0; i < 30; i++) volt.update(1 / 60, still, 0, 0, 0, 0);
   check('the Wind-Up key turns in Volt’s back while he stands', key.parent === volt.rig.chest && Math.abs(key.rotation.z - k0) > 0.5);
-  const nyx = build(hero('nyx'), 'lunamoth');
-  const [wl, wr] = nyx.extras.map((p) => p.obj);
-  const beat = [];
-  for (let i = 0; i < 90; i++) {
-    nyx.update(1 / 60, still, 0, 0, 0, 0);
-    beat.push(wl.rotation.y);
-  }
-  check('the Luna Moth’s wings hang from the body on Nyx’s back and beat, swept back either side', wl.parent === nyx.rig.tail && wr.parent === nyx.rig.tail && Math.max(...beat) - Math.min(...beat) > 0.2 && wl.rotation.y > 0.2 && wr.rotation.y < -0.2 && Math.abs(wl.rotation.y + wr.rotation.y) < 1e-9);
   // (puffs counted with no weapon worn: the halo and the ember wand give off their own)
   const drift = (id, skin) => {
     let n = 0;

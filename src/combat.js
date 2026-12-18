@@ -1,4 +1,4 @@
-// Projectiles (player and hostile) and ground zones (flames, mines, vortices, boss shockwaves).
+// Projectiles (player and hostile) and ground zones (flames, mines, boss shockwaves).
 // Both are plain pooled objects drawn through FX.batch each frame.
 
 import { clamp } from './util.js';
@@ -217,7 +217,7 @@ export class Zones {
   }
 
   /**
-   * type: 'flame' | 'vortex' | 'mine' | 'bomblet' | 'grove' | 'shock' | 'telegraph'
+   * type: 'flame' | 'mine' | 'bomblet' | 'grove' | 'shock' | 'telegraph'
    * common: x,y,z, r, life, damage, weapon, tick
    * A `telegraph` with `friendly` set hurts enemies instead of the player when it goes off.
    */
@@ -244,37 +244,15 @@ export class Zones {
       z.life -= dt;
       let dead = z.life <= 0;
 
-      if (z.type === 'flame' || z.type === 'vortex') {
+      if (z.type === 'flame') {
         z.tickT -= dt;
-        const pull = z.type === 'vortex';
-        if (pull) {
-          g.enemies.forRadius(z.x, z.z, z.r * 1.5, (e, d) => {
-            if (e.boss || d < 0.3) return;
-            const k = (z.pull * dt) / (d * e.mass);
-            e.x += (z.x - e.x) * k;
-            e.z += (z.z - e.z) * k;
-          });
-        }
         if (z.tickT <= 0) {
           z.tickT = z.tick;
           g.enemies.forRadius(z.x, z.z, z.r, (e) => {
             if (Math.abs(e.y - z.y) < 3.5) g.hitEnemy(e, z.damage, z.weapon, 0, 0, 0);
           });
-          // Event Horizon: loose gems and coins inside the pull head for the player
-          if (z.collapse) g.pickups.magnetNear(z.x, z.z, z.r * 1.5);
         }
-        if (dead && z.collapse) {
-          g.fx.ring(z.x, z.y + 0.2, z.z, z.r, 0.4, 0.25, 0xc9a6ff, 'zthick');
-          g.fx.ring(z.x, z.y + 0.2, z.z, 0.5, z.r * 1.3, 0.35, 0x9b5cff, 'zthick');
-          g.fx.burst(z.x, z.y + 1, z.z, 0xc9a6ff, 26, 10, 0.5);
-          g.audio.play('boom', 0.7);
-          g.camShake(0.25);
-          g.enemies.forRadius(z.x, z.z, z.r * 1.3, (e, d) => {
-            const k = d > 0.01 ? 1 / d : 0;
-            g.hitEnemy(e, z.collapse, z.weapon, (e.x - z.x) * k, (e.z - z.z) * k, 9);
-          });
-        }
-        if (z.type === 'flame' && Math.random() < dt * 14) {
+        if (Math.random() < dt * 14) {
           const a = Math.random() * 6.283;
           const rr = Math.random() * z.r;
           g.fx.puff(z.x + Math.cos(a) * rr, z.y + 0.2, z.z + Math.sin(a) * rr, Math.random() < 0.5 ? 0xff7a1f : 0xffc04a, 0, 2.2, 0, 0.45);
@@ -360,12 +338,6 @@ export class Zones {
         const f = clamp(z.life / 0.4, 0, 1) * (0.75 + 0.25 * Math.sin(z.t * 18 + i));
         batch.add('zdisc', z.x, y, z.z, z.r * (0.6 + 0.4 * f), 1, z.r * (0.6 + 0.4 * f), 0, 0, 0, z.hot ? 0xff3a5a : 0xff5a14);
         batch.add('zsoft', z.x, y + 0.03, z.z, z.r * 0.55 * f, 1, z.r * 0.55 * f, 0, 0, 0, 0xffd04a);
-      } else if (z.type === 'vortex') {
-        const f = clamp(z.life / 0.3, 0, 1);
-        batch.add('zdisc', z.x, y, z.z, z.r * f, 1, z.r * f, 0, 0, 0, 0x5a24d8);
-        const k = 1 - ((z.t * 1.4) % 1);
-        batch.add('zring', z.x, y + 0.05, z.z, z.r * k, 1, z.r * k, 0, z.t * 3, 0, colorScale(0xc9a6ff, f));
-        batch.add('seed', z.x, y + 1.2, z.z, 1.2, 1.2, 1.2, z.t * 2, z.t * 3, 0);
       } else if (z.type === 'mine') {
         const blink = z.armed && Math.sin(z.t * 14) > 0 ? 0xffffff : 0x9aa0aa;
         batch.add('mine', z.x, z.y, z.z, 1, 1, 1, 0, 0, 0, blink);

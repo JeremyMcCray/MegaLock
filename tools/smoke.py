@@ -26,7 +26,7 @@ async ([char, pre]) => {
   g.frame = () => {};
   await new Promise(r => setTimeout(r, 60));
   // the locked heroes are opened for this page only, so any of them can be tested
-  for (const c of ['dusty', 'kiln', 'nyx']) if (!g.save.meta.heroes.includes(c)) g.save.meta.heroes.push(c);
+  for (const c of ['dusty', 'kiln']) if (!g.save.meta.heroes.includes(c)) g.save.meta.heroes.push(c);
   if (char === 'practice') g.startPractice('rook'); else g.startRun(char);
   if (pre) (new Function('g', pre))(g);
   window.__bot = { t: 0, picks: 0, maxEnemies: 0, worst: 0, simMs: 0, frames: 0, log: [], hurt: 0, lastHp: g.hp };

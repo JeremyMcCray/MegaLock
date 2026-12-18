@@ -595,52 +595,6 @@ export const SKINS = {
       },
     },
   ],
-
-  nyx: [
-    {
-      id: 'lunamoth',
-      name: 'Luna Moth',
-      blurb: 'Drawn to the light it hunts: great lime-green wings with long trailing tails and eyespots, feathered antennae out of a cream cowl and a ruff of white fuzz.',
-      look: { body: 0xe9ecd8, trim: 0x8b4f86, accent: 0xfff2a8, legs: 0x7d6a86, boots: 0x4a3a52, hair: 0xfaf7ee, wing: 0xb6e37e, card: 0xa6d86e },
-      // the point of the cowl comes off; feathered antennae fan out of it
-      head(c, base) {
-        const p = without(base(), 'peak');
-        const plume = 0xc9a85a;
-        for (const s of [1, -1]) p.push(bar(tone(plume, 0.7), [s * 0.06, 0.44, 0.06], [s * 0.26, 0.66, 0.15], 0.016, 0.016), blob(plume, [s * 0.09, 0.47, 0.08], [s * 0.31, 0.71, 0.17], 0.105, 0.022));
-        return p;
-      },
-      // the quiver comes off his back (the wings are there); a ruff of white fuzz round his neck
-      torso(c, base) {
-        return [...without(base(), 'quiver'), P(GEO.ico, c.hair, 0, 0.53, 0.0, 0.58, 0.2, 0.5, { shade: [0.9, 1.05] })];
-      },
-      // the cape becomes the moth's furred body down his back, between the wings
-      tail(c) {
-        return [P(GEO.ico, c.hair, 0, -0.1, -0.02, 0.16, 0.26, 0.13), P(GEO.ico, tone(c.wing, 0.85), 0, -0.32, -0.03, 0.11, 0.24, 0.1)];
-      },
-      // and the wings, each a piece of its own so they can beat: a broad forewing edged in purple,
-      // a hindwing with a long trailing tail, and an eyespot on each, through to both faces
-      pieces(c) {
-        const wing = (s) => ({
-          bone: 'tail',
-          at: [s * 0.04, -0.02, -0.02],
-          rot: [0, s * 0.5, 0],
-          parts: [
-            P(GEO.oct, c.wing, s * 0.32, 0.08, 0, 0.7, 0.44, 0.022, { shade: [0.85, 1.08] }, 0, 0, s * 0.32),
-            bar(c.trim, [s * 0.03, 0.15, -0.003], [s * 0.64, 0.26, -0.003], 0.04, 0.03),
-            P(GEO.oct, tone(c.wing, 0.95), s * 0.21, -0.24, 0.004, 0.42, 0.46, 0.022, null, 0, 0, -s * 0.35),
-            cone(tone(c.wing, 0.92), [s * 0.27, -0.38, 0.004], [s * 0.3, -1, 0], 0.5, 0.11, 0.022),
-            P(GEO.oct, 0xf6d860, s * 0.34, 0.08, 0, 0.13, 0.13, 0.034),
-            P(GEO.oct, 0x6a3a5a, s * 0.34, 0.08, 0, 0.065, 0.065, 0.04),
-            P(GEO.oct, 0xf6d860, s * 0.23, -0.25, 0.004, 0.1, 0.1, 0.034),
-            P(GEO.oct, 0x6a3a5a, s * 0.23, -0.25, 0.004, 0.05, 0.05, 0.04),
-          ],
-          // swept back, beating slowly
-          anim: (o, t) => (o.rotation.y = s * (0.5 + 0.18 * Math.sin(t * 2.6))),
-        });
-        return [wing(1), wing(-1)];
-      },
-    },
-  ],
 };
 
 // where the warts sit on the toadstool's cap: how far out from its middle, how high above its rim,

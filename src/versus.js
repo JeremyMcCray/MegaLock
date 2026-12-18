@@ -173,7 +173,7 @@ export class Versus {
     // inter: a round is decided, the next one (or the result) is a few seconds off. over: result screen.
     this.phase = 'off';
     this.host = false;
-    this.mode = 'race';
+    this.mode = 'coop'; // a lobby opens on co-op; the host can switch to a 1v1 mode
     this.threat = THREAT_DEFAULT; // the threat level of a co-op run (config.js: THREAT). The host picks it; the 1v1 modes do not use it.
     // each player's hero, and the skin they wear it in ('' for its own look)
     this.me = { hero: 'rook', skin: '', ready: false };
@@ -283,6 +283,7 @@ export class Versus {
     this.phase = 'lobby';
     this.note = '';
     this.me.ready = false;
+    this.mode = 'coop'; // every new lobby starts on co-op (a guest is then told the host's pick)
     this.me.hero = heroOk(this.g.save && this.g.save.character) ? this.g.save.character : this.me.hero;
     this.me.skin = this.savedSkin(this.me.hero);
     this.them = { hero: 'rook', skin: '', ready: false, here: false };

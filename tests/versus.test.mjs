@@ -501,8 +501,8 @@ function table() {
       la.pump();
     }
   };
-  const ready = (mode) => {
-    if (mode) A.versus.setMode(mode);
+  const ready = (mode = 'race') => {
+    A.versus.setMode(mode); // a lobby opens on co-op: these tables are the 1v1 modes
     la.pump();
     B.versus.setReady(true);
     la.pump();
@@ -519,19 +519,19 @@ function table() {
   const b = B.versus;
   check('both games see each other in the lobby', a.phase === 'lobby' && b.phase === 'lobby' && a.them.here && b.them.here && a.host && !b.host);
   b.setHero('zip');
-  a.setHero('nyx'); // locked in the campaign, open here
+  a.setHero('kiln'); // locked in the campaign, open here
   la.pump();
-  check('each sees the hero the other picked, locked heroes included', a.them.hero === 'zip' && b.them.hero === 'nyx' && a.me.hero === 'nyx');
+  check('each sees the hero the other picked, locked heroes included', a.them.hero === 'zip' && b.them.hero === 'kiln' && a.me.hero === 'kiln');
   a.setHero('nobody');
-  check('an unknown hero is refused', a.me.hero === 'nyx');
+  check('an unknown hero is refused', a.me.hero === 'kiln');
   // the skin each player wears their hero in comes from their own save (main.js: skinFor) and goes across with the hero
   check('a player with no skins picked wears their hero’s own look', a.me.skin === '' && b.them.skin === '');
-  A.skinFor = (id) => (id === 'nyx' ? 'lunamoth' : '');
+  A.skinFor = (id) => (id === 'kiln' ? 'lantern' : '');
   B.skinFor = (id) => (id === 'zip' ? 'disco' : '');
   a.skinChanged();
   b.skinChanged();
   la.pump();
-  check('each sees the skin the other wears their hero in', a.me.skin === 'lunamoth' && b.them.skin === 'lunamoth' && a.them.skin === 'disco');
+  check('each sees the skin the other wears their hero in', a.me.skin === 'lantern' && b.them.skin === 'lantern' && a.them.skin === 'disco');
   b.setHero('rook');
   la.pump();
   check('a hero picked without one is seen in its own look', a.them.hero === 'rook' && a.them.skin === '');
@@ -544,7 +544,7 @@ function table() {
   check('a skin that could not be one is dropped', unclear === '' && a.them.skin === 'disco');
   b.setMode('war');
   la.pump();
-  check('only the host picks the mode', a.mode === 'race' && b.mode === 'race');
+  check('only the host picks the mode', a.mode === 'coop' && b.mode === 'coop');
   b.setReady(true);
   la.pump();
   check('one player ready does not start the match', a.them.ready && a.phase === 'lobby' && b.phase === 'lobby');
@@ -560,7 +560,7 @@ function table() {
   check('nor skin', b.me.skin === 'disco' && a.them.skin === 'disco');
   a.setReady(true);
   la.pump();
-  check('both ready starts the same match on both sides', a.phase === 'count' && b.phase === 'count' && a.seed === b.seed && a.seed > 0 && a.mode === 'war' && b.mode === 'war' && A.log[0] === 'start:nyx:war' && B.log[0] === 'start:zip:war');
+  check('both ready starts the same match on both sides', a.phase === 'count' && b.phase === 'count' && a.seed === b.seed && a.seed > 0 && a.mode === 'war' && b.mode === 'war' && A.log[0] === 'start:kiln:war' && B.log[0] === 'start:zip:war');
   check('the lobby screen was told about each change', A.ui.changes > 3 && B.ui.changes > 3);
 
   // two builds that do not speak the same messages must not start a match
@@ -898,7 +898,7 @@ function table() {
     g.pickups = { dropXp: () => g.drops.xp++, dropGold: () => g.drops.gold++, dropPower: () => g.drops.power++ };
     g.versus = new Versus(g);
     g.resetRun(ch, true);
-    g.vsMode = 'race';
+    g.vsMode = g.versus.mode = 'race';
     g.versus.seed = 4242;
     g.versus.phase = 'play';
     g.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));

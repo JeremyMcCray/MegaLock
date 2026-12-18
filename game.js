@@ -39004,6 +39004,12 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       );
       this.def("bullet", ball2(16773800, 0.08, 0.08, 0.55, 2), hot, 160);
       this.def("fire", ball2(16747050, 0.35, 0.35, 0.35, 2), hot, 80);
+      this.def(
+        "pointer",
+        merge([part(GEO.box, 16777215, 0, 0, -0.3, 0.26, 0.12, 0.7), part(GEO.cone4, 16777215, 0, 0, 0.3, 0.75, 0.5, 0.2, Math.PI / 2, 0, 0)], { raw: true }),
+        hot,
+        32
+      );
       const steel = 14541802;
       const edge = new Shape();
       edge.moveTo(0.04, 0.2);
@@ -39229,7 +39235,6 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       );
       const lump = (color, ry, seed, shade) => sculpt([ell(color, 0, 0, 0, 0.5, ry, 0.5, { bump: [0.05, 7, seed], shade })], { cell: 0.1, ao: 0.3 });
       this.def("stone", lump(10130568, 0.45, 3, [0.7, 1.15]), solid, 40, true, line);
-      this.def("seed", ball2(10181887, 0.3, 0.3, 0.3, 2), hot, 20);
       this.def("orb", ball2(16727950, 0.31, 0.31, 0.31, 2), hot, 200);
       this.def("boulder", lump(7169628, 0.5, 8, [0.65, 1.15]), solid, 40, true, line);
       this.def("wax", merge([part(GEO.box, 16777215, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.55, shade: [0.85, 1.05] })], { raw: true }), solid, 720);
@@ -39934,7 +39939,7 @@ void main() {
       this.list.length = 0;
     }
     /**
-     * type: 'flame' | 'vortex' | 'mine' | 'bomblet' | 'grove' | 'shock' | 'telegraph'
+     * type: 'flame' | 'mine' | 'bomblet' | 'grove' | 'shock' | 'telegraph'
      * common: x,y,z, r, life, damage, weapon, tick
      * A `telegraph` with `friendly` set hurts enemies instead of the player when it goes off.
      */
@@ -39957,36 +39962,15 @@ void main() {
         z.t += dt;
         z.life -= dt;
         let dead = z.life <= 0;
-        if (z.type === "flame" || z.type === "vortex") {
+        if (z.type === "flame") {
           z.tickT -= dt;
-          const pull = z.type === "vortex";
-          if (pull) {
-            g.enemies.forRadius(z.x, z.z, z.r * 1.5, (e, d) => {
-              if (e.boss || d < 0.3) return;
-              const k = z.pull * dt / (d * e.mass);
-              e.x += (z.x - e.x) * k;
-              e.z += (z.z - e.z) * k;
-            });
-          }
           if (z.tickT <= 0) {
             z.tickT = z.tick;
             g.enemies.forRadius(z.x, z.z, z.r, (e) => {
               if (Math.abs(e.y - z.y) < 3.5) g.hitEnemy(e, z.damage, z.weapon, 0, 0, 0);
             });
-            if (z.collapse) g.pickups.magnetNear(z.x, z.z, z.r * 1.5);
           }
-          if (dead && z.collapse) {
-            g.fx.ring(z.x, z.y + 0.2, z.z, z.r, 0.4, 0.25, 13215487, "zthick");
-            g.fx.ring(z.x, z.y + 0.2, z.z, 0.5, z.r * 1.3, 0.35, 10181887, "zthick");
-            g.fx.burst(z.x, z.y + 1, z.z, 13215487, 26, 10, 0.5);
-            g.audio.play("boom", 0.7);
-            g.camShake(0.25);
-            g.enemies.forRadius(z.x, z.z, z.r * 1.3, (e, d) => {
-              const k = d > 0.01 ? 1 / d : 0;
-              g.hitEnemy(e, z.collapse, z.weapon, (e.x - z.x) * k, (e.z - z.z) * k, 9);
-            });
-          }
-          if (z.type === "flame" && Math.random() < dt * 14) {
+          if (Math.random() < dt * 14) {
             const a = Math.random() * 6.283;
             const rr = Math.random() * z.r;
             g.fx.puff(z.x + Math.cos(a) * rr, z.y + 0.2, z.z + Math.sin(a) * rr, Math.random() < 0.5 ? 16742943 : 16760906, 0, 2.2, 0, 0.45);
@@ -40066,12 +40050,6 @@ void main() {
           const f2 = clamp2(z.life / 0.4, 0, 1) * (0.75 + 0.25 * Math.sin(z.t * 18 + i));
           batch.add("zdisc", z.x, y, z.z, z.r * (0.6 + 0.4 * f2), 1, z.r * (0.6 + 0.4 * f2), 0, 0, 0, z.hot ? 16726618 : 16734740);
           batch.add("zsoft", z.x, y + 0.03, z.z, z.r * 0.55 * f2, 1, z.r * 0.55 * f2, 0, 0, 0, 16765002);
-        } else if (z.type === "vortex") {
-          const f2 = clamp2(z.life / 0.3, 0, 1);
-          batch.add("zdisc", z.x, y, z.z, z.r * f2, 1, z.r * f2, 0, 0, 0, 5907672);
-          const k = 1 - z.t * 1.4 % 1;
-          batch.add("zring", z.x, y + 0.05, z.z, z.r * k, 1, z.r * k, 0, z.t * 3, 0, colorScale(13215487, f2));
-          batch.add("seed", z.x, y + 1.2, z.z, 1.2, 1.2, 1.2, z.t * 2, z.t * 3, 0);
         } else if (z.type === "mine") {
           const blink = z.armed && Math.sin(z.t * 14) > 0 ? 16777215 : 10133674;
           batch.add("mine", z.x, z.y, z.z, 1, 1, 1, 0, 0, 0, blink);
@@ -41967,18 +41945,6 @@ void main() {
       perLevel: { size: 0.012 },
       look: { body: 9058858, trim: 16753210, skin: 12159594, head: "mask", legs: 3813944, boots: 2761768, accent: 16742954, metal: 6972528 },
       unlock: { cost: 250, feat: "Reach level 30 in one run", test: (r) => r.bestLevel >= 30 }
-    },
-    {
-      id: "nyx",
-      name: "Nyx",
-      title: "Voidcaller",
-      weapon: "vortex",
-      ability: "blink",
-      blurb: "Frail and slippery. Starts with 15% evasion; effects last 1% longer every level.",
-      base: { maxHp: 80, evasion: 0.15 },
-      perLevel: { duration: 0.01 },
-      look: { body: 4864634, trim: 12155647, skin: 13222112, head: "veil", legs: 3024456, boots: 1972784, accent: 14268671, hair: 15261951 },
-      unlock: { cost: 400, feat: "Beat all three bosses in one run", test: (r) => (r.wins || 0) >= 1 }
     }
   ];
   var CHARACTER_BY_ID = Object.fromEntries(CHARACTERS.map((c2) => [c2.id, c2]));
@@ -42039,12 +42005,6 @@ void main() {
     magnetAll() {
       for (const g of this.gems) g.home = true;
       for (const c2 of this.coins) c2.home = true;
-    }
-    /** Send every gem and coin within `r` of a point toward the player. */
-    magnetNear(x, z, r) {
-      const r24 = r * r;
-      for (const g of this.gems) if ((g.x - x) ** 2 + (g.z - z) ** 2 < r24) g.home = true;
-      for (const c2 of this.coins) if ((c2.x - x) ** 2 + (c2.z - z) ** 2 < r24) c2.home = true;
     }
     stepList(list, dt, range, onCollect) {
       const g = this.g;
@@ -42122,6 +42082,8 @@ void main() {
   };
   var BEAM_CHARGE = new Color(3127513).multiplyScalar(0.7);
   var BEAM_RALLY = new Color(9236735).multiplyScalar(1.25);
+  var ARROW_CHARGE = new Color(7268351);
+  var ARROW_RALLY = new Color(12908799).multiplyScalar(1.3);
   var BEAM_CHEST = new Color(16761402).multiplyScalar(0.6);
   var BEAM_PRIZE = new Color(5234810).multiplyScalar(0.7);
   var BEAM_GATE = new Color(16730718).multiplyScalar(0.9);
@@ -42727,16 +42689,8 @@ void main() {
       this.spend(o);
       g.audio.play("shrine", 0.7, 1 + Math.min(ra.chain, 6) * 0.1);
       g.offerBoons(ra.chain);
-      let next = null;
-      let nd = Infinity;
-      for (const s2 of this.list) {
-        if (s2.type !== "charge" || s2.used) continue;
-        const sd = Math.hypot(s2.x - o.x, s2.z - o.z);
-        if (sd < nd) {
-          nd = sd;
-          next = s2;
-        }
-      }
+      const next = this.nextRally(o);
+      const nd = next ? Math.hypot(next.x - o.x, next.z - o.z) : 0;
       ra.from = o;
       ra.target = next;
       ra.t = 0;
@@ -42745,6 +42699,20 @@ void main() {
       if (made) g.ui.toast(`Chain \xD7${ra.chain}: better boons`, "#6ee7ff", `${Math.max(0, spare).toFixed(1)} s to spare. ${onward}.`);
       else if (next) g.ui.toast("Rally started", "#6ee7ff", `Beat the clock to the next shrine for better boons: ${ra.par.toFixed(1)} s.`);
       if (!next) ra.chain = 0;
+    }
+    /** The shrine a run through `o` starts the clock to: the nearest other one still lit, or null. */
+    nextRally(o) {
+      let next = null;
+      let nd = Infinity;
+      for (const s2 of this.list) {
+        if (s2.type !== "charge" || s2.used || s2 === o) continue;
+        const sd = Math.hypot(s2.x - o.x, s2.z - o.z);
+        if (sd < nd) {
+          nd = sd;
+          next = s2;
+        }
+      }
+      return next;
     }
     /** Where a shrine's hoop is: the height of its centre and the way it faces (yaw, about the world's y). */
     hoopAt(o) {
@@ -42908,6 +42876,13 @@ void main() {
             batch.add("zring", o.x, y, o.z, halo, 1, halo, Math.PI / 2, yaw, 0, 9236735);
             batch.add("beam", o.x, top, o.z, 2.2, 70, 2.2, 0, 0, 0, BEAM_RALLY);
           } else batch.add("beam", o.x, top, o.z, 1.1, 6, 1.1, 0, 0, 0, BEAM_CHARGE);
+          const next = this.nextRally(o);
+          if (next) {
+            const lead = o === ra.target;
+            const s2 = lead ? 1.5 : 1.1;
+            const ay = top + (lead ? 1.6 : 1.1) + Math.sin(time * 2.4 + o.z) * 0.18;
+            batch.add("pointer", o.x, ay, o.z, s2, s2, s2, 0, Math.atan2(next.x - o.x, next.z - o.z), 0, lead ? ARROW_RALLY : ARROW_CHARGE);
+          }
         } else if (o.type === "chest") {
           const c2 = o.cost ? 9071130 : 3119690;
           const pulse = 1.3 + Math.sin(time * 3 + o.x) * 0.1;
@@ -43500,57 +43475,6 @@ void main() {
           const z = p.z + Math.sin(a) * rr;
           const y = g.world.surfaceAt(x, z, p.y + 0.5);
           g.zones.spawn({ type: "mine", x, y, z, r: 3.5 * sizeOf(w, g), trigger: 1.7, life: w.s.duration * g.stats.duration, damage: dmgOf(w, g), weapon: w, cluster: w.evo ? 3 : 0 });
-        }
-      }
-    },
-    // ------------------------------------------------------------------ Singularity
-    {
-      id: "vortex",
-      name: "Singularity",
-      icon: "\u25CD",
-      desc: "Throws a vortex that drags enemies together and grinds them.",
-      base: { damage: 7, cooldown: 5.5, count: 1, size: 1, knock: 0, duration: 3.2 },
-      ups: [U.dmg(2), U.cd(0.9), U.size(0.15), { stat: "duration", add: 0.6, label: "Duration" }],
-      update(w, g, dt) {
-        w.t -= dt;
-        if (w.t > 0) return;
-        const n = countOf(w, g);
-        const tg = targets(g, n * 3, 30);
-        if (!tg[0]) {
-          w.t = 0.2;
-          return;
-        }
-        w.t = cdOf(w, g);
-        const p = g.pc.pos;
-        for (let i = 0; i < n; i++) {
-          const e = tg[Math.min(tg.length - 1, i * 3 + 2)] || tg[0];
-          const R = 5 * sizeOf(w, g);
-          const dx = e.x - p.x;
-          const dz = e.z - p.z;
-          const T2 = 0.55;
-          const tx = e.x;
-          const tz = e.z;
-          const ty = g.world.heightAt(tx, tz);
-          const dmg = dmgOf(w, g);
-          const life = w.s.duration * g.stats.duration;
-          g.proj.spawn({
-            kind: "seed",
-            x: p.x,
-            y: p.y + 1.4,
-            z: p.z,
-            vx: dx / T2,
-            vz: dz / T2,
-            vy: (ty - (p.y + 1.4)) / T2 + 0.5 * 18 * T2,
-            gravity: 18,
-            r: 0.1,
-            damage: 0,
-            pierce: Infinity,
-            life: T2,
-            onExpire: (pr) => {
-              g.zones.spawn({ type: "vortex", x: pr.x, y: g.world.heightAt(pr.x, pr.z), z: pr.z, r: R, life, damage: dmg, weapon: w, tick: 0.3, pull: w.evo ? 13 : 9, collapse: w.evo ? dmg * 8 : 0 });
-              g.audio.play("frost", 0.3);
-            }
-          });
         }
       }
     },
@@ -44176,7 +44100,6 @@ void main() {
     frost: { tome: "linger", name: "Absolute Zero", desc: "Freezes enemies in place. Anything chilled takes 25% more damage from every source.", mul: { damage: 1.3, size: 1.15 }, flag: "shatter" },
     longbow: { tome: "haste", name: "Galebow", desc: "Arrows pierce everything. Every third shot is a five-arrow fan.", mul: { damage: 1.2 } },
     mines: { tome: "fortune", name: "Cluster Mines", desc: "Every blast scatters three bomblets.", mul: { damage: 1.2 } },
-    vortex: { tome: "pull", name: "Event Horizon", desc: "Stronger pull that drags gems and coins to you, then collapses in a heavy blast.", mul: { damage: 1.3, size: 1.2 } },
     chakram: { tome: "leech", name: "Bloodwheel", desc: "A much larger disc that mends you a little with every cut.", mul: { damage: 1.2, size: 1.4 } },
     shotgun: { tome: "plating", name: "Street Sweeper", desc: "A wider blast that hits as hard at the end of its reach as it does up close.", mul: { damage: 1.15 } },
     daggers: { tome: "shadow", name: "Umbral Fangs", desc: "Wider, heavier cuts, and each one throws a blade of shadow on through everything in its path.", mul: { damage: 1.25, size: 1.15 } },
@@ -44523,48 +44446,6 @@ void main() {
           });
         }
         g.audio.play("fire", 0.8, 0.7);
-      }
-    },
-    // ------------------------------------------------------------------ Nyx
-    blink: {
-      id: "blink",
-      name: "Blink",
-      cd: 10,
-      desc: "Step through the void up to 16 m the way you are looking, keeping your speed. A vortex is left where you stood.",
-      use(g, ab) {
-        const pc = g.pc;
-        if (pc.mantle) return false;
-        const p = pc.pos;
-        const world = g.world;
-        const fx = -Math.sin(g.cam.yaw);
-        const fz = -Math.cos(g.cam.yaw);
-        const ox = p.x;
-        const oy = p.y;
-        const oz = p.z;
-        let to = null;
-        for (let d = 16; d >= 3 && !to; d -= 1) {
-          const x = ox + fx * d;
-          const z = oz + fz * d;
-          if (world.playEdge(x, z) < 2) continue;
-          const y = Math.max(oy, world.surfaceAt(x, z, oy + 3)) + 0.05;
-          if (world.isClear(x, y, z, 0.42, pc.height + 0.1)) to = { x, y, z };
-        }
-        if (!to) return false;
-        const vx = pc.vel.x;
-        const vy = pc.vel.y;
-        const vz = pc.vel.z;
-        pc.teleport(to.x, to.y, to.z);
-        pc.vel.x = vx;
-        pc.vel.y = Math.max(vy, 0);
-        pc.vel.z = vz;
-        if (to.y > world.surfaceAt(to.x, to.z, to.y + 0.5) + 0.3) pc.onGround = false;
-        g.invulnT = Math.max(g.invulnT, 0.45);
-        const gy = world.surfaceAt(ox, oz, oy + 0.5);
-        g.zones.spawn({ type: "vortex", x: ox, y: gy, z: oz, r: 4.8 * g.stats.size, life: 2.6 * g.stats.duration, damage: power(g, 6, 1.2), weapon: ab.stat, tick: 0.3, pull: 10 });
-        g.fx.burst(ox, oy + 1, oz, 12155647, 18, 6, 0.4);
-        g.fx.burst(to.x, to.y + 1, to.z, 14268671, 18, 6, 0.4);
-        g.fx.bolt(ox, oy + 1, oz, to.x, to.y + 1, to.z, 0.5, 12155647, 0.3);
-        g.audio.play("airjump", 0.8, 0.6);
       }
     },
     // ------------------------------------------------------------------ Shank
@@ -45347,13 +45228,12 @@ void main() {
     fringe: { y: 0.46, r: 0.225, halo: 0.7 },
     brim: { y: 0.45, r: 0.215, halo: 0.68 },
     mask: { y: 0.43, r: 0.215, halo: 0.68 },
-    veil: { y: 0.47, r: 0.235, halo: 0.74 },
     spiky: { y: 0.47, r: 0.235, halo: 0.9 },
     scribble: { y: 0.46, r: 0.23, halo: 0.78 },
     shaggy: { y: 0.47, r: 0.235, halo: 0.8 },
     goblin: { y: 0.43, r: 0.21, halo: 0.74 }
   };
-  var EAR = { helm: 0.25, hood: 0.25, veil: 0.255, brim: 0.22, mask: 0.235, shaggy: 0.235, goblin: 0.21 };
+  var EAR = { helm: 0.25, hood: 0.25, brim: 0.22, mask: 0.235, shaggy: 0.235, goblin: 0.21 };
   var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3 };
   var BELT_BACK = { pomp: -0.31 };
   var SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
@@ -45587,20 +45467,6 @@ void main() {
         if (evo) for (const dz of [-0.075, 0.075]) p.push(P(GEO.ico, 3817290, s2 * 0.11, -0.085, dz, 0.06, 0.06, 0.06), P(GEO.box, light, s2 * 0.11, -0.05, dz, 0.015, 0.015, 0.015, { glow: 2.4 }));
         return { bone: s2 > 0 ? "legL" : "legR", at: [0, -0.16, 0], parts: p };
       });
-    },
-    // a black hole the size of a fist, floating over the left shoulder with its disc turning
-    vortex({ evo }) {
-      const k = evo ? 1.25 : 1;
-      const parts = [
-        P(GEO.ico1, 788244, 0, 0, 0, 0.17 * k, 0.17 * k, 0.17 * k),
-        P(GEO.ring, 10116351, 0, 0, 0, 0.36 * k, 0.36 * k, 0.6, { glow: 1.6 }, Math.PI / 2 + 0.45),
-        P(GEO.ring, 14268671, 0, 0, 0, 0.25 * k, 0.25 * k, 0.5, { glow: 2.2 }, Math.PI / 2 + 0.45)
-      ];
-      if (evo) parts.push(P(GEO.ring, 6963152, 0, 0, 0, 0.52, 0.52, 0.6, { glow: 1.4 }, Math.PI / 2 - 0.3, 0, 0.4));
-      return [{ bone: "chest", at: [0.55, 0.82, -0.2], parts, anim: (o, t, pc) => {
-        o.position.y = pc.at[1] + Math.sin(t * 1.7) * 0.03;
-        o.rotation.y = t * 1.6;
-      } }];
     },
     // a bladed ring on the back, between the shoulder blades
     chakram({ evo, back }) {
@@ -46265,51 +46131,6 @@ void main() {
         // embers drifting up out of the top of the pumpkin
         pieces() {
           return [{ bone: "head", at: [0, 0.4, 0], parts: [], trail: { at: [0, 0, 0], color: 16753210, rate: 2.5, run: 0.25, rise: 0.9, life: 0.7, size: 0.08 } }];
-        }
-      }
-    ],
-    nyx: [
-      {
-        id: "lunamoth",
-        name: "Luna Moth",
-        blurb: "Drawn to the light it hunts: great lime-green wings with long trailing tails and eyespots, feathered antennae out of a cream cowl and a ruff of white fuzz.",
-        look: { body: 15330520, trim: 9129862, accent: 16773800, legs: 8219270, boots: 4864594, hair: 16447470, wing: 11985790, card: 10934382 },
-        // the point of the cowl comes off; feathered antennae fan out of it
-        head(c2, base) {
-          const p = without(base(), "peak");
-          const plume = 13215834;
-          for (const s2 of [1, -1]) p.push(bar(tone(plume, 0.7), [s2 * 0.06, 0.44, 0.06], [s2 * 0.26, 0.66, 0.15], 0.016, 0.016), blob(plume, [s2 * 0.09, 0.47, 0.08], [s2 * 0.31, 0.71, 0.17], 0.105, 0.022));
-          return p;
-        },
-        // the quiver comes off his back (the wings are there); a ruff of white fuzz round his neck
-        torso(c2, base) {
-          return [...without(base(), "quiver"), P(GEO.ico, c2.hair, 0, 0.53, 0, 0.58, 0.2, 0.5, { shade: [0.9, 1.05] })];
-        },
-        // the cape becomes the moth's furred body down his back, between the wings
-        tail(c2) {
-          return [P(GEO.ico, c2.hair, 0, -0.1, -0.02, 0.16, 0.26, 0.13), P(GEO.ico, tone(c2.wing, 0.85), 0, -0.32, -0.03, 0.11, 0.24, 0.1)];
-        },
-        // and the wings, each a piece of its own so they can beat: a broad forewing edged in purple,
-        // a hindwing with a long trailing tail, and an eyespot on each, through to both faces
-        pieces(c2) {
-          const wing = (s2) => ({
-            bone: "tail",
-            at: [s2 * 0.04, -0.02, -0.02],
-            rot: [0, s2 * 0.5, 0],
-            parts: [
-              P(GEO.oct, c2.wing, s2 * 0.32, 0.08, 0, 0.7, 0.44, 0.022, { shade: [0.85, 1.08] }, 0, 0, s2 * 0.32),
-              bar(c2.trim, [s2 * 0.03, 0.15, -3e-3], [s2 * 0.64, 0.26, -3e-3], 0.04, 0.03),
-              P(GEO.oct, tone(c2.wing, 0.95), s2 * 0.21, -0.24, 4e-3, 0.42, 0.46, 0.022, null, 0, 0, -s2 * 0.35),
-              cone(tone(c2.wing, 0.92), [s2 * 0.27, -0.38, 4e-3], [s2 * 0.3, -1, 0], 0.5, 0.11, 0.022),
-              P(GEO.oct, 16177248, s2 * 0.34, 0.08, 0, 0.13, 0.13, 0.034),
-              P(GEO.oct, 6961754, s2 * 0.34, 0.08, 0, 0.065, 0.065, 0.04),
-              P(GEO.oct, 16177248, s2 * 0.23, -0.25, 4e-3, 0.1, 0.1, 0.034),
-              P(GEO.oct, 6961754, s2 * 0.23, -0.25, 4e-3, 0.05, 0.05, 0.04)
-            ],
-            // swept back, beating slowly
-            anim: (o, t) => o.rotation.y = s2 * (0.5 + 0.18 * Math.sin(t * 2.6))
-          });
-          return [wing(1), wing(-1)];
         }
       }
     ]
@@ -47095,20 +46916,6 @@ void main() {
       }
       case "goblin":
         return goblinHeadParts(c2);
-      case "veil":
-        p.push(
-          P(GEO.box, 854550, 0, 0.19, 0.03, 0.34, 0.37, 0.31),
-          P(GEO.box, c2.body, 0, 0.21, -0.14, 0.45, 0.46, 0.14),
-          T(c2.body, 0, 0.41, -0.01, 0.45, 0.36, 0.12, 0.43, 0.42, { top: c2.bodyLt }),
-          P(GEO.box, c2.bodyDk, 0.2, 0.2, 0.015, 0.05, 0.42, 0.37),
-          P(GEO.box, c2.bodyDk, -0.2, 0.2, 0.015, 0.05, 0.42, 0.37),
-          ...named("peak", P(GEO.cone4, c2.body, 0, 0.5, -0.17, 0.2, 0.4, 0.2, null, -1.15)),
-          P(GEO.box, c2.trim, 0, 0.355, 0.19, 0.37, 0.035, 0.05),
-          P(GEO.box, c2.accent, 0, 0.015, 0.02, 0.38, 0.07, 0.36),
-          P(GEO.ico, c2.accent, 0, 0.015, 0.21, 0.09, 0.09, 0.05, { glow: 1.6 })
-        );
-        for (const s2 of [1, -1]) p.push(P(GEO.box, c2.accent, s2 * 0.085, 0.215, 0.186, 0.085, 0.035, 0.012, { glow: 2.6 }, 0, 0, s2 * 0.3));
-        break;
       default:
         eyes(c2.eye);
         p.push(
@@ -47448,7 +47255,7 @@ void main() {
     if (kind === "antenna") p.push(P(GEO.box, c2.trim, 0, -0.3, 0.092, 0.08, 0.05, 0.012, { glow: 1.2 }));
     return p;
   }
-  var BODY = { brim: "cap", mask: "antenna", veil: "hood" };
+  var BODY = { brim: "cap", mask: "antenna" };
   var TAIL_AT2 = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
   var TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8 };
   var SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06 };
@@ -48969,7 +48776,6 @@ void main() {
     frost: s("M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7", 2) + s("M9.5 4.2L12 6.5l2.5-2.3M9.5 19.8l2.5-2.3 2.5 2.3M3.5 10.8l3.2-1 .7-3.3M20.5 13.2l-3.2 1-.7 3.3M3.5 13.2l3.2 1 .7 3.3M20.5 10.8l-3.2-1-.7-3.3", 1.6),
     longbow: s("M7 3c7.5 3 7.5 15 0 18", 2.4) + s("M7 3v18", 1.2, 0.55) + s("M3 12h14", 2) + f("M22 12l-5.5-3.2v6.4z") + s("M3 12l2.2-2.2M3 12l2.2 2.2", 1.6),
     mines: c(12, 12, 5.5) + s("M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5M5.3 5.3l2.5 2.5M16.2 16.2l2.5 2.5M5.3 18.7l2.5-2.5M16.2 7.8l2.5-2.5", 2.2) + cutc(12, 12, 2),
-    vortex: c(12, 12, 2.2) + [0, 120, 240].map((d) => rot(d, s("M12 8.5c0-3.4 3.2-5.6 7-4.6", 2.3) + s("M13.6 14.6c2.6 1.4 5.6.4 6.9-2.4", 1.5, 0.5))).join(""),
     chakram: ring(12, 12, 5.2, 2.4) + BLADE + rot(90, BLADE) + rot(180, BLADE) + rot(270, BLADE) + c(12, 12, 1.3),
     shotgun: f("M1.5 6.6h13.2V9H1.5z") + f("M1.5 9.9h13.2v2.4H1.5z", 0.8) + f("M14.7 6h3.9l3.9 9.6-3.4 1.4-2.7-4.7h-1.7z") + f("M5.5 13.2h6.2v2.3H5.5z", 0.9) + s("M15.2 12.6c.2 1.9 1.9 2.2 2.6.9", 1.3),
     daggers: rot(38, DAGGER) + rot(-38, DAGGER),
@@ -49041,7 +48847,6 @@ void main() {
     bloom: c(12, 6.6, 3.5) + c(6.6, 12, 3.5) + c(17.4, 12, 3.5) + c(12, 17.4, 3.5) + cutc(12, 12, 2.3),
     fanfire: fanned(-32, 0.7) + fanned(32, 0.7) + f(ROUND) + s("M6 21.5h12", 2.4),
     eruption: f("M2.5 21.5l6.3-10.5h6.4l6.3 10.5z") + f("M12 1.5c.9 2 2.8 2.9 2.8 5.2a2.8 2.8 0 0 1-5.6 0c0-2.3 1.9-3.2 2.8-5.2z") + c(5.5, 7.5, 1.2, 0.7) + c(18.5, 7.5, 1.2, 0.7),
-    blink: f("M6 7l4 5-4 5-4-5z", 0.5) + s("M11.2 12h2.2", 2, 0.7) + f("M18 5.5l4.5 6.5-4.5 6.5-4.5-6.5z"),
     stickem: fanned(-34, 0.7, SHANK) + fanned(34, 0.7, SHANK) + SHANK + s("M6 21.5h12", 2.4),
     arise: c(12, 7.6, 3.4) + f("M5.2 19.5c0-4.4 3-7.3 6.8-7.3s6.8 2.9 6.8 7.3z") + cutc(10.7, 7.6, 0.8) + cutc(13.3, 7.6, 0.8) + s("M2.5 21h19", 2.2) + s("M2.8 10.5l1.9-2.4 1.9 2.4M17.4 10.5l1.9-2.4 1.9 2.4", 1.6, 0.7),
     scuffle: c(8.6, 13, 4.4) + c(13.6, 9.8, 4.8) + c(16.4, 14.6, 4) + c(11.2, 16.4, 3.8) + cut("M7 13.3c1.4-2.4 3.4-2.4 4.4 0s3.2 2.4 4.6-.4", 1.4) + s("M5 9L2.5 6.2M19.6 18.4l2.4 2.6M5.4 18.6l-2.6 2", 2.2) + c(2.6, 6, 1.6) + c(22, 21, 1.6) + f("M19.5 1.6l.9 1.9 2.1.3-1.5 1.5.4 2-1.9-1-1.9 1 .4-2-1.5-1.5 2.1-.3z"),
@@ -49697,7 +49502,7 @@ void main() {
       this.link = null;
       this.phase = "off";
       this.host = false;
-      this.mode = "race";
+      this.mode = "coop";
       this.threat = THREAT_DEFAULT;
       this.me = { hero: "rook", skin: "", ready: false };
       this.them = { hero: "rook", skin: "", ready: false, here: false };
@@ -49787,6 +49592,7 @@ void main() {
       this.phase = "lobby";
       this.note = "";
       this.me.ready = false;
+      this.mode = "coop";
       this.me.hero = heroOk(this.g.save && this.g.save.character) ? this.g.save.character : this.me.hero;
       this.me.skin = this.savedSkin(this.me.hero);
       this.them = { hero: "rook", skin: "", ready: false, here: false };

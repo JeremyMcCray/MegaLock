@@ -36,7 +36,6 @@ const HEAD = {
   fringe: { y: 0.46, r: 0.225, halo: 0.7 },
   brim: { y: 0.45, r: 0.215, halo: 0.68 },
   mask: { y: 0.43, r: 0.215, halo: 0.68 },
-  veil: { y: 0.47, r: 0.235, halo: 0.74 },
   spiky: { y: 0.47, r: 0.235, halo: 0.9 },
   scribble: { y: 0.46, r: 0.23, halo: 0.78 },
   shaggy: { y: 0.47, r: 0.235, halo: 0.8 },
@@ -44,7 +43,7 @@ const HEAD = {
 };
 // Head space, by headgear: how far out from the middle of the head the right ear is, under
 // whatever covers it, for something tucked behind it.
-const EAR = { helm: 0.25, hood: 0.25, veil: 0.255, brim: 0.22, mask: 0.235, shaggy: 0.235, goblin: 0.21 };
+const EAR = { helm: 0.25, hood: 0.25, brim: 0.22, mask: 0.235, shaggy: 0.235, goblin: 0.21 };
 // Chest space, by outfit: how far back the gear on the back has to sit to clear what is already
 // there (cape, quiver, bedroll, battery pack, jacket), and the same for the small of the back.
 const BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3 };
@@ -307,21 +306,6 @@ const BUILD = {
       if (evo) for (const dz of [-0.075, 0.075]) p.push(P(GEO.ico, 0x3a3f4a, s * 0.11, -0.085, dz, 0.06, 0.06, 0.06), P(GEO.box, light, s * 0.11, -0.05, dz, 0.015, 0.015, 0.015, { glow: 2.4 }));
       return { bone: s > 0 ? 'legL' : 'legR', at: [0, -0.16, 0], parts: p };
     });
-  },
-
-  // a black hole the size of a fist, floating over the left shoulder with its disc turning
-  vortex({ evo }) {
-    const k = evo ? 1.25 : 1;
-    const parts = [
-      P(GEO.ico1, 0x0c0714, 0, 0, 0, 0.17 * k, 0.17 * k, 0.17 * k),
-      P(GEO.ring, 0x9a5cff, 0, 0, 0, 0.36 * k, 0.36 * k, 0.6, { glow: 1.6 }, Math.PI / 2 + 0.45),
-      P(GEO.ring, 0xd9b8ff, 0, 0, 0, 0.25 * k, 0.25 * k, 0.5, { glow: 2.2 }, Math.PI / 2 + 0.45),
-    ];
-    if (evo) parts.push(P(GEO.ring, 0x6a3fd0, 0, 0, 0, 0.52, 0.52, 0.6, { glow: 1.4 }, Math.PI / 2 - 0.3, 0, 0.4));
-    return [{ bone: 'chest', at: [0.55, 0.82, -0.2], parts, anim: (o, t, pc) => {
-      o.position.y = pc.at[1] + Math.sin(t * 1.7) * 0.03;
-      o.rotation.y = t * 1.6;
-    } }];
   },
 
   // a bladed ring on the back, between the shoulder blades

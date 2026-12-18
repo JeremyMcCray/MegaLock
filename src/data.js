@@ -375,18 +375,6 @@ export const CHARACTERS = [
     look: { body: 0x8a3a2a, trim: 0xffa23a, skin: 0xb98a6a, head: 'mask', legs: 0x3a3238, boots: 0x2a2428, accent: 0xff7a2a, metal: 0x6a6470 },
     unlock: { cost: 250, feat: 'Reach level 30 in one run', test: (r) => r.bestLevel >= 30 },
   },
-  {
-    id: 'nyx',
-    name: 'Nyx',
-    title: 'Voidcaller',
-    weapon: 'vortex',
-    ability: 'blink',
-    blurb: 'Frail and slippery. Starts with 15% evasion; effects last 1% longer every level.',
-    base: { maxHp: 80, evasion: 0.15 },
-    perLevel: { duration: 0.01 },
-    look: { body: 0x4a3a7a, trim: 0xb97aff, skin: 0xc9c0e0, head: 'veil', legs: 0x2e2648, boots: 0x1e1a30, accent: 0xd9b8ff, hair: 0xe8e0ff },
-    unlock: { cost: 400, feat: 'Beat all three bosses in one run', test: (r) => (r.wins || 0) >= 1 },
-  },
 ];
 export const CHARACTER_BY_ID = Object.fromEntries(CHARACTERS.map((c) => [c.id, c]));
 

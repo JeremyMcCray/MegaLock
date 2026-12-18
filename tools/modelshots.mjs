@@ -1,5 +1,6 @@
 // Draws the game's models to PNG contact sheets without a browser or a graphics card: a small
 // software rasteriser with the game's cel bands and an ink line, so shapes can be judged from node.
+// For single pictures on a blank background, poses and turntables, use tools/photo.mjs.
 //   node tools/modelshots.mjs [group ...] [--out dir] [--size px] [--yaw deg] [--only id,id] [--rough n] [--gear id,id+|all|all+]
 // Groups: heroes skins gear enemies bosses trees scatter props fx (default: all but skins and gear).
 // One core, a few seconds. Sheets go to <temp dir>/megalock_models unless --out is given.
@@ -7,8 +8,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import * as THREE from 'three';
+import { render, gather, frameOf, boundsOf, writePng, sheet as tile } from './lib/raster.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -28,202 +29,21 @@ const ONLY = onlyArg ? onlyArg.split(',') : null;
 const groups = args.length ? args : ['heroes', 'enemies', 'bosses', 'trees', 'scatter', 'props', 'fx'];
 fs.mkdirSync(OUT, { recursive: true });
 
-// ------------------------------------------------------------------ png
-
-const CRC = new Uint32Array(256).map((_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-function crc(buf) {
-  let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) c = CRC[(c ^ buf[i]) & 255] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-function chunk(type, data) {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length);
-  const td = Buffer.concat([Buffer.from(type), data]);
-  const cr = Buffer.alloc(4);
-  cr.writeUInt32BE(crc(td));
-  return Buffer.concat([len, td, cr]);
-}
-function png(w, h, rgb) {
-  const raw = Buffer.alloc((w * 3 + 1) * h);
-  for (let y = 0; y < h; y++) {
-    raw[y * (w * 3 + 1)] = 0;
-    rgb.copy(raw, y * (w * 3 + 1) + 1, y * w * 3, (y + 1) * w * 3);
-  }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(w, 0);
-  ihdr.writeUInt32BE(h, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 2;
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
-}
-
-// ------------------------------------------------------------------ rasteriser
-
-const SUN = new THREE.Vector3(0.5, 0.75, 0.55).normalize();
-const enc = (v) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)));
-
-/** items: [{ geometry, matrix? }]. Returns an RGB buffer size x size. */
-function render(items, size, yaw, pitch = 0.3) {
-  const S = size * 2; // supersampled
-  const tris = [];
-  const box = new THREE.Box3();
-  const v = new THREE.Vector3();
-  const nm = new THREE.Matrix3();
-  for (const it of items) {
-    const g = it.geometry;
-    const m = it.matrix || new THREE.Matrix4();
-    nm.getNormalMatrix(m);
-    const P = g.attributes.position;
-    const N = g.attributes.normal;
-    const C = g.attributes.color;
-    const G = g.attributes.aGlow;
-    const tint = it.color || [1, 1, 1];
-    const idx = g.index ? g.index.array : null;
-    const n = idx ? idx.length : P.count;
-    const vert = (i) => {
-      v.fromBufferAttribute(P, i).applyMatrix4(m);
-      box.expandByPoint(v);
-      const p = [v.x, v.y, v.z];
-      if (N) v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
-      else v.set(0, 1, 0);
-      return { p, n: [v.x, v.y, v.z], c: C ? [C.getX(i) * tint[0], C.getY(i) * tint[1], C.getZ(i) * tint[2]] : tint, g: G ? G.getX(i) : it.glow || 0 };
-    };
-    for (let i = 0; i < n; i += 3) tris.push([vert(idx ? idx[i] : i), vert(idx ? idx[i + 1] : i + 1), vert(idx ? idx[i + 2] : i + 2)]);
-  }
-  const ctr = box.getCenter(new THREE.Vector3());
-  const rad = box.getSize(new THREE.Vector3()).length() / 2 || 1;
-  // camera basis: looking at the model's front (+Z) from a little to the side and above
-  const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-  const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize();
-  const up = new THREE.Vector3().crossVectors(dir, right);
-  const scale = (S * 0.46) / rad;
-  const col = new Float32Array(S * S * 3);
-  const depth = new Float32Array(S * S).fill(-Infinity);
-  const proj = (p) => {
-    const x = p[0] - ctr.x;
-    const y = p[1] - ctr.y;
-    const z = p[2] - ctr.z;
-    return [S / 2 + (x * right.x + y * right.y + z * right.z) * scale, S / 2 - (x * up.x + y * up.y + z * up.z) * scale, x * dir.x + y * dir.y + z * dir.z];
-  };
-  for (const t of tris) {
-    const a = proj(t[0].p);
-    const b = proj(t[1].p);
-    const c = proj(t[2].p);
-    const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    if (area >= 0) continue; // back face (y is flipped on screen)
-    const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
-    const x1 = Math.min(S - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
-    const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
-    const y1 = Math.min(S - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const px = x + 0.5;
-        const py = y + 0.5;
-        const w0 = ((b[0] - px) * (c[1] - py) - (b[1] - py) * (c[0] - px)) / area;
-        const w1 = ((c[0] - px) * (a[1] - py) - (c[1] - py) * (a[0] - px)) / area;
-        const w2 = 1 - w0 - w1;
-        if (w0 < 0 || w1 < 0 || w2 < 0) continue;
-        const z = a[2] * w0 + b[2] * w1 + c[2] * w2;
-        const id = y * S + x;
-        if (z <= depth[id]) continue;
-        depth[id] = z;
-        let nx = t[0].n[0] * w0 + t[1].n[0] * w1 + t[2].n[0] * w2;
-        let ny = t[0].n[1] * w0 + t[1].n[1] * w1 + t[2].n[1] * w2;
-        let nz = t[0].n[2] * w0 + t[1].n[2] * w1 + t[2].n[2] * w2;
-        const nl = Math.hypot(nx, ny, nz) || 1;
-        nx /= nl;
-        ny /= nl;
-        nz /= nl;
-        // the game's cel ramp (gfx.js), a sky light from above, a rim toward the lens
-        const d = nx * SUN.x + ny * SUN.y + nz * SUN.z;
-        const sm = (e0, e1, q) => {
-          const k = Math.min(1, Math.max(0, (q - e0) / (e1 - e0)));
-          return k * k * (3 - 2 * k);
-        };
-        const sun = sm(-0.02, 0.1, d) * (0.8 + 0.2 * sm(0.5, 0.62, d));
-        const sky = 0.42 + 0.2 * ny;
-        const rim = Math.pow(1 - Math.max(0, nx * dir.x + ny * dir.y + nz * dir.z), 2.6) * 0.25;
-        const gl = t[0].g * w0 + t[1].g * w1 + t[2].g * w2;
-        for (let k = 0; k < 3; k++) {
-          const base = t[0].c[k] * w0 + t[1].c[k] * w1 + t[2].c[k] * w2;
-          col[id * 3 + k] = base * (sun * 0.95 + sky) + rim * (0.25 + base) + base * gl * 0.6;
-        }
-      }
-    }
-  }
-  // ink: the silhouette and any sharp step in depth
-  const out = Buffer.alloc(size * size * 3);
-  const bg = [0.36, 0.52, 0.42];
-  const R = 3;
-  const step = rad * 0.07 * scale;
-  const ink = new Uint8Array(S * S);
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      const id = y * S + x;
-      const z = depth[id];
-      let e = false;
-      for (let k = 0; k < 4 && !e; k++) {
-        const xx = x + [R, -R, 0, 0][k];
-        const yy = y + [0, 0, R, -R][k];
-        if (xx < 0 || yy < 0 || xx >= S || yy >= S) continue;
-        const z2 = depth[yy * S + xx];
-        if (z === -Infinity ? z2 !== -Infinity : z2 !== -Infinity && z2 - z > step / scale) e = true;
-      }
-      ink[id] = e ? 1 : 0;
-    }
-  }
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const acc = [0, 0, 0];
-      for (let sy = 0; sy < 2; sy++) {
-        for (let sx = 0; sx < 2; sx++) {
-          const id = (y * 2 + sy) * S + x * 2 + sx;
-          const hit = depth[id] !== -Infinity;
-          for (let k = 0; k < 3; k++) acc[k] += ink[id] ? 0.012 : hit ? col[id * 3 + k] : bg[k] * (0.75 + (0.25 * y) / size);
-        }
-      }
-      for (let k = 0; k < 3; k++) out[(y * size + x) * 3 + k] = enc(acc[k] / 4);
-    }
-  }
-  return out;
-}
-
-/** Every mesh under an Object3D, with its world matrix. */
-function gather(root) {
-  root.updateMatrixWorld(true);
-  const items = [];
-  root.traverse((o) => {
-    if (!o.isMesh || o.userData.ink) return;
-    const c = o.material && o.material.color && !o.material.vertexColors ? [o.material.color.r, o.material.color.g, o.material.color.b] : null;
-    items.push({ geometry: o.geometry, matrix: o.matrixWorld.clone(), color: c, glow: o.material && o.material.isMeshBasicMaterial ? 1 : 0 });
-  });
-  return items;
-}
+// The rasteriser and the PNG writer are shared with tools/photo.mjs (tools/lib/raster.mjs). Here
+// they keep the old contact-sheet look: a green backdrop, framed by the half-diagonal of the box.
+const raster = (items, size, yaw, pitch = 0.3) => render(items, { size, yaw, pitch, bg: 'green', frame: frameOf(boundsOf(items)) });
 
 const stats = (items) => items.reduce((n, it) => n + (it.geometry.index ? it.geometry.index.count : it.geometry.attributes.position.count) / 3, 0);
 
-/** tiles: [{ name, items, yaw?, pitch? }] -> one sheet, `cols` across. */
+/** tiles: [{ name, items, yaw?, pitch? }] -> one sheet, `cols` across, each tile labelled. */
 function sheet(file, tiles, cols = 4) {
-  const rows = Math.ceil(tiles.length / cols);
-  const W = cols * SIZE;
-  const H = rows * SIZE;
-  const buf = Buffer.alloc(W * H * 3, 40);
-  tiles.forEach((t, i) => {
+  const pics = tiles.map((t, i) => {
     const t0 = Date.now();
-    const img = render(t.items, SIZE, t.yaw === undefined ? YAW : t.yaw, t.pitch);
-    const cx = (i % cols) * SIZE;
-    const cy = Math.floor(i / cols) * SIZE;
-    for (let y = 0; y < SIZE; y++) img.copy(buf, ((cy + y) * W + cx) * 3, y * SIZE * 3, (y + 1) * SIZE * 3);
+    const img = raster(t.items, SIZE, t.yaw === undefined ? YAW : t.yaw, t.pitch);
     console.log(`  ${String(i + 1).padStart(2)} ${t.name.padEnd(18)} ${String(Math.round(stats(t.items))).padStart(6)} tris  ${Date.now() - t0} ms`);
+    return { img, label: t.name };
   });
-  const p = path.join(OUT, file);
-  fs.writeFileSync(p, png(W, H, buf));
-  console.log('->', p);
+  console.log('->', writePng(path.join(OUT, file), tile(pics, cols, '#282828')));
 }
 
 // ------------------------------------------------------------------ what to draw
@@ -350,8 +170,8 @@ for (const grp of groups) {
     for (const type of ['chest', 'charge', 'magnet', 'greed', 'challenge', 'idol', 'peddler', 'gate', 'pot', 'statue']) {
       const g = await timed(type, () => geoFor(type));
       const items = [{ geometry: g.base }];
-      if (g.float) items.push({ geometry: g.float, matrix: new THREE.Matrix4().makeTranslation(0, g.floatY, g.floatZ || 0), glow: 1 });
-      if (g.runes) items.push({ geometry: g.runes, color: [1, 0.3, 0.37], glow: 1 });
+      if (g.float) items.push({ geometry: g.float, matrix: new THREE.Matrix4().makeTranslation(0, g.floatY, g.floatZ || 0), unlit: true });
+      if (g.runes) items.push({ geometry: g.runes, color: [1, 0.3, 0.37], unlit: true });
       tiles.push({ name: type, items, pitch: 0.2 });
     }
     sheet('props.png', tiles, 3);
@@ -361,7 +181,7 @@ for (const grp of groups) {
     const tiles = [];
     for (const k of ['gem', 'coin', 'power', 'bullet', 'fire', 'axe', 'arrow', 'shank', 'shade', 'wolf', 'wolfpale', 'ox', 'nue', 'wax', 'scuff', 'wave', 'icicle', 'dart', 'disc', 'mine', 'stone', 'seed', 'orb', 'boulder']) {
       const m = b.kinds[k].mesh;
-      tiles.push({ name: k, items: [{ geometry: m.geometry, glow: m.material.isMeshBasicMaterial ? 1 : 0 }] });
+      tiles.push({ name: k, items: [{ geometry: m.geometry, unlit: !!m.material.isMeshBasicMaterial }] });
     }
     sheet('fx.png', tiles, 5);
   }

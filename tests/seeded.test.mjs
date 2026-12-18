@@ -73,8 +73,8 @@ const throws = (fn) => {
   check('the same dice make the same seed', randomSeed(mulberry32(5)) === made && randomSeed(mulberry32(6)) !== made);
   check('a seed is read the same however it is typed', seedNumber('pizza') === seedNumber('PIZZA') && seedNumber(' Piz-za ') === seedNumber('PIZZA'));
   check('another seed is another number', seedNumber('PIZZA') !== seedNumber('PIZZB') && seedNumber('A') !== seedNumber('AA'));
-  const sr = makeSeedRun({ seed: 'pizza', hero: 'nyx', threat: 3 });
-  check('a seeded run keeps what it was started with', sr.seed === 'PIZZA' && sr.hero === 'nyx' && sr.threat === 3 && sr.bonus === 0);
+  const sr = makeSeedRun({ seed: 'pizza', hero: 'kiln', threat: 3 });
+  check('a seeded run keeps what it was started with', sr.seed === 'PIZZA' && sr.hero === 'kiln' && sr.threat === 3 && sr.bonus === 0);
   const loose = makeSeedRun({ seed: '', hero: 'nobody', threat: 99 });
   check('an empty seed is given one, a bad hero or threat is put right', loose.seed.length === 6 && loose.hero === CHARACTERS[0].id && loose.threat === THREAT.length - 1);
 }
@@ -95,7 +95,7 @@ const throws = (fn) => {
   check('a reroll draws fresh dice, the same for everybody on the seed', again !== a1 && again === roll(b, 'level2'));
   check('each kind of offer has its own dice', roll(makeSeedRun({ seed: 'PIZZA' }), 'boon') !== roll(makeSeedRun({ seed: 'PIZZA' }), 'prize'));
   // the hero and the threat name the board, not the dice
-  check('the dice do not depend on the hero or the threat', roll(makeSeedRun({ seed: 'PIZZA', hero: 'nyx', threat: 4 }), 'level2') === a1);
+  check('the dice do not depend on the hero or the threat', roll(makeSeedRun({ seed: 'PIZZA', hero: 'kiln', threat: 4 }), 'level2') === a1);
 
   const wa = seedWorld(a, 0);
   const wb = seedWorld(b, 0);
@@ -142,7 +142,7 @@ const throws = (fn) => {
 
 // ---------------------------------------------------------------- challenge codes
 {
-  const c = { seed: 'PIZZA', hero: 'nyx', threat: 2, score: 48210, level: 23, kills: 1840, bosses: 2, secs: 754, name: 'Keems' };
+  const c = { seed: 'PIZZA', hero: 'kiln', threat: 2, score: 48210, level: 23, kills: 1840, bosses: 2, secs: 754, name: 'Keems' };
   const code = encodeChallenge(c);
   const back = decodeChallenge(code);
   check('a code is short and plain', /^ML1(-[A-Z0-9]+){10}$/.test(code) && code.length < 64, code);
@@ -163,7 +163,7 @@ const throws = (fn) => {
   check('a chat program\'s long dashes are forgiven', decodeChallenge(code.replace(/-/g, '–')).score === c.score);
   check('a code broken across lines is put back together', decodeChallenge(code.slice(0, 14) + '\r\n' + code.slice(14)).score === c.score);
   const file = challengeFile(c);
-  check('a saved challenge file reads back', JSON.stringify(decodeChallenge(file)) === JSON.stringify(back) && file.includes('KEEMS scored 48,210') && file.includes('Nyx') && file.includes(THREAT[2].name));
+  check('a saved challenge file reads back', JSON.stringify(decodeChallenge(file)) === JSON.stringify(back) && file.includes('KEEMS scored 48,210') && file.includes('Kiln') && file.includes(THREAT[2].name));
   check('the file of a seed alone says so', challengeFile({ ...c, score: 0 }).includes('KEEMS sends seed PIZZA') && decodeChallenge(challengeFile({ ...c, score: 0, level: 1, kills: 0, bosses: 0, secs: 0 })).score === 0);
   check('the file gets a name of its own', challengeFileName(c) === 'megalock-pizza-keems-48210.txt' && challengeFileName({ ...c, score: 0, name: '' }) === 'megalock-pizza-player.txt');
   check('a result is put in words', resultText(c) === 'level 23 · 1,840 kills · 2 bosses · 12:34' && resultText({ level: 2, kills: 1, bosses: 1, secs: 5 }) === 'level 2 · 1 kill · 1 boss · 0:05');
@@ -187,7 +187,7 @@ const throws = (fn) => {
   check('a mistake and a stranger are told apart', /mistake/.test(wrong) && /not a challenge code/.test(junk) && !!throws(() => decodeChallenge('')) && !!throws(() => decodeChallenge(null)), `${wrong} | ${junk}`);
   // a code for a hero that is not in this game: right check, unknown hero
   const body = code.split('-');
-  check('the code names its parts in order', body[1] === 'PIZZA' && body[2] === 'NYX' && body[3] === '2' && body[9] === 'KEEMS');
+  check('the code names its parts in order', body[1] === 'PIZZA' && body[2] === 'KILN' && body[3] === '2' && body[9] === 'KEEMS');
 }
 
 // ---------------------------------------------------------------- boards
@@ -207,7 +207,7 @@ const throws = (fn) => {
   const better = recordResult(store, makeSeedRun(sr), res(9000, { level: 12 }), 13);
   check('a better run takes its place', better.best && better.before === 4500 && b.mine.score === 9000 && b.mine.level === 12 && b.runs === 3);
   check('the last seed played is remembered', store.last.seed === 'PIZZA' && store.last.hero === 'rook' && store.last.threat === 1);
-  check('hero and threat make another board', boardFor(store, { seed: 'PIZZA', hero: 'nyx', threat: 1 }) === null && boardFor(store, { seed: 'PIZZA', hero: 'rook', threat: 2 }) === null && boardKey('PIZZA', 'rook', 1) !== boardKey('PIZZA', 'rook', 2));
+  check('hero and threat make another board', boardFor(store, { seed: 'PIZZA', hero: 'kiln', threat: 1 }) === null && boardFor(store, { seed: 'PIZZA', hero: 'rook', threat: 2 }) === null && boardKey('PIZZA', 'rook', 1) !== boardKey('PIZZA', 'rook', 2));
 
   addRival(store, { ...sr, ...res(12000), name: 'JO' }, 14);
   addRival(store, { ...sr, ...res(5000), name: 'SAM' }, 15);
@@ -346,21 +346,21 @@ const siteList = (w) => w.sites.map((s) => `${s.type}:${s.x.toFixed(2)}:${s.z.to
 {
   const A = makeGame('A');
   const B = makeGame('B');
-  // A has a Workshop full of upgrades and has not unlocked Nyx; B has a bare save
+  // A has a Workshop full of upgrades and has not unlocked Kiln; B has a bare save
   A.save.meta.shards = 100000;
   for (const id of ['hide', 'edge', 'luck', 'reroll', 'banish', 'stake', 'phoenix']) while (buyUpgrade(A.save.meta, id)) { /* to the cap */ }
-  const pick = { seed: 'pizza', hero: 'nyx', threat: 2 };
+  const pick = { seed: 'pizza', hero: 'kiln', threat: 2 };
   A.startSeeded(pick);
   B.startSeeded(pick);
 
-  check('a seeded run starts in play on the seed, hero and threat asked for', A.state === 'play' && A.seeded.seed === 'PIZZA' && A.run.character.id === 'nyx' && A.threat === 2 && A.stage === 0);
-  check('a locked hero is open in a seeded run', !A.save.meta.heroes.includes('nyx') && A.run.character === CHARACTER_BY_ID.nyx);
-  const bare = computeStats({ character: CHARACTER_BY_ID.nyx, level: 1, tomes: [], boons: {}, items: [] });
+  check('a seeded run starts in play on the seed, hero and threat asked for', A.state === 'play' && A.seeded.seed === 'PIZZA' && A.run.character.id === 'kiln' && A.threat === 2 && A.stage === 0);
+  check('a locked hero is open in a seeded run', !A.save.meta.heroes.includes('kiln') && A.run.character === CHARACTER_BY_ID.kiln);
+  const bare = computeStats({ character: CHARACTER_BY_ID.kiln, level: 1, tomes: [], boons: {}, items: [] });
   check('the Workshop is left out', A.stats.maxHp === bare.maxHp && A.stats.damage === bare.damage && A.stats.luck === bare.luck && A.run.rerolls === 3 && A.run.banishes === 1 && A.run.revives === 0 && A.gold === 0, `hp ${A.stats.maxHp} vs ${bare.maxHp}`);
   check('both players stand on the same map', A.world !== B.world && A.world.seed === B.world.seed && siteList(A.world) === siteList(B.world) && A.world.seed === seedWorld(makeSeedRun(pick), 0).seed);
   check('the run says what seed it is', A.ui.toasts.some(([t, sub]) => t === 'Seed PIZZA' && /No score on this seed yet/.test(sub)));
   check('the threat cannot be changed in a seeded run', !!A.threatLock() && A.setThreat(0) === false && A.threat === 2 && A.settings.threat === 1);
-  check('the pick is remembered for the next visit', A.save.seeded.last.seed === 'PIZZA' && A.save.seeded.last.hero === 'nyx' && A.save.seeded.last.threat === 2);
+  check('the pick is remembered for the next visit', A.save.seeded.last.seed === 'PIZZA' && A.save.seeded.last.hero === 'kiln' && A.save.seeded.last.threat === 2);
 
   const ca = levelCards(A);
   const cb = levelCards(B);
@@ -411,7 +411,7 @@ const siteList = (w) => w.sites.map((s) => `${s.type}:${s.x.toFixed(2)}:${s.z.to
   A.die();
   const endA = A.ui.ended;
   const sdA = endA.reward.seeded;
-  const boardA = boardFor(A.save.seeded, { seed: 'PIZZA', hero: 'nyx', threat: 2 });
+  const boardA = boardFor(A.save.seeded, { seed: 'PIZZA', hero: 'kiln', threat: 2 });
   check('dying ends the run with its score', A.state === 'dead' && !endA.win && sdA.result.score === scoreA && sdA.result.secs === 432 && sdA.result.bosses === 2 && sdA.result.kills === 40);
   check('a first score is a best', sdA.best && sdA.before === null && sdA.beaten.length === 0 && sdA.ahead === null);
   check('it is on the board', boardA && boardA.mine.score === scoreA && boardA.runs === 1);
@@ -429,7 +429,7 @@ const siteList = (w) => w.sites.map((s) => `${s.type}:${s.x.toFixed(2)}:${s.z.to
   check('back on the title screen the threat is free again', B.threatLock() === '' && B.threat === 1);
   const c = decodeChallenge(`here: ${code}`);
   addRival(B.save.seeded, c, 5);
-  check('the code carries the score across', c.score === scoreA && c.name === 'KEEMS' && c.seed === 'PIZZA' && c.hero === 'nyx' && c.threat === 2 && boardB.rivals[0].score === scoreA);
+  check('the code carries the score across', c.score === scoreA && c.name === 'KEEMS' && c.seed === 'PIZZA' && c.hero === 'kiln' && c.threat === 2 && boardB.rivals[0].score === scoreA);
 
   B.startSeeded({ seed: c.seed, hero: c.hero, threat: c.threat });
   check('the next run has the scores to get past', B.seeded.ladder.map((r) => r.name).join() === 'YOUR BEST,KEEMS' && B.ui.toasts.some(([t, sub]) => t === 'Seed PIZZA' && sub.includes(scoreA.toLocaleString('en-US')) && sub.includes('KEEMS')));
@@ -477,7 +477,7 @@ const siteList = (w) => w.sites.map((s) => `${s.type}:${s.x.toFixed(2)}:${s.z.to
   check('and has its Workshop back', A.stats.maxHp > computeStats({ character: CHARACTER_BY_ID.rook, level: 1, tomes: [], boons: {}, items: [] }).maxHp && A.run.revives === 1);
   A.die();
   check('and no score', A.ui.ended.reward.seeded === null && A.ui.ended.foot.map((f) => f.label).join() === 'Try again,Title');
-  A.startSeeded({ seed: 'pizza', hero: 'nyx', threat: 2 });
+  A.startSeeded({ seed: 'pizza', hero: 'kiln', threat: 2 });
   A.kills = 3;
   A.runTime = 30;
   A.state = 'pause';

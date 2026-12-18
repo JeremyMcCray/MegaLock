@@ -67,8 +67,8 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
   Sixgun in a holster on the hip, the Storm Rod as a crown of lightning, Heavy Blast as a double
   barrel slung across the back, the Longbow over it, Hatchets crossed through the belt, Trip Mines
   strapped to the thighs, Shadow Fang as knives in the boots, Afterburn as jets on the heels that
-  burn as you run, Frost Nova as a pauldron of ice, Orbit Stones circling the waist, Singularity
-  floating over the left shoulder, a Halo over the head, the Cleaver at the hip, the Ember Wand
+  burn as you run, Frost Nova as a pauldron of ice, Orbit Stones circling the waist,
+  a Halo over the head, the Cleaver at the hip, the Ember Wand
   through the belt, the Chakram between the shoulder blades, Divine Dogs as a wolf of shadow
   curled on the right shoulder, Wax Scrawl as a crayon tucked behind the right ear, Riptide as
   a band of seawater round the left wrist with a little wave curling off it and Spit Darts as a
@@ -143,7 +143,7 @@ Three things about the horde hold at every level:
 - **Workshop** (title screen). Spend shards on permanent upgrades that apply to every hero: health,
   damage, speed and so on, plus extra rerolls and banishes, starting gold, more shards per run and
   one revive per run. Refund all gives every shard back, so nothing bought there is a mistake.
-- **Heroes.** Fourteen in all. Eleven are open from the start, Shank (a shotgun up close, a fan of
+- **Heroes.** Thirteen in all. Eleven are open from the start, Shank (a shotgun up close, a fan of
   ricocheting shanks), Jinwoo (twin daggers, shadow soldiers raised where enemies fell), Megumi
   (a pair of shadow wolves that lunge out of his shadow to bite whatever is close, and Ten Shadows:
   an ox, a wolf and a great owl that rise from it and charge in straight lines through the crowd)
@@ -172,8 +172,8 @@ Three things about the horde hold at every level:
   nearest enemies in mid range: each stings, and its poison hurts again every half second for
   3 s, up to four doses in one enemy. Hog Launch: Tusk bucks and kicks Snik high into the air,
   and for 3 s he spins up there raining lobbed poison darts on every enemy below, then crashes
-  back into the saddle, throwing back whatever is close. Dusty, Kiln and Nyx each open by a deed (beat a boss, reach level
-  30, win a run) or can be bought with shards from the title screen. Pick Shank there (or click him again) and he tucks the
+  back into the saddle, throwing back whatever is close. Dusty and Kiln each open by a deed (beat a boss, reach level
+  30) or can be bought with shards from the title screen. Pick Shank there (or click him again) and he tucks the
   shotgun into his belt, runs a comb through his pompadour and draws it again with a spin.
 - **Skins.** Every hero has a second look to wear. Pick it from the row of buttons under the
   hero's name on the title screen (Classic is the hero's own), or under Your hero in the
@@ -196,7 +196,6 @@ Three things about the horde hold at every level:
   | Snik & Tusk | Royal Swine | A velvet hood sewn with gold, a tin crown and a gilded blowpipe, on a boar scrubbed pink with gold-capped tusks and a crimson saddle |
   | Dusty | Star Ranger | A space cowboy: white duster, moon boots, a visor glowing under the brim, a marshal's star, spurs that spark |
   | Kiln | Jack-o'-Lantern | A pumpkin head with a carved grin lit from inside, a patched coat, embers drifting up off him |
-  | Nyx | Luna Moth | Great lime-green wings with trailing tails and eyespots that beat slowly, feathered antennae, a ruff of white fuzz |
 - **Practice** (title screen). A course with no timer and no horde: a bunny hop lane, dash-jump
   gaps, mantle steps, a wall-jump chimney, a slide hill with a kicker, a bounce pad, strafe pillars
   and a yard of training dummies. Each station says what it trains when you walk into it. Nothing
@@ -242,7 +241,7 @@ file on a stick). Press **Seeded run** on the title screen.
   left, with the next score on the board to get past under it. It never goes down, and it keeps
   counting if you play on after the win.
 - **Sending it.** The end screen shows the score and a challenge code such as
-  `ML1-PIZZA-NYX-2-1176-N-1F4-2-KY-KEEMS-7QFA5`. **Copy challenge code** puts it on the
+  `ML1-PIZZA-KILN-2-1176-N-1F4-2-KY-KEEMS-GNMVM`. **Copy challenge code** puts it on the
   clipboard; **Save as file** writes a small text file with the code in it. The code always
   carries your best on that board. The Seeded run screen shows the same code for any board you
   have played, and for one you have not it passes on the seed, hero and threat with no score.
@@ -392,9 +391,12 @@ npm test           # 52 scripted movement checks, then 248 checks of upgrades, u
                    # blow, what a level pays), then 110 checks of seeded runs (the dice and
                    # maps a seed fixes, the score, challenge codes made and read, the boards
                    # in the save, and two stand-in games playing one seed and passing a code
-                   # from one to the other)
+                   # from one to the other), then a 30-point audit of every hero and checks of the
+                   # toolkit below (tests/heroes.test.mjs)
                    # (node, no browser)
 node tests/fuzz.test.mjs 16 300     # random-input fuzz on 16 generated maps, 300 s each
+node tools/photo.mjs hero:kai --view all   # pictures on a blank background (see Toolkit for agents below)
+node tools/hero.mjs check                  # is every hero wired in everywhere it has to be?
 node tools/modelshots.mjs [heroes skins gear enemies bosses trees scatter props fx]
                    # contact sheets of the models, drawn in node (no browser, no graphics card)
                    # -> <temp dir>/megalock_models; --yaw degrees  --size pixels  --rough 1.8 (Minimal's creatures)
@@ -414,6 +416,78 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 
 `game.js` is a build product checked in so the game runs by double-click. After editing anything in
 `src/`, run `npm run build`.
+
+### Toolkit for agents
+
+Tools for working on the game without a browser, made so that an agent (Claude, or a person at a
+terminal) can look at what it made, check it and measure it in a few seconds. All run in node, on
+one core, with no graphics card. `CLAUDE.md` points agents here.
+
+**Pictures** (`tools/photo.mjs`). Any model on a blank background, drawn by a small software
+rasteriser with the game's cel bands and ink line (`tools/lib/raster.mjs`), a fraction of a second
+a picture. The last line printed is the path of the PNG.
+
+```
+node tools/photo.mjs hero:rook                          # one picture, three-quarter view, on white
+node tools/photo.mjs hero:kai/aloha --view turn:8       # a skin, eight views round, in one sheet
+node tools/photo.mjs hero:snik --pose run,slide,ride    # one picture a pose (--list names them all)
+node tools/photo.mjs hero:shank --pose run --frames 8 --every 0.05    # an animation strip
+node tools/photo.mjs heroes --view front --same-scale   # every hero side by side, at one scale
+node tools/photo.mjs hero:zip --gear sixgun,halo+ --bg transparent --size 1024 --out zip.png
+node tools/photo.mjs enemy:brute boss:cinder prop:chest gear:riptide+ fx:gem
+```
+
+Subjects are `hero:<id>[/<skin>]`, `gear:<weapon>[+]`, `enemy:`, `boss:`, `prop:` and `fx:`, or a
+whole group (`heroes skins gear enemies bosses props fx`). Views are `front back left right 3q top`,
+`all`, `turn:N` or degrees. A floor disc under the model shows whether its feet meet the ground
+(`--no-ground` leaves it out). Pictures go to `<temp dir>/megalock_photos` unless `--out` says
+otherwise; `--json` prints a summary instead. `tools/modelshots.mjs` draws its contact sheets with
+the same rasteriser.
+
+**Heroes** (`tools/hero.mjs`).
+
+```
+node tools/hero.mjs list                    # every hero: weapon, ability, head, health, triangles, skins
+node tools/hero.mjs check [id ...]          # the audit: about 30 checks a hero, each failure with where to fix it
+node tools/hero.mjs stats kai snik          # the stat sheet at levels 1 and 30, beside the field's average
+node tools/hero.mjs sim [id ...] --secs 180 # a bot plays each hero: damage by weapon and ability, kills, hits taken
+node tools/hero.mjs new bramble --name Bramble --like moss --weapon chakram          # print the code for a new hero
+node tools/hero.mjs new bramble --name Bramble --like moss --weapon chakram --write  # and put it in place
+```
+
+`check` covers the data (stats that exist, the look's colours), the weapon (icon, evolution, gear
+or held), the ability (shape, icon, not shared), the figure in every skin (triangle budget from
+`tests/art.test.mjs`, standing on the ground, whole in all 17 poses, wearing every weapon at once),
+the head's entries in the per-head tables of `playermodel.js` and `gear.js`, and play (the ability
+used with no enemies about, then a bot run that must throw nothing and draw nothing broken).
+`npm test` runs it on every hero (`tests/heroes.test.mjs`).
+
+`new` writes a hero that plays at once: an entry in `CHARACTERS` with the look of the hero named by
+`--like`, an existing weapon, a stand-in ability (a shockwave, like Bulwark's) and a placeholder
+icon. It then lists what is left: the TODOs (`check` fails until the blurb and the ability's
+description are written), a weapon or head of their own, the open-hero count in
+`tests/systems.test.mjs` and the README. Without `--write` it only prints.
+
+`sim` is a bot, not a player: it kites a circle round the start, hops, dashes, fetches gems, uses
+the ability when something is within 14 m and takes random cards. It is immortal unless `--mortal`
+(a death refills health and counts as a down), so every hero plays the whole time. Kiting undersells
+melee; `--style stand` lets the horde come. Use it to compare heroes with each other, not as the
+truth about one.
+
+**Tests** (`tools/newtest.mjs`, `tools/lib/headless.mjs`). `node tools/newtest.mjs <name> [--hero id]`
+writes `tests/<name>.test.mjs` from a template that already passes and adds it to `npm test`. The
+template uses the shared stand-in game, which any test or script can import:
+
+```js
+import { suite, makeGame, Bot } from '../tools/lib/headless.mjs';
+const { check, done } = suite();            // check(name, cond, detail); done() prints and exits 1 on a failure
+const g = await makeGame({ seed: 7 });      // the real Game on stand-ins, on a map from the seed
+g.startRun('kai');                          // any hero, locked ones too
+g.input.keys.add('forward');                // hold keys; g.input.edges.add('jump') presses once
+for (let i = 0; i < 60; i++) g.frameStep(1 / 60);   // a frame: the game's step, then its draw calls, checked
+const r = new Bot(g, { immortal: true }).play(60).report();   // damage, kills, hits taken, errors, draw faults
+done();
+```
 
 ### Layout
 
@@ -437,7 +511,7 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `src/abilities.js` | The hero abilities, one per character: what each does when used and while it runs. Arise also keeps its shadow soldiers here (`tick` moves them, `draw` shows them, `onKill` notes where enemies fell). |
 | `src/meta.js` | What outlives a run: shards, the Workshop upgrades (`META_UPGRADES`), hero unlocks. Pure logic. |
 | `src/seeded.js` | Seeded runs. Pure logic: seeds, the dice and maps a seed fixes (`seedDice`, `seedWorld`), the score (`SCORE`, `scoreOf`), challenge codes (`encodeChallenge`, `decodeChallenge`; the format is at the top) and the boards kept in the save. The game calls into it from `main.js` (search for `seeded`); the screen is in `ui.js` (`openSeeded`, `endSeeded`). |
-| `src/combat.js` | Projectiles (yours and theirs) and ground zones (flames, mines, vortices, groves, bomblets, boss shockwaves). |
+| `src/combat.js` | Projectiles (yours and theirs) and ground zones (flames, mines, groves, bomblets, boss shockwaves). |
 | `src/objects.js` | Gems, gold, power-ups, chests, shrines, idol, peddler, pots, golden statues, the boss gate. |
 | `src/data.js` | Rarities, characters (with their ability and how they unlock), tomes, items, shrine boons, golden statue buffs (`STATUE_BUFFS`), stat math, XP curve. |
 | `src/fx.js` | Immediate-mode instancing batch (and the models it draws: gems, coins, shots, the axe, arrows), particles, lightning, rings, damage numbers. |
@@ -532,7 +606,7 @@ const d = MEGALOCK.dev;
 d.enable();                                  // switch the toolkit on from the console, and keep it on
 d.cheat('god'); d.cheat('noclip', true);     // flip a cheat, or set it
 d.speed(0.25);                               // game speed
-d.startAs('nyx', 2);                         // new run as Nyx on stage 3
+d.startAs('kiln', 2);                        // new run as Kiln on stage 3
 d.levels(20, true);                          // 20 levels, random cards
 d.weapon('frost'); d.ready('frost');         // add a weapon, bring it to the brink of evolving
 d.tome('might', 5); d.item('twin', 3);       // tome levels, items

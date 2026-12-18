@@ -183,11 +183,10 @@ const fellBoss = (T) => {
   const { A, B, la } = T;
   A.save.meta.shards = 100;
   buyUpgrade(A.save.meta, 'hide');
-  B.versus.setMode('coop');
+  check('a new lobby starts on co-op', A.versus.mode === 'coop' && B.versus.mode === 'coop');
+  B.versus.setMode('race');
   la.pump();
-  check('only the host picks it', A.versus.mode === 'race');
-  A.versus.setMode('coop');
-  la.pump();
+  check('only the host picks the mode', A.versus.mode === 'coop' && B.versus.mode === 'coop');
   check('both lobbies call the other player a partner', A.versus.other === 'partner' && B.versus.mode === 'coop' && B.versus.other === 'partner');
   B.versus.setReady(true);
   la.pump();

@@ -518,57 +518,6 @@ export const WEAPONS = [
       }
     },
   },
-  // ------------------------------------------------------------------ Singularity
-  {
-    id: 'vortex',
-    name: 'Singularity',
-    icon: '◍',
-    desc: 'Throws a vortex that drags enemies together and grinds them.',
-    base: { damage: 7, cooldown: 5.5, count: 1, size: 1, knock: 0, duration: 3.2 },
-    ups: [U.dmg(2), U.cd(0.9), U.size(0.15), { stat: 'duration', add: 0.6, label: 'Duration' }],
-    update(w, g, dt) {
-      w.t -= dt;
-      if (w.t > 0) return;
-      const n = countOf(w, g);
-      const tg = targets(g, n * 3, 30);
-      if (!tg[0]) {
-        w.t = 0.2;
-        return;
-      }
-      w.t = cdOf(w, g);
-      const p = g.pc.pos;
-      for (let i = 0; i < n; i++) {
-        const e = tg[Math.min(tg.length - 1, i * 3 + 2)] || tg[0];
-        const R = 5 * sizeOf(w, g);
-        const dx = e.x - p.x;
-        const dz = e.z - p.z;
-        const T = 0.55;
-        const tx = e.x;
-        const tz = e.z;
-        const ty = g.world.heightAt(tx, tz);
-        const dmg = dmgOf(w, g);
-        const life = w.s.duration * g.stats.duration;
-        g.proj.spawn({
-          kind: 'seed',
-          x: p.x,
-          y: p.y + 1.4,
-          z: p.z,
-          vx: dx / T,
-          vz: dz / T,
-          vy: (ty - (p.y + 1.4)) / T + 0.5 * 18 * T,
-          gravity: 18,
-          r: 0.1,
-          damage: 0,
-          pierce: Infinity,
-          life: T,
-          onExpire: (pr) => {
-            g.zones.spawn({ type: 'vortex', x: pr.x, y: g.world.heightAt(pr.x, pr.z), z: pr.z, r: R, life, damage: dmg, weapon: w, tick: 0.3, pull: w.evo ? 13 : 9, collapse: w.evo ? dmg * 8 : 0 });
-            g.audio.play('frost', 0.3);
-          },
-        });
-      }
-    },
-  },
   // ------------------------------------------------------------------ Chakram
   {
     id: 'chakram',
@@ -1237,7 +1186,6 @@ export const EVOLUTIONS = {
   frost: { tome: 'linger', name: 'Absolute Zero', desc: 'Freezes enemies in place. Anything chilled takes 25% more damage from every source.', mul: { damage: 1.3, size: 1.15 }, flag: 'shatter' },
   longbow: { tome: 'haste', name: 'Galebow', desc: 'Arrows pierce everything. Every third shot is a five-arrow fan.', mul: { damage: 1.2 } },
   mines: { tome: 'fortune', name: 'Cluster Mines', desc: 'Every blast scatters three bomblets.', mul: { damage: 1.2 } },
-  vortex: { tome: 'pull', name: 'Event Horizon', desc: 'Stronger pull that drags gems and coins to you, then collapses in a heavy blast.', mul: { damage: 1.3, size: 1.2 } },
   chakram: { tome: 'leech', name: 'Bloodwheel', desc: 'A much larger disc that mends you a little with every cut.', mul: { damage: 1.2, size: 1.4 } },
   shotgun: { tome: 'plating', name: 'Street Sweeper', desc: 'A wider blast that hits as hard at the end of its reach as it does up close.', mul: { damage: 1.15 } },
   daggers: { tome: 'shadow', name: 'Umbral Fangs', desc: 'Wider, heavier cuts, and each one throws a blade of shadow on through everything in its path.', mul: { damage: 1.25, size: 1.15 } },

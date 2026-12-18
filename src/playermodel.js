@@ -529,20 +529,6 @@ function headParts(c, kind) {
     }
     case 'goblin':
       return goblinHeadParts(c);
-    case 'veil': // deep cowl, nothing inside it but two lights
-      p.push(
-        P(GEO.box, 0x0d0a16, 0, 0.19, 0.03, 0.34, 0.37, 0.31),
-        P(GEO.box, c.body, 0, 0.21, -0.14, 0.45, 0.46, 0.14),
-        T(c.body, 0, 0.41, -0.01, 0.45, 0.36, 0.12, 0.43, 0.42, { top: c.bodyLt }),
-        P(GEO.box, c.bodyDk, 0.2, 0.2, 0.015, 0.05, 0.42, 0.37),
-        P(GEO.box, c.bodyDk, -0.2, 0.2, 0.015, 0.05, 0.42, 0.37),
-        ...named('peak', P(GEO.cone4, c.body, 0, 0.5, -0.17, 0.2, 0.4, 0.2, null, -1.15)),
-        P(GEO.box, c.trim, 0, 0.355, 0.19, 0.37, 0.035, 0.05),
-        P(GEO.box, c.accent, 0, 0.015, 0.02, 0.38, 0.07, 0.36),
-        P(GEO.ico, c.accent, 0, 0.015, 0.21, 0.09, 0.09, 0.05, { glow: 1.6 }),
-      );
-      for (const s of [1, -1]) p.push(P(GEO.box, c.accent, s * 0.085, 0.215, 0.186, 0.085, 0.035, 0.012, { glow: 2.6 }, 0, 0, s * 0.3));
-      break;
     default:
       eyes(c.eye);
       p.push(
@@ -950,7 +936,7 @@ function shinParts(c, kind) {
 
 // where the cape, scarf or coat-tails hang from (chest space), and what they are
 // the newer heroes wear their own heads over one of the existing outfits
-const BODY = { brim: 'cap', mask: 'antenna', veil: 'hood' };
+const BODY = { brim: 'cap', mask: 'antenna' };
 const TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
 // how far the tail swings with speed and falls: a short jacket's hem only flips up a little
 const TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8 };

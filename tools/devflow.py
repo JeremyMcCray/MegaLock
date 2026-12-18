@@ -50,12 +50,12 @@ with sync_playwright() as p:
     check("run commands refuse on the title screen, and say so", not s["ok"] and "run" in pg.inner_text("#dv-msg").lower(), pg.inner_text("#dv-msg"))
     pg.screenshot(path=str(out / "dev_title.png"))
     pg.click("#dev summary:has-text('World')")
-    pg.select_option("#dv-hero", "nyx"); pg.select_option("#dv-stage", "1")
+    pg.select_option("#dv-hero", "kiln"); pg.select_option("#dv-stage", "1")
     pg.click("#dev button[data-do=start]"); wait(900)
     s = st()
     saved = pg.evaluate("() => ({ live: MEGALOCK.save.meta.heroes, stored: JSON.parse(localStorage.getItem('megalock.v1')).meta.heroes })")
-    check("New run starts a locked hero on a later stage", s["state"] == "play" and s["locked"] and s["hero"] == "nyx" and s["stage"] == 1 and not s["shown"], json.dumps(s))
-    check("without unlocking her in the save", "nyx" not in saved["live"] and "nyx" not in saved["stored"], json.dumps(saved))
+    check("New run starts a locked hero on a later stage", s["state"] == "play" and s["locked"] and s["hero"] == "kiln" and s["stage"] == 1 and not s["shown"], json.dumps(s))
+    check("without unlocking him in the save", "kiln" not in saved["live"] and "kiln" not in saved["stored"], json.dumps(saved))
     check("and the run is marked as a dev run", s["dev"])
 
     # --- the panel stops the game and frees the mouse

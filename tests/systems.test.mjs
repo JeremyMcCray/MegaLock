@@ -58,8 +58,8 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   const back = refundAll(m);
   check('refund returns every shard', m.shards === 1000 && back === 1000 - before && !Object.keys(m.up).length, `back ${back}`);
 
-  const dirty = normalizeMeta({ shards: -5, earned: 'x', up: { hide: 99, bogus: 3, edge: 2.7 }, heroes: ['nyx', 'nobody', 'rook'] });
-  check('a damaged save is cleaned', dirty.shards === 0 && dirty.up.hide === hide.max && dirty.up.edge === 2 && !('bogus' in dirty.up) && dirty.heroes.includes('nyx') && !dirty.heroes.includes('nobody'), JSON.stringify(dirty));
+  const dirty = normalizeMeta({ shards: -5, earned: 'x', up: { hide: 99, bogus: 3, edge: 2.7 }, heroes: ['kiln', 'nobody', 'rook'] });
+  check('a damaged save is cleaned', dirty.shards === 0 && dirty.up.hide === hide.max && dirty.up.edge === 2 && !('bogus' in dirty.up) && dirty.heroes.includes('kiln') && !dirty.heroes.includes('nobody'), JSON.stringify(dirty));
   check('a missing save gives the defaults', JSON.stringify(normalizeMeta(null)) === JSON.stringify(defaultMeta()));
 
   // the skin each hero wears (skins.js) is kept in the save, one per hero
@@ -118,7 +118,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
 {
   const m = defaultMeta();
   const locked = CHARACTERS.filter((c) => c.unlock);
-  check('three heroes start locked, eleven open', locked.length === 3 && m.heroes.length === 11, `${locked.length} locked, ${m.heroes.length} open`);
+  check('two heroes start locked, eleven open', locked.length === 2 && m.heroes.length === 11, `${locked.length} locked, ${m.heroes.length} open`);
   check('locked heroes are locked', locked.every((c) => !heroUnlocked(m, c)) && heroUnlocked(m, CHARACTER_BY_ID.rook));
   check('a hero costs shards', !buyHero(m, CHARACTER_BY_ID.dusty));
   m.shards = CHARACTER_BY_ID.dusty.unlock.cost;
@@ -127,7 +127,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   const none = unlockByFeats(m, { runs: 3, bestLevel: 12, bestKills: 300, bosses: 0, wins: 0 });
   check('no deed, no unlock', none.length === 0);
   const got = unlockByFeats(m, { runs: 9, bestLevel: 31, bestKills: 900, bosses: 2, wins: 1 }).map((c) => c.id);
-  check('deeds unlock the rest for free', got.join() === 'kiln,nyx' && m.shards === 0, got.join());
+  check('deeds unlock the rest for free', got.join() === 'kiln' && m.shards === 0, got.join());
   check('a deed is only announced once', unlockByFeats(m, { bestLevel: 99, bosses: 9, wins: 9 }).length === 0);
 
   const bad = CHARACTERS.filter((c) => !WEAPON_BY_ID[c.weapon] || !ABILITIES[c.ability]).map((c) => c.id);
@@ -136,8 +136,8 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('no two heroes share an ability', used.size === CHARACTERS.length);
   const noIcon = Object.keys(ABILITIES).filter((id) => !hasIcon(id));
   check('every ability has an icon', !noIcon.length, noIcon.join(','));
-  const ab = makeAbility('blink');
-  check('a fresh ability is ready', ab.def === ABILITIES.blink && ab.cd === 0 && ab.stat.dealt === 0);
+  const ab = makeAbility('eruption');
+  check('a fresh ability is ready', ab.def === ABILITIES.eruption && ab.cd === 0 && ab.stat.dealt === 0);
   const stats = CHARACTERS.map((c) => computeStats(runOf(c.id, { level: 40 })));
   check('every hero has a finite stat sheet at level 40', stats.every((s) => Object.values(s).every((v) => typeof v !== 'number' || Number.isFinite(v))));
 }

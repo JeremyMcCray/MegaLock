@@ -199,49 +199,6 @@ export const ABILITIES = {
       g.audio.play('fire', 0.8, 0.7);
     },
   },
-  // ------------------------------------------------------------------ Nyx
-  blink: {
-    id: 'blink',
-    name: 'Blink',
-    cd: 10,
-    desc: 'Step through the void up to 16 m the way you are looking, keeping your speed. A vortex is left where you stood.',
-    use(g, ab) {
-      const pc = g.pc;
-      if (pc.mantle) return false;
-      const p = pc.pos;
-      const world = g.world;
-      const fx = -Math.sin(g.cam.yaw);
-      const fz = -Math.cos(g.cam.yaw);
-      const ox = p.x;
-      const oy = p.y;
-      const oz = p.z;
-      let to = null;
-      // the farthest spot along the line that has room to stand
-      for (let d = 16; d >= 3 && !to; d -= 1) {
-        const x = ox + fx * d;
-        const z = oz + fz * d;
-        if (world.playEdge(x, z) < 2) continue;
-        const y = Math.max(oy, world.surfaceAt(x, z, oy + 3)) + 0.05;
-        if (world.isClear(x, y, z, 0.42, pc.height + 0.1)) to = { x, y, z };
-      }
-      if (!to) return false;
-      const vx = pc.vel.x;
-      const vy = pc.vel.y;
-      const vz = pc.vel.z;
-      pc.teleport(to.x, to.y, to.z);
-      pc.vel.x = vx;
-      pc.vel.y = Math.max(vy, 0);
-      pc.vel.z = vz;
-      if (to.y > world.surfaceAt(to.x, to.z, to.y + 0.5) + 0.3) pc.onGround = false;
-      g.invulnT = Math.max(g.invulnT, 0.45);
-      const gy = world.surfaceAt(ox, oz, oy + 0.5);
-      g.zones.spawn({ type: 'vortex', x: ox, y: gy, z: oz, r: 4.8 * g.stats.size, life: 2.6 * g.stats.duration, damage: power(g, 6, 1.2), weapon: ab.stat, tick: 0.3, pull: 10 });
-      g.fx.burst(ox, oy + 1, oz, 0xb97aff, 18, 6, 0.4);
-      g.fx.burst(to.x, to.y + 1, to.z, 0xd9b8ff, 18, 6, 0.4);
-      g.fx.bolt(ox, oy + 1, oz, to.x, to.y + 1, to.z, 0.5, 0xb97aff, 0.3);
-      g.audio.play('airjump', 0.8, 0.6);
-    },
-  },
   // ------------------------------------------------------------------ Shank
   stickem: {
     id: 'stickem',

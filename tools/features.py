@@ -32,7 +32,7 @@ with sync_playwright() as p:
         pg.evaluate("() => window.MEGALOCK.draw()"); pg.wait_for_timeout(100); pg.screenshot(path=str(out / f"{name}.png"))
     def start(pg, char, pre=''):
         pg.evaluate("""([char, pre]) => { const g = window.MEGALOCK;
-          for (const c of ['dusty','kiln','nyx']) if (!g.save.meta.heroes.includes(c)) g.save.meta.heroes.push(c);
+          for (const c of ['dusty','kiln']) if (!g.save.meta.heroes.includes(c)) g.save.meta.heroes.push(c);
           if (char === 'practice') g.startPractice('rook'); else g.startRun(char);
           if (pre) (new Function('g', pre))(g);
           window.__bot = { t: 0, picks: 0, maxEnemies: 0, worst: 0, simMs: 0, frames: 0, log: [], hurt: 0, lastHp: g.hp }; }""", [char, pre])
@@ -61,7 +61,7 @@ with sync_playwright() as p:
     pg.click('#metaback'); pg.wait_for_timeout(100)
     cur = pg.evaluate("() => window.MEGALOCK.ui.current")
     check('back returns to the title', cur == 'title', str(cur))
-    for h in ['kiln', 'nyx']:
+    for h in ['kiln']:
         pg.evaluate("(h) => { const g = window.MEGALOCK; g.save.meta.heroes.push(h); g.ui.buildTitle(); }", h)
         pg.click(f'.char[data-id="{h}"]'); pg.wait_for_timeout(700)
         for _ in range(30): pg.evaluate("() => window.MEGALOCK.step(1/60)")
@@ -101,7 +101,7 @@ with sync_playwright() as p:
     pg.close()
 
     # ---- C. evolutions: every weapon, in groups of four
-    ids = ['cleaver','sixgun','ember','stormrod','halo','orbit','hatchet','afterburn','frost','longbow','mines','vortex','chakram']
+    ids = ['cleaver','sixgun','ember','stormrod','halo','orbit','hatchet','afterburn','frost','longbow','mines','chakram']
     for gi in range(0, 13, 4):
         grp = ids[gi:gi+4]
         pg = page(); start(pg, 'rook')
@@ -140,11 +140,11 @@ with sync_playwright() as p:
         pg.close()
 
     # ---- D. every hero ability
-    for ch in ['rook', 'zip', 'volt', 'juno', 'moss', 'shank', 'jinwoo', 'megumi', 'scrawl', 'kai', 'snik', 'dusty', 'kiln', 'nyx']:
+    for ch in ['rook', 'zip', 'volt', 'juno', 'moss', 'shank', 'jinwoo', 'megumi', 'scrawl', 'kai', 'snik', 'dusty', 'kiln']:
         pg = page(); start(pg, ch, "g.run.boons.maxHp += 400; g.applyStats(true); window.__uses = 0; const u = g.ability.def.use; g.ability.def = { ...g.ability.def, use: (a, b) => { const r = u(a, b); if (r !== false) window.__uses++; return r; } };")
         r = run(pg, 75)
         uses = pg.evaluate("() => [window.__uses, window.MEGALOCK.ability.cd, document.getElementById('ability').className, document.getElementById('abkey').textContent]")
-        if ch in ('dusty', 'nyx', 'kiln', 'juno', 'shank', 'jinwoo', 'megumi', 'scrawl', 'kai', 'snik'): shot(pg, 'd_' + ch)
+        if ch in ('dusty', 'kiln', 'juno', 'shank', 'jinwoo', 'megumi', 'scrawl', 'kai', 'snik'): shot(pg, 'd_' + ch)
         dmg = int(r['ability'].split(' ')[1][:-3])
         needs_dmg = ch not in ('zip',)
         check(f'{ch}: {r["ability"]}, used {uses[0]}x', r['state'] != 'dead' and uses[0] >= 2 and (dmg > 0 or not needs_dmg), f'key {uses[3]} lvl {r["level"]} kills {r["kills"]}')

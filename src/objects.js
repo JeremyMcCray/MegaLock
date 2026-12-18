@@ -48,13 +48,6 @@ export class Pickups {
     for (const c of this.coins) c.home = true;
   }
 
-  /** Send every gem and coin within `r` of a point toward the player. */
-  magnetNear(x, z, r) {
-    const r2 = r * r;
-    for (const g of this.gems) if ((g.x - x) ** 2 + (g.z - z) ** 2 < r2) g.home = true;
-    for (const c of this.coins) if ((c.x - x) ** 2 + (c.z - z) ** 2 < r2) c.home = true;
-  }
-
   stepList(list, dt, range, onCollect) {
     const g = this.g;
     const pl = g.pc.pos;
@@ -135,6 +128,8 @@ export class Pickups {
 
 const BEAM_CHARGE = new THREE.Color(0x2fb8d9).multiplyScalar(0.7);
 const BEAM_RALLY = new THREE.Color(0x8cf0ff).multiplyScalar(1.25);
+const ARROW_CHARGE = new THREE.Color(0x6ee7ff);
+const ARROW_RALLY = new THREE.Color(0xc4f8ff).multiplyScalar(1.3);
 const BEAM_CHEST = new THREE.Color(0xffc23a).multiplyScalar(0.6);
 const BEAM_PRIZE = new THREE.Color(0x4fe07a).multiplyScalar(0.7);
 const BEAM_GATE = new THREE.Color(0xff4a5e).multiplyScalar(0.9);
@@ -786,16 +781,8 @@ export class Interactables {
     g.audio.play('shrine', 0.7, 1 + Math.min(ra.chain, 6) * 0.1);
     g.offerBoons(ra.chain);
 
-    let next = null;
-    let nd = Infinity;
-    for (const s of this.list) {
-      if (s.type !== 'charge' || s.used) continue;
-      const sd = Math.hypot(s.x - o.x, s.z - o.z);
-      if (sd < nd) {
-        nd = sd;
-        next = s;
-      }
-    }
+    const next = this.nextRally(o);
+    const nd = next ? Math.hypot(next.x - o.x, next.z - o.z) : 0;
     ra.from = o;
     ra.target = next;
     ra.t = 0;
@@ -805,6 +792,21 @@ export class Interactables {
     if (made) g.ui.toast(`Chain ×${ra.chain}: better boons`, '#6ee7ff', `${Math.max(0, spare).toFixed(1)} s to spare. ${onward}.`);
     else if (next) g.ui.toast('Rally started', '#6ee7ff', `Beat the clock to the next shrine for better boons: ${ra.par.toFixed(1)} s.`);
     if (!next) ra.chain = 0;
+  }
+
+  /** The shrine a run through `o` starts the clock to: the nearest other one still lit, or null. */
+  nextRally(o) {
+    let next = null;
+    let nd = Infinity;
+    for (const s of this.list) {
+      if (s.type !== 'charge' || s.used || s === o) continue;
+      const sd = Math.hypot(s.x - o.x, s.z - o.z);
+      if (sd < nd) {
+        nd = sd;
+        next = s;
+      }
+    }
+    return next;
   }
 
   /** Where a shrine's hoop is: the height of its centre and the way it faces (yaw, about the world's y). */
@@ -982,6 +984,15 @@ export class Interactables {
           batch.add('zring', o.x, y, o.z, halo, 1, halo, Math.PI / 2, yaw, 0, 0x8cf0ff);
           batch.add('beam', o.x, top, o.z, 2.2, 70, 2.2, 0, 0, 0, BEAM_RALLY);
         } else batch.add('beam', o.x, top, o.z, 1.1, 6, 1.1, 0, 0, 0, BEAM_CHARGE);
+        // an arrow bobbing over the hoop points the way the combo goes on from it; brighter and
+        // bigger over the shrine the clock is running to, as that is the one to plan past
+        const next = this.nextRally(o);
+        if (next) {
+          const lead = o === ra.target;
+          const s = lead ? 1.5 : 1.1;
+          const ay = top + (lead ? 1.6 : 1.1) + Math.sin(time * 2.4 + o.z) * 0.18;
+          batch.add('pointer', o.x, ay, o.z, s, s, s, 0, Math.atan2(next.x - o.x, next.z - o.z), 0, lead ? ARROW_RALLY : ARROW_CHARGE);
+        }
       } else if (o.type === 'chest') {
         const c = o.cost ? 0x8a6a1a : 0x2f9a4a;
         const pulse = 1.3 + Math.sin(time * 3 + o.x) * 0.1;
