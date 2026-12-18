@@ -70,11 +70,11 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
   burn as you run, Frost Nova as a pauldron of ice, Orbit Stones circling the waist, Singularity
   floating over the left shoulder, a Halo over the head, the Cleaver at the hip, the Ember Wand
   through the belt, the Chakram between the shoulder blades, Divine Dogs as a wolf of shadow
-  curled on the right shoulder, Wax Scrawl as a crayon tucked behind the right ear and Riptide as
-  a band of seawater round the left wrist with a little wave curling off it. An evolved
-  weapon is worn in a grander form. Shank's shotgun, Jinwoo's daggers and Scrawl's crayon are
-  already in their hands, and Megumi's wolves already in his shadow, so those four are not worn
-  twice. A co-op partner or a rival is drawn wearing theirs.
+  curled on the right shoulder, Wax Scrawl as a crayon tucked behind the right ear, Riptide as
+  a band of seawater round the left wrist with a little wave curling off it and Spit Darts as a
+  bracer of poison darts round the right forearm. An evolved weapon is worn in a grander form.
+  Shank's shotgun, Jinwoo's daggers, Scrawl's crayon and Snik's blowpipe are already in their
+  hands, and Megumi's wolves already in his shadow, so those five are not worn twice. A co-op partner or a rival is drawn wearing theirs.
 - **Banish.** With level-up cards in the tray, press B and then the number of a new weapon or tome:
   it is never offered again this run and you get three fresh cards. B again cancels. One banish and
   three rerolls per run to start with.
@@ -143,11 +143,11 @@ Three things about the horde hold at every level:
 - **Workshop** (title screen). Spend shards on permanent upgrades that apply to every hero: health,
   damage, speed and so on, plus extra rerolls and banishes, starting gold, more shards per run and
   one revive per run. Refund all gives every shard back, so nothing bought there is a mistake.
-- **Heroes.** Thirteen in all. Ten are open from the start, Shank (a shotgun up close, a fan of
+- **Heroes.** Fourteen in all. Eleven are open from the start, Shank (a shotgun up close, a fan of
   ricocheting shanks), Jinwoo (twin daggers, shadow soldiers raised where enemies fell), Megumi
   (a pair of shadow wolves that lunge out of his shadow to bite whatever is close, and Ten Shadows:
   an ox, a wolf and a great owl that rise from it and charge in straight lines through the crowd)
-  Scrawl and Kai Frost among them. Megumi keeps his hands locked together in a sign in front of him, letting
+  Scrawl, Kai Frost and Snik & Tusk among them. Megumi keeps his hands locked together in a sign in front of him, letting
   go only to slide, climb or ride a slope. Scrawl is a doodle come off a page of a notebook: a
   sheet of ruled paper for a chest, stick-thin ink limbs, a scribble for hair and a wax crayon in
   his fist. He scribbles jagged lines of crayon out through the nearest enemy, cutting everything
@@ -164,7 +164,15 @@ Three things about the horde hold at every level:
   at 17.6 m/s rather than everyone else's 14, so on the flat a slide that fast never ends. A hill
   pulls his slides back half as hard as anyone's going up it and just as hard down it, so he rides
   hills like waves. There, on the ice and down any slope he surfs, he drops the board under his
-  feet and rides it. Dusty, Kiln and Nyx each open by a deed (beat a boss, reach level
+  feet and rides it. Snik & Tusk are two: a small, hunched goblin in a hood of leather patches,
+  his ears out to the sides as long as his head is wide and a bone blowpipe at his lips, perched
+  in the saddle of a bulky boar with oversized curved tusks and a bristly mohawk down his spine.
+  Tusk goes where you steer, facing the way he runs (or backing up, if that is toward the camera),
+  and Snik turns in the saddle to aim. Spit Darts is a volley of poison darts, one at each of the
+  nearest enemies in mid range: each stings, and its poison hurts again every half second for
+  3 s, up to four doses in one enemy. Hog Launch: Tusk bucks and kicks Snik high into the air,
+  and for 3 s he spins up there raining lobbed poison darts on every enemy below, then crashes
+  back into the saddle, throwing back whatever is close. Dusty, Kiln and Nyx each open by a deed (beat a boss, reach level
   30, win a run) or can be bought with shards from the title screen. Pick Shank there (or click him again) and he tucks the
   shotgun into his belt, runs a comb through his pompadour and draws it again with a spin.
 - **Skins.** Every hero has a second look to wear. Pick it from the row of buttons under the
@@ -185,6 +193,7 @@ Three things about the horde hold at every level:
   | Megumi | Summer Festival | An indigo yukata and orange obi, wooden geta, a wolf mask pushed up on the side of his head |
   | Scrawl | Blueprint | White lines on blueprint paper ruled into a grid, a house drawn on his chest, a pencil instead of the crayon |
   | Kai Frost | Aloha | A coral shirt with flowers, shades, a lei, sun-bleached hair and a wooden longboard, carried and ridden as the ice one |
+  | Snik & Tusk | Royal Swine | A velvet hood sewn with gold, a tin crown and a gilded blowpipe, on a boar scrubbed pink with gold-capped tusks and a crimson saddle |
   | Dusty | Star Ranger | A space cowboy: white duster, moon boots, a visor glowing under the brim, a marshal's star, spurs that spark |
   | Kiln | Jack-o'-Lantern | A pumpkin head with a carved grin lit from inside, a patched coat, embers drifting up off him |
   | Nyx | Luna Moth | Great lime-green wings with trailing tails and eyespots that beat slowly, feathered antennae, a ruff of white fuzz |

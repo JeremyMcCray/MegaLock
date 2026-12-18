@@ -3,6 +3,7 @@
 // in through the helpers at the top, so a tome upgrade affects every weapon at once.
 
 import { TAU, clamp } from './util.js';
+import { dose, tickVenom, GREEN, MOUTH, perchOf } from './venom.js';
 
 const dmgOf = (w, g) => w.s.damage * g.damageMul();
 const cdOf = (w, g) => Math.max(0.06, w.s.cooldown / g.attackSpeedMul()); // floor keeps endless runs from firing every frame
@@ -1092,6 +1093,88 @@ export const WEAPONS = [
       }
     },
   },
+  // ------------------------------------------------------------------ Spit Darts
+  // Snik's blowpipe. A volley is a dart at each of the nearest enemies in reach, spat one after
+  // another; a dart stings a little and leaves a dose of poison that does most of its damage over
+  // the next few seconds (venom.js). The darts leave from Snik's mouth, up on the boar's back, or
+  // from wherever Hog Launch has thrown him.
+  {
+    id: 'blowpipe',
+    name: 'Spit Darts',
+    icon: '➵',
+    desc: 'Spits a volley of poison darts at the nearest enemies in mid range. A dart stings, and its poison hurts again every half second for 3 s. Extra projectiles add darts to the volley.',
+    base: { damage: 5, cooldown: 1.2, count: 3, size: 1, knock: 0.5, duration: 3 },
+    ups: [U.dmg(1.2), U.cd(), U.count(0.45), { stat: 'duration', add: 0.6, label: 'Poison time' }],
+    reach: (w, g) => DART_REACH * Math.sqrt(sizeOf(w, g)),
+    update(w, g, dt) {
+      tickVenom(g, w, w, dt, w.evo ? (e) => this.plague(w, g, e) : null);
+      if (w.queue > 0) {
+        w.qt -= dt;
+        while (w.queue > 0 && w.qt <= 0) {
+          const e = w.tg[w.qi++];
+          w.queue--;
+          w.qt += DART_GAP;
+          if (e && e.alive) this.spit(w, g, e);
+        }
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const tg = targets(g, n, this.reach(w, g));
+      if (!tg[0]) {
+        w.t = 0.15; // nothing in reach: look again shortly
+        return;
+      }
+      w.t = cdOf(w, g);
+      w.tg = tg;
+      w.queue = n;
+      w.qi = 0;
+      w.qt = 0;
+    },
+    /** One dart, from Snik's mouth at the middle of enemy `e`. */
+    spit(w, g, e) {
+      const p = g.pc.pos;
+      const sx = p.x;
+      const sy = p.y + MOUTH + perchOf(g);
+      const sz = p.z;
+      const dx = e.x - sx;
+      const dy = e.y + e.h * 0.55 - sy;
+      const dz = e.z - sz;
+      const d = Math.hypot(dx, dy, dz) || 1;
+      const sp = DART_SPEED * g.stats.projSpeed;
+      const dmg = dmgOf(w, g);
+      const life = w.s.duration * g.stats.duration;
+      g.proj.spawn({
+        kind: 'dart',
+        x: sx,
+        y: sy,
+        z: sz,
+        vx: (dx / d) * sp,
+        vy: (dy / d) * sp,
+        vz: (dz / d) * sp,
+        r: 0.35,
+        damage: dmg,
+        weapon: w,
+        knock: w.s.knock,
+        life: d / sp + 0.4,
+        scale: w.evo ? 1.4 : 1.1,
+        color: w.evo ? 0xd8ffb8 : 0xffffff,
+        onHit: (pr, o) => dose(g, w, o, dmg * DOSE, life),
+      });
+      g.audio.play('swing', 0.12, 2.8 + Math.random() * 0.4);
+    },
+    /** Blightspitter: what dies poisoned bursts in a cloud that poisons everything round it. */
+    plague(w, g, e) {
+      const R = PLAGUE_R * Math.sqrt(sizeOf(w, g));
+      const dmg = dmgOf(w, g) * DOSE;
+      const life = w.s.duration * g.stats.duration;
+      g.enemies.forRadius(e.x, e.z, R, (o) => {
+        if (o !== e && Math.abs(o.y - e.y) < 3) dose(g, w, o, dmg, life);
+      });
+      g.fx.ring(e.x, e.y + 0.3, e.z, 0.3, R, 0.35, GREEN);
+      g.fx.burst(e.x, e.y + e.h * 0.5, e.z, GREEN, 10, 3, 0.5, 2, 1.5, 0.3);
+    },
+  },
 ];
 
 // Riptide: how far a wave rolls (m, at size 1), how fast (m/s), half its width (m, at size 1), and
@@ -1123,6 +1206,15 @@ function scrawlLine(pts, size, color, dx, dz, ball = false) {
   return { pts, at, len: at[at.length - 1], drawn: 0, seg: 0, done: 0, hit: new Set(), size, color, dx, dz, ball, burst: false };
 }
 
+// Spit Darts: how far Snik spits (m, at size 1), how fast a dart flies (m/s), the time between the
+// darts of a volley (s), how much of the dart's damage its poison does at each tick (venom.js: every
+// 0.5 s, so 3 s of poison is six of them), and how far Blightspitter's cloud reaches (m, at size 1)
+const DART_REACH = 16;
+const DART_SPEED = 50;
+const DART_GAP = 0.05;
+const DOSE = 0.35;
+const PLAGUE_R = 2.6;
+
 // Divine Dogs: seconds a wolf takes to come up out of the shadow, to leap, and to sink after the bite
 const WOLF_RISE = 0.12;
 const WOLF_LEAP = 0.22;
@@ -1152,6 +1244,7 @@ export const EVOLUTIONS = {
   daggers: { tome: 'shadow', name: 'Umbral Fangs', desc: 'Wider, heavier cuts, and each one throws a blade of shadow on through everything in its path.', mul: { damage: 1.25, size: 1.15 } },
   dogs: { tome: 'barbs', name: 'Moonless Pack', desc: 'Bigger wolves, and every bite tears into everything packed round the enemy bitten.', mul: { damage: 1.25, size: 1.15 } },
   crayon: { tome: 'insight', name: 'Masterstroke', desc: 'Bolder, heavier lines, and each one ends in a tangle of scribble that cuts everything round it.', mul: { damage: 1.25, size: 1.15 } },
+  blowpipe: { tome: 'curse', name: 'Blightspitter', desc: 'Heavier darts and heavier doses, and anything that dies poisoned bursts in a green cloud that poisons everything round it.', mul: { damage: 1.3 } },
   riptide: { tome: 'vigor', name: 'Rogue Wave', desc: 'A taller, wider wave of ice-cold water that rolls 60% farther and slows everything it hits by half for 2 s.', mul: { damage: 1.2, size: 1.15 } },
 };
 

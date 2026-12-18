@@ -40,13 +40,14 @@ const HEAD = {
   spiky: { y: 0.47, r: 0.235, halo: 0.9 },
   scribble: { y: 0.46, r: 0.23, halo: 0.78 },
   shaggy: { y: 0.47, r: 0.235, halo: 0.8 },
+  goblin: { y: 0.43, r: 0.21, halo: 0.74 },
 };
 // Head space, by headgear: how far out from the middle of the head the right ear is, under
 // whatever covers it, for something tucked behind it.
-const EAR = { helm: 0.25, hood: 0.25, veil: 0.255, brim: 0.22, mask: 0.235, shaggy: 0.235 };
+const EAR = { helm: 0.25, hood: 0.25, veil: 0.255, brim: 0.22, mask: 0.235, shaggy: 0.235, goblin: 0.21 };
 // Chest space, by outfit: how far back the gear on the back has to sit to clear what is already
 // there (cape, quiver, bedroll, battery pack, jacket), and the same for the small of the back.
-const BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2 };
+const BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3 };
 const BELT_BACK = { pomp: -0.31 };
 // Upper-arm space, by outfit: the top of the shoulder (pauldrons and padding sit higher).
 const SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
@@ -402,6 +403,31 @@ const BUILD = {
     ];
     if (evo) p.push(P(GEO.torus, 0xbff0ff, 0, 0.07, 0, 0.2, 0.2, 0.8, { glow: 1.2 }, Math.PI / 2), P(GEO.cone4, sea, 0.13, 0.12, -0.02, 0.08, 0.16, 0.06, { glow: 0.7 }, -0.2, 0, -0.35));
     return [{ bone: 'foreL', at: [0, -0.19, 0], parts: p, trail: { at: [0.16, 0.12, 0.03], color: evo ? 0xd6f6ff : 0x9fe0f8, rate: evo ? 3 : 1.4, size: 0.09, rise: 0.4 } }];
+  },
+
+  // a bracer of poison darts strapped round the right forearm, their red fluff up toward the elbow
+  // and their green tips down at the wrist; evolved, the tips glow and a vial of venom hangs off it,
+  // dripping
+  blowpipe({ evo }) {
+    const tip = { glow: evo ? 2 : 0.9 };
+    const p = [P(GEO.box, LEATHER, 0, 0, 0, 0.19, 0.09, 0.19), P(GEO.box, LEATHER_DK, 0, 0.04, 0, 0.2, 0.018, 0.2), P(GEO.box, LEATHER_DK, 0, -0.04, 0, 0.2, 0.018, 0.2)];
+    // round the outside of the arm, which for the right arm is the figure's -X
+    for (let i = 0; i < 5; i++) {
+      const a = -0.95 + i * 0.475;
+      const x = -Math.cos(a) * 0.105;
+      const z = Math.sin(a) * 0.105;
+      p.push(
+        P(GEO.box, IVORY, x, 0, z, 0.016, 0.17, 0.016),
+        P(GEO.ico, i % 2 ? 0xe8704a : 0xd8453a, x, 0.1, z, 0.05, 0.06, 0.05),
+        P(GEO.cone4, 0x9dff5a, x, -0.105, z, 0.026, 0.05, 0.026, tip, Math.PI),
+      );
+    }
+    const out = [{ bone: 'foreR', at: [0, -0.14, 0], parts: p }];
+    if (evo) {
+      out[0].parts.push(P(GEO.cyl, 0x8fe04a, 0.105, -0.04, 0.02, 0.05, 0.08, 0.05, { glow: 1.6 }), P(GEO.cyl, LEATHER_DK, 0.105, 0.01, 0.02, 0.035, 0.025, 0.035));
+      out[0].trail = { at: [0.105, -0.09, 0.02], color: 0x8fe04a, rate: 2.5, size: 0.07, rise: -0.6 };
+    }
+    return out;
   },
 };
 

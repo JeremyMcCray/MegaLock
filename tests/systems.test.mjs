@@ -15,6 +15,7 @@ import { GAME } from '../src/config.js';
 import { mulberry32 } from '../src/util.js';
 import { Projectiles } from '../src/combat.js';
 import { normalizeSkins } from '../src/skins.js';
+import { dosed, MOUTH } from '../src/venom.js';
 
 let failed = 0;
 const results = [];
@@ -117,7 +118,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
 {
   const m = defaultMeta();
   const locked = CHARACTERS.filter((c) => c.unlock);
-  check('three heroes start locked, ten open', locked.length === 3 && m.heroes.length === 10, `${locked.length} locked, ${m.heroes.length} open`);
+  check('three heroes start locked, eleven open', locked.length === 3 && m.heroes.length === 11, `${locked.length} locked, ${m.heroes.length} open`);
   check('locked heroes are locked', locked.every((c) => !heroUnlocked(m, c)) && heroUnlocked(m, CHARACTER_BY_ID.rook));
   check('a hero costs shards', !buyHero(m, CHARACTER_BY_ID.dusty));
   m.shards = CHARACTER_BY_ID.dusty.unlock.cost;
@@ -1163,6 +1164,149 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     check('and his soft speed cap starts at 17.6 m/s, everyone else’s at 14', computeStats(runOf('kai')).dragStart === 17.6 && caps.every((v) => v === 14), caps.join(', '));
     const hills = CHARACTERS.filter((c) => c.id !== 'kai').map((c) => computeStats(runOf(c.id)).uphill);
     check('and a hill pulls him back half as hard as anyone else', computeStats(runOf('kai')).uphill === 0.5 && hills.every((v) => v === 1), hills.join(', '));
+  }
+
+  const snik = CHARACTER_BY_ID.snik;
+  check('Snik & Tusk are open from the start, with Spit Darts and Hog Launch, the blowpipe in his hands and the boar under him', snik && !snik.unlock && snik.weapon === 'blowpipe' && snik.ability === 'hoglaunch' && (snik.look.holds || []).includes('blowpipe') && snik.look.mount === true);
+  const snikStats = computeStats(runOf('snik', { level: 21 }));
+  check('they are sturdy, prick whatever hits them, and their poison lasts longer as they level', snikStats.maxHp === 120 && snikStats.thorns === 8 && Math.abs(snikStats.duration - 1.2) < 1e-9, `HP ${snikStats.maxHp}, thorns ${snikStats.thorns}, duration ${snikStats.duration.toFixed(3)}`);
+
+  // Spit Darts: a dart flies to each of the nearest enemies and leaves its poison in them
+  {
+    const step = (w, g, secs) => {
+      for (let t = 0; t < secs; t += 1 / 60) {
+        w.def.update(w, g, 1 / 60);
+        g.proj.update(1 / 60);
+      }
+    };
+    const darts = (g) => {
+      const list = [];
+      const spawn = g.proj.spawn.bind(g.proj);
+      g.proj.spawn = (o) => {
+        list.push(o);
+        return spawn(o);
+      };
+      return list;
+    };
+    const near = [foe(0, -6), foe(3, -7), foe(-4, -8)];
+    const far = foe(0, -25);
+    const g = arena('snik', [...near, far]);
+    const spat = darts(g);
+    const w = makeWeapon(WEAPON_BY_ID.blowpipe);
+    w.t = 0;
+    step(w, g, 0.04);
+    check('the darts of a volley are spat one after another', spat.length === 1, `${spat.length} at once`);
+    step(w, g, 0.4);
+    w.t = 99; // no more volleys
+    check('a volley is a dart at each of the three nearest enemies, from Snik’s mouth', spat.length === 3 && spat.every((o) => o.kind === 'dart' && Math.abs(o.y - MOUTH) < 1e-9) && new Set(spat.map((o) => Math.round(Math.atan2(o.vx, o.vz) * 100))).size === 3, `${spat.length} darts`);
+    const stings = (e) => on(g, e).filter((h) => h.dmg === w.s.damage).length;
+    check('each one stings the enemy it was spat at, once, and nothing out of reach', near.every((e) => stings(e) === 1) && !on(g, far).length, near.map(stings).join(' '));
+    check('and leaves a dose of poison in it', near.every((e) => dosed(g, w, e) === 1));
+    step(w, g, 3.5);
+    const ticks = on(g, near[0]).filter((h) => h.dmg !== w.s.damage);
+    check('the poison hurts again every half second for 3 s, then wears off', ticks.length === 6 && ticks.every((h) => Math.abs(h.dmg - w.s.damage * 0.35) < 1e-9 && h.w === w) && dosed(g, w, near[0]) === 0, `${ticks.length} ticks of ${ticks.map((h) => h.dmg.toFixed(2)).join(' ')}`);
+    check('its reach is middling: about sixteen metres', w.def.reach(w, g) >= 14 && w.def.reach(w, g) <= 18);
+
+    // doses stack, up to four
+    const lone = foe(0, -5);
+    const g2 = arena('snik', [lone]);
+    const w2 = makeWeapon(WEAPON_BY_ID.blowpipe);
+    w2.t = 0;
+    step(w2, g2, 0.4);
+    check('with one enemy in reach the whole volley goes into it, three doses at once', dosed(g2, w2, lone) === 3, `${dosed(g2, w2, lone)} doses`);
+    step(w2, g2, 1.2);
+    check('and no more than four stack', dosed(g2, w2, lone) === 4, `${dosed(g2, w2, lone)} doses`);
+
+    const g3 = arena('snik', [foe(0, -5), foe(4, -5), foe(-4, -5), foe(0, -9), foe(5, -9)]);
+    g3.stats.count = 2;
+    const more = darts(g3);
+    const w3 = makeWeapon(WEAPON_BY_ID.blowpipe);
+    w3.t = 0;
+    step(w3, g3, 0.4);
+    check('extra projectiles add darts to the volley', more.length === 5, `${more.length} darts`);
+
+    const empty = arena('snik', [foe(0, -30)]);
+    const none = darts(empty);
+    const w4 = makeWeapon(WEAPON_BY_ID.blowpipe);
+    w4.t = 0;
+    step(w4, empty, 0.5);
+    check('with nothing in reach no dart is spat', none.length === 0 && empty.hits.length === 0);
+
+    // Blightspitter: whatever dies with poison in it bursts in a cloud that poisons what is round it
+    const sick = foe(0, -6);
+    const by = foe(1.5, -6.5);
+    const off = foe(6, -6);
+    const g5 = arena('snik', [sick, by, off]);
+    const w5 = makeWeapon(WEAPON_BY_ID.blowpipe);
+    evolveWeapon(w5, { flags: {} });
+    w5.t = 0;
+    w5.def.update(w5, g5, 1 / 60);
+    w5.tg = [sick];
+    w5.queue = 1;
+    step(w5, g5, 0.3);
+    w5.t = 99;
+    check('Blightspitter', weaponName(w5) === 'Blightspitter' && dosed(g5, w5, sick) >= 1 && dosed(g5, w5, by) === 0);
+    sick.alive = false;
+    step(w5, g5, 1 / 60);
+    check('whatever dies poisoned bursts in a cloud that poisons what is close, and only that', dosed(g5, w5, by) === 1 && dosed(g5, w5, off) === 0);
+
+    g.world = { ...g.world };
+    w.def.update(w, g, 1 / 60);
+    check('a new stage starts with no poison in anything', near.every((e) => dosed(g, w, e) === 0));
+  }
+
+  // Hog Launch: Snik is bucked up into the air, rains darts on everything below, and crashes back down
+  {
+    const crowd = [];
+    for (let i = 0; i < 24; i++) crowd.push(foe(Math.cos(i * 0.9) * (3 + (i % 6) * 1.6), Math.sin(i * 0.9) * (3 + (i % 6) * 1.6)));
+    const close = foe(0.5, -1.5);
+    const away = foe(30, 0);
+    const g = arena('snik', [...crowd, close, away]);
+    const knocks = [];
+    const hit = g.hitEnemy;
+    g.hitEnemy = function (e, dmg, w, kx, kz, knock) {
+      if (knock >= 5) knocks.push(e);
+      return hit.call(this, e, dmg, w);
+    };
+    const ab = makeAbility('hoglaunch');
+    g.ability = ab;
+    check('the ability is ready to launch him', ab.def.use(g, ab) !== false && ab.flying && ab.perch === 0);
+    check('and cannot launch him again while he is up', ab.def.use(g, ab) === false);
+    let top = 0;
+    let spit = null;
+    const w = makeWeapon(WEAPON_BY_ID.blowpipe);
+    const play = (secs) => {
+      for (let t = 0; t < secs && ab.t > 0; t += 1 / 60) {
+        ab.t -= 1 / 60;
+        ab.def.tick(g, ab, 1 / 60);
+        g.proj.update(1 / 60);
+        top = Math.max(top, ab.perch);
+        if (ab.perch > 3.5 && !spit) {
+          // Spit Darts goes on spitting from up there
+          const spawn = g.proj.spawn.bind(g.proj);
+          g.proj.spawn = (o) => {
+            if (o.weapon === w) spit = { y: o.y, perch: ab.perch };
+            return spawn(o);
+          };
+          w.t = 0;
+          w.def.update(w, g, 1 / 60);
+          g.proj.spawn = spawn;
+        }
+      }
+    };
+    play(1);
+    let drawn = 0;
+    ab.def.draw(g, ab, { add: () => drawn++ });
+    check('Tusk bucks him nearly four metres up, and the rain is marked on the ground', top > 3.7 && drawn === 1, `${top.toFixed(2)} m`);
+    check('Spit Darts spits from up there too', spit && Math.abs(spit.y - MOUTH - spit.perch) < 1e-9 && spit.perch > 3.5, spit ? `from ${spit.y.toFixed(2)} m` : 'no dart');
+    play(3);
+    const missed = crowd.filter((e) => !on(g, e).some((h) => h.w === ab.stat));
+    check('up there he rains darts on every enemy below, and on nothing out of reach', !missed.length && !on(g, away).length, `${missed.length} of ${crowd.length} missed`);
+    check('then he crashes back into the saddle and throws back what is close', !ab.flying && ab.perch === 0 && knocks.includes(close) && !knocks.includes(away), `${knocks.length} thrown back`);
+    check('the poison of his rain is still at work after he lands', ab.t > 0 && crowd.some((e) => dosed(g, ab, e) > 0));
+    play(6);
+    check('and wears off in the end', ab.t <= 0 && crowd.every((e) => dosed(g, ab, e) === 0) && ab.stat.dealt > 0);
+    check('he can be launched again', ab.def.use(g, ab) !== false);
   }
 }
 

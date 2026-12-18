@@ -311,6 +311,44 @@ export const CHARACTERS = [
     perLevel: { slideFriction: -0.01 },
     look: { body: 0x7fd3f2, trim: 0xe9fbff, skin: 0xd9a77e, head: 'shaggy', legs: 0x1f4f8f, boots: 0xd9a77e, accent: 0xff8a3c, hair: 0xeef6fb, shirt: 0xd9a77e, board: 0xa9ecff, card: 0x2f8fc4, carry: true },
   },
+  // Snik & Tusk are two: a goblin and the boar he rides (`mount`; playermodel.js and tusk.js).
+  // `skin` is Snik's green hide, `body` the leather of his patchwork hood and jerkin with `accent`
+  // and `leather` for its patches, `trim` the bone of his blowpipe, and `legs` and `boots` his
+  // trousers and foot wraps. `hog` is Tusk's hide, `bristle` and `bristleTip` his mohawk, `tusk`
+  // his tusks, `snout` and `hoof` the rest of him, and `saddle` the leather he wears; `venom` is
+  // the green of the poison. The game moves the boar: Snik only sits on him, and spits.
+  {
+    id: 'snik',
+    name: 'Snik & Tusk',
+    title: 'Boar Raider',
+    weapon: 'blowpipe',
+    ability: 'hoglaunch',
+    blurb: 'A goblin with a grudge on a boar with a temper. Sturdy, Tusk’s bristles prick whatever hits them, and poison lasts 1% longer every level.',
+    base: { maxHp: 120, thorns: 8 },
+    perLevel: { duration: 0.01 },
+    look: {
+      head: 'goblin',
+      mount: true,
+      skin: 0x8fae4a,
+      body: 0x8a5a34,
+      trim: 0xe9dcbc,
+      legs: 0x4f4638,
+      boots: 0x9a7a52,
+      accent: 0xb0442e,
+      leather: 0x5b3a22,
+      hair: 0x2a1f18,
+      hog: 0x6e4a3a,
+      bristle: 0x241914,
+      bristleTip: 0x9a6a44,
+      tusk: 0xf2e8cc,
+      snout: 0x9a6660,
+      hoof: 0x231a16,
+      saddle: 0x6a4028,
+      venom: 0x8fe04a,
+      card: 0x5a7a2a,
+      holds: ['blowpipe'],
+    },
+  },
   // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
   // them for free (`test` reads the saved records).
   {

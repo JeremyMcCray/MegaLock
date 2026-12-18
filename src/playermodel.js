@@ -10,6 +10,8 @@ import { lit, hooks, GLOW_ATTR, RIM, HEADLIGHT, SEE_THROUGH } from './gfx.js';
 import { clamp, lerp } from './util.js';
 import { gearPieces } from './gear.js';
 import { skinOf } from './skins.js';
+import * as TUSK from './tusk.js';
+import { rod, blade } from './tusk.js';
 
 const HIP = 0.88; // hip joint height when standing
 const THIGH = 0.42;
@@ -36,6 +38,14 @@ function palette(look) {
     shirt: look.shirt === undefined ? null : look.shirt, // worn under an open jacket (Shank)
     rule: look.rule || 0x8fb0e6, // the rule lines on Scrawl's paper
     board: look.board || 0xa9ecff, // Kai's crystal surfboard
+    // Snik's boar, Tusk (tusk.js)
+    hog: look.hog || 0x6e4a3a,
+    bristle: look.bristle || 0x241914,
+    bristleTip: look.bristleTip || 0x9a6a44,
+    tusk: look.tusk || 0xf2e8cc,
+    snout: look.snout || 0x9a6660,
+    hoof: look.hoof || 0x231a16,
+    saddle: look.saddle || 0x6a4028,
   };
 }
 
@@ -55,6 +65,8 @@ function pelvisParts(c, kind) {
   if (kind === 'fringe') p.push(T(c.body, 0, -0.02, 0.01, 0.5, 0.44, 0.22, 0.33, 0.29, { shade: [0.8, 1] }));
   // the school jacket comes down just over the hips
   if (kind === 'spiky') p.push(T(c.body, 0, 0.0, 0.005, 0.45, 0.42, 0.16, 0.31, 0.29, { shade: [0.8, 1] }));
+  // a goblin's breechcloth: a flap of leather front and back, hanging from a rope belt (torsoParts)
+  if (kind === 'goblin') p.push(P(GEO.box, c.leather, 0, -0.07, 0.13, 0.17, 0.2, 0.025, null, -0.15), P(GEO.box, c.accent, 0, -0.07, -0.13, 0.19, 0.18, 0.025, null, 0.15));
   // board shorts: a waistband with its drawstring hanging, a stripe down either side
   if (kind === 'shaggy') {
     p.push(P(GEO.box, tone(c.legs, 0.8), 0, 0.09, 0, 0.4, 0.06, 0.27), P(GEO.box, c.trim, 0.025, 0.04, 0.138, 0.014, 0.08, 0.01), P(GEO.box, c.trim, -0.025, 0.035, 0.138, 0.014, 0.07, 0.01));
@@ -72,7 +84,7 @@ function torsoParts(c, kind) {
     P(GEO.box, tone(c.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15),
   ];
   // the belt and its buckle, unless a jacket is buttoned down over them or there is no belt to draw
-  if (kind !== 'spiky' && kind !== 'scribble' && kind !== 'shaggy') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
+  if (kind !== 'spiky' && kind !== 'scribble' && kind !== 'shaggy' && kind !== 'goblin') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
   switch (kind) {
     case 'helm': // breastplate and crest badge (his cleaver hangs at the hip: gear.js)
       p.push(
@@ -233,6 +245,60 @@ function torsoParts(c, kind) {
           stroke(0x2a2a30, [0.075, 0.535, 0.1], [0.012, 0.47, front(0.47) + 0.006], 0.012, 0.012),
           stroke(0x2a2a30, [-0.075, 0.535, 0.1], [-0.012, 0.47, front(0.47) + 0.006], 0.012, 0.012),
           P(GEO.cone4, 0xf4efe2, 0, 0.435, front(0.435) + 0.012, 0.045, 0.075, 0.02, null, Math.PI),
+        ),
+      );
+      break;
+    }
+    case 'goblin': {
+      // a jerkin of leather scraps stitched together, a ragged capelet over the shoulders (the
+      // bottom of his hood), a necklace of teeth, a rope belt with a pouch on it, and his darts in a
+      // quiver on his back. `front(y)` is how far forward the jerkin is at a height
+      const front = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * ((y - 0.195) / 0.3)) / 2;
+      const thread = 0x2a1d14;
+      for (const [x, y, w, h, col, a, side] of GOBLIN_PATCHES) {
+        const z = side * (front(y) + 0.005);
+        const col2 = col === 'accent' ? c.accent : col === 'leather' ? c.leather : tone(c.body, col);
+        p.push(...named('patches', P(GEO.box, col2, x, y, z, w, h, 0.012, null, 0, 0, a)));
+        // a stitch across its top and bottom edges, three to each
+        for (const e of [1, -1]) {
+          for (const k of [-0.33, 0, 0.33]) {
+            const dx = k * w;
+            const dy = (e * h) / 2;
+            p.push(...named('patches', P(GEO.box, thread, x + dx * Math.cos(a) - dy * Math.sin(a), y + dx * Math.sin(a) + dy * Math.cos(a), z + side * 0.008, 0.01, 0.035, 0.006, null, 0, 0, a)));
+          }
+        }
+      }
+      p.push(
+        // the capelet, its hem cut into points
+        T(c.body, 0, 0.475, -0.01, 0.6 - slim * 2, 0.32, 0.17, 0.42, 0.3, { top: c.bodyLt }),
+        // the rope belt, its knot and a pouch
+        P(GEO.box, 0x9a8456, 0, 0.02, 0, 0.37, 0.045, 0.28),
+        P(GEO.ico, 0x9a8456, -0.08, 0.02, 0.145, 0.06, 0.06, 0.05),
+        P(GEO.box, c.leather, 0.17, -0.03, 0.08, 0.09, 0.11, 0.09, { top: tone(c.leather, 1.25) }),
+        P(GEO.box, tone(c.leather, 1.3), 0.17, 0.02, 0.08, 0.1, 0.03, 0.1),
+        // a strap from the right shoulder down across the chest to the quiver on his back
+        P(GEO.box, c.leather, 0, 0.3, 0, 0.05, 0.62, 0.36, null, 0, 0, 0.62),
+      );
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        p.push(blade(i % 2 ? c.body : tone(c.body, 0.78), [Math.sin(a) * (0.27 - slim), 0.41, Math.cos(a) * 0.19], [Math.sin(a) * 0.3, -1, Math.cos(a) * 0.3], 0.09 + (i % 3) * 0.02, 0.1, 0.03));
+      }
+      // the teeth, on a cord over the capelet
+      for (let i = -3; i <= 3; i++) {
+        const a = i * 0.32;
+        const y = 0.5 - Math.cos(a) * 0.06;
+        p.push(...named('teeth', blade(c.trim, [Math.sin(a) * 0.15, y, Math.cos(a) * 0.205 + 0.01], [0, -1, 0.15], 0.05 + (i === 0 ? 0.03 : 0), 0.03, 0.02)));
+      }
+      p.push(...named('teeth', P(GEO.box, thread, 0, 0.47, 0.2, 0.28, 0.012, 0.012)));
+      // the quiver: a leather tube slung across the back, red fluff on the ends of the darts in it
+      p.push(
+        ...named(
+          'quiver',
+          P(GEO.cyl, c.leather, 0.06, 0.32, -0.2, 0.13, 0.44, 0.13, { top: tone(c.leather, 1.3) }, 0, 0, -0.45),
+          P(GEO.cyl, c.trim, 0.06, 0.32, -0.2, 0.145, 0.04, 0.145, null, 0, 0, -0.45),
+          P(GEO.ico, 0xd8453a, 0.165, 0.55, -0.2, 0.08, 0.08, 0.08),
+          P(GEO.ico, 0xe8704a, 0.2, 0.53, -0.23, 0.07, 0.07, 0.07),
+          P(GEO.ico, 0xd8453a, 0.15, 0.54, -0.25, 0.07, 0.07, 0.07),
         ),
       );
       break;
@@ -461,6 +527,8 @@ function headParts(c, kind) {
       for (const [at, dir, len, w] of SHAG) p.push(tuft(c.hair, at, dir, len, w));
       break;
     }
+    case 'goblin':
+      return goblinHeadParts(c);
     case 'veil': // deep cowl, nothing inside it but two lights
       p.push(
         P(GEO.box, 0x0d0a16, 0, 0.19, 0.03, 0.34, 0.37, 0.31),
@@ -545,6 +613,114 @@ function stroke(color, a, b, w, d) {
   return P(GEO.box, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, null, _eu.x, _eu.y, _eu.z);
 }
 
+// Patches on Snik's jerkin (chest space): [x, y, width, height, colour, tilt, front (1) or back (-1)].
+// The colour is 'accent', 'leather' or a shade of the jerkin's own.
+const GOBLIN_PATCHES = [
+  [0.075, 0.27, 0.12, 0.11, 'accent', 0.12, 1],
+  [-0.085, 0.13, 0.11, 0.1, 'leather', -0.1, 1],
+  [0.09, 0.06, 0.09, 0.08, 1.3, 0.2, 1],
+  [-0.06, 0.3, 0.13, 0.12, 1.25, -0.15, -1],
+  [0.09, 0.12, 0.1, 0.09, 'accent', 0.1, -1],
+];
+
+/**
+ * Snik's head: a long-nosed goblin face with yellow eyes under a heavy brow, cheeks puffed out
+ * round the blowpipe, ears out to the sides as long as his head is wide, and a hood of leather
+ * patches over it all, its long tip hanging down his back (tailParts).
+ */
+function goblinHeadParts(c) {
+  const sk = c.skin;
+  const dk = tone(sk, 0.76);
+  const thread = 0x2a1d14;
+  const p = [
+    T(sk, 0, 0.19, -0.005, 0.27, 0.31, 0.32, 0.29, 0.33, { shade: [0.88, 1.05] }),
+    // the brow, scowling: lower in the middle
+    P(GEO.box, dk, 0.07, 0.268, 0.163, 0.12, 0.045, 0.06, null, 0, 0, -0.3),
+    P(GEO.box, dk, -0.07, 0.268, 0.163, 0.12, 0.045, 0.06, null, 0, 0, 0.3),
+    // a long hooked nose with a wart on it
+    P(GEO.box, sk, 0, 0.2, 0.17, 0.06, 0.08, 0.05),
+    P(GEO.cone4, sk, 0, 0.165, 0.26, 0.08, 0.22, 0.07, null, Math.PI / 2 + 0.5, 0, Math.PI / 4),
+    P(GEO.ico, dk, 0.025, 0.19, 0.24, 0.035, 0.035, 0.035),
+    // cheeks puffed out to blow, the lips pursed round the mouthpiece, a jutting chin
+    P(GEO.ico, tone(sk, 1.06), 0.095, 0.105, 0.125, 0.13, 0.11, 0.12),
+    P(GEO.ico, tone(sk, 1.06), -0.095, 0.105, 0.125, 0.13, 0.11, 0.12),
+    P(GEO.cyl, tone(sk, 0.68), 0, PIPE.at[1], 0.17, 0.08, 0.05, 0.07, null, Math.PI / 2),
+    P(GEO.box, sk, 0, 0.03, 0.115, 0.13, 0.07, 0.1),
+    // a snaggle tooth up over the lip
+    P(GEO.cone4, c.trim, 0.045, 0.12, 0.185, 0.025, 0.045, 0.02),
+  ];
+  for (const s of [1, -1]) {
+    p.push(
+      // narrow yellow eyes, each with a slit of a pupil
+      P(GEO.box, 0xffd23a, s * 0.075, 0.222, 0.166, 0.072, 0.034, 0.02, { glow: 1.2 }, 0, 0, s * 0.15),
+      P(GEO.box, 0x140c06, s * 0.07, 0.222, 0.177, 0.016, 0.034, 0.008),
+      // ears: long blades out to the sides and a little up and back, a darker inside, a notch bitten out of one
+      blade(sk, [s * 0.15, 0.215, -0.02], [s, 0.32, -0.3], 0.52, 0.19, 0.045, { shade: [0.9, 1.08] }),
+      blade(tone(sk, 0.62), [s * 0.17, 0.218, -0.003], [s, 0.32, -0.3], 0.4, 0.11, 0.02),
+      // the edge of the hood down each side of the face
+      P(GEO.box, c.leather, s * 0.15, 0.22, 0.118, 0.06, 0.3, 0.05, null, 0, 0, s * 0.12),
+    );
+  }
+  // an iron ring through the left ear
+  p.push(P(GEO.torus, 0xd9b25a, 0.4, 0.27, -0.12, 0.09, 0.09, 0.4, { glow: 0.25 }, 0, Math.PI / 2 - 0.3, 0));
+  p.push(
+    // the hood: a round cowl over the back and top of the head, its rim of darker leather framing
+    // the face, and its long tip sticking out back over the crown and flopping down
+    P(GEO.dodec, c.body, 0, 0.24, -0.075, 0.42, 0.4, 0.4, { shade: [0.85, 1.1] }),
+    P(GEO.box, c.leather, 0, 0.375, 0.1, 0.3, 0.06, 0.08, null, 0.35),
+    blade(c.body, [0, 0.36, -0.18], [0, 0.45, -1], 0.26, 0.2, 0.18, { top: c.bodyLt }),
+    blade(tone(c.body, 0.9), [0, 0.46, -0.4], [0, -1, -0.55], 0.24, 0.13, 0.11),
+    rod(GEO.box, 0x2a1d14, [0, 0.27, -0.5], [0, 0.2, -0.5], 0.012, 0.012),
+    blade(c.trim, [0, 0.2, -0.5], [0, -1, 0.1], 0.07, 0.035, 0.025),
+  );
+  // patches on the hood, each with its stitches
+  for (const [x, y, z, w, h, col, rx, ry] of [
+    [0.07, 0.445, -0.04, 0.11, 0.09, c.accent, -Math.PI / 2, 0],
+    [-0.09, 0.43, -0.12, 0.09, 0.08, tone(c.body, 1.3), -Math.PI / 2, 0],
+    [0, 0.2, -0.283, 0.13, 0.11, c.leather, 0, Math.PI],
+  ]) {
+    p.push(P(GEO.box, col, x, y, z, w, h, 0.014, null, rx, ry, 0));
+    for (const k of [-0.33, 0, 0.33]) {
+      // (on the crown the patch lies flat, so its edges run along z)
+      if (rx) p.push(P(GEO.box, thread, x + k * w, y + 0.009, z + h / 2, 0.01, 0.006, 0.035), P(GEO.box, thread, x + k * w, y + 0.009, z - h / 2, 0.01, 0.006, 0.035));
+      else p.push(P(GEO.box, thread, x + k * w, y + h / 2, z - 0.009, 0.01, 0.035, 0.006), P(GEO.box, thread, x + k * w, y - h / 2, z - 0.009, 0.01, 0.035, 0.006));
+    }
+  }
+  return p;
+}
+
+// Snik's blowpipe, in head space: from the mouthpiece at his lips out to the muzzle, and where along
+// it (0..1) each hand holds it, left (front) and right (back)
+export const PIPE = { at: [0, 0.095, 0.19], to: [0, 0.005, 0.95], left: 0.4, right: 0.2 };
+
+/** A point along the blowpipe (head space), `k` of the way from the mouthpiece to the muzzle. */
+function onPipe(k, out) {
+  return out.set(lerp(PIPE.at[0], PIPE.to[0], k), lerp(PIPE.at[1], PIPE.to[1], k), lerp(PIPE.at[2], PIPE.to[2], k));
+}
+
+/**
+ * The blowpipe: a long bone tube in three lengths with a knuckle at each joint, a dark mouthpiece,
+ * the muzzle flared, leather wound round it where the hands go, and a charm hanging off the end:
+ * a tooth and two red feathers on a cord.
+ */
+function pipeParts(c) {
+  const bone = c.trim;
+  const knuckle = tone(bone, 0.8);
+  const pt = (k) => [lerp(PIPE.at[0], PIPE.to[0], k), lerp(PIPE.at[1], PIPE.to[1], k), lerp(PIPE.at[2], PIPE.to[2], k)];
+  const p = [rod(GEO.cyl6, bone, PIPE.at, PIPE.to, 0.065, 0.065, { shade: [0.9, 1.08] }), rod(GEO.cyl6, 0x2a1d14, pt(-0.01), pt(0.04), 0.08, 0.08)];
+  for (const k of [0.3, 0.62]) p.push(rod(GEO.cyl6, knuckle, pt(k - 0.025), pt(k + 0.025), 0.09, 0.09));
+  for (const k of [PIPE.right, PIPE.left]) p.push(rod(GEO.cyl6, c.leather, pt(k - 0.06), pt(k + 0.06), 0.08, 0.08));
+  p.push(rod(GEO.cone, bone, pt(1.05), pt(0.93), 0.12, 0.12), rod(GEO.cyl6, 0x1a120c, pt(1.045), pt(1.055), 0.07, 0.07));
+  const end = pt(0.9);
+  p.push(
+    rod(GEO.box, 0x2a1d14, end, [end[0], end[1] - 0.16, end[2] + 0.01], 0.012, 0.012),
+    blade(c.trim, [end[0], end[1] - 0.16, end[2] + 0.01], [0, -1, 0.1], 0.06, 0.03, 0.02),
+    blade(0xd8453a, [end[0], end[1] - 0.12, end[2]], [0.4, -1, -0.3], 0.14, 0.045, 0.012),
+    blade(0xe8704a, [end[0], end[1] - 0.12, end[2]], [-0.3, -1, -0.4], 0.12, 0.04, 0.012),
+  );
+  return p;
+}
+
 /** A lock of hair from its root `at`, `len` long the way `dir` points, `w` wide at the root. */
 function tuft(color, at, dir, len, w) {
   _v.fromArray(dir).normalize();
@@ -580,6 +756,8 @@ function upperArmParts(c, kind, s) {
   if (kind === 'pomp') return [P(GEO.box, c.shirt, s * 0.015, -0.03, 0, 0.23, 0.19, 0.25, { top: tone(c.shirt, 1.05) }), T(c.skin, s * 0.01, -0.19, 0, 0.145, 0.19, 0.26, 0.15, 0.2, { shade: [0.9, 1.05] })];
   // a stick-figure arm: a line of ink from a knob at the shoulder
   if (kind === 'scribble') return [P(GEO.ico, c.trim, 0, -0.01, 0, 0.11, 0.11, 0.11), T(c.trim, 0, -0.16, 0, 0.07, 0.075, 0.3, 0.07, 0.075)];
+  // a scrawny green arm out of the jerkin's shoulder, a leather patch on top
+  if (kind === 'goblin') return [P(GEO.box, c.body, 0, -0.025, 0, 0.15, 0.11, 0.16, { top: c.bodyLt }), P(GEO.box, c.leather, s * 0.02, 0.025, 0, 0.12, 0.03, 0.13, null, 0, 0, s * 0.2), T(c.skin, 0, -0.17, 0, 0.075, 0.095, 0.28, 0.08, 0.1, { shade: [0.9, 1.05] })];
   // narrow shoulders in a fitted jacket
   if (kind === 'spiky') return [P(GEO.box, c.body, 0, -0.03, 0, 0.16, 0.14, 0.18, { top: c.bodyLt }), T(c.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.15)];
   const p = [P(GEO.box, c.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
@@ -622,6 +800,17 @@ function foreArmParts(c, kind) {
         T(c.skin, 0, -0.14, 0, 0.1, 0.115, 0.22, 0.1, 0.115),
         P(GEO.box, c.accent, 0, -0.215, 0, 0.12, 0.035, 0.12),
         P(GEO.box, c.skin, 0, -0.29, 0.005, 0.11, 0.11, 0.12),
+      ];
+    case 'goblin': // a thin arm, a laced leather bracer, a big knobbly hand closed round the blowpipe
+      return [
+        T(c.skin, 0, -0.12, 0, 0.065, 0.08, 0.24, 0.07, 0.085),
+        P(GEO.ico, tone(c.skin, 0.9), 0, -0.005, 0, 0.1, 0.1, 0.1),
+        T(c.leather, 0, -0.165, 0, 0.11, 0.1, 0.12, 0.115, 0.105),
+        P(GEO.box, 0x9a8456, 0, -0.165, 0.055, 0.012, 0.11, 0.012),
+        P(GEO.box, c.skin, 0, -0.285, 0.01, 0.105, 0.1, 0.115, { shade: [0.9, 1.05] }),
+        P(GEO.box, tone(c.skin, 0.88), 0, -0.3, 0.07, 0.1, 0.04, 0.03),
+        P(GEO.cone4, tone(c.skin, 0.55), 0.035, -0.325, 0.075, 0.02, 0.04, 0.02, null, Math.PI),
+        P(GEO.cone4, tone(c.skin, 0.55), -0.035, -0.325, 0.075, 0.02, 0.04, 0.02, null, Math.PI),
       ];
     case 'helm':
       return [T(c.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13), T(c.metal, 0, -0.15, 0, 0.135, 0.155, 0.15, 0.135, 0.155), P(GEO.box, 0x5a4636, 0, -0.285, 0.005, 0.12, 0.11, 0.13)];
@@ -693,6 +882,12 @@ function combParts(color) {
 
 function thighParts(c, kind) {
   if (kind === 'scribble') return [T(c.legs, 0, -0.21, 0, 0.085, 0.095, THIGH, 0.085, 0.095)];
+  // patched breeches, cut off ragged at the knee
+  if (kind === 'goblin') {
+    const p = [T(c.legs, 0, -0.18, 0, 0.12, 0.15, 0.36, 0.13, 0.17, { shade: [0.85, 1.05] }), P(GEO.box, c.accent, 0.0, -0.2, 0.08, 0.09, 0.09, 0.015, null, 0, 0, 0.2)];
+    for (const [x, z] of [[0.05, 0.05], [-0.05, 0.05], [0.06, -0.05], [-0.05, -0.06]]) p.push(P(GEO.cone4, c.legs, x, -0.39, z, 0.06, 0.07, 0.05, null, Math.PI));
+    return p;
+  }
   // baggy board shorts to above the knee, torn ragged at the hem, and bare leg below
   if (kind === 'shaggy') {
     const p = [
@@ -717,6 +912,19 @@ function shinParts(c, kind) {
       P(GEO.box, c.trim, 0, -0.31, 0.135, 0.1, 0.014, 0.014, null, 0, 0, 0.25),
       P(GEO.box, c.trim, 0, -0.335, 0.165, 0.09, 0.014, 0.014, null, 0, 0, -0.25),
     ];
+  }
+  // a skinny green shank, rags bound round the ankle, and a long bare goblin foot with a claw on each toe
+  if (kind === 'goblin') {
+    const p = [
+      T(c.skin, 0, -0.17, 0, 0.07, 0.09, 0.32, 0.075, 0.095),
+      P(GEO.ico, tone(c.skin, 0.9), 0, -0.01, 0.01, 0.1, 0.1, 0.1),
+      T(c.boots, 0, -0.33, 0, 0.11, 0.1, 0.1, 0.12, 0.11),
+      P(GEO.box, c.skin, 0, -0.4, 0.07, 0.11, 0.07, 0.28, { shade: [0.85, 1.02] }),
+      P(GEO.cone4, c.skin, 0, -0.405, 0.27, 0.09, 0.14, 0.06, null, Math.PI / 2),
+      P(GEO.box, tone(c.skin, 0.7), 0, -0.432, 0.08, 0.11, 0.014, 0.3),
+    ];
+    for (const x of [-0.035, 0, 0.035]) p.push(P(GEO.cone4, 0x2a2418, x, -0.4, 0.235 + (x ? 0 : 0.04), 0.022, 0.05, 0.02, null, Math.PI / 2));
+    return p;
   }
   // barefoot: a bare shin, a cord round the ankle and a foot with its toes
   if (kind === 'shaggy') {
@@ -743,11 +951,11 @@ function shinParts(c, kind) {
 // where the cape, scarf or coat-tails hang from (chest space), and what they are
 // the newer heroes wear their own heads over one of the existing outfits
 const BODY = { brim: 'cap', mask: 'antenna', veil: 'hood' };
-const TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15] };
+const TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
 // how far the tail swings with speed and falls: a short jacket's hem only flips up a little
-const TAIL_SWING = { spiky: 0.35, shaggy: 0.45 };
+const TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8 };
 // how much narrower in the shoulders an outfit is cut (each side, metres)
-const SLIM = { spiky: 0.04, scribble: 0.03 };
+const SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06 };
 
 function tailParts(c, kind) {
   switch (kind) {
@@ -789,6 +997,12 @@ function tailParts(c, kind) {
         P(GEO.cone4, c.body, 0.03, -0.56, -0.008, 0.07, 0.07, 0.016, null, Math.PI),
         P(GEO.cone4, c.body, -0.035, -0.555, -0.008, 0.06, 0.05, 0.016, null, Math.PI),
       ];
+    case 'goblin': // the long tip of his hood hanging down his back, a bead of bone tied to its end
+      return [
+        T(c.body, 0, -0.2, -0.015, 0.06, 0.2, 0.38, 0.03, 0.1, { shade: [0.8, 1.05] }),
+        P(GEO.box, c.accent, 0, -0.14, -0.05, 0.1, 0.08, 0.012, null, 0, 0, 0.2),
+        P(GEO.cone4, c.body, 0, -0.44, -0.015, 0.06, 0.11, 0.03, null, Math.PI),
+      ];
     case 'spiky': // the back of the jacket's hem, which lifts a little on the run
       return [T(c.body, 0, -0.08, -0.008, 0.4, 0.4, 0.16, 0.03, 0.035, { shade: [0.75, 1] })];
     case 'shaggy': // the back of the open jacket, flapping loose
@@ -828,6 +1042,27 @@ const RIDE_Q = new THREE.Quaternion();
 const RIDE_TURN = 1.3;
 const RIDE_LIFT = 0.12;
 const RIDE_FREE = new Set(['MANTLE', 'WALL SLIDE']);
+// Snik rides Tusk (look.mount). Snik is a goblin `scale` the size of anyone else, with a head
+// `head` times too big for him and arms `arm` times too long; his head juts `neck` forward of his
+// shoulders and his back is hunched (`hunch`, radians). His hips sit `hips` over the top of the
+// saddle. In it his knees go out round the boar's back and his feet hang down its flanks
+// (SADDLE), and both hands hold the blowpipe to his lips (PIPE). He turns from the waist to aim
+// where the camera looks, as far as `twist` either way, while Tusk faces the way he is going.
+const MOUNT = { scale: 0.66, head: 1.28, arm: 1.2, neck: 0.06, hunch: 0.35, hips: 0.055, twist: 1.5 };
+const SADDLE = { legL: 0.75, legR: 0.75, kneeL: 1.25, kneeR: 1.25, splay: 0.95 };
+// Hog Launch (abilities.js) throws him up off the boar's back: up there he pitches forward to look
+// down on the horde, spins round as he spits (`spin`, radians a second) and kicks his legs.
+// `buck` is how long Tusk takes to buck him off, and `crash` how long the jolt of his landing back
+// in the saddle lasts (s)
+const FLY = { pitch: 1.05, spin: 5.5, buck: 0.55, crash: 0.42 };
+// Tusk's pose: how far his body pitches (+ is nose down), rises and rolls, his head nods (+ is
+// down), his tail lifts, and each leg's upper angle (+ is forward) and fold at the knee or hock, in
+// the order front left, front right, hind left, hind right
+const HOG_POSE = ['pitch', 'rise', 'roll', 'nod', 'tail', 'u0', 'u1', 'u2', 'u3', 'f0', 'f1', 'f2', 'f3'];
+// where each leg's stride starts in the cycle: trotting, the diagonal pairs together; galloping,
+// a rolling beat of the hind pair and then the front pair
+const TROT = [0, Math.PI, Math.PI, 0];
+const GALLOP = [0, 0.55, Math.PI + 0.35, Math.PI + 0.9];
 
 // A flourish the hero plays when picked on the title screen (look.intro names it). It moves the
 // right hand through `keys`, easing from each to the next; times are in seconds from the start.
@@ -968,6 +1203,22 @@ export class PlayerModel {
     this.glide = 0;
     this.ride = false;
     this.rideW = 0;
+    // Snik and Tusk: whether the hero rides a boar, how high the game says Snik is over the saddle
+    // (Hog Launch), and the boar's pose, its gait's phase, which way Snik is turned to aim, his
+    // spin up in the air, and the time since the boar bucked him off and since he landed
+    this.mount = false;
+    this.perch = 0;
+    this.hogT = {};
+    this.hogP = {};
+    for (const k of HOG_POSE) this.hogT[k] = this.hogP[k] = 0;
+    this.gait = 0;
+    this.backing = false;
+    this.aim = 0;
+    this.turn = 0;
+    this.spin = 0;
+    this.flyW = 0;
+    this.lastPerch = 0;
+    this.buckT = this.crashT = 99;
     // the quiff's spring: how far it is lifted (radians, + is up and back) and how fast it is moving
     this.quiffA = 0;
     this.quiffV = 0;
@@ -1022,6 +1273,11 @@ export class PlayerModel {
     this.glide = (ch.base && ch.base.freeSlide) || 0;
     this.lift = look.lift || 0;
     this.rideW = 0;
+    this.mount = !!look.mount;
+    if (this.mount) this.slouch = MOUNT.hunch;
+    this.perch = this.lastPerch = this.flyW = this.spin = this.aim = 0;
+    this.buckT = this.crashT = 99;
+    for (const k of HOG_POSE) this.hogT[k] = this.hogP[k] = 0;
     const kind = BODY[face] || (TAIL_AT[face] ? face : 'hat');
     const g = this.group;
     while (g.children.length) {
@@ -1102,7 +1358,22 @@ export class PlayerModel {
       board.add(mk(dress('board', () => boardParts(c))));
       g.add(board);
     }
-    this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, board };
+    // Snik: small, big-headed, long in the arm, the blowpipe at his lips; and the boar under him
+    let pipe = null;
+    let hog = null;
+    if (this.mount) {
+      body.scale.setScalar(MOUNT.scale);
+      head.scale.setScalar(MOUNT.head);
+      head.position.z = MOUNT.neck;
+      armL.scale.setScalar(MOUNT.arm);
+      armR.scale.setScalar(MOUNT.arm);
+      pipe = new THREE.Group();
+      pipe.add(mk(dress('pipe', () => pipeParts(c))));
+      head.add(pipe);
+      hog = this.buildHog(c, dress);
+      g.add(hog.root);
+    }
+    this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, board, pipe, hog };
     if (this.slung) {
       // the hand is on the jacket from the first frame, not on its way there
       Object.assign(this.pose, SLUNG);
@@ -1122,6 +1393,16 @@ export class PlayerModel {
     head.rotation.x = -this.slouch * 0.75;
     this.signW = this.sign ? 1 : 0;
     if (this.sign) this.holdSign(1);
+    // and Snik in the saddle, the boar standing square under him
+    if (this.mount) {
+      Object.assign(this.pose, SADDLE);
+      legL.rotation.set(-SADDLE.legL, 0, SADDLE.splay);
+      legR.rotation.set(-SADDLE.legR, 0, -SADDLE.splay);
+      shinL.rotation.x = SADDLE.kneeL;
+      shinR.rotation.x = SADDLE.kneeR;
+      this.poseHog();
+      this.seat(0);
+    }
     // what the skin hangs on the figure that moves on its own (a key that turns, wings that beat)
     this.extras = [];
     if (skin && skin.pieces) for (const p of skin.pieces(c)) this.extras.push(this.hang(p));
@@ -1191,10 +1472,22 @@ export class PlayerModel {
     const riding = this.carry && (this.ride || st === 'SURF' || fast) && !RIDE_FREE.has(st) && !pc.mantle && hs > 1.2;
     let want = camYaw;
     if ((st === 'SLIDE' || st === 'DASH' || st === 'AIR DASH' || st === 'SURF' || hs > 13 || riding) && hs > 1) want = Math.atan2(-v.x, -v.z);
+    // the boar faces the way he is going (Snik turns in the saddle to aim), unless that is back
+    // toward the camera, when he backs up instead
+    this.backing = false;
+    if (this.mount && hs > 1.5) {
+      const go = Math.atan2(-v.x, -v.z);
+      const off = Math.atan2(Math.sin(go - camYaw), Math.cos(go - camYaw));
+      this.backing = (st === 'RUN' || st === 'CROUCH') && Math.abs(off) > 2.1;
+      want = this.backing ? go + Math.PI : go;
+    }
     if (pc.mantle) want = Math.atan2(pc.mantle.nx, pc.mantle.nz);
     let d = want - this.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
+    const was = this.yaw;
     this.yaw += d * (1 - Math.exp(-16 * dt));
+    // how fast the figure is turning (rad/s), for the boar to lean into it
+    if (dt > 0) this.turn += ((this.yaw - was) / dt - this.turn) * (1 - Math.exp(-8 * dt));
     const fy = this.yaw;
     // world right for this facing; velocity along it leans the body into strafes
     const rx = Math.cos(fy);
@@ -1337,6 +1630,8 @@ export class PlayerModel {
     if (this.slung) Object.assign(t, SLUNG);
     // nor that arm of the board, unless he is up on it
     if (this.carry) Object.assign(t, riding ? RIDE : CARRY);
+    // Snik stays in the saddle whatever the boar is doing, unless he has been thrown out of it
+    if (this.mount) this.saddled(t);
     this.rideW += ((riding ? 1 : 0) - this.rideW) * (1 - Math.exp(-10 * dt));
     const rw = smooth(this.rideW);
 
@@ -1393,7 +1688,243 @@ export class PlayerModel {
       this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + this.lift + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
     }
     if (r.board) this.placeBoard();
+    if (r.hog) this.rideHog(dt, pc, hs, st, v, camYaw);
     if (this.gear.length || this.extras.length) this.moveGear(dt, hs);
+  }
+
+  /** Tusk's pieces (tusk.js), jointed: { root, hide, head, tail, legs: [{ upper, lower, hind }] } front left, front right, hind left, hind right. */
+  buildHog(c, dress) {
+    const piece = (slot, base, s) => this.mesh(dress(slot, base, s));
+    const root = new THREE.Group();
+    const hide = new THREE.Group();
+    hide.position.fromArray(TUSK.HIDE_AT);
+    hide.add(piece('hide', () => TUSK.hideParts(c)));
+    const head = new THREE.Group();
+    head.position.fromArray(TUSK.HEAD_AT);
+    head.add(piece('snout', () => TUSK.headParts(c)));
+    const tail = new THREE.Group();
+    tail.position.fromArray(TUSK.TAIL_AT);
+    tail.add(piece('hogTail', () => TUSK.tailParts(c)));
+    hide.add(head, tail);
+    const legs = [];
+    for (const hind of [false, true]) {
+      const L = hind ? TUSK.LEGS.hind : TUSK.LEGS.front;
+      for (const s of [1, -1]) {
+        const upper = new THREE.Group();
+        upper.position.set(s * L.at[0], L.at[1], L.at[2]);
+        upper.add(piece(hind ? 'hindLeg' : 'foreLeg', () => TUSK.upperLegParts(c, hind, s), s));
+        const lower = new THREE.Group();
+        lower.position.y = -L.upper;
+        lower.add(piece(hind ? 'hindHoof' : 'foreHoof', () => TUSK.lowerLegParts(c, hind), s));
+        upper.add(lower);
+        hide.add(upper);
+        legs.push({ upper, lower, hind });
+      }
+    }
+    root.add(hide);
+    return { root, hide, head, tail, legs };
+  }
+
+  /** Snik's own pose in the saddle (or up in the air), laid over the targets `t`. */
+  saddled(t) {
+    const fw = this.flyW;
+    const kick = Math.sin(this.time * 13);
+    t.legL = lerp(SADDLE.legL, 0.5 + kick * 0.6, fw);
+    t.legR = lerp(SADDLE.legR, 0.5 - kick * 0.6, fw);
+    t.kneeL = lerp(SADDLE.kneeL, 0.9 - kick * 0.5, fw);
+    t.kneeR = lerp(SADDLE.kneeR, 0.9 + kick * 0.5, fw);
+    t.splay = lerp(SADDLE.splay, 0.45, fw);
+    t.lean = t.roll = t.drop = t.twist = t.head = 0;
+    t.tail = Math.max(t.tail, fw * 1.4);
+  }
+
+  /**
+   * A frame of Tusk: his gait or whatever else he is doing, from the movement state; the buck
+   * that throws Snik up (Hog Launch) and the jolt when he lands; then Snik put in the saddle, or
+   * over it as high as the game says, turned to aim and with his hands on his blowpipe.
+   */
+  rideHog(dt, pc, hs, st, v, camYaw) {
+    const t = this.hogT;
+    for (const k of HOG_POSE) t[k] = 0;
+    const run = clamp(hs / 8, 0, 1.3);
+    // one stride a turn of the phase: quicker steps than a man's, the legs being shorter
+    this.gait += dt * (this.backing ? -1 : 1) * Math.min(hs * 4.2, 11 + hs * 1.1);
+    const g = this.gait;
+    const leg = (i, u, f) => {
+      t['u' + i] = u;
+      t['f' + i] = f;
+    };
+    if (st === 'RUN' || st === 'CROUCH') {
+      const gallop = clamp((hs - 6) / 5, 0, 1);
+      for (let i = 0; i < 4; i++) {
+        const ph = g + lerp(TROT[i], GALLOP[i], gallop);
+        const hind = i > 1;
+        // the leg swings forward with its knee folded, and plants straight to push back
+        leg(i, Math.sin(ph) * (hind ? 0.5 : 0.6) * run, Math.max(0, Math.cos(ph)) * (hind ? 0.9 : 1.2) * run);
+      }
+      t.rise = (Math.abs(Math.sin(g)) - 0.5) * 0.06 * run;
+      t.pitch = Math.sin(g + 0.8) * 0.06 * run;
+      t.nod = Math.sin(g * 2 + 1) * 0.05 * run - 0.05 * Math.min(1, run);
+      t.tail = Math.min(1, run * 1.6) * 1.9;
+      if (st === 'CROUCH') {
+        // down low, legs bent under him
+        t.rise -= 0.1;
+        for (let i = 0; i < 4; i++) {
+          t['u' + i] += i > 1 ? 0.3 : -0.25;
+          t['f' + i] += i > 1 ? 0.65 : 0.55;
+        }
+      }
+      if (run < 0.08) {
+        // standing: he breathes, swishes his tail and every so often tosses his head
+        t.rise += Math.sin(this.time * 2.2) * 0.008;
+        t.nod -= Math.pow(Math.max(0, Math.sin(this.time * 1.3)), 14) * 0.3;
+      }
+    } else if (st === 'SLIDE' || st === 'SURF') {
+      // skidding on his haunches: hind legs tucked under, forelegs braced out in front, nose up
+      leg(0, 0.75, 0);
+      leg(1, 0.7, 0.05);
+      leg(2, 1.0, 1.6);
+      leg(3, 1.05, 1.5);
+      t.pitch = -0.3;
+      t.rise = -0.1;
+      t.nod = -0.15;
+      t.tail = 0.6;
+      if (st === 'SURF') {
+        const n = pc.groundN;
+        t.roll = clamp(-(n.x * Math.cos(this.yaw) - n.z * Math.sin(this.yaw)) * 0.6, -0.45, 0.45);
+      }
+    } else if (st === 'DASH' || st === 'AIR DASH') {
+      // a flying leap: stretched out fore and aft
+      leg(0, 1.0, 0.15);
+      leg(1, 0.9, 0.2);
+      leg(2, -0.9, 0.1);
+      leg(3, -0.85, 0.15);
+      t.nod = -0.12;
+      t.tail = 2;
+    } else if (st === 'MANTLE' || pc.mantle) {
+      // forelegs up on the ledge, hind legs shoving
+      leg(0, 1.6, 0.6);
+      leg(1, 1.5, 0.7);
+      leg(2, -0.3, 0.2);
+      leg(3, -0.2, 0.3);
+      t.pitch = -0.6;
+      t.rise = 0.1;
+    } else if (st === 'WALL SLIDE') {
+      // scrabbling at the wall
+      for (let i = 0; i < 4; i++) leg(i, Math.sin(g * 2 + i * 1.7) * 0.4, 0.5 + Math.cos(g * 2 + i * 1.7) * 0.4);
+      const right = -(pc.wallNx * Math.cos(this.yaw) - pc.wallNz * Math.sin(this.yaw)) > 0;
+      t.roll = right ? -0.25 : 0.25;
+    } else if (pc.slamming) {
+      // dropping on his forefeet
+      leg(0, -0.15, 0);
+      leg(1, -0.2, 0);
+      leg(2, 0.35, 0.3);
+      leg(3, 0.3, 0.35);
+      t.pitch = 0.45;
+      t.nod = 0.2;
+    } else {
+      // in the air: legs tucked up on the way up, reaching for the ground on the way down
+      const up = clamp(v.y / 9, -1, 1);
+      const rise = Math.max(0, up);
+      const fall = Math.max(0, -up);
+      leg(0, 0.45 + fall * 0.35, 0.2 + rise * 1.2);
+      leg(1, 0.5 + fall * 0.3, 0.25 + rise * 1.1);
+      leg(2, rise * 0.5 - fall * 0.55, 0.2 + rise * 1.1);
+      leg(3, rise * 0.45 - fall * 0.5, 0.25 + rise * 1.0);
+      t.pitch = -rise * 0.2 + fall * 0.12;
+      t.tail = 1.4;
+    }
+    if (!(st === 'SURF' || st === 'WALL SLIDE')) t.roll = clamp(-this.turn * Math.min(hs, 12) * 0.012, -0.3, 0.3);
+    // Hog Launch: up off the saddle, then back down into it
+    if (this.perch > 0.02 && this.lastPerch <= 0.02) this.buckT = 0;
+    if (this.perch <= 0.02 && this.lastPerch > 0.02) this.crashT = 0;
+    this.lastPerch = this.perch;
+    this.buckT += dt;
+    this.crashT += dt;
+    if (this.buckT < FLY.buck) {
+      // he bucks: rump up, nose down, hind legs kicked out behind
+      const w = Math.sin(Math.PI * (this.buckT / FLY.buck));
+      t.pitch += 0.55 * w;
+      t.rise += 0.05 * w;
+      t.u0 -= 0.3 * w;
+      t.u1 -= 0.3 * w;
+      t.u2 -= 1.25 * w;
+      t.u3 -= 1.15 * w;
+      t.f2 -= t.f2 * w;
+      t.f3 -= t.f3 * w;
+      t.tail += w;
+    }
+    let jolt = 0;
+    if (this.crashT < FLY.crash) {
+      // and takes the weight when it comes down: a sag, legs braced out
+      const k = this.crashT / FLY.crash;
+      jolt = Math.sin(Math.PI * Math.min(1, k * 1.6)) * (1 - k);
+      t.rise -= 0.12 * jolt;
+      t.u0 += 0.3 * jolt;
+      t.u1 += 0.3 * jolt;
+      t.u2 -= 0.3 * jolt;
+      t.u3 -= 0.3 * jolt;
+      t.nod += 0.25 * jolt;
+    }
+    const k = 1 - Math.exp(-16 * dt);
+    for (const key of HOG_POSE) this.hogP[key] = lerp(this.hogP[key], t[key], k);
+    this.poseHog();
+    // Snik: up in the air as far as he is thrown, turned to aim, spinning up there
+    this.flyW = smooth(clamp(this.perch / 1.2, 0, 1));
+    const aim = this.flyW > 0.3 ? 0 : clamp(Math.atan2(Math.sin(camYaw - this.yaw), Math.cos(camYaw - this.yaw)), -MOUNT.twist, MOUNT.twist);
+    this.aim += (aim - this.aim) * (1 - Math.exp(-10 * dt));
+    if (this.flyW > 0.5) this.spin += dt * FLY.spin * this.flyW;
+    else this.spin += (Math.round(this.spin / (Math.PI * 2)) * Math.PI * 2 - this.spin) * (1 - Math.exp(-6 * dt));
+    this.seat(jolt, run, st);
+  }
+
+  /** Tusk's pose (hogP) on his joints. */
+  poseHog() {
+    const h = this.rig.hog;
+    const p = this.hogP;
+    h.hide.position.set(TUSK.HIDE_AT[0], TUSK.HIDE_AT[1] + p.rise, TUSK.HIDE_AT[2]);
+    h.hide.rotation.set(p.pitch, 0, p.roll);
+    h.head.rotation.set(p.nod, 0, 0);
+    // the tail hangs down at rest and lifts up behind him at a run, swishing all the time
+    h.tail.rotation.set(0.25 + p.tail, 0, Math.sin(this.time * 8.5) * (0.3 + 0.15 * Math.min(1, p.tail)));
+    for (let i = 0; i < 4; i++) {
+      const L = h.legs[i];
+      L.upper.rotation.x = -p['u' + i];
+      // a foreleg folds back at the knee, a hind leg forward at the hock
+      L.lower.rotation.x = L.hind ? -p['f' + i] : p['f' + i];
+    }
+  }
+
+  /**
+   * Snik on the saddle where it is this frame, `perch` metres over it, his hands to the blowpipe.
+   * `jolt` (0..1) squashes him into the saddle as he lands.
+   */
+  seat(jolt = 0, run = 0, st = 'RUN') {
+    const r = this.rig;
+    const h = r.hog;
+    const fw = this.flyW;
+    const p = this.hogP;
+    h.hide.updateMatrix();
+    _v.fromArray(TUSK.SEAT).applyMatrix4(h.hide.matrix);
+    r.body.position.set(_v.x, _v.y + MOUNT.hips + this.perch, _v.z);
+    // he rides with the boar's back, leaning forward into a run and back in a skid; in the air he
+    // pitches forward to look down
+    const lean = st === 'SLIDE' || st === 'SURF' ? -0.2 : 0.12 * Math.min(1, run);
+    r.body.rotation.set(lerp(p.pitch + lean, FLY.pitch, fw), this.spin * fw, p.roll * (1 - fw));
+    r.body.scale.set(MOUNT.scale * (1 + 0.1 * jolt), MOUNT.scale * (1 - 0.18 * jolt), MOUNT.scale * (1 + 0.1 * jolt));
+    // turned from the waist to aim: most of it in the chest, the rest in the neck
+    r.chest.rotation.set(this.slouch, this.aim * 0.65, 0);
+    r.head.rotation.set(-this.slouch * 0.75 + fw * 0.35, this.aim * 0.35, 0);
+    r.head.updateMatrix();
+    for (const s of [1, -1]) {
+      const arm = s > 0 ? r.armL : r.armR;
+      const fore = s > 0 ? r.foreL : r.foreR;
+      onPipe(s > 0 ? PIPE.left : PIPE.right, _ka).applyMatrix4(r.head.matrix).sub(arm.position).divideScalar(MOUNT.arm);
+      _pole.set(s * 0.75, -0.6, -0.1).normalize();
+      const bend = reach(_ka, _pole, _q);
+      arm.quaternion.copy(_q);
+      fore.rotation.x = -bend;
+    }
   }
 
   /**

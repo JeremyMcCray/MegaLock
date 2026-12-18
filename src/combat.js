@@ -22,7 +22,8 @@ export class Projectiles {
    * opts: kind, x,y,z, vx,vy,vz, r, damage, life, weapon, hostile,
    *       pierce (extra enemies it may pass through; Infinity ok), bounces, gravity, knock,
    *       explode (radius), returning (distance before it turns back), spin, scale, color, onExpire,
-   *       ramp (damage multiplier applied at each ricochet), leech (HP healed per hit)
+   *       ramp (damage multiplier applied at each ricochet), leech (HP healed per hit),
+   *       onHit (called with the projectile and each enemy it hits, after the hit: a dart's poison)
    */
   spawn(o) {
     const p = this.pool.pop() || {};
@@ -54,6 +55,7 @@ export class Projectiles {
     p.trail = o.trail || 0;
     p.ramp = o.ramp || 0;
     p.leech = o.leech || 0;
+    p.onHit = o.onHit || null;
     p.hits = p.hits || [];
     p.hits.length = 0;
     p.dead = false;
@@ -125,6 +127,7 @@ export class Projectiles {
           const sp = Math.hypot(p.vx, p.vz) || 1;
           g.hitEnemy(e, p.damage, p.weapon, p.vx / sp, p.vz / sp, p.knock);
           if (p.leech) g.heal(p.leech);
+          if (p.onHit) p.onHit(p, e);
           if (p.explode) {
             self.explodeAt(p);
             p.dead = true;
@@ -195,7 +198,7 @@ export class Projectiles {
       const p = this.list[i];
       const yaw = Math.atan2(-p.vx, -p.vz);
       const sp = Math.hypot(p.vx, p.vz);
-      const pitch = p.kind === 'arrow' || p.kind === 'bullet' || p.kind === 'shank' ? Math.atan2(p.vy, sp) : 0;
+      const pitch = p.kind === 'arrow' || p.kind === 'bullet' || p.kind === 'shank' || p.kind === 'dart' ? Math.atan2(p.vy, sp) : 0;
       if (p.kind === 'axe') batch.add('axe', p.x, p.y, p.z, p.scale, p.scale, p.scale, p.rot, yaw, 0, p.color);
       else if (p.kind === 'disc') batch.add('disc', p.x, p.y, p.z, p.scale, p.scale, p.scale, 0, p.rot, 0, p.color);
       else batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, pitch, yaw, p.rot, p.color);

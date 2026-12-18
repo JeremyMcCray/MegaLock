@@ -22,7 +22,8 @@ Object.defineProperty(THREE.Material.prototype, 'onBeforeCompile', {
 const { SceneBuilder, treeModels, scatterModel, rockModel, padModel } = await import('../src/scene.js');
 const { Batch } = await import('../src/fx.js');
 const { Enemies, makeBossRig, buildGeo, BOSSES, ENEMY_TYPES } = await import('../src/enemies.js');
-const { PlayerModel } = await import('../src/playermodel.js');
+const { PlayerModel, PIPE } = await import('../src/playermodel.js');
+const TUSK = await import('../src/tusk.js');
 const { GEAR_IDS } = await import('../src/gear.js');
 const { WEAPONS, WEAPON_BY_ID, makeWeapon, evolveWeapon } = await import('../src/weapons.js');
 const { geoFor } = await import('../src/objects.js');
@@ -132,12 +133,19 @@ const scene = new THREE.Scene();
 
 // every hero in its own look ('') and in each of its skins (skins.js)
 const LOOKS_OF = (ch) => ['', ...(SKINS[ch.id] || []).map((s) => s.id)];
+// A hero's triangles, worn gear and all. At most two heroes are drawn at once, so the budget is a
+// tripwire for a runaway mesh, not a frame rate. Snik & Tusk are two figures in one, a goblin and
+// the boar he rides, and are given far more room to be detailed in.
+const HERO_TRIS = 3000;
+const TRIS_OF = { snik: 50000 };
+const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
 
 {
   // the heroes keep the faceted build they always had: no sculpting, no ink line, plain shading
   const bad = [];
   let most = 0;
   let heaviest = '';
+  const over = [];
   for (const ch of CHARACTERS) {
     for (const skin of LOOKS_OF(ch)) {
       const who = skin ? `${ch.id}/${skin}` : ch.id;
@@ -155,11 +163,12 @@ const LOOKS_OF = (ch) => ['', ...(SKINS[ch.id] || []).map((s) => s.id)];
       });
       if (bodies < 10) bad.push(`${who}: only ${bodies} parts`);
       if (!pm.mat.isMeshLambertMaterial || !pm.mat.flatShading) bad.push(`${who}: not flat shaded`);
-      if (tris > most) [most, heaviest] = [tris, who];
+      if (tris > budgetOf(ch)) over.push(`${who} ${tris} of ${budgetOf(ch)}`);
+      if (budgetOf(ch) === HERO_TRIS && tris > most) [most, heaviest] = [tris, who];
     }
   }
   check('every hero builds in its faceted style, without sculpting or ink, in every skin', !bad.length, bad.join('; '));
-  check('no hero costs more than 3,000 triangles, in any skin', most <= 3000, `heaviest ${heaviest} ${most}`);
+  check('no hero costs more than its triangle budget (3,000; Snik & Tusk 50,000), in any skin', !over.length, over.join('; ') || `heaviest at 3,000: ${heaviest} ${most}`);
 
   // Shank carries his jacket over his left shoulder and keeps that hand on it, whatever the rest of him does
   const posed = (id, state) => {
@@ -231,6 +240,96 @@ const LOOKS_OF = (ch) => ['', ...(SKINS[ch.id] || []).map((s) => s.id)];
     check('Scrawl holds his crayon in his right fist, its tip out in front of it', r.crayon && r.crayon.parent === r.foreR && tip.z - fist.z > 0.3, r.crayon ? `tip ${(tip.z - fist.z).toFixed(2)} ahead` : 'no crayon');
     check('no one else holds a crayon', !rook.rig.crayon);
     check('his arms are thin lines of ink, half the width of anyone else’s', width(r.armL) < width(rook.rig.armL) * 0.7, `${width(r.armL).toFixed(3)} against ${width(rook.rig.armL).toFixed(3)}`);
+  }
+
+  // Snik rides Tusk: the boar stands square on all four hooves, trots under him and faces the way
+  // he goes (backing up when that is toward the camera); Snik stays in the saddle with both fists
+  // on the blowpipe at his lips, turned to aim, until Hog Launch throws him up, and lands back in it
+  {
+    const snik = CHARACTERS.find((c) => c.id === 'snik');
+    const build = () => {
+      const pm = new PlayerModel(new THREE.Group());
+      pm.setCharacter(snik);
+      return pm;
+    };
+    const mover = (state, vx = 0, vz = 0) => ({ vel: { x: vx, y: 0, z: vz }, state, mantle: null, slamming: false, groundN: { x: 0, y: 1, z: 0 }, wallNx: 1, wallNz: 0 });
+    const at = (pm, o, x = 0, y = 0, z = 0) => {
+      pm.group.updateMatrixWorld(true);
+      return o.localToWorld(new THREE.Vector3(x, y, z));
+    };
+    // how far each fist is from the blowpipe (the line from its mouthpiece to its muzzle)
+    const grip = (pm) => {
+      const r = pm.rig;
+      const a = at(pm, r.head, ...PIPE.at);
+      const b = at(pm, r.head, ...PIPE.to);
+      const line = new THREE.Line3(a, b);
+      const off = (f) => line.closestPointToPoint(at(pm, f, 0, -0.29, 0), true, new THREE.Vector3()).distanceTo(at(pm, f, 0, -0.29, 0));
+      return Math.max(off(r.foreL), off(r.foreR));
+    };
+    const saddle = (pm) => at(pm, pm.rig.hog.hide, ...TUSK.SEAT);
+    const hooves = (pm) => pm.rig.hog.legs.map((L) => at(pm, L.lower, 0, -(L.hind ? TUSK.LEGS.hind : TUSK.LEGS.front).lower, 0).y);
+
+    const pm = build();
+    const r = pm.rig;
+    const rook = new PlayerModel(new THREE.Group());
+    rook.setCharacter(CHARACTERS.find((c) => c.id === 'rook'));
+    check('Snik rides a boar, and no one else does', pm.mount && r.hog && r.hog.legs.length === 4 && !rook.mount && !rook.rig.hog);
+    const feet = hooves(pm);
+    check('Tusk stands square, all four hooves on the ground', feet.every((y) => Math.abs(y) < 0.01), feet.map((y) => y.toFixed(3)).join(' '));
+    const seat = saddle(pm);
+    check('Snik sits in the saddle, his hips just over it', Math.abs(at(pm, r.body).y - seat.y - 0.055) < 0.02 && Math.abs(at(pm, r.body).z - seat.z) < 0.02, `${(at(pm, r.body).y - seat.y).toFixed(3)} over it`);
+    check('the blowpipe is at his lips, and both fists hold it', r.pipe.parent === r.head && grip(pm) < 0.06, `${grip(pm).toFixed(3)} m off it`);
+    const tall = new THREE.Box3().setFromObject(pm.group, true);
+    const rookBox = new THREE.Box3().setFromObject(rook.group, true);
+    check('he is small: his hips are lower than a grown hero’s hips are high over the ground, sat on the boar', at(pm, r.body).y < 1.2 && r.body.scale.x < 0.75, `hips at ${at(pm, r.body).y.toFixed(2)}`);
+    check('together they are about as tall as anyone else, and longer', tall.max.y < rookBox.max.y + 0.3 && tall.max.z - tall.min.z > 1.6, `${tall.max.y.toFixed(2)} tall, ${(tall.max.z - tall.min.z).toFixed(2)} long`);
+
+    // trotting: every leg swings, he bobs, and Snik keeps his seat and his grip
+    const run = build();
+    const swing = [[], [], [], []];
+    let off = 0;
+    let grips = 0;
+    for (let i = 0; i < 90; i++) {
+      run.update(1 / 60, mover('RUN', 0, -8), 0, 0, 0, 0);
+      run.rig.hog.legs.forEach((L, k) => swing[k].push(L.upper.rotation.x));
+      if (i > 20) {
+        off = Math.max(off, Math.abs(at(run, run.rig.body).y - saddle(run).y - 0.055));
+        grips = Math.max(grips, grip(run));
+      }
+    }
+    const span = swing.map((a) => Math.max(...a) - Math.min(...a));
+    check('at a run all four of Tusk’s legs swing', span.every((v) => v > 0.6), span.map((v) => v.toFixed(2)).join(' '));
+    check('and Snik stays in the saddle with both fists on the pipe', off < 0.1 && grips < 0.07, `${off.toFixed(3)} out of the saddle, ${grips.toFixed(3)} off the pipe`);
+
+    // the boar faces the way he is going, and Snik turns in the saddle toward where the camera looks
+    const side = build();
+    for (let i = 0; i < 60; i++) side.update(1 / 60, mover('RUN', 7, 0), 0, 0, 0, 0);
+    const facing = Math.atan2(Math.sin(side.yaw + Math.PI / 2), Math.cos(side.yaw + Math.PI / 2));
+    check('running sideways, Tusk faces the way he runs and Snik turns in the saddle to the front', Math.abs(facing) < 0.1 && side.rig.chest.rotation.y > 0.5, `yaw ${side.yaw.toFixed(2)}, chest turned ${side.rig.chest.rotation.y.toFixed(2)}`);
+    const back = build();
+    for (let i = 0; i < 60; i++) back.update(1 / 60, mover('RUN', 0, 6), 0, 0, 0, 0);
+    check('going back toward the camera, he backs up rather than turn round', back.backing && Math.abs(back.yaw) < 0.1, `yaw ${back.yaw.toFixed(2)}`);
+
+    // Hog Launch: thrown up out of the saddle as high as the game says, nose-down buck under him,
+    // and back down into the saddle at the end
+    const fly = build();
+    const still = mover('RUN');
+    for (let i = 0; i < 10; i++) fly.update(1 / 60, still, 0, 0, 0, 0);
+    fly.perch = 3.8;
+    let buck = 0;
+    for (let i = 0; i < 60; i++) {
+      fly.update(1 / 60, still, 0, 0, 0, 0);
+      buck = Math.max(buck, fly.rig.hog.hide.rotation.x);
+    }
+    const high = at(fly, fly.rig.body).y - saddle(fly).y;
+    check('Hog Launch throws Snik up over the boar, who bucks under him', high > 3.7 && buck > 0.3, `${high.toFixed(2)} m up, a buck of ${buck.toFixed(2)}`);
+    const spin0 = fly.spin;
+    for (let i = 0; i < 30; i++) fly.update(1 / 60, still, 0, 0, 0, 0);
+    check('up there he spins round as he spits, still holding the pipe to his lips', fly.spin - spin0 > 1.5 && grip(fly) < 0.07, `${(fly.spin - spin0).toFixed(2)} rad, ${grip(fly).toFixed(3)} m off the pipe`);
+    fly.perch = 0;
+    for (let i = 0; i < 60; i++) fly.update(1 / 60, still, 0, 0, 0, 0);
+    const turn = Math.atan2(Math.sin(fly.rig.body.rotation.y), Math.cos(fly.rig.body.rotation.y));
+    check('and comes back down into the saddle facing forward', Math.abs(at(fly, fly.rig.body).y - saddle(fly).y - 0.055) < 0.03 && Math.abs(turn) < 0.05, `${(at(fly, fly.rig.body).y - saddle(fly).y).toFixed(3)} over it, turned ${turn.toFixed(2)}`);
   }
 
   // Kai carries his board under his right arm, and rides it on his ice and down the slopes he surfs
@@ -414,6 +513,7 @@ const LOOKS_OF = (ch) => ['', ...(SKINS[ch.id] || []).map((s) => s.id)];
   const bad = [];
   let worst = 0;
   let heaviest = '';
+  const over = [];
   for (const ch of CHARACTERS) {
     for (const skin of LOOKS_OF(ch)) {
       const who = skin ? `${ch.id}/${skin}` : ch.id;
@@ -439,11 +539,12 @@ const LOOKS_OF = (ch) => ['', ...(SKINS[ch.id] || []).map((s) => s.id)];
       // four weapon slots: the four heaviest pieces at once
       cost.sort((a, b) => b - a);
       const all = base + cost[0] + cost[1] + cost[2] + cost[3];
-      if (all > worst) [worst, heaviest] = [all, who];
+      if (all > budgetOf(ch)) over.push(`${who} ${all} of ${budgetOf(ch)}`);
+      if (budgetOf(ch) === HERO_TRIS && all > worst) [worst, heaviest] = [all, who];
     }
   }
   check('every piece of gear builds into sound geometry on every hero, plain and evolved, in every skin', !bad.length, bad.slice(0, 6).join('; '));
-  check('a hero wearing its four heaviest evolved weapons stays inside the 3,000 triangle budget, in any skin', worst <= 3000, `heaviest ${heaviest} ${worst}`);
+  check('a hero wearing its four heaviest evolved weapons stays inside its triangle budget, in any skin', !over.length, over.join('; ') || `heaviest at 3,000: ${heaviest} ${worst}`);
 
   // dressed from the run's weapon list, and only again when that list changes
   const dusty = new PlayerModel(new THREE.Group());

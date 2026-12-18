@@ -7,6 +7,7 @@
 // An ability may also have `draw(g, ab, batch)`, and `onKill(g, ab, enemy)` for every enemy that dies.
 
 import { TAU, clamp } from './util.js';
+import { dose, dosed, tickVenom, TICK, GREEN, MOUTH } from './venom.js';
 
 /** Damage of an ability hit: a base that grows with the hero's level, times the run's damage bonuses. */
 const power = (g, base, perLevel) => (base + perLevel * g.level) * g.damageMul();
@@ -795,6 +796,64 @@ export const ABILITIES = {
       }
     },
   },
+  // ------------------------------------------------------------------ Snik & Tusk
+  // Tusk bucks Snik up off his back. How high over the saddle Snik is (`ab.perch`) goes to the
+  // figure (main.js) and to Spit Darts, which spits from up there too (venom.js: perchOf). While he
+  // hangs in the air he rains darts on everything below, the ones with the least poison in them
+  // first; then he crashes back into the saddle. Its poison keeps `ab.t` running after he lands.
+  hoglaunch: {
+    id: 'hoglaunch',
+    name: 'Hog Launch',
+    cd: 18,
+    desc: 'Tusk bucks Snik high into the air. For 3 s he rains poison darts on every enemy below, then crashes back into the saddle, throwing back everything close. Extra projectiles add darts to the rain.',
+    use(g, ab) {
+      if (ab.flying) return false;
+      ab.flying = true;
+      ab.fly = 0;
+      ab.hang = HOG_HANG * g.stats.duration;
+      ab.beat = HOG_RISE * 0.7;
+      ab.perch = 0;
+      ab.t = Math.max(ab.t, HOG_RISE + ab.hang + HOG_FALL + 0.05);
+      const p = g.pc.pos;
+      g.fx.burst(p.x, p.y + 0.3, p.z, HOG_DIRT, 16, 5, 0.5, 9, 3, 0.4);
+      g.fx.ring(p.x, p.y + 0.15, p.z, 0.4, 2.6, 0.35, HOG_DIRT, 'zthick');
+      g.camShake(0.25);
+      g.audio.play('dashjump', 0.8, 0.7);
+      g.audio.play('boom', 0.35, 1.4);
+    },
+    tick(g, ab, dt) {
+      const left = tickVenom(g, ab, ab.stat, dt);
+      if (ab.flying) {
+        ab.fly += dt;
+        const top = HOG_RISE + ab.hang;
+        // up fast and slowing to the top, bobbing there, and dropping back faster and faster
+        if (ab.fly < HOG_RISE) ab.perch = HOG_TOP * (1 - (1 - ab.fly / HOG_RISE) ** 2);
+        else if (ab.fly < top) ab.perch = HOG_TOP + Math.sin((Math.PI * (ab.fly - HOG_RISE)) / ab.hang) * 0.3;
+        else ab.perch = HOG_TOP * (1 - Math.min(1, (ab.fly - top) / HOG_FALL) ** 2);
+        if (ab.fly >= HOG_RISE * 0.7 && ab.fly < top) {
+          ab.beat -= dt;
+          while (ab.beat <= 0) {
+            ab.beat += HOG_BEAT;
+            rain(g, ab);
+          }
+        }
+        if (ab.fly >= top + HOG_FALL) {
+          ab.flying = false;
+          ab.perch = 0;
+          crash(g, ab);
+        }
+      }
+      // the poison goes on working after he is back in the saddle
+      if (!ab.flying && left > 0) ab.t = Math.max(ab.t, left + TICK);
+    },
+    draw(g, ab, batch) {
+      if (!ab.flying) return;
+      // a ring on the ground round the boar: where the rain falls
+      const p = g.pc.pos;
+      const R = HOG_R * Math.sqrt(g.stats.size) * Math.min(1, ab.fly / HOG_RISE);
+      batch.add('zring', p.x, g.world.surfaceAt(p.x, p.z, p.y + 0.5) + 0.12, p.z, R, 1, R, 0, g.time, 0, GREEN);
+    },
+  },
 };
 
 // Cold Snap: how long the ice lasts and how long it takes to melt, how far and fast its own frozen
@@ -929,6 +988,66 @@ function onTrail(tr, x, z, pad, melt = 1) {
 function chill(e, t) {
   e.slowMul = e.slowT > 0 ? Math.min(e.slowMul, 0.5) : 0.5;
   e.slowT = Math.max(e.slowT, t);
+}
+
+// Hog Launch: how long Snik takes to go up, hangs there (at duration 1) and takes to come down
+// (s), how high over the saddle he goes (m), how often he spits down a handful of darts (s), at
+// how many enemies at most and within how far of the boar (m, at size 1), how the darts fly (lobbed
+// high, so that they come down steeply on the one they were spat at and not on one in front of it:
+// the pull on them, m/s², their time in the air, s, plus a little more for every metre away, and
+// how far up the enemy they are aimed, which is a little high because the game's steps of gravity
+// bring them down a little under the curve), how
+// long their poison lasts (s), how far the crash throws enemies back (m) and the colour of the dirt
+// Tusk kicks up
+const HOG_RISE = 0.45;
+const HOG_HANG = 3;
+const HOG_FALL = 0.32;
+const HOG_TOP = 3.8;
+const HOG_BEAT = 0.25;
+const HOG_SHOTS = 12;
+const HOG_R = 13;
+const HOG_FALL_G = 60;
+const HOG_ARC = 0.6;
+const HOG_ARC_M = 0.035;
+const HOG_AIM = 0.7;
+const HOG_POISON = 3;
+const HOG_CRASH_R = 3.5;
+const HOG_DIRT = 0x8a6a48;
+
+/** One handful of Hog Launch's rain: a dart at each of the enemies below with the least of its poison in them. */
+function rain(g, ab) {
+  const p = g.pc.pos;
+  const sy = p.y + MOUTH + ab.perch;
+  const list = [];
+  g.enemies.forRadius(p.x, p.z, HOG_R * Math.sqrt(g.stats.size), (e, d) => list.push({ e, k: dosed(g, ab, e) * 100 + d }));
+  if (!list.length) return;
+  list.sort((a, b) => a.k - b.k);
+  const n = Math.min(list.length, HOG_SHOTS + 2 * Math.max(0, Math.round(g.stats.count)));
+  const dmg = power(g, 6, 0.6);
+  const tick = power(g, 3, 0.35);
+  const life = HOG_POISON * g.stats.duration;
+  for (let i = 0; i < n; i++) {
+    const e = list[i].e;
+    // each from somewhere round his mouth as he spins
+    const a = Math.random() * TAU;
+    const sx = p.x + Math.cos(a) * 0.4;
+    const sz = p.z + Math.sin(a) * 0.4;
+    const dx = e.x - sx;
+    const dy = e.y + e.h * HOG_AIM - sy;
+    const dz = e.z - sz;
+    const T = (HOG_ARC + Math.hypot(dx, dz) * HOG_ARC_M) / g.stats.projSpeed;
+    g.proj.spawn({ kind: 'dart', x: sx, y: sy, z: sz, vx: dx / T, vy: (dy + 0.5 * HOG_FALL_G * T * T) / T, vz: dz / T, gravity: HOG_FALL_G, r: 0.35, damage: dmg, weapon: ab.stat, knock: 0.5, life: T + 0.4, scale: 1.1, onHit: (pr, o) => dose(g, ab, o, tick, life) });
+  }
+  g.audio.play('swing', 0.18, 2.6 + Math.random() * 0.5);
+}
+
+/** Snik lands back in the saddle: a thump that throws back everything close. */
+function crash(g, ab) {
+  const p = g.pc.pos;
+  nova(g, ab, p.x, p.y, p.z, HOG_CRASH_R * Math.sqrt(g.stats.size), power(g, 18, 3), 10, HOG_DIRT);
+  g.fx.burst(p.x, p.y + 0.4, p.z, HOG_DIRT, 22, 7, 0.5, 9, 3, 0.45);
+  g.camShake(0.4);
+  g.audio.play('slam', 0.8, 1.1);
 }
 
 // Fight Cloud: how far it looks for enemies, where it starts with none in sight, its radius at

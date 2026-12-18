@@ -15200,8 +15200,8 @@
      *
      * @param {Curve} curve - The curve to add.
      */
-    add(curve) {
-      this.curves.push(curve);
+    add(curve2) {
+      this.curves.push(curve2);
     }
     /**
      * Adds a line curve to close the path.
@@ -15232,10 +15232,10 @@
       while (i < curveLengths.length) {
         if (curveLengths[i] >= d) {
           const diff = curveLengths[i] - d;
-          const curve = this.curves[i];
-          const segmentLength = curve.getLength();
+          const curve2 = this.curves[i];
+          const segmentLength = curve2.getLength();
           const u = segmentLength === 0 ? 0 : 1 - diff / segmentLength;
-          return curve.getPointAt(u, optionalTarget);
+          return curve2.getPointAt(u, optionalTarget);
         }
         i++;
       }
@@ -15282,9 +15282,9 @@
       const points = [];
       let last;
       for (let i = 0, curves = this.curves; i < curves.length; i++) {
-        const curve = curves[i];
-        const resolution = curve.isEllipseCurve ? divisions * 2 : curve.isLineCurve || curve.isLineCurve3 ? 1 : curve.isSplineCurve ? divisions * curve.points.length : divisions;
-        const pts = curve.getPoints(resolution);
+        const curve2 = curves[i];
+        const resolution = curve2.isEllipseCurve ? divisions * 2 : curve2.isLineCurve || curve2.isLineCurve3 ? 1 : curve2.isSplineCurve ? divisions * curve2.points.length : divisions;
+        const pts = curve2.getPoints(resolution);
         for (let j = 0; j < pts.length; j++) {
           const point = pts[j];
           if (last && last.equals(point)) continue;
@@ -15301,8 +15301,8 @@
       super.copy(source);
       this.curves = [];
       for (let i = 0, l = source.curves.length; i < l; i++) {
-        const curve = source.curves[i];
-        this.curves.push(curve.clone());
+        const curve2 = source.curves[i];
+        this.curves.push(curve2.clone());
       }
       this.autoClose = source.autoClose;
       this.cacheLengths = null;
@@ -15313,8 +15313,8 @@
       data.autoClose = this.autoClose;
       data.curves = [];
       for (let i = 0, l = this.curves.length; i < l; i++) {
-        const curve = this.curves[i];
-        data.curves.push(curve.toJSON());
+        const curve2 = this.curves[i];
+        data.curves.push(curve2.toJSON());
       }
       return data;
     }
@@ -15323,8 +15323,8 @@
       this.autoClose = json.autoClose;
       this.curves = [];
       for (let i = 0, l = json.curves.length; i < l; i++) {
-        const curve = json.curves[i];
-        this.curves.push(new Curves[curve.type]().fromJSON(curve));
+        const curve2 = json.curves[i];
+        this.curves.push(new Curves[curve2.type]().fromJSON(curve2));
       }
       this.cacheLengths = null;
       return this;
@@ -15378,8 +15378,8 @@
      * @return {Path} A reference to this path.
      */
     lineTo(x, y) {
-      const curve = new LineCurve(this.currentPoint.clone(), new Vector2(x, y));
-      this.curves.push(curve);
+      const curve2 = new LineCurve(this.currentPoint.clone(), new Vector2(x, y));
+      this.curves.push(curve2);
       this.currentPoint.set(x, y);
       return this;
     }
@@ -15394,12 +15394,12 @@
      * @return {Path} A reference to this path.
      */
     quadraticCurveTo(aCPx, aCPy, aX, aY) {
-      const curve = new QuadraticBezierCurve(
+      const curve2 = new QuadraticBezierCurve(
         this.currentPoint.clone(),
         new Vector2(aCPx, aCPy),
         new Vector2(aX, aY)
       );
-      this.curves.push(curve);
+      this.curves.push(curve2);
       this.currentPoint.set(aX, aY);
       return this;
     }
@@ -15416,13 +15416,13 @@
      * @return {Path} A reference to this path.
      */
     bezierCurveTo(aCP1x, aCP1y, aCP2x, aCP2y, aX, aY) {
-      const curve = new CubicBezierCurve(
+      const curve2 = new CubicBezierCurve(
         this.currentPoint.clone(),
         new Vector2(aCP1x, aCP1y),
         new Vector2(aCP2x, aCP2y),
         new Vector2(aX, aY)
       );
-      this.curves.push(curve);
+      this.curves.push(curve2);
       this.currentPoint.set(aX, aY);
       return this;
     }
@@ -15435,8 +15435,8 @@
      */
     splineThru(pts) {
       const npts = [this.currentPoint.clone()].concat(pts);
-      const curve = new SplineCurve(npts);
-      this.curves.push(curve);
+      const curve2 = new SplineCurve(npts);
+      this.curves.push(curve2);
       this.currentPoint.copy(pts[pts.length - 1]);
       return this;
     }
@@ -15514,15 +15514,15 @@
      * @return {Path} A reference to this path.
      */
     absellipse(aX, aY, xRadius, yRadius, aStartAngle, aEndAngle, aClockwise, aRotation) {
-      const curve = new EllipseCurve(aX, aY, xRadius, yRadius, aStartAngle, aEndAngle, aClockwise, aRotation);
+      const curve2 = new EllipseCurve(aX, aY, xRadius, yRadius, aStartAngle, aEndAngle, aClockwise, aRotation);
       if (this.curves.length > 0) {
-        const firstPoint = curve.getPoint(0);
+        const firstPoint = curve2.getPoint(0);
         if (!firstPoint.equals(this.currentPoint)) {
           this.lineTo(firstPoint.x, firstPoint.y);
         }
       }
-      this.curves.push(curve);
-      const lastPoint = curve.getPoint(1);
+      this.curves.push(curve2);
+      const lastPoint = curve2.getPoint(1);
       this.currentPoint.copy(lastPoint);
       return this;
     }
@@ -37783,7 +37783,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       edge.quadraticCurveTo(0.24, 0.18, 0.4, -0.05);
       edge.quadraticCurveTo(0.56, 0.3, 0.4, 0.65);
       edge.quadraticCurveTo(0.24, 0.42, 0.04, 0.4);
-      const blade = (turn) => {
+      const blade2 = (turn) => {
         const cut2 = new ExtrudeGeometry(edge, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.05, bevelOffset: -0.05, bevelSegments: 1, curveSegments: 7 }).translate(0, 0, -0.01);
         const g = part(cut2, steel, 0, 0, 0, 1, 1, 1, 0, turn, 0, { glow: 0.15, top: 16777215 });
         g.deleteAttribute("normal");
@@ -37795,8 +37795,8 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
         "axe",
         sculpt(
           [
-            blade(0),
-            blade(Math.PI),
+            blade2(0),
+            blade2(Math.PI),
             cap(8016688, 0, -0.5, 0, 0, 0.54, 0, 0.05, 0.045, { detail: true, shade: [0.75, 1.1] }),
             ell(9082275, 0, 0.3, 0, 0.095, 0.15, 0.085, { detail: true }),
             ell(4863264, 0, -0.52, 0, 0.07, 0.055, 0.07, { detail: true, level: 0 })
@@ -38007,6 +38007,21 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       this.def("boulder", lump(7169628, 0.5, 8, [0.65, 1.15]), solid, 40, true, line);
       this.def("wax", merge([part(GEO.box, 16777215, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.55, shade: [0.85, 1.05] })], { raw: true }), solid, 720);
       this.def("scuff", lump(16777215, 0.46, 5, [0.8, 1.08]), solid, 64, true, line);
+      this.def(
+        "dart",
+        merge(
+          [
+            part(GEO.cone4, 10354522, 0, 0, -0.27, 0.05, 0.16, 0.05, -Math.PI / 2, 0, Math.PI / 4, { glow: 1.6 }),
+            part(GEO.box, 15327172, 0, 0, -0.05, 0.03, 0.03, 0.32),
+            part(GEO.box, 7313978, 0, 0, -0.17, 0.04, 0.04, 0.05),
+            part(GEO.ico, 14173498, 0, 0, 0.14, 0.13, 0.13, 0.17),
+            part(GEO.cone4, 15764058, 0, 0, 0.23, 0.1, 0.12, 0.1, Math.PI / 2, 0, 0)
+          ],
+          { raw: true }
+        ),
+        solid,
+        480
+      );
       const wave = sculpt(
         [
           [1926324, 0.1, -0.6, 0.3],
@@ -38507,7 +38522,8 @@ void main() {
      * opts: kind, x,y,z, vx,vy,vz, r, damage, life, weapon, hostile,
      *       pierce (extra enemies it may pass through; Infinity ok), bounces, gravity, knock,
      *       explode (radius), returning (distance before it turns back), spin, scale, color, onExpire,
-     *       ramp (damage multiplier applied at each ricochet), leech (HP healed per hit)
+     *       ramp (damage multiplier applied at each ricochet), leech (HP healed per hit),
+     *       onHit (called with the projectile and each enemy it hits, after the hit: a dart's poison)
      */
     spawn(o) {
       const p = this.pool.pop() || {};
@@ -38539,6 +38555,7 @@ void main() {
       p.trail = o.trail || 0;
       p.ramp = o.ramp || 0;
       p.leech = o.leech || 0;
+      p.onHit = o.onHit || null;
       p.hits = p.hits || [];
       p.hits.length = 0;
       p.dead = false;
@@ -38605,6 +38622,7 @@ void main() {
             const sp = Math.hypot(p.vx, p.vz) || 1;
             g.hitEnemy(e, p.damage, p.weapon, p.vx / sp, p.vz / sp, p.knock);
             if (p.leech) g.heal(p.leech);
+            if (p.onHit) p.onHit(p, e);
             if (p.explode) {
               self2.explodeAt(p);
               p.dead = true;
@@ -38670,7 +38688,7 @@ void main() {
         const p = this.list[i];
         const yaw = Math.atan2(-p.vx, -p.vz);
         const sp = Math.hypot(p.vx, p.vz);
-        const pitch = p.kind === "arrow" || p.kind === "bullet" || p.kind === "shank" ? Math.atan2(p.vy, sp) : 0;
+        const pitch = p.kind === "arrow" || p.kind === "bullet" || p.kind === "shank" || p.kind === "dart" ? Math.atan2(p.vy, sp) : 0;
         if (p.kind === "axe") batch.add("axe", p.x, p.y, p.z, p.scale, p.scale, p.scale, p.rot, yaw, 0, p.color);
         else if (p.kind === "disc") batch.add("disc", p.x, p.y, p.z, p.scale, p.scale, p.scale, 0, p.rot, 0, p.color);
         else batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, pitch, yaw, p.rot, p.color);
@@ -40669,6 +40687,44 @@ void main() {
       perLevel: { slideFriction: -0.01 },
       look: { body: 8377330, trim: 15334399, skin: 14264190, head: "shaggy", legs: 2051983, boots: 14264190, accent: 16747068, hair: 15660795, shirt: 14264190, board: 11136255, card: 3116996, carry: true }
     },
+    // Snik & Tusk are two: a goblin and the boar he rides (`mount`; playermodel.js and tusk.js).
+    // `skin` is Snik's green hide, `body` the leather of his patchwork hood and jerkin with `accent`
+    // and `leather` for its patches, `trim` the bone of his blowpipe, and `legs` and `boots` his
+    // trousers and foot wraps. `hog` is Tusk's hide, `bristle` and `bristleTip` his mohawk, `tusk`
+    // his tusks, `snout` and `hoof` the rest of him, and `saddle` the leather he wears; `venom` is
+    // the green of the poison. The game moves the boar: Snik only sits on him, and spits.
+    {
+      id: "snik",
+      name: "Snik & Tusk",
+      title: "Boar Raider",
+      weapon: "blowpipe",
+      ability: "hoglaunch",
+      blurb: "A goblin with a grudge on a boar with a temper. Sturdy, Tusk\u2019s bristles prick whatever hits them, and poison lasts 1% longer every level.",
+      base: { maxHp: 120, thorns: 8 },
+      perLevel: { duration: 0.01 },
+      look: {
+        head: "goblin",
+        mount: true,
+        skin: 9416266,
+        body: 9067060,
+        trim: 15326396,
+        legs: 5195320,
+        boots: 10123858,
+        accent: 11551790,
+        leather: 5978658,
+        hair: 2760472,
+        hog: 7227962,
+        bristle: 2365716,
+        bristleTip: 10119748,
+        tusk: 15919308,
+        snout: 10118752,
+        hoof: 2300438,
+        saddle: 6963240,
+        venom: 9429066,
+        card: 5929514,
+        holds: ["blowpipe"]
+      }
+    },
     // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
     // them for free (`test` reads the saved records).
     {
@@ -41652,6 +41708,76 @@ void main() {
       out.push({ boon: b, rarity, v });
     }
     return out;
+  }
+
+  // src/venom.js
+  var TICK = 0.5;
+  var MAX = 4;
+  var GREEN = 9429066;
+  var MOUTH = 1.55;
+  var perchOf = (g) => g.ability && g.ability.perch || 0;
+  function dosesOf(src, g) {
+    if (src.venomWorld !== g.world || !src.venom) {
+      src.venomWorld = g.world;
+      src.venom = /* @__PURE__ */ new Map();
+    }
+    return src.venom;
+  }
+  function dose(g, src, e, dmg, life) {
+    if (!e.alive || dmg <= 0 || life <= 0) return;
+    const m = dosesOf(src, g);
+    let v = m.get(e.id);
+    if (!v || v.e !== e) {
+      v = { e, doses: [], t: TICK * 0.6 };
+      m.set(e.id, v);
+    }
+    if (v.doses.length < MAX) {
+      v.doses.push({ dmg, t: life });
+      return;
+    }
+    let weak = 0;
+    for (let i = 1; i < v.doses.length; i++) if (v.doses[i].dmg * v.doses[i].t < v.doses[weak].dmg * v.doses[weak].t) weak = i;
+    if (dmg * life > v.doses[weak].dmg * v.doses[weak].t) v.doses[weak] = { dmg, t: life };
+  }
+  function dosed(g, src, e) {
+    const v = dosesOf(src, g).get(e.id);
+    return v && v.e === e ? v.doses.length : 0;
+  }
+  function tickVenom(g, src, stat, dt, onDeath = null) {
+    const m = dosesOf(src, g);
+    let left = 0;
+    for (const [id, v] of m) {
+      const e = v.e;
+      if (!e.alive || e.id !== id) {
+        m.delete(id);
+        if (onDeath && e.id === id && v.doses.length) onDeath(e);
+        continue;
+      }
+      v.t -= dt;
+      while (v.t <= 0 && v.doses.length) {
+        v.t += TICK;
+        let dmg = 0;
+        for (const d of v.doses) {
+          dmg += d.dmg;
+          d.t -= TICK;
+        }
+        v.doses = v.doses.filter((d) => d.t > 1e-6);
+        g.hitEnemy(e, dmg, stat, 0, 0, 0);
+        if (!e.alive) break;
+      }
+      if (!e.alive) {
+        m.delete(id);
+        if (onDeath && v.doses.length) onDeath(e);
+        continue;
+      }
+      if (!v.doses.length) {
+        m.delete(id);
+        continue;
+      }
+      for (const d of v.doses) left = Math.max(left, d.t);
+      if (Math.random() < dt * 3 * v.doses.length) g.fx.puff(e.x + (Math.random() - 0.5) * e.r, e.y + e.h * (0.5 + Math.random() * 0.5), e.z + (Math.random() - 0.5) * e.r, GREEN, 0, 0.9, 0, 0.45, 0, 0.16);
+    }
+    return left;
   }
 
   // src/weapons.js
@@ -42705,6 +42831,88 @@ void main() {
           batch.add("wave", v.x, v.y, v.z, v.half * (1 + fall * 0.4), h * bob2, h * (1 + fall * 0.8), fall * 0.5, Math.atan2(v.dx, v.dz), 0, tint);
         }
       }
+    },
+    // ------------------------------------------------------------------ Spit Darts
+    // Snik's blowpipe. A volley is a dart at each of the nearest enemies in reach, spat one after
+    // another; a dart stings a little and leaves a dose of poison that does most of its damage over
+    // the next few seconds (venom.js). The darts leave from Snik's mouth, up on the boar's back, or
+    // from wherever Hog Launch has thrown him.
+    {
+      id: "blowpipe",
+      name: "Spit Darts",
+      icon: "\u27B5",
+      desc: "Spits a volley of poison darts at the nearest enemies in mid range. A dart stings, and its poison hurts again every half second for 3 s. Extra projectiles add darts to the volley.",
+      base: { damage: 5, cooldown: 1.2, count: 3, size: 1, knock: 0.5, duration: 3 },
+      ups: [U.dmg(1.2), U.cd(), U.count(0.45), { stat: "duration", add: 0.6, label: "Poison time" }],
+      reach: (w, g) => DART_REACH * Math.sqrt(sizeOf(w, g)),
+      update(w, g, dt) {
+        tickVenom(g, w, w, dt, w.evo ? (e) => this.plague(w, g, e) : null);
+        if (w.queue > 0) {
+          w.qt -= dt;
+          while (w.queue > 0 && w.qt <= 0) {
+            const e = w.tg[w.qi++];
+            w.queue--;
+            w.qt += DART_GAP;
+            if (e && e.alive) this.spit(w, g, e);
+          }
+        }
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        const tg = targets(g, n, this.reach(w, g));
+        if (!tg[0]) {
+          w.t = 0.15;
+          return;
+        }
+        w.t = cdOf(w, g);
+        w.tg = tg;
+        w.queue = n;
+        w.qi = 0;
+        w.qt = 0;
+      },
+      /** One dart, from Snik's mouth at the middle of enemy `e`. */
+      spit(w, g, e) {
+        const p = g.pc.pos;
+        const sx = p.x;
+        const sy = p.y + MOUTH + perchOf(g);
+        const sz = p.z;
+        const dx = e.x - sx;
+        const dy = e.y + e.h * 0.55 - sy;
+        const dz = e.z - sz;
+        const d = Math.hypot(dx, dy, dz) || 1;
+        const sp = DART_SPEED * g.stats.projSpeed;
+        const dmg = dmgOf(w, g);
+        const life = w.s.duration * g.stats.duration;
+        g.proj.spawn({
+          kind: "dart",
+          x: sx,
+          y: sy,
+          z: sz,
+          vx: dx / d * sp,
+          vy: dy / d * sp,
+          vz: dz / d * sp,
+          r: 0.35,
+          damage: dmg,
+          weapon: w,
+          knock: w.s.knock,
+          life: d / sp + 0.4,
+          scale: w.evo ? 1.4 : 1.1,
+          color: w.evo ? 14221240 : 16777215,
+          onHit: (pr, o) => dose(g, w, o, dmg * DOSE, life)
+        });
+        g.audio.play("swing", 0.12, 2.8 + Math.random() * 0.4);
+      },
+      /** Blightspitter: what dies poisoned bursts in a cloud that poisons everything round it. */
+      plague(w, g, e) {
+        const R = PLAGUE_R * Math.sqrt(sizeOf(w, g));
+        const dmg = dmgOf(w, g) * DOSE;
+        const life = w.s.duration * g.stats.duration;
+        g.enemies.forRadius(e.x, e.z, R, (o) => {
+          if (o !== e && Math.abs(o.y - e.y) < 3) dose(g, w, o, dmg, life);
+        });
+        g.fx.ring(e.x, e.y + 0.3, e.z, 0.3, R, 0.35, GREEN);
+        g.fx.burst(e.x, e.y + e.h * 0.5, e.z, GREEN, 10, 3, 0.5, 2, 1.5, 0.3);
+      }
     }
   ];
   var RIP_RANGE = 14;
@@ -42722,6 +42930,11 @@ void main() {
     for (let i = 3; i < pts.length; i += 3) at.push(at[at.length - 1] + Math.hypot(pts[i] - pts[i - 3], pts[i + 1] - pts[i - 2], pts[i + 2] - pts[i - 1]));
     return { pts, at, len: at[at.length - 1], drawn: 0, seg: 0, done: 0, hit: /* @__PURE__ */ new Set(), size, color, dx, dz, ball: ball2, burst: false };
   }
+  var DART_REACH = 16;
+  var DART_SPEED = 50;
+  var DART_GAP = 0.05;
+  var DOSE = 0.35;
+  var PLAGUE_R = 2.6;
   var WOLF_RISE = 0.12;
   var WOLF_LEAP = 0.22;
   var WOLF_SINK = 0.24;
@@ -42745,6 +42958,7 @@ void main() {
     daggers: { tome: "shadow", name: "Umbral Fangs", desc: "Wider, heavier cuts, and each one throws a blade of shadow on through everything in its path.", mul: { damage: 1.25, size: 1.15 } },
     dogs: { tome: "barbs", name: "Moonless Pack", desc: "Bigger wolves, and every bite tears into everything packed round the enemy bitten.", mul: { damage: 1.25, size: 1.15 } },
     crayon: { tome: "insight", name: "Masterstroke", desc: "Bolder, heavier lines, and each one ends in a tangle of scribble that cuts everything round it.", mul: { damage: 1.25, size: 1.15 } },
+    blowpipe: { tome: "curse", name: "Blightspitter", desc: "Heavier darts and heavier doses, and anything that dies poisoned bursts in a green cloud that poisons everything round it.", mul: { damage: 1.3 } },
     riptide: { tome: "vigor", name: "Rogue Wave", desc: "A taller, wider wave of ice-cold water that rolls 60% farther and slows everything it hits by half for 2 s.", mul: { damage: 1.2, size: 1.15 } }
   };
   function makeWeapon(def) {
@@ -43649,6 +43863,61 @@ void main() {
           batch.add("wave", v.x, v.y, v.z, v.half, rise * 1.1, 1.1, 0, Math.atan2(v.dx, v.dz), 0, 14874879);
         }
       }
+    },
+    // ------------------------------------------------------------------ Snik & Tusk
+    // Tusk bucks Snik up off his back. How high over the saddle Snik is (`ab.perch`) goes to the
+    // figure (main.js) and to Spit Darts, which spits from up there too (venom.js: perchOf). While he
+    // hangs in the air he rains darts on everything below, the ones with the least poison in them
+    // first; then he crashes back into the saddle. Its poison keeps `ab.t` running after he lands.
+    hoglaunch: {
+      id: "hoglaunch",
+      name: "Hog Launch",
+      cd: 18,
+      desc: "Tusk bucks Snik high into the air. For 3 s he rains poison darts on every enemy below, then crashes back into the saddle, throwing back everything close. Extra projectiles add darts to the rain.",
+      use(g, ab) {
+        if (ab.flying) return false;
+        ab.flying = true;
+        ab.fly = 0;
+        ab.hang = HOG_HANG * g.stats.duration;
+        ab.beat = HOG_RISE * 0.7;
+        ab.perch = 0;
+        ab.t = Math.max(ab.t, HOG_RISE + ab.hang + HOG_FALL + 0.05);
+        const p = g.pc.pos;
+        g.fx.burst(p.x, p.y + 0.3, p.z, HOG_DIRT, 16, 5, 0.5, 9, 3, 0.4);
+        g.fx.ring(p.x, p.y + 0.15, p.z, 0.4, 2.6, 0.35, HOG_DIRT, "zthick");
+        g.camShake(0.25);
+        g.audio.play("dashjump", 0.8, 0.7);
+        g.audio.play("boom", 0.35, 1.4);
+      },
+      tick(g, ab, dt) {
+        const left = tickVenom(g, ab, ab.stat, dt);
+        if (ab.flying) {
+          ab.fly += dt;
+          const top = HOG_RISE + ab.hang;
+          if (ab.fly < HOG_RISE) ab.perch = HOG_TOP * (1 - (1 - ab.fly / HOG_RISE) ** 2);
+          else if (ab.fly < top) ab.perch = HOG_TOP + Math.sin(Math.PI * (ab.fly - HOG_RISE) / ab.hang) * 0.3;
+          else ab.perch = HOG_TOP * (1 - Math.min(1, (ab.fly - top) / HOG_FALL) ** 2);
+          if (ab.fly >= HOG_RISE * 0.7 && ab.fly < top) {
+            ab.beat -= dt;
+            while (ab.beat <= 0) {
+              ab.beat += HOG_BEAT;
+              rain(g, ab);
+            }
+          }
+          if (ab.fly >= top + HOG_FALL) {
+            ab.flying = false;
+            ab.perch = 0;
+            crash(g, ab);
+          }
+        }
+        if (!ab.flying && left > 0) ab.t = Math.max(ab.t, left + TICK);
+      },
+      draw(g, ab, batch) {
+        if (!ab.flying) return;
+        const p = g.pc.pos;
+        const R = HOG_R * Math.sqrt(g.stats.size) * Math.min(1, ab.fly / HOG_RISE);
+        batch.add("zring", p.x, g.world.surfaceAt(p.x, p.z, p.y + 0.5) + 0.12, p.z, R, 1, R, 0, g.time, 0, GREEN);
+      }
     }
   };
   var ICE_LIFE = 6;
@@ -43748,6 +44017,51 @@ void main() {
     e.slowMul = e.slowT > 0 ? Math.min(e.slowMul, 0.5) : 0.5;
     e.slowT = Math.max(e.slowT, t);
   }
+  var HOG_RISE = 0.45;
+  var HOG_HANG = 3;
+  var HOG_FALL = 0.32;
+  var HOG_TOP = 3.8;
+  var HOG_BEAT = 0.25;
+  var HOG_SHOTS = 12;
+  var HOG_R = 13;
+  var HOG_FALL_G = 60;
+  var HOG_ARC = 0.6;
+  var HOG_ARC_M = 0.035;
+  var HOG_AIM = 0.7;
+  var HOG_POISON = 3;
+  var HOG_CRASH_R = 3.5;
+  var HOG_DIRT = 9071176;
+  function rain(g, ab) {
+    const p = g.pc.pos;
+    const sy = p.y + MOUTH + ab.perch;
+    const list = [];
+    g.enemies.forRadius(p.x, p.z, HOG_R * Math.sqrt(g.stats.size), (e, d) => list.push({ e, k: dosed(g, ab, e) * 100 + d }));
+    if (!list.length) return;
+    list.sort((a, b) => a.k - b.k);
+    const n = Math.min(list.length, HOG_SHOTS + 2 * Math.max(0, Math.round(g.stats.count)));
+    const dmg = power(g, 6, 0.6);
+    const tick = power(g, 3, 0.35);
+    const life = HOG_POISON * g.stats.duration;
+    for (let i = 0; i < n; i++) {
+      const e = list[i].e;
+      const a = Math.random() * TAU;
+      const sx = p.x + Math.cos(a) * 0.4;
+      const sz = p.z + Math.sin(a) * 0.4;
+      const dx = e.x - sx;
+      const dy = e.y + e.h * HOG_AIM - sy;
+      const dz = e.z - sz;
+      const T2 = (HOG_ARC + Math.hypot(dx, dz) * HOG_ARC_M) / g.stats.projSpeed;
+      g.proj.spawn({ kind: "dart", x: sx, y: sy, z: sz, vx: dx / T2, vy: (dy + 0.5 * HOG_FALL_G * T2 * T2) / T2, vz: dz / T2, gravity: HOG_FALL_G, r: 0.35, damage: dmg, weapon: ab.stat, knock: 0.5, life: T2 + 0.4, scale: 1.1, onHit: (pr, o) => dose(g, ab, o, tick, life) });
+    }
+    g.audio.play("swing", 0.18, 2.6 + Math.random() * 0.5);
+  }
+  function crash(g, ab) {
+    const p = g.pc.pos;
+    nova(g, ab, p.x, p.y, p.z, HOG_CRASH_R * Math.sqrt(g.stats.size), power(g, 18, 3), 10, HOG_DIRT);
+    g.fx.burst(p.x, p.y + 0.4, p.z, HOG_DIRT, 22, 7, 0.5, 9, 3, 0.45);
+    g.camShake(0.4);
+    g.audio.play("slam", 0.8, 1.1);
+  }
   var CLOUD_REACH = 18;
   var CLOUD_AHEAD = 5;
   var CLOUD_R = 2.4;
@@ -43817,10 +44131,11 @@ void main() {
     veil: { y: 0.47, r: 0.235, halo: 0.74 },
     spiky: { y: 0.47, r: 0.235, halo: 0.9 },
     scribble: { y: 0.46, r: 0.23, halo: 0.78 },
-    shaggy: { y: 0.47, r: 0.235, halo: 0.8 }
+    shaggy: { y: 0.47, r: 0.235, halo: 0.8 },
+    goblin: { y: 0.43, r: 0.21, halo: 0.74 }
   };
-  var EAR = { helm: 0.25, hood: 0.25, veil: 0.255, brim: 0.22, mask: 0.235, shaggy: 0.235 };
-  var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2 };
+  var EAR = { helm: 0.25, hood: 0.25, veil: 0.255, brim: 0.22, mask: 0.235, shaggy: 0.235, goblin: 0.21 };
+  var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3 };
   var BELT_BACK = { pomp: -0.31 };
   var SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
   var _q4 = new Quaternion();
@@ -44143,6 +44458,29 @@ void main() {
       ];
       if (evo) p.push(P(GEO.torus, 12579071, 0, 0.07, 0, 0.2, 0.2, 0.8, { glow: 1.2 }, Math.PI / 2), P(GEO.cone4, sea, 0.13, 0.12, -0.02, 0.08, 0.16, 0.06, { glow: 0.7 }, -0.2, 0, -0.35));
       return [{ bone: "foreL", at: [0, -0.19, 0], parts: p, trail: { at: [0.16, 0.12, 0.03], color: evo ? 14087935 : 10477816, rate: evo ? 3 : 1.4, size: 0.09, rise: 0.4 } }];
+    },
+    // a bracer of poison darts strapped round the right forearm, their red fluff up toward the elbow
+    // and their green tips down at the wrist; evolved, the tips glow and a vial of venom hangs off it,
+    // dripping
+    blowpipe({ evo }) {
+      const tip = { glow: evo ? 2 : 0.9 };
+      const p = [P(GEO.box, LEATHER, 0, 0, 0, 0.19, 0.09, 0.19), P(GEO.box, LEATHER_DK, 0, 0.04, 0, 0.2, 0.018, 0.2), P(GEO.box, LEATHER_DK, 0, -0.04, 0, 0.2, 0.018, 0.2)];
+      for (let i = 0; i < 5; i++) {
+        const a = -0.95 + i * 0.475;
+        const x = -Math.cos(a) * 0.105;
+        const z = Math.sin(a) * 0.105;
+        p.push(
+          P(GEO.box, IVORY, x, 0, z, 0.016, 0.17, 0.016),
+          P(GEO.ico, i % 2 ? 15233098 : 14173498, x, 0.1, z, 0.05, 0.06, 0.05),
+          P(GEO.cone4, 10354522, x, -0.105, z, 0.026, 0.05, 0.026, tip, Math.PI)
+        );
+      }
+      const out = [{ bone: "foreR", at: [0, -0.14, 0], parts: p }];
+      if (evo) {
+        out[0].parts.push(P(GEO.cyl, 9429066, 0.105, -0.04, 0.02, 0.05, 0.08, 0.05, { glow: 1.6 }), P(GEO.cyl, LEATHER_DK, 0.105, 0.01, 0.02, 0.035, 0.025, 0.035));
+        out[0].trail = { at: [0.105, -0.09, 0.02], color: 9429066, rate: 2.5, size: 0.07, rise: -0.6 };
+      }
+      return out;
     }
   };
   var bob = (amp, rate) => (o, t, pc) => {
@@ -44603,6 +44941,25 @@ void main() {
         }
       }
     ],
+    snik: [
+      {
+        id: "royalswine",
+        name: "Royal Swine",
+        blurb: "Snik crowned himself. A velvet hood with gold sewn on it, a tin crown, a gilded blowpipe, and Tusk scrubbed pink with his tusks capped in gold and a crimson saddle.",
+        look: { skin: 8372330, body: 5909114, leather: 13214282, accent: 16765514, trim: 16180128, legs: 3023944, boots: 13214282, hog: 15639706, bristle: 16049860, bristleTip: 16775920, tusk: 16765514, snout: 14710906, hoof: 5913146, saddle: 9053248, card: 8010394 },
+        // a tin crown on the hood, a ruby on its front
+        head(c2, base) {
+          const tin = 14271098;
+          const p = [...base(), P(GEO.cyl, tin, 0, 0.445, -0.05, 0.25, 0.06, 0.25, { glow: 0.2 })];
+          for (let i = 0; i < 6; i++) {
+            const a = i / 6 * Math.PI * 2;
+            p.push(cone(tin, [Math.sin(a) * 0.11, 0.47, -0.05 + Math.cos(a) * 0.11], [Math.sin(a) * 0.15, 1, Math.cos(a) * 0.15], 0.09, 0.05, 0.03, { glow: 0.2 }));
+          }
+          p.push(P(GEO.oct, 14688314, 0, 0.45, 0.08, 0.05, 0.06, 0.03, { glow: 1.2 }));
+          return p;
+        }
+      }
+    ],
     dusty: [
       {
         id: "starranger",
@@ -44762,21 +45119,294 @@ void main() {
     return out;
   }
 
+  // src/tusk.js
+  var HIDE_AT = [0, 0.62, 0];
+  var SEAT = [0, 0.42, -0.05];
+  var HEAD_AT = [0, 0.11, 0.66];
+  var TAIL_AT = [0, 0.16, -0.74];
+  var LEGS = {
+    front: { at: [0.19, -0.03, 0.4], upper: 0.28, lower: 0.31 },
+    hind: { at: [0.18, -0.01, -0.46], upper: 0.3, lower: 0.31 }
+  };
+  var _c6 = new Color();
+  var _v2 = new Vector3();
+  var _q6 = new Quaternion();
+  var _e7 = new Euler();
+  var UP5 = new Vector3(0, 1, 0);
+  var tone2 = (hex2, k) => _c6.set(hex2).multiplyScalar(k).getHex();
+  var mix = (a, b, k) => _c6.set(a).lerp(new Color(b), k).getHex();
+  function rod2(geo, color, a, b, w, d = w, opt = null) {
+    _v2.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const len = _v2.length();
+    _e7.setFromQuaternion(_q6.setFromUnitVectors(UP5, _v2.normalize()));
+    return P(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, opt, _e7.x, _e7.y, _e7.z);
+  }
+  function blade(color, at, dir, len, w, d = w * 0.8, opt = null) {
+    _v2.fromArray(dir).normalize();
+    return rod2(GEO.cone4, color, at, [at[0] + _v2.x * len, at[1] + _v2.y * len, at[2] + _v2.z * len], w, d, opt);
+  }
+  function curve(geo, color, pts, w0, w1, tip, opt = null) {
+    const p = [];
+    const n = pts.length - 1;
+    for (let i = 0; i < n; i++) {
+      const w = w0 + (w1 - w0) * i / Math.max(1, n - 1);
+      const a = pts[i];
+      const b = pts[i + 1];
+      const k = i === n - 1 ? 0 : 0.12;
+      const e = [b[0] + (b[0] - a[0]) * k, b[1] + (b[1] - a[1]) * k, b[2] + (b[2] - a[2]) * k];
+      if (i === n - 1 && tip) p.push(rod2(GEO.cone, tip, a, b, w, w, opt));
+      else p.push(rod2(geo, color, a, e, w, w, opt));
+    }
+    return p;
+  }
+  var RIDGE = [
+    [0.78, 0.25],
+    [0.66, 0.33],
+    [0.54, 0.41],
+    [0.42, 0.45],
+    [0.3, 0.46],
+    [0.2, 0.43],
+    [-0.32, 0.34],
+    [-0.44, 0.33],
+    [-0.56, 0.3],
+    [-0.67, 0.25]
+  ];
+  var SADDLE_ZONE = [-0.3, 0.17];
+  function clump(c2, at, len, w, spread = 0.45, back = 0.7, n = 3) {
+    const p = [];
+    const tip = { top: c2.bristleTip };
+    for (let i = 0; i < n; i++) {
+      const s2 = n === 1 ? 0 : i / (n - 1) * 2 - 1;
+      const l = len * (1 - Math.abs(s2) * 0.25);
+      p.push(blade(c2.bristle, [at[0] + s2 * 0.03, at[1], at[2] - Math.abs(s2) * 0.02], [s2 * spread, 1, -back], l, w, w * 0.6, tip));
+    }
+    return p;
+  }
+  function hideParts(c2) {
+    const hog = c2.hog;
+    const dk = tone2(hog, 0.78);
+    const belly = mix(hog, c2.snout, 0.35);
+    const p = [
+      // a barrel of a body, a great hump over the shoulders, a rump, the base of the neck
+      P(GEO.dodec, hog, 0, 0.02, -0.06, 0.66, 0.6, 1.22, { shade: [0.7, 1.08] }),
+      P(GEO.dodec, hog, 0, 0.13, 0.3, 0.72, 0.66, 0.66, { shade: [0.72, 1.1] }),
+      P(GEO.dodec, hog, 0, 0.04, -0.48, 0.6, 0.56, 0.56, { shade: [0.72, 1.06] }),
+      P(GEO.dodec, hog, 0, 0.05, 0.6, 0.54, 0.56, 0.46, { shade: [0.75, 1.08] }),
+      P(GEO.dodec, dk, 0, -0.08, 0.5, 0.42, 0.42, 0.36),
+      // the belly, paler, and the chest between the forelegs
+      P(GEO.box, belly, 0, -0.22, -0.02, 0.36, 0.1, 0.74),
+      P(GEO.ico, belly, 0, -0.14, 0.56, 0.3, 0.28, 0.2)
+    ];
+    for (let i = 0; i < RIDGE.length - 1; i++) {
+      const [z0, y0] = RIDGE[i];
+      const [z1, y1] = RIDGE[i + 1];
+      if (z1 < SADDLE_ZONE[1] && z0 > SADDLE_ZONE[0]) continue;
+      const steps = Math.max(1, Math.round(Math.abs(z0 - z1) / 0.045));
+      for (let k = 0; k < steps; k++) {
+        const f2 = k / steps;
+        const z = z0 + (z1 - z0) * f2;
+        const y = y0 + (y1 - y0) * f2 - 0.035;
+        const hump = Math.max(0, 1 - Math.abs(z - 0.38) / 0.45);
+        const len = (z < 0 ? 0.13 : 0.15) + hump * 0.12 + ((i * 7 + k * 3) % 5 - 2) * 0.012;
+        p.push(...clump(c2, [0, y, z], len, 0.055, 0.5, 0.75));
+      }
+    }
+    for (const [x, y, z, a] of [
+      [0.31, 0.22, 0.4, 0.4],
+      [0.33, 0.12, 0.3, 0.6],
+      [0.3, 0.26, 0.56, 0.3],
+      [0.33, 0.05, 0.48, 0.7],
+      [0.27, 0.3, 0.2, 0.3],
+      [0.3, -0.06, 0.38, 0.9],
+      [0.28, 0.16, 0.66, 0.5]
+    ]) {
+      for (const s2 of [1, -1]) p.push(blade(c2.bristle, [s2 * x, y, z], [s2 * 0.5, -a, -0.9], 0.14, 0.06, 0.03, { top: mix(c2.bristle, hog, 0.5) }));
+    }
+    for (let z = -0.3; z <= 0.36; z += 0.11) {
+      for (const s2 of [1, -1]) p.push(blade(dk, [s2 * 0.14, -0.24, z], [s2 * 0.2, -1, -0.5], 0.08, 0.05, 0.03));
+    }
+    p.push(...saddleParts(c2));
+    return p;
+  }
+  function saddleParts(c2) {
+    const lea = c2.saddle;
+    const lt = tone2(lea, 1.25);
+    const bone = c2.tusk;
+    const metal = 9080729;
+    const sy = SEAT[1];
+    const sz = SEAT[2];
+    const p = [
+      // the blanket: three patches sewn together, laid over the back and down both flanks
+      P(GEO.box, c2.accent, 0, sy - 0.085, sz, 0.42, 0.03, 0.56),
+      P(GEO.box, tone2(c2.body, 1.15), 0.04, sy - 0.08, sz - 0.2, 0.3, 0.03, 0.2, null, 0, 0.2, 0),
+      P(GEO.box, c2.leather, -0.05, sy - 0.078, sz + 0.17, 0.26, 0.03, 0.18, null, 0, -0.15, 0)
+    ];
+    for (const s2 of [1, -1]) {
+      p.push(
+        P(GEO.box, c2.accent, s2 * 0.255, sy - 0.2, sz, 0.03, 0.27, 0.56, { shade: [0.8, 1] }, 0, 0, s2 * 0.55),
+        P(GEO.box, tone2(c2.accent, 0.7), s2 * 0.33, sy - 0.33, sz, 0.035, 0.05, 0.57, null, 0, 0, s2 * 0.55),
+        P(GEO.box, tone2(c2.body, 1.1), s2 * 0.27, sy - 0.22, sz - 0.12, 0.035, 0.13, 0.15, null, 0, 0, s2 * 0.55)
+      );
+      for (let i = 0; i < 5; i++) p.push(P(GEO.box, 2759956, s2 * 0.285, sy - 0.15 - i * 0.03, sz + 0.06, 0.012, 0.03, 8e-3, null, 0, 0, s2 * 0.55 + (i % 2 ? 0.5 : -0.5)));
+    }
+    p.push(
+      // the seat, dished, with a high back (the cantle) and a horn in front
+      P(GEO.box, lea, 0, sy - 0.04, sz, 0.32, 0.06, 0.36, { top: lt }),
+      P(GEO.box, lea, 0, sy + 0.02, sz - 0.19, 0.3, 0.12, 0.06, { top: lt }, -0.25),
+      P(GEO.box, lt, 0, sy + 0.085, sz - 0.21, 0.3, 0.02, 0.07, null, -0.25),
+      P(GEO.box, lea, 0, sy - 5e-3, sz + 0.17, 0.24, 0.07, 0.07, { top: lt }, 0.3),
+      P(GEO.cyl6, lea, 0, sy + 0.05, sz + 0.19, 0.06, 0.12, 0.06, null, 0.25),
+      // a little skull on the horn: the cranium, its sockets, a jaw
+      P(GEO.ico, bone, 0, sy + 0.14, sz + 0.21, 0.11, 0.1, 0.11, { shade: [0.8, 1.05] }),
+      P(GEO.box, bone, 0, sy + 0.1, sz + 0.24, 0.07, 0.04, 0.05),
+      P(GEO.box, 1708556, 0.025, sy + 0.145, sz + 0.262, 0.026, 0.026, 0.01),
+      P(GEO.box, 1708556, -0.025, sy + 0.145, sz + 0.262, 0.026, 0.026, 0.01),
+      // the girth: a strap down each side and under the belly, with a buckle
+      P(GEO.box, c2.leather, 0, -0.275, sz + 0.12, 0.3, 0.03, 0.07)
+    );
+    for (const s2 of [1, -1]) {
+      p.push(
+        P(GEO.box, c2.leather, s2 * 0.31, 0.04, sz + 0.12, 0.03, 0.42, 0.07, null, 0, 0, s2 * 0.12),
+        P(GEO.box, c2.leather, s2 * 0.24, -0.24, sz + 0.12, 0.03, 0.12, 0.07, null, 0, 0, -s2 * 0.7),
+        // saddlebags hanging behind the seat, the flap buckled down
+        P(GEO.box, lea, s2 * 0.31, sy - 0.2, sz - 0.33, 0.1, 0.2, 0.22, { shade: [0.8, 1.05] }, 0, 0, s2 * 0.3),
+        P(GEO.box, lt, s2 * 0.345, sy - 0.13, sz - 0.33, 0.08, 0.08, 0.23, null, 0, 0, s2 * 0.3),
+        P(GEO.box, metal, s2 * 0.375, sy - 0.17, sz - 0.33, 0.015, 0.04, 0.04, { glow: 0.2 }, 0, 0, s2 * 0.3)
+      );
+      for (let i = 0; i < 4; i++) {
+        const y = sy - 0.05 - i * 0.055;
+        p.push(blade(bone, [s2 * (0.17 + i * 0.03), y, sz + 0.16], [s2 * 0.15, -1, 0.1], 0.06, 0.03, 0.02));
+      }
+      p.push(rod2(GEO.box, 2759956, [s2 * 0.15, sy - 0.03, sz + 0.16], [s2 * 0.27, sy - 0.22, sz + 0.16], 0.01, 0.01));
+    }
+    return p;
+  }
+  var TUSK = [
+    [0.09, -0.17, 0.4],
+    [0.16, -0.16, 0.47],
+    [0.24, -0.1, 0.51],
+    [0.3, -0.01, 0.5],
+    [0.335, 0.09, 0.45],
+    [0.335, 0.18, 0.37],
+    [0.31, 0.25, 0.29]
+  ];
+  var WHETTER = [
+    [0.08, -0.07, 0.44],
+    [0.13, -0.04, 0.48],
+    [0.165, 0.02, 0.47],
+    [0.17, 0.07, 0.42]
+  ];
+  function headParts(c2) {
+    const hog = c2.hog;
+    const dk = tone2(hog, 0.78);
+    const tusk = c2.tusk;
+    const root = tone2(tusk, 0.82);
+    const tilt = Math.PI / 2 + 0.32;
+    const p = [
+      T(hog, 0, -0.01, 0.24, 0.42, 0.2, 0.56, 0.4, 0.2, { shade: [0.75, 1.08] }, tilt),
+      P(GEO.dodec, hog, 0, 0.02, 0.02, 0.44, 0.42, 0.36),
+      // heavy jowls, a brow ridge and a lower jaw
+      P(GEO.dodec, hog, 0.13, -0.08, 0.18, 0.2, 0.24, 0.3, { shade: [0.75, 1] }),
+      P(GEO.dodec, hog, -0.13, -0.08, 0.18, 0.2, 0.24, 0.3, { shade: [0.75, 1] }),
+      P(GEO.box, dk, 0, 0.12, 0.17, 0.34, 0.08, 0.2, null, 0.3),
+      P(GEO.box, tone2(hog, 0.86), 0, -0.17, 0.3, 0.18, 0.08, 0.3, null, 0.22),
+      P(GEO.box, 1707788, 0, -0.135, 0.4, 0.14, 0.015, 0.16, null, 0.22),
+      // the snout: a flat disc on the end with two nostrils
+      P(GEO.cyl, c2.snout, 0, -0.105, 0.5, 0.2, 0.07, 0.17, { shade: [0.8, 1.1] }, tilt),
+      P(GEO.box, 2757906, 0.04, -0.115, 0.535, 0.035, 0.05, 0.02, null, tilt - Math.PI / 2),
+      P(GEO.box, 2757906, -0.04, -0.115, 0.535, 0.035, 0.05, 0.02, null, tilt - Math.PI / 2)
+    ];
+    for (const s2 of [1, -1]) {
+      const sx = (v) => s2 * v;
+      p.push(
+        // small eyes deep under the brow, a red glint in each
+        P(GEO.box, 1182214, sx(0.145), 0.07, 0.22, 0.04, 0.04, 0.07, null, 0, sx(0.5), 0),
+        P(GEO.box, 16730658, sx(0.16), 0.075, 0.235, 0.024, 0.024, 0.02, { glow: 2.4 }, 0, sx(0.5), 0),
+        // ears: up, out and back, a darker inside
+        blade(hog, [sx(0.15), 0.15, 0.02], [sx(0.55), 0.75, -0.55], 0.24, 0.15, 0.045),
+        blade(tone2(c2.snout, 0.7), [sx(0.16), 0.155, 0.035], [sx(0.55), 0.75, -0.5], 0.17, 0.09, 0.02),
+        ...curve(GEO.cyl6, root, TUSK.map(([x, y, z]) => [sx(x), y, z]), 0.095, 0.05, tusk),
+        ...curve(GEO.cyl6, root, WHETTER.map(([x, y, z]) => [sx(x), y, z]), 0.05, 0.035, tusk),
+        // a brass band round each tusk, near the root
+        rod2(GEO.cyl6, 14266970, [sx(0.19), -0.15, 0.49], [sx(0.22), -0.125, 0.505], 0.11, 0.11, { glow: 0.2 }),
+        ...[0, 1, 2].map((i) => blade(c2.bristle, [sx(0.2), -0.04 - i * 0.05, 0.12 + i * 0.03], [sx(0.6), -0.3, -1], 0.13, 0.05, 0.025, { top: c2.bristleTip }))
+      );
+    }
+    p.push(P(GEO.box, c2.saddle, 0, 0.155, 0.13, 0.4, 0.05, 0.06, null, 0.3));
+    for (const x of [-0.12, 0, 0.12]) p.push(blade(9080729, [x, 0.175, 0.15], [0, 0.6, 0.8], 0.07, 0.04, 0.04, { glow: 0.15 }));
+    for (const [z, y, len] of [
+      [0.12, 0.17, 0.1],
+      [0.06, 0.2, 0.13],
+      [0, 0.21, 0.15],
+      [-0.06, 0.21, 0.17],
+      [-0.12, 0.19, 0.18]
+    ]) {
+      p.push(...clump(c2, [0, y, z], len, 0.05, 0.6, 0.9));
+    }
+    return p;
+  }
+  function tailParts(c2) {
+    const pts = [
+      [0, 0, 0],
+      [0, -0.06, -0.06],
+      [0.025, -0.14, -0.08],
+      [-0.01, -0.21, -0.07],
+      [0, -0.28, -0.09]
+    ];
+    return [P(GEO.dodec, c2.hog, 0, -5e-3, 0.01, 0.09, 0.09, 0.09), ...curve(GEO.cyl6, c2.hog, pts, 0.04, 0.028, null), ...clump(c2, [0, -0.27, -0.09], 0.1, 0.04, 0.7, -0.2)];
+  }
+  function upperLegParts(c2, hind, s2) {
+    const L = hind ? LEGS.hind : LEGS.front;
+    const hog = c2.hog;
+    const p = hind ? [
+      // the ham: a great slab of a thigh
+      P(GEO.dodec, hog, s2 * 0.015, -0.06, -0.01, 0.22, 0.38, 0.34, { shade: [0.75, 1.05] }),
+      T(hog, 0, -L.upper / 2 - 0.04, 0, 0.12, 0.2, L.upper - 0.06, 0.14, 0.26, { shade: [0.75, 1] })
+    ] : [
+      // the shoulder, and a thick forearm
+      P(GEO.dodec, hog, s2 * 0.02, -0.03, 0.01, 0.22, 0.34, 0.3, { shade: [0.75, 1.05] }),
+      T(hog, 0, -L.upper / 2 - 0.02, 0, 0.12, 0.19, L.upper - 0.04, 0.13, 0.22, { shade: [0.75, 1] })
+    ];
+    for (let i = 0; i < 3; i++) p.push(blade(c2.bristle, [s2 * 0.04 - s2 * i * 0.03, -0.08 - i * 0.07, -0.08], [0, -0.6, -1], 0.1, 0.05, 0.03, { top: mix(c2.bristle, hog, 0.5) }));
+    return p;
+  }
+  function lowerLegParts(c2, hind) {
+    const L = hind ? LEGS.hind : LEGS.front;
+    const dk = tone2(c2.hog, 0.74);
+    const h = L.lower;
+    const p = [
+      P(GEO.dodec, c2.hog, 0, -0.01, 0, 0.13, 0.13, 0.14),
+      T(dk, 0, -(h - 0.1) / 2 - 0.02, 0, 0.075, 0.1, h - 0.12, 0.085, 0.11),
+      P(GEO.box, tone2(dk, 0.85), 0, -h + 0.1, 0.01, 0.09, 0.05, 0.1),
+      // the hoof: two toes, a split between them, each a little pointed in front
+      P(GEO.box, c2.hoof, 0.026, -h + 0.04, 0.03, 0.045, 0.08, 0.11, { top: tone2(c2.hoof, 1.6) }),
+      P(GEO.box, c2.hoof, -0.026, -h + 0.04, 0.03, 0.045, 0.08, 0.11, { top: tone2(c2.hoof, 1.6) }),
+      P(GEO.box, c2.hoof, 0.026, -h + 0.03, 0.09, 0.04, 0.06, 0.04, null, -0.6),
+      P(GEO.box, c2.hoof, -0.026, -h + 0.03, 0.09, 0.04, 0.06, 0.04, null, -0.6),
+      blade(c2.hoof, [0, -h + 0.1, -0.05], [0, -0.5, -1], 0.05, 0.035, 0.03)
+    ];
+    for (let i = 0; i < 4; i++) {
+      const a = i / 4 * Math.PI * 2 + 0.4;
+      p.push(blade(c2.bristle, [Math.sin(a) * 0.045, -h + 0.13, Math.cos(a) * 0.045], [Math.sin(a), -0.9, Math.cos(a)], 0.06, 0.04, 0.025));
+    }
+    return p;
+  }
+
   // src/playermodel.js
   var HIP = 0.88;
   var THIGH = 0.42;
-  var _c6 = new Color();
-  var _v2 = new Vector3();
-  var tone2 = (hex2, k) => _c6.set(hex2).multiplyScalar(k).getHex();
+  var _c7 = new Color();
+  var _v3 = new Vector3();
+  var tone3 = (hex2, k) => _c7.set(hex2).multiplyScalar(k).getHex();
   function palette(look) {
     return {
       ...look,
       body: look.body,
-      bodyLt: tone2(look.body, 1.2),
-      bodyDk: tone2(look.body, 0.74),
+      bodyLt: tone3(look.body, 1.2),
+      bodyDk: tone3(look.body, 0.74),
       trim: look.trim,
       skin: look.skin,
-      legs: look.legs || tone2(look.body, 0.55),
+      legs: look.legs || tone3(look.body, 0.55),
       boots: look.boots || 5916214,
       hair: look.hair || 3811874,
       accent: look.accent || look.trim,
@@ -44787,8 +45417,16 @@ void main() {
       // worn under an open jacket (Shank)
       rule: look.rule || 9416934,
       // the rule lines on Scrawl's paper
-      board: look.board || 11136255
+      board: look.board || 11136255,
       // Kai's crystal surfboard
+      // Snik's boar, Tusk (tusk.js)
+      hog: look.hog || 7227962,
+      bristle: look.bristle || 2365716,
+      bristleTip: look.bristleTip || 10119748,
+      tusk: look.tusk || 15919308,
+      snout: look.snout || 10118752,
+      hoof: look.hoof || 2300438,
+      saddle: look.saddle || 6963240
     };
   }
   function named(name, ...parts) {
@@ -44800,8 +45438,9 @@ void main() {
     if (kind === "helm" || kind === "hood" || kind === "hat") p.push(T(kind === "helm" ? c2.accent : c2.bodyDk, 0, 0.01, 0, 0.5, 0.44, 0.16, 0.34, 0.29, { shade: [0.8, 1] }));
     if (kind === "fringe") p.push(T(c2.body, 0, -0.02, 0.01, 0.5, 0.44, 0.22, 0.33, 0.29, { shade: [0.8, 1] }));
     if (kind === "spiky") p.push(T(c2.body, 0, 0, 5e-3, 0.45, 0.42, 0.16, 0.31, 0.29, { shade: [0.8, 1] }));
+    if (kind === "goblin") p.push(P(GEO.box, c2.leather, 0, -0.07, 0.13, 0.17, 0.2, 0.025, null, -0.15), P(GEO.box, c2.accent, 0, -0.07, -0.13, 0.19, 0.18, 0.025, null, 0.15));
     if (kind === "shaggy") {
-      p.push(P(GEO.box, tone2(c2.legs, 0.8), 0, 0.09, 0, 0.4, 0.06, 0.27), P(GEO.box, c2.trim, 0.025, 0.04, 0.138, 0.014, 0.08, 0.01), P(GEO.box, c2.trim, -0.025, 0.035, 0.138, 0.014, 0.07, 0.01));
+      p.push(P(GEO.box, tone3(c2.legs, 0.8), 0, 0.09, 0, 0.4, 0.06, 0.27), P(GEO.box, c2.trim, 0.025, 0.04, 0.138, 0.014, 0.08, 0.01), P(GEO.box, c2.trim, -0.025, 0.035, 0.138, 0.014, 0.07, 0.01));
       for (const s2 of [1, -1]) p.push(P(GEO.box, c2.accent, s2 * 0.197, -0.03, 0, 0.012, 0.3, 0.12));
     }
     return p;
@@ -44810,15 +45449,15 @@ void main() {
     const open = c2.shirt !== null;
     const slim = SLIM[kind] || 0;
     const p = [
-      T(open ? tone2(c2.shirt, 0.8) : c2.bodyDk, 0, 0.1, 0, 0.38 - slim, 0.43 - slim, 0.2, 0.25, 0.28),
-      T(open ? tone2(c2.shirt, 0.92) : c2.body, 0, 0.345, 0, 0.43 - slim, 0.58 - slim * 2, 0.3, 0.28, 0.33, { top: open ? c2.shirt : c2.bodyLt }),
-      P(GEO.box, tone2(c2.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15)
+      T(open ? tone3(c2.shirt, 0.8) : c2.bodyDk, 0, 0.1, 0, 0.38 - slim, 0.43 - slim, 0.2, 0.25, 0.28),
+      T(open ? tone3(c2.shirt, 0.92) : c2.body, 0, 0.345, 0, 0.43 - slim, 0.58 - slim * 2, 0.3, 0.28, 0.33, { top: open ? c2.shirt : c2.bodyLt }),
+      P(GEO.box, tone3(c2.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15)
     ];
-    if (kind !== "spiky" && kind !== "scribble" && kind !== "shaggy") p.push(P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
+    if (kind !== "spiky" && kind !== "scribble" && kind !== "shaggy" && kind !== "goblin") p.push(P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
     switch (kind) {
       case "helm":
         p.push(
-          T(c2.metal, 0, 0.36, 0.035, 0.36, 0.5, 0.26, 0.24, 0.29, { top: tone2(c2.metal, 1.15) }),
+          T(c2.metal, 0, 0.36, 0.035, 0.36, 0.5, 0.26, 0.24, 0.29, { top: tone3(c2.metal, 1.15) }),
           P(GEO.oct, c2.trim, 0, 0.38, 0.186, 0.13, 0.15, 0.04),
           P(GEO.box, c2.trim, 0, 0.498, 0, 0.4, 0.035, 0.3)
         );
@@ -44830,8 +45469,8 @@ void main() {
           P(GEO.box, c2.leather, 0, 0.3, 0, 0.07, 0.66, 0.36, null, 0, 0, 0.72),
           ...named(
             "satchel",
-            P(GEO.box, tone2(c2.leather, 1.15), -0.26, 0.03, -0.1, 0.14, 0.26, 0.3),
-            P(GEO.box, tone2(c2.leather, 0.8), -0.335, 0.09, -0.1, 0.02, 0.15, 0.31),
+            P(GEO.box, tone3(c2.leather, 1.15), -0.26, 0.03, -0.1, 0.14, 0.26, 0.3),
+            P(GEO.box, tone3(c2.leather, 0.8), -0.335, 0.09, -0.1, 0.02, 0.15, 0.31),
             P(GEO.box, 15921126, -0.25, 0.175, -0.1, 0.08, 0.05, 0.2)
           )
         );
@@ -44860,7 +45499,7 @@ void main() {
           P(GEO.box, c2.trim, 0, 0.3, 0, 0.07, 0.6, 0.36, null, 0, 0, -0.72),
           ...named(
             "quiver",
-            P(GEO.cyl, tone2(c2.trim, 0.85), -0.13, 0.36, -0.25, 0.13, 0.5, 0.13, null, 0, 0, 0.35),
+            P(GEO.cyl, tone3(c2.trim, 0.85), -0.13, 0.36, -0.25, 0.13, 0.5, 0.13, null, 0, 0, 0.35),
             P(GEO.box, c2.accent, -0.25, 0.69, -0.25, 0.03, 0.15, 0.07, null, 0, 0, 0.35),
             P(GEO.box, c2.accent, -0.215, 0.67, -0.29, 0.03, 0.15, 0.07, null, 0, 0.8, 0.35),
             P(GEO.box, c2.accent, -0.275, 0.66, -0.21, 0.03, 0.15, 0.07, null, 0, -0.6, 0.35)
@@ -44870,8 +45509,8 @@ void main() {
         break;
       case "pomp":
         p.push(
-          T(c2.shirt, 0, 0.45, 0, 0.56, 0.74, 0.17, 0.3, 0.34, { top: tone2(c2.shirt, 1.05) }),
-          P(GEO.box, tone2(c2.shirt, 0.86), 0, 0.535, 0, 0.3, 0.035, 0.3),
+          T(c2.shirt, 0, 0.45, 0, 0.56, 0.74, 0.17, 0.3, 0.34, { top: tone3(c2.shirt, 1.05) }),
+          P(GEO.box, tone3(c2.shirt, 0.86), 0, 0.535, 0, 0.3, 0.035, 0.3),
           P(GEO.box, c2.metal, 0, 0.015, 0.156, 0.11, 0.1, 0.03),
           // the jacket over the shoulder: its yoke on top, ending where the left fist grips it (SLUNG),
           // and the sheepskin collar; the rest hangs from the tail
@@ -44908,12 +45547,12 @@ void main() {
           ...named(
             "collar",
             T(c2.body, 0, 0.55, 5e-3, 0.27, 0.25, 0.14, 0.25, 0.23, { top: c2.bodyLt }),
-            P(GEO.box, tone2(c2.body, 0.55), 0, 0.555, 0.122, 0.014, 0.13, 0.012),
+            P(GEO.box, tone3(c2.body, 0.55), 0, 0.555, 0.122, 0.014, 0.13, 0.012),
             P(GEO.box, c2.trim, 0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 }),
             P(GEO.box, c2.trim, -0.085, 0.565, 0.108, 0.03, 0.03, 0.02, { glow: 0.3 })
           )
         );
-        p.push(...named("buttons", P(GEO.box, tone2(c2.body, 0.62), 0, 0.27, 0.152, 0.014, 0.5, 0.012)));
+        p.push(...named("buttons", P(GEO.box, tone3(c2.body, 0.62), 0, 0.27, 0.152, 0.014, 0.5, 0.012)));
         for (const [y, z] of [[0.45, 0.171], [0.37, 0.165], [0.29, 0.158], [0.21, 0.151], [0.13, 0.145]]) p.push(...named("buttons", P(GEO.box, c2.trim, 0, y, z, 0.042, 0.042, 0.022, { glow: 0.25 })));
         break;
       case "scribble": {
@@ -44944,17 +45583,17 @@ void main() {
       }
       case "shaggy": {
         const front = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * ((y - 0.195) / 0.3)) / 2;
-        const skin = tone2(c2.skin, 0.9);
+        const skin = tone3(c2.skin, 0.9);
         p.push(
           T(c2.body, 0, 0.3, -0.035, 0.46, 0.63, 0.52, 0.24, 0.28, { top: c2.bodyLt }),
-          P(GEO.box, tone2(c2.body, 0.78), 0, 0.06, -0.075, 0.48, 0.05, 0.19),
+          P(GEO.box, tone3(c2.body, 0.78), 0, 0.06, -0.075, 0.48, 0.05, 0.19),
           P(GEO.box, c2.trim, 0, 0.56, -0.1, 0.36, 0.1, 0.1)
         );
         for (const s2 of [1, -1]) {
           p.push(
             P(GEO.box, c2.body, s2 * 0.2, 0.3, 0.145, 0.15, 0.5, 0.05, { top: c2.bodyLt }, 0, 0, -s2 * 0.12),
             P(GEO.box, 12175830, s2 * 0.128, 0.3, 0.172, 0.014, 0.48, 0.012, null, 0, 0, -s2 * 0.12),
-            P(GEO.box, tone2(c2.body, 0.7), s2 * 0.2, 0.06, 0.15, 0.155, 0.05, 0.055),
+            P(GEO.box, tone3(c2.body, 0.7), s2 * 0.2, 0.06, 0.15, 0.155, 0.05, 0.055),
             P(GEO.box, c2.trim, s2 * 0.17, 0.52, 0.1, 0.13, 0.12, 0.2, null, -0.3, 0, s2 * 0.45),
             P(GEO.box, skin, s2 * 0.062, 0.405, front(0.405) + 4e-3, 0.11, 0.075, 0.012)
           );
@@ -44970,6 +45609,54 @@ void main() {
         );
         break;
       }
+      case "goblin": {
+        const front = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * ((y - 0.195) / 0.3)) / 2;
+        const thread = 2759956;
+        for (const [x, y, w, h, col2, a, side] of GOBLIN_PATCHES) {
+          const z = side * (front(y) + 5e-3);
+          const col22 = col2 === "accent" ? c2.accent : col2 === "leather" ? c2.leather : tone3(c2.body, col2);
+          p.push(...named("patches", P(GEO.box, col22, x, y, z, w, h, 0.012, null, 0, 0, a)));
+          for (const e of [1, -1]) {
+            for (const k of [-0.33, 0, 0.33]) {
+              const dx = k * w;
+              const dy = e * h / 2;
+              p.push(...named("patches", P(GEO.box, thread, x + dx * Math.cos(a) - dy * Math.sin(a), y + dx * Math.sin(a) + dy * Math.cos(a), z + side * 8e-3, 0.01, 0.035, 6e-3, null, 0, 0, a)));
+            }
+          }
+        }
+        p.push(
+          // the capelet, its hem cut into points
+          T(c2.body, 0, 0.475, -0.01, 0.6 - slim * 2, 0.32, 0.17, 0.42, 0.3, { top: c2.bodyLt }),
+          // the rope belt, its knot and a pouch
+          P(GEO.box, 10126422, 0, 0.02, 0, 0.37, 0.045, 0.28),
+          P(GEO.ico, 10126422, -0.08, 0.02, 0.145, 0.06, 0.06, 0.05),
+          P(GEO.box, c2.leather, 0.17, -0.03, 0.08, 0.09, 0.11, 0.09, { top: tone3(c2.leather, 1.25) }),
+          P(GEO.box, tone3(c2.leather, 1.3), 0.17, 0.02, 0.08, 0.1, 0.03, 0.1),
+          // a strap from the right shoulder down across the chest to the quiver on his back
+          P(GEO.box, c2.leather, 0, 0.3, 0, 0.05, 0.62, 0.36, null, 0, 0, 0.62)
+        );
+        for (let i = 0; i < 12; i++) {
+          const a = i / 12 * Math.PI * 2;
+          p.push(blade(i % 2 ? c2.body : tone3(c2.body, 0.78), [Math.sin(a) * (0.27 - slim), 0.41, Math.cos(a) * 0.19], [Math.sin(a) * 0.3, -1, Math.cos(a) * 0.3], 0.09 + i % 3 * 0.02, 0.1, 0.03));
+        }
+        for (let i = -3; i <= 3; i++) {
+          const a = i * 0.32;
+          const y = 0.5 - Math.cos(a) * 0.06;
+          p.push(...named("teeth", blade(c2.trim, [Math.sin(a) * 0.15, y, Math.cos(a) * 0.205 + 0.01], [0, -1, 0.15], 0.05 + (i === 0 ? 0.03 : 0), 0.03, 0.02)));
+        }
+        p.push(...named("teeth", P(GEO.box, thread, 0, 0.47, 0.2, 0.28, 0.012, 0.012)));
+        p.push(
+          ...named(
+            "quiver",
+            P(GEO.cyl, c2.leather, 0.06, 0.32, -0.2, 0.13, 0.44, 0.13, { top: tone3(c2.leather, 1.3) }, 0, 0, -0.45),
+            P(GEO.cyl, c2.trim, 0.06, 0.32, -0.2, 0.145, 0.04, 0.145, null, 0, 0, -0.45),
+            P(GEO.ico, 14173498, 0.165, 0.55, -0.2, 0.08, 0.08, 0.08),
+            P(GEO.ico, 15233098, 0.2, 0.53, -0.23, 0.07, 0.07, 0.07),
+            P(GEO.ico, 14173498, 0.15, 0.54, -0.25, 0.07, 0.07, 0.07)
+          )
+        );
+        break;
+      }
       default:
         p.push(
           P(GEO.box, c2.bodyLt, 0.05, 0.34, 0.158, 0.1, 0.36, 0.02, null, 0, 0, -0.4),
@@ -44981,20 +45668,20 @@ void main() {
     }
     return p;
   }
-  function headParts(c2, kind) {
+  function headParts2(c2, kind) {
     const p = [T(c2.skin, 0, 0.19, 0, 0.3, 0.36, 0.36, 0.3, 0.34, { shade: [0.9, 1.05] })];
     const eyes = (col2, glow2) => {
       for (const s2 of [1, -1]) p.push(P(GEO.box, col2, s2 * 0.085, 0.205, 0.168, 0.07, 0.075, 0.02, glow2 ? { glow: glow2 } : null));
     };
-    const nose = () => p.push(P(GEO.box, tone2(c2.skin, 0.88), 0, 0.14, 0.172, 0.05, 0.06, 0.035));
+    const nose = () => p.push(P(GEO.box, tone3(c2.skin, 0.88), 0, 0.14, 0.172, 0.05, 0.06, 0.035));
     switch (kind) {
       case "helm":
         eyes(c2.eye);
         p.push(
-          T(c2.metal, 0, 0.335, -5e-3, 0.43, 0.36, 0.19, 0.43, 0.36, { top: tone2(c2.metal, 1.18) }),
-          P(GEO.box, tone2(c2.metal, 0.82), 0, 0.13, -0.16, 0.42, 0.26, 0.1),
-          P(GEO.box, tone2(c2.metal, 0.9), 0.195, 0.14, 0.02, 0.045, 0.22, 0.26),
-          P(GEO.box, tone2(c2.metal, 0.9), -0.195, 0.14, 0.02, 0.045, 0.22, 0.26),
+          T(c2.metal, 0, 0.335, -5e-3, 0.43, 0.36, 0.19, 0.43, 0.36, { top: tone3(c2.metal, 1.18) }),
+          P(GEO.box, tone3(c2.metal, 0.82), 0, 0.13, -0.16, 0.42, 0.26, 0.1),
+          P(GEO.box, tone3(c2.metal, 0.9), 0.195, 0.14, 0.02, 0.045, 0.22, 0.26),
+          P(GEO.box, tone3(c2.metal, 0.9), -0.195, 0.14, 0.02, 0.045, 0.22, 0.26),
           P(GEO.box, c2.trim, 0, 0.255, 0, 0.445, 0.045, 0.445),
           P(GEO.box, c2.trim, 0, 0.17, 0.19, 0.05, 0.17, 0.03),
           ...named("crest", P(GEO.box, c2.accent, 0, 0.48, -0.05, 0.07, 0.13, 0.38, { shade: [0.8, 1.1] }), P(GEO.box, c2.accent, 0, 0.36, -0.235, 0.07, 0.2, 0.06))
@@ -45021,7 +45708,7 @@ void main() {
           P(GEO.cyl, c2.metal, -0.19, 0.2, 0, 0.15, 0.05, 0.15, null, 0, 0, Math.PI / 2),
           P(GEO.cyl, c2.metal, 0.11, 0.56, -0.05, 0.028, 0.3, 0.028),
           P(GEO.ico, c2.trim, 0.11, 0.74, -0.05, 0.11, 0.11, 0.11, { glow: 2.2 }),
-          P(GEO.box, tone2(c2.skin, 0.75), 0, 0.07, 0.156, 0.16, 0.03, 0.02)
+          P(GEO.box, tone3(c2.skin, 0.75), 0, 0.07, 0.156, 0.16, 0.03, 0.02)
         );
         break;
       case "hood":
@@ -45043,7 +45730,7 @@ void main() {
           P(GEO.cyl12, c2.trim, 0, 0.36, 0, 0.92, 0.03, 0.8),
           P(GEO.box, c2.trim, 0.36, 0.385, 0, 0.14, 0.03, 0.5, null, 0, 0, 0.5),
           P(GEO.box, c2.trim, -0.36, 0.385, 0, 0.14, 0.03, 0.5, null, 0, 0, -0.5),
-          T(c2.trim, 0, 0.45, 0, 0.4, 0.38, 0.17, 0.33, 0.3, { top: tone2(c2.trim, 1.18) }),
+          T(c2.trim, 0, 0.45, 0, 0.4, 0.38, 0.17, 0.33, 0.3, { top: tone3(c2.trim, 1.18) }),
           P(GEO.box, c2.bodyDk, 0, 0.395, 0, 0.415, 0.045, 0.395),
           P(GEO.box, c2.metal, 0, 0.395, 0.2, 0.07, 0.05, 0.02),
           ...named(
@@ -45059,18 +45746,18 @@ void main() {
         break;
       case "mask":
         p.push(
-          T(c2.metal, 0, 0.2, 0.02, 0.4, 0.4, 0.4, 0.36, 0.38, { top: tone2(c2.metal, 1.15), shade: [0.75, 1.05] }),
-          P(GEO.box, tone2(c2.metal, 0.7), 0, 0.21, 0.205, 0.3, 0.31, 0.03),
+          T(c2.metal, 0, 0.2, 0.02, 0.4, 0.4, 0.4, 0.36, 0.38, { top: tone3(c2.metal, 1.15), shade: [0.75, 1.05] }),
+          P(GEO.box, tone3(c2.metal, 0.7), 0, 0.21, 0.205, 0.3, 0.31, 0.03),
           P(GEO.box, 1708560, 0, 0.235, 0.222, 0.25, 0.075, 0.012),
           P(GEO.box, c2.trim, 0, 0.235, 0.226, 0.22, 0.04, 0.012, { glow: 2.4 }),
-          P(GEO.box, tone2(c2.metal, 0.55), 0.07, 0.1, 0.222, 0.02, 0.1, 0.012),
-          P(GEO.box, tone2(c2.metal, 0.55), 0, 0.1, 0.222, 0.02, 0.1, 0.012),
-          P(GEO.box, tone2(c2.metal, 0.55), -0.07, 0.1, 0.222, 0.02, 0.1, 0.012),
+          P(GEO.box, tone3(c2.metal, 0.55), 0.07, 0.1, 0.222, 0.02, 0.1, 0.012),
+          P(GEO.box, tone3(c2.metal, 0.55), 0, 0.1, 0.222, 0.02, 0.1, 0.012),
+          P(GEO.box, tone3(c2.metal, 0.55), -0.07, 0.1, 0.222, 0.02, 0.1, 0.012),
           P(GEO.box, c2.accent, 0, 0.385, 0.02, 0.42, 0.05, 0.42),
-          P(GEO.cyl, tone2(c2.metal, 0.8), 0.215, 0.12, 0.06, 0.12, 0.07, 0.12, null, 0, 0, Math.PI / 2),
-          P(GEO.cyl, tone2(c2.metal, 0.8), -0.215, 0.12, 0.06, 0.12, 0.07, 0.12, null, 0, 0, Math.PI / 2),
-          P(GEO.cyl, tone2(c2.metal, 0.65), 0.12, 0.47, -0.1, 0.075, 0.16, 0.075),
-          P(GEO.cyl, tone2(c2.metal, 0.65), -0.12, 0.44, -0.1, 0.075, 0.1, 0.075),
+          P(GEO.cyl, tone3(c2.metal, 0.8), 0.215, 0.12, 0.06, 0.12, 0.07, 0.12, null, 0, 0, Math.PI / 2),
+          P(GEO.cyl, tone3(c2.metal, 0.8), -0.215, 0.12, 0.06, 0.12, 0.07, 0.12, null, 0, 0, Math.PI / 2),
+          P(GEO.cyl, tone3(c2.metal, 0.65), 0.12, 0.47, -0.1, 0.075, 0.16, 0.075),
+          P(GEO.cyl, tone3(c2.metal, 0.65), -0.12, 0.44, -0.1, 0.075, 0.1, 0.075),
           P(GEO.ico, c2.trim, 0.12, 0.57, -0.1, 0.07, 0.05, 0.07, { glow: 2 })
         );
         break;
@@ -45088,7 +45775,7 @@ void main() {
           P(GEO.box, c2.hair, 0, 0.43, -0.16, 0.33, 0.11, 0.17, null, 0.35),
           P(GEO.box, c2.hair, 0.085, 0.264, 0.17, 0.11, 0.04, 0.03),
           P(GEO.box, c2.hair, -0.085, 0.264, 0.17, 0.11, 0.04, 0.03),
-          P(GEO.box, tone2(c2.skin, 0.7), 0, 0.07, 0.158, 0.13, 0.025, 0.02)
+          P(GEO.box, tone3(c2.skin, 0.7), 0, 0.07, 0.158, 0.13, 0.025, 0.02)
         );
         break;
       case "fringe":
@@ -45096,7 +45783,7 @@ void main() {
         nose();
         p.push(
           P(GEO.box, c2.hair, 0, 0.2, -0.115, 0.39, 0.36, 0.16),
-          T(c2.hair, 0, 0.41, -0.01, 0.42, 0.37, 0.13, 0.4, 0.34, { top: tone2(c2.hair, 2.2) }),
+          T(c2.hair, 0, 0.41, -0.01, 0.42, 0.37, 0.13, 0.4, 0.34, { top: tone3(c2.hair, 2.2) }),
           P(GEO.box, c2.hair, 0.178, 0.25, -0.01, 0.035, 0.24, 0.3),
           P(GEO.box, c2.hair, -0.178, 0.25, -0.01, 0.035, 0.24, 0.3),
           // the fringe: locks hanging over the brow, the longest between the eyes and outside them
@@ -45128,9 +45815,9 @@ void main() {
         }
         nose();
         p.push(
-          P(GEO.box, tone2(c2.skin, 0.72), 0, 0.075, 0.158, 0.075, 0.018, 0.02),
+          P(GEO.box, tone3(c2.skin, 0.72), 0, 0.075, 0.158, 0.075, 0.018, 0.02),
           P(GEO.box, c2.hair, 0, 0.22, -0.11, 0.39, 0.38, 0.17),
-          T(c2.hair, 0, 0.41, -0.01, 0.41, 0.36, 0.12, 0.38, 0.33, { top: tone2(c2.hair, 2.2) }),
+          T(c2.hair, 0, 0.41, -0.01, 0.41, 0.36, 0.12, 0.38, 0.33, { top: tone3(c2.hair, 2.2) }),
           P(GEO.box, c2.hair, 0.178, 0.27, -0.01, 0.035, 0.2, 0.3),
           P(GEO.box, c2.hair, -0.178, 0.27, -0.01, 0.035, 0.2, 0.3),
           // a few short locks down over the brow
@@ -45171,12 +45858,12 @@ void main() {
           p.push(
             P(GEO.box, c2.eye, s2 * 0.085, 0.198, 0.168, 0.07, 0.05, 0.02),
             P(GEO.box, c2.body, s2 * 0.085 - 0.014, 0.196, 0.176, 0.024, 0.028, 8e-3, { glow: 0.8 }),
-            P(GEO.box, tone2(c2.skin, 0.84), s2 * 0.085, 0.229, 0.171, 0.085, 0.024, 0.022)
+            P(GEO.box, tone3(c2.skin, 0.84), s2 * 0.085, 0.229, 0.171, 0.085, 0.024, 0.022)
           );
         }
         nose();
         p.push(
-          P(GEO.box, tone2(c2.skin, 0.62), 0.02, 0.078, 0.16, 0.1, 0.02, 0.02, null, 0, 0, 0.14),
+          P(GEO.box, tone3(c2.skin, 0.62), 0.02, 0.078, 0.16, 0.1, 0.02, 0.02, null, 0, 0, 0.14),
           P(GEO.box, c2.hair, 0, 0.21, -0.12, 0.4, 0.38, 0.17),
           T(c2.hair, 0, 0.405, -0.01, 0.42, 0.38, 0.13, 0.41, 0.36, { shade: [0.86, 1.04] }),
           P(GEO.box, c2.hair, 0.18, 0.25, -0.01, 0.04, 0.26, 0.3),
@@ -45187,6 +45874,8 @@ void main() {
         for (const [at, dir, len, w] of SHAG) p.push(tuft(c2.hair, at, dir, len, w));
         break;
       }
+      case "goblin":
+        return goblinHeadParts(c2);
       case "veil":
         p.push(
           P(GEO.box, 854550, 0, 0.19, 0.03, 0.34, 0.37, 0.31),
@@ -45206,8 +45895,8 @@ void main() {
         p.push(
           ...named(
             "hat",
-            P(GEO.cyl12, tone2(c2.trim, 0.88), 0, 0.37, 0, 0.98, 0.03, 0.98),
-            P(GEO.cone8, c2.trim, 0, 0.5, 0, 0.74, 0.26, 0.74, { top: tone2(c2.trim, 1.15) }),
+            P(GEO.cyl12, tone3(c2.trim, 0.88), 0, 0.37, 0, 0.98, 0.03, 0.98),
+            P(GEO.cone8, c2.trim, 0, 0.5, 0, 0.74, 0.26, 0.74, { top: tone3(c2.trim, 1.15) }),
             P(GEO.cyl12, c2.bodyDk, 0, 0.395, 0, 0.6, 0.04, 0.6),
             P(GEO.ico, 8372042, 0.2, 0.47, 0.12, 0.16, 0.1, 0.16),
             P(GEO.ico, 6266940, -0.16, 0.5, -0.14, 0.2, 0.1, 0.2)
@@ -45216,7 +45905,7 @@ void main() {
           P(GEO.box, c2.hair, 0.085, 0.262, 0.17, 0.1, 0.035, 0.03),
           P(GEO.box, c2.hair, -0.085, 0.262, 0.17, 0.1, 0.035, 0.03),
           P(GEO.box, c2.hair, 0, 0.2, -0.13, 0.37, 0.28, 0.1),
-          P(GEO.box, tone2(c2.skin, 0.88), 0, 0.15, 0.172, 0.06, 0.07, 0.04)
+          P(GEO.box, tone3(c2.skin, 0.88), 0, 0.15, 0.172, 0.06, 0.07, 0.04)
         );
     }
     return p;
@@ -45258,38 +45947,124 @@ void main() {
     [[-0.08, 0.33, -0.21], [-0.2, -0.4, -0.9], 0.18, 0.13]
   ];
   function stroke(color, a, b, w, d) {
-    _v2.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    const len = _v2.length();
-    _eu.setFromQuaternion(_q6.setFromUnitVectors(_up2, _v2.normalize()));
+    _v3.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const len = _v3.length();
+    _eu.setFromQuaternion(_q7.setFromUnitVectors(_up2, _v3.normalize()));
     return P(GEO.box, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, null, _eu.x, _eu.y, _eu.z);
   }
+  var GOBLIN_PATCHES = [
+    [0.075, 0.27, 0.12, 0.11, "accent", 0.12, 1],
+    [-0.085, 0.13, 0.11, 0.1, "leather", -0.1, 1],
+    [0.09, 0.06, 0.09, 0.08, 1.3, 0.2, 1],
+    [-0.06, 0.3, 0.13, 0.12, 1.25, -0.15, -1],
+    [0.09, 0.12, 0.1, 0.09, "accent", 0.1, -1]
+  ];
+  function goblinHeadParts(c2) {
+    const sk = c2.skin;
+    const dk = tone3(sk, 0.76);
+    const thread = 2759956;
+    const p = [
+      T(sk, 0, 0.19, -5e-3, 0.27, 0.31, 0.32, 0.29, 0.33, { shade: [0.88, 1.05] }),
+      // the brow, scowling: lower in the middle
+      P(GEO.box, dk, 0.07, 0.268, 0.163, 0.12, 0.045, 0.06, null, 0, 0, -0.3),
+      P(GEO.box, dk, -0.07, 0.268, 0.163, 0.12, 0.045, 0.06, null, 0, 0, 0.3),
+      // a long hooked nose with a wart on it
+      P(GEO.box, sk, 0, 0.2, 0.17, 0.06, 0.08, 0.05),
+      P(GEO.cone4, sk, 0, 0.165, 0.26, 0.08, 0.22, 0.07, null, Math.PI / 2 + 0.5, 0, Math.PI / 4),
+      P(GEO.ico, dk, 0.025, 0.19, 0.24, 0.035, 0.035, 0.035),
+      // cheeks puffed out to blow, the lips pursed round the mouthpiece, a jutting chin
+      P(GEO.ico, tone3(sk, 1.06), 0.095, 0.105, 0.125, 0.13, 0.11, 0.12),
+      P(GEO.ico, tone3(sk, 1.06), -0.095, 0.105, 0.125, 0.13, 0.11, 0.12),
+      P(GEO.cyl, tone3(sk, 0.68), 0, PIPE.at[1], 0.17, 0.08, 0.05, 0.07, null, Math.PI / 2),
+      P(GEO.box, sk, 0, 0.03, 0.115, 0.13, 0.07, 0.1),
+      // a snaggle tooth up over the lip
+      P(GEO.cone4, c2.trim, 0.045, 0.12, 0.185, 0.025, 0.045, 0.02)
+    ];
+    for (const s2 of [1, -1]) {
+      p.push(
+        // narrow yellow eyes, each with a slit of a pupil
+        P(GEO.box, 16765498, s2 * 0.075, 0.222, 0.166, 0.072, 0.034, 0.02, { glow: 1.2 }, 0, 0, s2 * 0.15),
+        P(GEO.box, 1313798, s2 * 0.07, 0.222, 0.177, 0.016, 0.034, 8e-3),
+        // ears: long blades out to the sides and a little up and back, a darker inside, a notch bitten out of one
+        blade(sk, [s2 * 0.15, 0.215, -0.02], [s2, 0.32, -0.3], 0.52, 0.19, 0.045, { shade: [0.9, 1.08] }),
+        blade(tone3(sk, 0.62), [s2 * 0.17, 0.218, -3e-3], [s2, 0.32, -0.3], 0.4, 0.11, 0.02),
+        // the edge of the hood down each side of the face
+        P(GEO.box, c2.leather, s2 * 0.15, 0.22, 0.118, 0.06, 0.3, 0.05, null, 0, 0, s2 * 0.12)
+      );
+    }
+    p.push(P(GEO.torus, 14266970, 0.4, 0.27, -0.12, 0.09, 0.09, 0.4, { glow: 0.25 }, 0, Math.PI / 2 - 0.3, 0));
+    p.push(
+      // the hood: a round cowl over the back and top of the head, its rim of darker leather framing
+      // the face, and its long tip sticking out back over the crown and flopping down
+      P(GEO.dodec, c2.body, 0, 0.24, -0.075, 0.42, 0.4, 0.4, { shade: [0.85, 1.1] }),
+      P(GEO.box, c2.leather, 0, 0.375, 0.1, 0.3, 0.06, 0.08, null, 0.35),
+      blade(c2.body, [0, 0.36, -0.18], [0, 0.45, -1], 0.26, 0.2, 0.18, { top: c2.bodyLt }),
+      blade(tone3(c2.body, 0.9), [0, 0.46, -0.4], [0, -1, -0.55], 0.24, 0.13, 0.11),
+      rod2(GEO.box, 2759956, [0, 0.27, -0.5], [0, 0.2, -0.5], 0.012, 0.012),
+      blade(c2.trim, [0, 0.2, -0.5], [0, -1, 0.1], 0.07, 0.035, 0.025)
+    );
+    for (const [x, y, z, w, h, col2, rx, ry] of [
+      [0.07, 0.445, -0.04, 0.11, 0.09, c2.accent, -Math.PI / 2, 0],
+      [-0.09, 0.43, -0.12, 0.09, 0.08, tone3(c2.body, 1.3), -Math.PI / 2, 0],
+      [0, 0.2, -0.283, 0.13, 0.11, c2.leather, 0, Math.PI]
+    ]) {
+      p.push(P(GEO.box, col2, x, y, z, w, h, 0.014, null, rx, ry, 0));
+      for (const k of [-0.33, 0, 0.33]) {
+        if (rx) p.push(P(GEO.box, thread, x + k * w, y + 9e-3, z + h / 2, 0.01, 6e-3, 0.035), P(GEO.box, thread, x + k * w, y + 9e-3, z - h / 2, 0.01, 6e-3, 0.035));
+        else p.push(P(GEO.box, thread, x + k * w, y + h / 2, z - 9e-3, 0.01, 0.035, 6e-3), P(GEO.box, thread, x + k * w, y - h / 2, z - 9e-3, 0.01, 0.035, 6e-3));
+      }
+    }
+    return p;
+  }
+  var PIPE = { at: [0, 0.095, 0.19], to: [0, 5e-3, 0.95], left: 0.4, right: 0.2 };
+  function onPipe(k, out) {
+    return out.set(lerp2(PIPE.at[0], PIPE.to[0], k), lerp2(PIPE.at[1], PIPE.to[1], k), lerp2(PIPE.at[2], PIPE.to[2], k));
+  }
+  function pipeParts(c2) {
+    const bone = c2.trim;
+    const knuckle = tone3(bone, 0.8);
+    const pt = (k) => [lerp2(PIPE.at[0], PIPE.to[0], k), lerp2(PIPE.at[1], PIPE.to[1], k), lerp2(PIPE.at[2], PIPE.to[2], k)];
+    const p = [rod2(GEO.cyl6, bone, PIPE.at, PIPE.to, 0.065, 0.065, { shade: [0.9, 1.08] }), rod2(GEO.cyl6, 2759956, pt(-0.01), pt(0.04), 0.08, 0.08)];
+    for (const k of [0.3, 0.62]) p.push(rod2(GEO.cyl6, knuckle, pt(k - 0.025), pt(k + 0.025), 0.09, 0.09));
+    for (const k of [PIPE.right, PIPE.left]) p.push(rod2(GEO.cyl6, c2.leather, pt(k - 0.06), pt(k + 0.06), 0.08, 0.08));
+    p.push(rod2(GEO.cone, bone, pt(1.05), pt(0.93), 0.12, 0.12), rod2(GEO.cyl6, 1708556, pt(1.045), pt(1.055), 0.07, 0.07));
+    const end = pt(0.9);
+    p.push(
+      rod2(GEO.box, 2759956, end, [end[0], end[1] - 0.16, end[2] + 0.01], 0.012, 0.012),
+      blade(c2.trim, [end[0], end[1] - 0.16, end[2] + 0.01], [0, -1, 0.1], 0.06, 0.03, 0.02),
+      blade(14173498, [end[0], end[1] - 0.12, end[2]], [0.4, -1, -0.3], 0.14, 0.045, 0.012),
+      blade(15233098, [end[0], end[1] - 0.12, end[2]], [-0.3, -1, -0.4], 0.12, 0.04, 0.012)
+    );
+    return p;
+  }
   function tuft(color, at, dir, len, w) {
-    _v2.fromArray(dir).normalize();
-    _eu.setFromQuaternion(_q6.setFromUnitVectors(_up2, _v2));
-    return P(GEO.cone4, color, at[0] + _v2.x * len / 2, at[1] + _v2.y * len / 2, at[2] + _v2.z * len / 2, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
+    _v3.fromArray(dir).normalize();
+    _eu.setFromQuaternion(_q7.setFromUnitVectors(_up2, _v3));
+    return P(GEO.cone4, color, at[0] + _v3.x * len / 2, at[1] + _v3.y * len / 2, at[2] + _v3.z * len / 2, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
   }
   function spike(color, x, y, z, len, w) {
-    _v2.set(x, y, z).normalize();
-    _eu.setFromQuaternion(_q6.setFromUnitVectors(_up2, _v2));
+    _v3.set(x, y, z).normalize();
+    _eu.setFromQuaternion(_q7.setFromUnitVectors(_up2, _v3));
     const d = 0.17 + len / 2;
-    return P(GEO.cone4, color, CROWN[0] + _v2.x * d, CROWN[1] + _v2.y * d, CROWN[2] + _v2.z * d, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
+    return P(GEO.cone4, color, CROWN[0] + _v3.x * d, CROWN[1] + _v3.y * d, CROWN[2] + _v3.z * d, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
   }
   var QUIFF_AT = [0, 0.42, -0.1];
   function quiffParts(c2) {
     return [
       // a slab raked up toward the front, and a roll across its lip
-      P(GEO.box, c2.hair, 0, 0.065, 0.17, 0.35, 0.19, 0.4, { top: tone2(c2.hair, 2.4) }, -0.32),
-      P(GEO.cyl, c2.hair, 0, 0.135, 0.365, 0.25, 0.35, 0.25, { top: tone2(c2.hair, 2.6) }, 0, 0, Math.PI / 2),
+      P(GEO.box, c2.hair, 0, 0.065, 0.17, 0.35, 0.19, 0.4, { top: tone3(c2.hair, 2.4) }, -0.32),
+      P(GEO.cyl, c2.hair, 0, 0.135, 0.365, 0.25, 0.35, 0.25, { top: tone3(c2.hair, 2.6) }, 0, 0, Math.PI / 2),
       // hidden in the scalp at rest; it fills the gap under the slab when the quiff lifts
       P(GEO.box, c2.hair, 0, -0.06, 0.14, 0.34, 0.18, 0.18)
     ];
   }
   function upperArmParts(c2, kind, s2) {
-    if (kind === "pomp") return [P(GEO.box, c2.shirt, s2 * 0.015, -0.03, 0, 0.23, 0.19, 0.25, { top: tone2(c2.shirt, 1.05) }), T(c2.skin, s2 * 0.01, -0.19, 0, 0.145, 0.19, 0.26, 0.15, 0.2, { shade: [0.9, 1.05] })];
+    if (kind === "pomp") return [P(GEO.box, c2.shirt, s2 * 0.015, -0.03, 0, 0.23, 0.19, 0.25, { top: tone3(c2.shirt, 1.05) }), T(c2.skin, s2 * 0.01, -0.19, 0, 0.145, 0.19, 0.26, 0.15, 0.2, { shade: [0.9, 1.05] })];
     if (kind === "scribble") return [P(GEO.ico, c2.trim, 0, -0.01, 0, 0.11, 0.11, 0.11), T(c2.trim, 0, -0.16, 0, 0.07, 0.075, 0.3, 0.07, 0.075)];
+    if (kind === "goblin") return [P(GEO.box, c2.body, 0, -0.025, 0, 0.15, 0.11, 0.16, { top: c2.bodyLt }), P(GEO.box, c2.leather, s2 * 0.02, 0.025, 0, 0.12, 0.03, 0.13, null, 0, 0, s2 * 0.2), T(c2.skin, 0, -0.17, 0, 0.075, 0.095, 0.28, 0.08, 0.1, { shade: [0.9, 1.05] })];
     if (kind === "spiky") return [P(GEO.box, c2.body, 0, -0.03, 0, 0.16, 0.14, 0.18, { top: c2.bodyLt }), T(c2.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.15)];
     const p = [P(GEO.box, c2.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c2.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
-    if (kind === "helm") p.push(T(c2.metal, s2 * 0.03, 0.01, 0, 0.26, 0.2, 0.13, 0.27, 0.22, { top: tone2(c2.metal, 1.15) }), P(GEO.box, c2.trim, s2 * 0.03, -0.06, 0, 0.27, 0.03, 0.28));
+    if (kind === "helm") p.push(T(c2.metal, s2 * 0.03, 0.01, 0, 0.26, 0.2, 0.13, 0.27, 0.22, { top: tone3(c2.metal, 1.15) }), P(GEO.box, c2.trim, s2 * 0.03, -0.06, 0, 0.27, 0.03, 0.28));
     if (kind === "antenna") p.push(P(GEO.ico, c2.metal, s2 * 0.02, -0.01, 0, 0.24, 0.22, 0.24));
     return p;
   }
@@ -45312,7 +46087,7 @@ void main() {
           P(GEO.box, c2.bodyDk, 0, -0.215, 0, 0.125, 0.045, 0.125),
           P(GEO.box, c2.trim, 0.064, -0.215, 0.03, 0.012, 0.025, 0.025, { glow: 0.25 }),
           P(GEO.box, c2.skin, 0, -0.3, 5e-3, 0.09, 0.15, 0.11, { shade: [0.9, 1.05] }),
-          P(GEO.box, tone2(c2.skin, 0.92), 0, -0.27, 0.085, 0.04, 0.045, 0.09, null, -0.45)
+          P(GEO.box, tone3(c2.skin, 0.92), 0, -0.27, 0.085, 0.04, 0.045, 0.09, null, -0.45)
         ];
       case "scribble":
         return [
@@ -45323,10 +46098,21 @@ void main() {
         ];
       case "shaggy":
         return [
-          P(GEO.box, tone2(c2.body, 0.9), 0, -0.025, 0, 0.15, 0.08, 0.15, { top: c2.bodyLt }),
+          P(GEO.box, tone3(c2.body, 0.9), 0, -0.025, 0, 0.15, 0.08, 0.15, { top: c2.bodyLt }),
           T(c2.skin, 0, -0.14, 0, 0.1, 0.115, 0.22, 0.1, 0.115),
           P(GEO.box, c2.accent, 0, -0.215, 0, 0.12, 0.035, 0.12),
           P(GEO.box, c2.skin, 0, -0.29, 5e-3, 0.11, 0.11, 0.12)
+        ];
+      case "goblin":
+        return [
+          T(c2.skin, 0, -0.12, 0, 0.065, 0.08, 0.24, 0.07, 0.085),
+          P(GEO.ico, tone3(c2.skin, 0.9), 0, -5e-3, 0, 0.1, 0.1, 0.1),
+          T(c2.leather, 0, -0.165, 0, 0.11, 0.1, 0.12, 0.115, 0.105),
+          P(GEO.box, 10126422, 0, -0.165, 0.055, 0.012, 0.11, 0.012),
+          P(GEO.box, c2.skin, 0, -0.285, 0.01, 0.105, 0.1, 0.115, { shade: [0.9, 1.05] }),
+          P(GEO.box, tone3(c2.skin, 0.88), 0, -0.3, 0.07, 0.1, 0.04, 0.03),
+          P(GEO.cone4, tone3(c2.skin, 0.55), 0.035, -0.325, 0.075, 0.02, 0.04, 0.02, null, Math.PI),
+          P(GEO.cone4, tone3(c2.skin, 0.55), -0.035, -0.325, 0.075, 0.02, 0.04, 0.02, null, Math.PI)
         ];
       case "helm":
         return [T(c2.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13), T(c2.metal, 0, -0.15, 0, 0.135, 0.155, 0.15, 0.135, 0.155), P(GEO.box, 5916214, 0, -0.285, 5e-3, 0.12, 0.11, 0.13)];
@@ -45345,23 +46131,23 @@ void main() {
     return [
       P(GEO.box, 5913122, 0, -0.01, -0.07, 0.05, 0.085, 0.16),
       P(GEO.box, c2.metal, 0, 0, 0.1, 0.085, 0.075, 0.18),
-      P(GEO.box, tone2(c2.metal, 0.6), 0.021, 0.01, 0.34, 0.038, 0.045, 0.34),
-      P(GEO.box, tone2(c2.metal, 0.6), -0.021, 0.01, 0.34, 0.038, 0.045, 0.34)
+      P(GEO.box, tone3(c2.metal, 0.6), 0.021, 0.01, 0.34, 0.038, 0.045, 0.34),
+      P(GEO.box, tone3(c2.metal, 0.6), -0.021, 0.01, 0.34, 0.038, 0.045, 0.34)
     ];
   }
   function crayonParts(color) {
-    const wrap = tone2(color, 0.78);
+    const wrap = tone3(color, 0.78);
     return [
       P(GEO.cyl, color, 0, 0, 0.11, 0.085, 0.42, 0.085, null, Math.PI / 2),
       P(GEO.cyl, wrap, 0, 0, 0.09, 0.094, 0.26, 0.094, null, Math.PI / 2),
       P(GEO.cyl, 1776420, 0, 0, 0.21, 0.098, 0.018, 0.098, null, Math.PI / 2),
       P(GEO.cone8, color, 0, 4e-3, 0.37, 0.085, 0.1, 0.085, { glow: 0.25 }, Math.PI / 2, 0, 0),
-      P(GEO.box, tone2(color, 1.15), 0, 0.03, 0.335, 0.05, 0.012, 0.05, { glow: 0.3 }, -0.6)
+      P(GEO.box, tone3(color, 1.15), 0, 0.03, 0.335, 0.05, 0.012, 0.05, { glow: 0.3 }, -0.6)
     ];
   }
   function boardParts(c2) {
     const ice = c2.board;
-    const deep = tone2(ice, 0.62);
+    const deep = tone3(ice, 0.62);
     const p = [
       P(GEO.box, ice, 0, 0, 0, 0.42, 0.07, 0.72, { glow: 0.35, shade: [0.85, 1.1] }),
       P(GEO.cone4, ice, 0, 0, 0.56, 0.42, 0.4, 0.07, { glow: 0.35 }, Math.PI / 2),
@@ -45373,17 +46159,22 @@ void main() {
     ];
     for (const s2 of [1, -1]) {
       p.push(P(GEO.cone4, ice, s2 * 0.1, 0, -0.55, 0.18, 0.14, 0.06, { glow: 0.35 }, -Math.PI / 2));
-      for (const z of [-0.25, -0.04, 0.17, 0.34]) p.push(P(GEO.cone4, tone2(ice, 1.08), s2 * 0.255, 0, z + s2 * 0.04, 0.05, 0.09, 0.04, { glow: 0.5 }, 0, 0, -s2 * (Math.PI / 2)));
+      for (const z of [-0.25, -0.04, 0.17, 0.34]) p.push(P(GEO.cone4, tone3(ice, 1.08), s2 * 0.255, 0, z + s2 * 0.04, 0.05, 0.09, 0.04, { glow: 0.5 }, 0, 0, -s2 * (Math.PI / 2)));
     }
     return p;
   }
   function combParts(color) {
-    const p = [P(GEO.box, color, 0, 0.02, 0.15, 0.022, 0.04, 0.25, { top: tone2(color, 1.3) })];
-    for (let i = 0; i < 6; i++) p.push(P(GEO.box, tone2(color, 0.8), 0, -0.02, 0.09 + i * 0.03, 0.016, 0.045, 0.014));
+    const p = [P(GEO.box, color, 0, 0.02, 0.15, 0.022, 0.04, 0.25, { top: tone3(color, 1.3) })];
+    for (let i = 0; i < 6; i++) p.push(P(GEO.box, tone3(color, 0.8), 0, -0.02, 0.09 + i * 0.03, 0.016, 0.045, 0.014));
     return p;
   }
   function thighParts(c2, kind) {
     if (kind === "scribble") return [T(c2.legs, 0, -0.21, 0, 0.085, 0.095, THIGH, 0.085, 0.095)];
+    if (kind === "goblin") {
+      const p = [T(c2.legs, 0, -0.18, 0, 0.12, 0.15, 0.36, 0.13, 0.17, { shade: [0.85, 1.05] }), P(GEO.box, c2.accent, 0, -0.2, 0.08, 0.09, 0.09, 0.015, null, 0, 0, 0.2)];
+      for (const [x, z] of [[0.05, 0.05], [-0.05, 0.05], [0.06, -0.05], [-0.05, -0.06]]) p.push(P(GEO.cone4, c2.legs, x, -0.39, z, 0.06, 0.07, 0.05, null, Math.PI));
+      return p;
+    }
     if (kind === "shaggy") {
       const p = [
         T(c2.legs, 0, -0.13, 0, 0.19, 0.21, 0.28, 0.2, 0.23, { shade: [0.85, 1.05] }),
@@ -45406,36 +46197,48 @@ void main() {
         P(GEO.box, c2.trim, 0, -0.335, 0.165, 0.09, 0.014, 0.014, null, 0, 0, -0.25)
       ];
     }
+    if (kind === "goblin") {
+      const p2 = [
+        T(c2.skin, 0, -0.17, 0, 0.07, 0.09, 0.32, 0.075, 0.095),
+        P(GEO.ico, tone3(c2.skin, 0.9), 0, -0.01, 0.01, 0.1, 0.1, 0.1),
+        T(c2.boots, 0, -0.33, 0, 0.11, 0.1, 0.1, 0.12, 0.11),
+        P(GEO.box, c2.skin, 0, -0.4, 0.07, 0.11, 0.07, 0.28, { shade: [0.85, 1.02] }),
+        P(GEO.cone4, c2.skin, 0, -0.405, 0.27, 0.09, 0.14, 0.06, null, Math.PI / 2),
+        P(GEO.box, tone3(c2.skin, 0.7), 0, -0.432, 0.08, 0.11, 0.014, 0.3)
+      ];
+      for (const x of [-0.035, 0, 0.035]) p2.push(P(GEO.cone4, 2761752, x, -0.4, 0.235 + (x ? 0 : 0.04), 0.022, 0.05, 0.02, null, Math.PI / 2));
+      return p2;
+    }
     if (kind === "shaggy") {
       return [
         T(c2.skin, 0, -0.17, 0, 0.11, 0.13, 0.32, 0.12, 0.14),
         P(GEO.box, c2.trim, 0, -0.33, 0, 0.12, 0.02, 0.13),
         P(GEO.box, c2.boots, 0, -0.395, 0.05, 0.13, 0.07, 0.26, { shade: [0.85, 1.02] }),
-        P(GEO.box, tone2(c2.boots, 0.95), 0, -0.405, 0.195, 0.125, 0.05, 0.05),
-        P(GEO.box, tone2(c2.boots, 0.78), 0, -0.432, 0.05, 0.13, 0.014, 0.3)
+        P(GEO.box, tone3(c2.boots, 0.95), 0, -0.405, 0.195, 0.125, 0.05, 0.05),
+        P(GEO.box, tone3(c2.boots, 0.78), 0, -0.432, 0.05, 0.13, 0.014, 0.3)
       ];
     }
     const p = [
-      T(tone2(c2.legs, 0.9), 0, -0.13, 0, 0.13, 0.15, 0.26, 0.14, 0.16),
+      T(tone3(c2.legs, 0.9), 0, -0.13, 0, 0.13, 0.15, 0.26, 0.14, 0.16),
       T(c2.boots, 0, -0.27, 0, 0.16, 0.17, 0.2, 0.18, 0.18),
       P(GEO.box, c2.boots, 0, -0.395, 0.05, 0.165, 0.09, 0.3),
-      P(GEO.box, tone2(c2.boots, 0.55), 0, -0.432, 0.05, 0.172, 0.026, 0.31),
-      P(GEO.box, kind === "cap" ? c2.accent : kind === "pomp" ? tone2(c2.legs, 1.25) : kind === "spiky" ? tone2(c2.legs, 0.7) : c2.trim, 0, -0.17, 0, 0.185, 0.045, 0.2)
+      P(GEO.box, tone3(c2.boots, 0.55), 0, -0.432, 0.05, 0.172, 0.026, 0.31),
+      P(GEO.box, kind === "cap" ? c2.accent : kind === "pomp" ? tone3(c2.legs, 1.25) : kind === "spiky" ? tone3(c2.legs, 0.7) : c2.trim, 0, -0.17, 0, 0.185, 0.045, 0.2)
     ];
     if (kind === "helm") p.push(P(GEO.box, c2.metal, 0, -0.01, 0.075, 0.14, 0.13, 0.05), P(GEO.box, c2.metal, 0, -0.2, 0.088, 0.12, 0.2, 0.03));
     if (kind === "antenna") p.push(P(GEO.box, c2.trim, 0, -0.3, 0.092, 0.08, 0.05, 0.012, { glow: 1.2 }));
     return p;
   }
   var BODY = { brim: "cap", mask: "antenna", veil: "hood" };
-  var TAIL_AT = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15] };
-  var TAIL_SWING = { spiky: 0.35, shaggy: 0.45 };
-  var SLIM = { spiky: 0.04, scribble: 0.03 };
-  function tailParts(c2, kind) {
+  var TAIL_AT2 = { helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
+  var TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8 };
+  var SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06 };
+  function tailParts2(c2, kind) {
     switch (kind) {
       case "helm":
         return [T(c2.accent, 0, -0.31, -0.02, 0.54, 0.4, 0.62, 0.03, 0.04, { shade: [0.72, 1.05] }), P(GEO.box, c2.trim, 0, -0.6, -0.02, 0.546, 0.04, 0.036)];
       case "cap":
-        return [P(GEO.box, c2.accent, 0, 0, 0, 0.14, 0.1, 0.1), P(GEO.box, c2.accent, 0.06, -0.22, -0.01, 0.1, 0.44, 0.03, { shade: [0.8, 1.05] }), P(GEO.box, tone2(c2.accent, 0.82), -0.05, -0.17, -0.035, 0.09, 0.34, 0.03)];
+        return [P(GEO.box, c2.accent, 0, 0, 0, 0.14, 0.1, 0.1), P(GEO.box, c2.accent, 0.06, -0.22, -0.01, 0.1, 0.44, 0.03, { shade: [0.8, 1.05] }), P(GEO.box, tone3(c2.accent, 0.82), -0.05, -0.17, -0.035, 0.09, 0.34, 0.03)];
       case "antenna":
         return [
           P(GEO.box, c2.bodyDk, 0.11, -0.17, 0, 0.19, 0.34, 0.03),
@@ -45470,6 +46273,12 @@ void main() {
           P(GEO.cone4, c2.body, 0.03, -0.56, -8e-3, 0.07, 0.07, 0.016, null, Math.PI),
           P(GEO.cone4, c2.body, -0.035, -0.555, -8e-3, 0.06, 0.05, 0.016, null, Math.PI)
         ];
+      case "goblin":
+        return [
+          T(c2.body, 0, -0.2, -0.015, 0.06, 0.2, 0.38, 0.03, 0.1, { shade: [0.8, 1.05] }),
+          P(GEO.box, c2.accent, 0, -0.14, -0.05, 0.1, 0.08, 0.012, null, 0, 0, 0.2),
+          P(GEO.cone4, c2.body, 0, -0.44, -0.015, 0.06, 0.11, 0.03, null, Math.PI)
+        ];
       case "spiky":
         return [T(c2.body, 0, -0.08, -8e-3, 0.4, 0.4, 0.16, 0.03, 0.035, { shade: [0.75, 1] })];
       case "shaggy":
@@ -45477,8 +46286,8 @@ void main() {
       case "hood":
         return [
           T(c2.bodyDk, 0, -0.34, -0.02, 0.6, 0.46, 0.68, 0.03, 0.04, { shade: [0.7, 1.05] }),
-          P(GEO.box, tone2(c2.bodyDk, 0.85), -0.18, -0.7, -0.02, 0.16, 0.08, 0.03),
-          P(GEO.box, tone2(c2.bodyDk, 0.85), 0.13, -0.69, -0.02, 0.2, 0.06, 0.03)
+          P(GEO.box, tone3(c2.bodyDk, 0.85), -0.18, -0.7, -0.02, 0.16, 0.08, 0.03),
+          P(GEO.box, tone3(c2.bodyDk, 0.85), 0.13, -0.69, -0.02, 0.2, 0.06, 0.03)
         ];
       default:
         return [
@@ -45499,6 +46308,12 @@ void main() {
   var RIDE_TURN = 1.3;
   var RIDE_LIFT = 0.12;
   var RIDE_FREE = /* @__PURE__ */ new Set(["MANTLE", "WALL SLIDE"]);
+  var MOUNT = { scale: 0.66, head: 1.28, arm: 1.2, neck: 0.06, hunch: 0.35, hips: 0.055, twist: 1.5 };
+  var SADDLE = { legL: 0.75, legR: 0.75, kneeL: 1.25, kneeR: 1.25, splay: 0.95 };
+  var FLY = { pitch: 1.05, spin: 5.5, buck: 0.55, crash: 0.42 };
+  var HOG_POSE = ["pitch", "rise", "roll", "nod", "tail", "u0", "u1", "u2", "u3", "f0", "f1", "f2", "f3"];
+  var TROT = [0, Math.PI, Math.PI, 0];
+  var GALLOP = [0, 0.55, Math.PI + 0.35, Math.PI + 0.9];
   var BELT2 = [-0.1, 0.05, -0.24];
   var POCKET = [-0.17, -0.03, -0.2];
   var TEMPLE = [-0.25, 0.13, 0.09];
@@ -45567,7 +46382,7 @@ void main() {
   var _z2 = new Vector3();
   var _m8 = new Matrix4();
   var _n2 = new Matrix4();
-  var _q6 = new Quaternion();
+  var _q7 = new Quaternion();
   var _qa = new Quaternion();
   var _qb = new Quaternion();
   var _ka = new Vector3();
@@ -45611,6 +46426,19 @@ void main() {
       this.glide = 0;
       this.ride = false;
       this.rideW = 0;
+      this.mount = false;
+      this.perch = 0;
+      this.hogT = {};
+      this.hogP = {};
+      for (const k of HOG_POSE) this.hogT[k] = this.hogP[k] = 0;
+      this.gait = 0;
+      this.backing = false;
+      this.aim = 0;
+      this.turn = 0;
+      this.spin = 0;
+      this.flyW = 0;
+      this.lastPerch = 0;
+      this.buckT = this.crashT = 99;
       this.quiffA = 0;
       this.quiffV = 0;
       this.group = new Group();
@@ -45657,7 +46485,12 @@ void main() {
       this.glide = ch.base && ch.base.freeSlide || 0;
       this.lift = look.lift || 0;
       this.rideW = 0;
-      const kind = BODY[face] || (TAIL_AT[face] ? face : "hat");
+      this.mount = !!look.mount;
+      if (this.mount) this.slouch = MOUNT.hunch;
+      this.perch = this.lastPerch = this.flyW = this.spin = this.aim = 0;
+      this.buckT = this.crashT = 99;
+      for (const k of HOG_POSE) this.hogT[k] = this.hogP[k] = 0;
+      const kind = BODY[face] || (TAIL_AT2[face] ? face : "hat");
       const g = this.group;
       while (g.children.length) {
         const o = g.children.pop();
@@ -45674,7 +46507,7 @@ void main() {
       chest.add(mk(dress("torso", () => torsoParts(c2, kind))));
       const head = new Group();
       head.position.y = 0.58;
-      head.add(mk(dress("head", () => headParts(c2, face))));
+      head.add(mk(dress("head", () => headParts2(c2, face))));
       let quiff = null;
       if (face === "pomp") {
         quiff = new Group();
@@ -45684,8 +46517,8 @@ void main() {
       }
       this.quiffA = this.quiffV = 0;
       const tail = new Group();
-      tail.position.fromArray(skin && skin.tailAt || TAIL_AT[kind]);
-      tail.add(mk(dress("tail", () => tailParts(c2, kind))));
+      tail.position.fromArray(skin && skin.tailAt || TAIL_AT2[kind]);
+      tail.add(mk(dress("tail", () => tailParts2(c2, kind))));
       chest.add(head, tail);
       const arm = (s2) => {
         const shoulder = new Group();
@@ -45734,7 +46567,21 @@ void main() {
         board.add(mk(dress("board", () => boardParts(c2))));
         g.add(board);
       }
-      this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, board };
+      let pipe = null;
+      let hog = null;
+      if (this.mount) {
+        body.scale.setScalar(MOUNT.scale);
+        head.scale.setScalar(MOUNT.head);
+        head.position.z = MOUNT.neck;
+        armL.scale.setScalar(MOUNT.arm);
+        armR.scale.setScalar(MOUNT.arm);
+        pipe = new Group();
+        pipe.add(mk(dress("pipe", () => pipeParts(c2))));
+        head.add(pipe);
+        hog = this.buildHog(c2, dress);
+        g.add(hog.root);
+      }
+      this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, board, pipe, hog };
       if (this.slung) {
         Object.assign(this.pose, SLUNG);
         armL.rotation.set(-SLUNG.armL, 0, SLUNG.sprL);
@@ -45751,6 +46598,15 @@ void main() {
       head.rotation.x = -this.slouch * 0.75;
       this.signW = this.sign ? 1 : 0;
       if (this.sign) this.holdSign(1);
+      if (this.mount) {
+        Object.assign(this.pose, SADDLE);
+        legL.rotation.set(-SADDLE.legL, 0, SADDLE.splay);
+        legR.rotation.set(-SADDLE.legR, 0, -SADDLE.splay);
+        shinL.rotation.x = SADDLE.kneeL;
+        shinR.rotation.x = SADDLE.kneeR;
+        this.poseHog();
+        this.seat(0);
+      }
       this.extras = [];
       if (skin && skin.pieces) for (const p of skin.pieces(c2)) this.extras.push(this.hang(p));
       this.kind = kind;
@@ -45812,10 +46668,19 @@ void main() {
       const riding = this.carry && (this.ride || st === "SURF" || fast) && !RIDE_FREE.has(st) && !pc.mantle && hs > 1.2;
       let want = camYaw;
       if ((st === "SLIDE" || st === "DASH" || st === "AIR DASH" || st === "SURF" || hs > 13 || riding) && hs > 1) want = Math.atan2(-v.x, -v.z);
+      this.backing = false;
+      if (this.mount && hs > 1.5) {
+        const go = Math.atan2(-v.x, -v.z);
+        const off = Math.atan2(Math.sin(go - camYaw), Math.cos(go - camYaw));
+        this.backing = (st === "RUN" || st === "CROUCH") && Math.abs(off) > 2.1;
+        want = this.backing ? go + Math.PI : go;
+      }
       if (pc.mantle) want = Math.atan2(pc.mantle.nx, pc.mantle.nz);
       let d = want - this.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
+      const was = this.yaw;
       this.yaw += d * (1 - Math.exp(-16 * dt));
+      if (dt > 0) this.turn += ((this.yaw - was) / dt - this.turn) * (1 - Math.exp(-8 * dt));
       const fy = this.yaw;
       const rx = Math.cos(fy);
       const rz = -Math.sin(fy);
@@ -45944,6 +46809,7 @@ void main() {
       }
       if (this.slung) Object.assign(t, SLUNG);
       if (this.carry) Object.assign(t, riding ? RIDE : CARRY);
+      if (this.mount) this.saddled(t);
       this.rideW += ((riding ? 1 : 0) - this.rideW) * (1 - Math.exp(-10 * dt));
       const rw = smooth2(this.rideW);
       const k = 1 - Math.exp(-18 * dt);
@@ -45981,8 +46847,8 @@ void main() {
       if (this.intro) this.flourish(dt);
       if (this.wisp && this.sign && this.fx && this.group.visible && this.signW > 0.6 && Math.random() < dt * 14) {
         r.chest.updateWorldMatrix(true, false);
-        _v2.set((Math.random() - 0.5) * 0.08, SIGN.at[1] - 0.06, SIGN.at[2] + 0.03).applyMatrix4(r.chest.matrixWorld);
-        this.fx.puff(_v2.x, _v2.y, _v2.z, this.wisp, (Math.random() - 0.5) * 0.3, -0.5 - Math.random() * 0.4, (Math.random() - 0.5) * 0.3, 0.6, 0, 0.22);
+        _v3.set((Math.random() - 0.5) * 0.08, SIGN.at[1] - 0.06, SIGN.at[2] + 0.03).applyMatrix4(r.chest.matrixWorld);
+        this.fx.puff(_v3.x, _v3.y, _v3.z, this.wisp, (Math.random() - 0.5) * 0.3, -0.5 - Math.random() * 0.4, (Math.random() - 0.5) * 0.3, 0.6, 0, 0.22);
       } else if (this.wisp && !this.sign && this.fx && this.group.visible && Math.random() < dt * 16) {
         const cy = -Math.cos(fy);
         const sy = -Math.sin(fy);
@@ -45991,7 +46857,219 @@ void main() {
         this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + this.lift + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
       }
       if (r.board) this.placeBoard();
+      if (r.hog) this.rideHog(dt, pc, hs, st, v, camYaw);
       if (this.gear.length || this.extras.length) this.moveGear(dt, hs);
+    }
+    /** Tusk's pieces (tusk.js), jointed: { root, hide, head, tail, legs: [{ upper, lower, hind }] } front left, front right, hind left, hind right. */
+    buildHog(c2, dress) {
+      const piece = (slot, base, s2) => this.mesh(dress(slot, base, s2));
+      const root = new Group();
+      const hide = new Group();
+      hide.position.fromArray(HIDE_AT);
+      hide.add(piece("hide", () => hideParts(c2)));
+      const head = new Group();
+      head.position.fromArray(HEAD_AT);
+      head.add(piece("snout", () => headParts(c2)));
+      const tail = new Group();
+      tail.position.fromArray(TAIL_AT);
+      tail.add(piece("hogTail", () => tailParts(c2)));
+      hide.add(head, tail);
+      const legs = [];
+      for (const hind of [false, true]) {
+        const L = hind ? LEGS.hind : LEGS.front;
+        for (const s2 of [1, -1]) {
+          const upper = new Group();
+          upper.position.set(s2 * L.at[0], L.at[1], L.at[2]);
+          upper.add(piece(hind ? "hindLeg" : "foreLeg", () => upperLegParts(c2, hind, s2), s2));
+          const lower = new Group();
+          lower.position.y = -L.upper;
+          lower.add(piece(hind ? "hindHoof" : "foreHoof", () => lowerLegParts(c2, hind), s2));
+          upper.add(lower);
+          hide.add(upper);
+          legs.push({ upper, lower, hind });
+        }
+      }
+      root.add(hide);
+      return { root, hide, head, tail, legs };
+    }
+    /** Snik's own pose in the saddle (or up in the air), laid over the targets `t`. */
+    saddled(t) {
+      const fw = this.flyW;
+      const kick = Math.sin(this.time * 13);
+      t.legL = lerp2(SADDLE.legL, 0.5 + kick * 0.6, fw);
+      t.legR = lerp2(SADDLE.legR, 0.5 - kick * 0.6, fw);
+      t.kneeL = lerp2(SADDLE.kneeL, 0.9 - kick * 0.5, fw);
+      t.kneeR = lerp2(SADDLE.kneeR, 0.9 + kick * 0.5, fw);
+      t.splay = lerp2(SADDLE.splay, 0.45, fw);
+      t.lean = t.roll = t.drop = t.twist = t.head = 0;
+      t.tail = Math.max(t.tail, fw * 1.4);
+    }
+    /**
+     * A frame of Tusk: his gait or whatever else he is doing, from the movement state; the buck
+     * that throws Snik up (Hog Launch) and the jolt when he lands; then Snik put in the saddle, or
+     * over it as high as the game says, turned to aim and with his hands on his blowpipe.
+     */
+    rideHog(dt, pc, hs, st, v, camYaw) {
+      const t = this.hogT;
+      for (const k2 of HOG_POSE) t[k2] = 0;
+      const run = clamp2(hs / 8, 0, 1.3);
+      this.gait += dt * (this.backing ? -1 : 1) * Math.min(hs * 4.2, 11 + hs * 1.1);
+      const g = this.gait;
+      const leg = (i, u, f2) => {
+        t["u" + i] = u;
+        t["f" + i] = f2;
+      };
+      if (st === "RUN" || st === "CROUCH") {
+        const gallop = clamp2((hs - 6) / 5, 0, 1);
+        for (let i = 0; i < 4; i++) {
+          const ph = g + lerp2(TROT[i], GALLOP[i], gallop);
+          const hind = i > 1;
+          leg(i, Math.sin(ph) * (hind ? 0.5 : 0.6) * run, Math.max(0, Math.cos(ph)) * (hind ? 0.9 : 1.2) * run);
+        }
+        t.rise = (Math.abs(Math.sin(g)) - 0.5) * 0.06 * run;
+        t.pitch = Math.sin(g + 0.8) * 0.06 * run;
+        t.nod = Math.sin(g * 2 + 1) * 0.05 * run - 0.05 * Math.min(1, run);
+        t.tail = Math.min(1, run * 1.6) * 1.9;
+        if (st === "CROUCH") {
+          t.rise -= 0.1;
+          for (let i = 0; i < 4; i++) {
+            t["u" + i] += i > 1 ? 0.3 : -0.25;
+            t["f" + i] += i > 1 ? 0.65 : 0.55;
+          }
+        }
+        if (run < 0.08) {
+          t.rise += Math.sin(this.time * 2.2) * 8e-3;
+          t.nod -= Math.pow(Math.max(0, Math.sin(this.time * 1.3)), 14) * 0.3;
+        }
+      } else if (st === "SLIDE" || st === "SURF") {
+        leg(0, 0.75, 0);
+        leg(1, 0.7, 0.05);
+        leg(2, 1, 1.6);
+        leg(3, 1.05, 1.5);
+        t.pitch = -0.3;
+        t.rise = -0.1;
+        t.nod = -0.15;
+        t.tail = 0.6;
+        if (st === "SURF") {
+          const n = pc.groundN;
+          t.roll = clamp2(-(n.x * Math.cos(this.yaw) - n.z * Math.sin(this.yaw)) * 0.6, -0.45, 0.45);
+        }
+      } else if (st === "DASH" || st === "AIR DASH") {
+        leg(0, 1, 0.15);
+        leg(1, 0.9, 0.2);
+        leg(2, -0.9, 0.1);
+        leg(3, -0.85, 0.15);
+        t.nod = -0.12;
+        t.tail = 2;
+      } else if (st === "MANTLE" || pc.mantle) {
+        leg(0, 1.6, 0.6);
+        leg(1, 1.5, 0.7);
+        leg(2, -0.3, 0.2);
+        leg(3, -0.2, 0.3);
+        t.pitch = -0.6;
+        t.rise = 0.1;
+      } else if (st === "WALL SLIDE") {
+        for (let i = 0; i < 4; i++) leg(i, Math.sin(g * 2 + i * 1.7) * 0.4, 0.5 + Math.cos(g * 2 + i * 1.7) * 0.4);
+        const right = -(pc.wallNx * Math.cos(this.yaw) - pc.wallNz * Math.sin(this.yaw)) > 0;
+        t.roll = right ? -0.25 : 0.25;
+      } else if (pc.slamming) {
+        leg(0, -0.15, 0);
+        leg(1, -0.2, 0);
+        leg(2, 0.35, 0.3);
+        leg(3, 0.3, 0.35);
+        t.pitch = 0.45;
+        t.nod = 0.2;
+      } else {
+        const up = clamp2(v.y / 9, -1, 1);
+        const rise = Math.max(0, up);
+        const fall = Math.max(0, -up);
+        leg(0, 0.45 + fall * 0.35, 0.2 + rise * 1.2);
+        leg(1, 0.5 + fall * 0.3, 0.25 + rise * 1.1);
+        leg(2, rise * 0.5 - fall * 0.55, 0.2 + rise * 1.1);
+        leg(3, rise * 0.45 - fall * 0.5, 0.25 + rise * 1);
+        t.pitch = -rise * 0.2 + fall * 0.12;
+        t.tail = 1.4;
+      }
+      if (!(st === "SURF" || st === "WALL SLIDE")) t.roll = clamp2(-this.turn * Math.min(hs, 12) * 0.012, -0.3, 0.3);
+      if (this.perch > 0.02 && this.lastPerch <= 0.02) this.buckT = 0;
+      if (this.perch <= 0.02 && this.lastPerch > 0.02) this.crashT = 0;
+      this.lastPerch = this.perch;
+      this.buckT += dt;
+      this.crashT += dt;
+      if (this.buckT < FLY.buck) {
+        const w = Math.sin(Math.PI * (this.buckT / FLY.buck));
+        t.pitch += 0.55 * w;
+        t.rise += 0.05 * w;
+        t.u0 -= 0.3 * w;
+        t.u1 -= 0.3 * w;
+        t.u2 -= 1.25 * w;
+        t.u3 -= 1.15 * w;
+        t.f2 -= t.f2 * w;
+        t.f3 -= t.f3 * w;
+        t.tail += w;
+      }
+      let jolt = 0;
+      if (this.crashT < FLY.crash) {
+        const k2 = this.crashT / FLY.crash;
+        jolt = Math.sin(Math.PI * Math.min(1, k2 * 1.6)) * (1 - k2);
+        t.rise -= 0.12 * jolt;
+        t.u0 += 0.3 * jolt;
+        t.u1 += 0.3 * jolt;
+        t.u2 -= 0.3 * jolt;
+        t.u3 -= 0.3 * jolt;
+        t.nod += 0.25 * jolt;
+      }
+      const k = 1 - Math.exp(-16 * dt);
+      for (const key of HOG_POSE) this.hogP[key] = lerp2(this.hogP[key], t[key], k);
+      this.poseHog();
+      this.flyW = smooth2(clamp2(this.perch / 1.2, 0, 1));
+      const aim2 = this.flyW > 0.3 ? 0 : clamp2(Math.atan2(Math.sin(camYaw - this.yaw), Math.cos(camYaw - this.yaw)), -MOUNT.twist, MOUNT.twist);
+      this.aim += (aim2 - this.aim) * (1 - Math.exp(-10 * dt));
+      if (this.flyW > 0.5) this.spin += dt * FLY.spin * this.flyW;
+      else this.spin += (Math.round(this.spin / (Math.PI * 2)) * Math.PI * 2 - this.spin) * (1 - Math.exp(-6 * dt));
+      this.seat(jolt, run, st);
+    }
+    /** Tusk's pose (hogP) on his joints. */
+    poseHog() {
+      const h = this.rig.hog;
+      const p = this.hogP;
+      h.hide.position.set(HIDE_AT[0], HIDE_AT[1] + p.rise, HIDE_AT[2]);
+      h.hide.rotation.set(p.pitch, 0, p.roll);
+      h.head.rotation.set(p.nod, 0, 0);
+      h.tail.rotation.set(0.25 + p.tail, 0, Math.sin(this.time * 8.5) * (0.3 + 0.15 * Math.min(1, p.tail)));
+      for (let i = 0; i < 4; i++) {
+        const L = h.legs[i];
+        L.upper.rotation.x = -p["u" + i];
+        L.lower.rotation.x = L.hind ? -p["f" + i] : p["f" + i];
+      }
+    }
+    /**
+     * Snik on the saddle where it is this frame, `perch` metres over it, his hands to the blowpipe.
+     * `jolt` (0..1) squashes him into the saddle as he lands.
+     */
+    seat(jolt = 0, run = 0, st = "RUN") {
+      const r = this.rig;
+      const h = r.hog;
+      const fw = this.flyW;
+      const p = this.hogP;
+      h.hide.updateMatrix();
+      _v3.fromArray(SEAT).applyMatrix4(h.hide.matrix);
+      r.body.position.set(_v3.x, _v3.y + MOUNT.hips + this.perch, _v3.z);
+      const lean = st === "SLIDE" || st === "SURF" ? -0.2 : 0.12 * Math.min(1, run);
+      r.body.rotation.set(lerp2(p.pitch + lean, FLY.pitch, fw), this.spin * fw, p.roll * (1 - fw));
+      r.body.scale.set(MOUNT.scale * (1 + 0.1 * jolt), MOUNT.scale * (1 - 0.18 * jolt), MOUNT.scale * (1 + 0.1 * jolt));
+      r.chest.rotation.set(this.slouch, this.aim * 0.65, 0);
+      r.head.rotation.set(-this.slouch * 0.75 + fw * 0.35, this.aim * 0.35, 0);
+      r.head.updateMatrix();
+      for (const s2 of [1, -1]) {
+        const arm = s2 > 0 ? r.armL : r.armR;
+        const fore = s2 > 0 ? r.foreL : r.foreR;
+        onPipe(s2 > 0 ? PIPE.left : PIPE.right, _ka).applyMatrix4(r.head.matrix).sub(arm.position).divideScalar(MOUNT.arm);
+        _pole.set(s2 * 0.75, -0.6, -0.1).normalize();
+        const bend = reach(_ka, _pole, _q7);
+        arm.quaternion.copy(_q7);
+        fore.rotation.x = -bend;
+      }
     }
     /**
      * Kai's board where it is this frame: under his right arm (CARRY), or under his feet (RIDE), or
@@ -46021,8 +47099,8 @@ void main() {
         const fore = s2 > 0 ? r.foreL : r.foreR;
         _ka.set(s2 * SIGN.at[0], SIGN.at[1] + breath, SIGN.at[2]).sub(arm.position);
         _pole.set(s2 * SIGN.pole[0], SIGN.pole[1], SIGN.pole[2]).normalize();
-        const bend = reach(_ka, _pole, _q6);
-        arm.quaternion.slerp(_q6, w);
+        const bend = reach(_ka, _pole, _q7);
+        arm.quaternion.slerp(_q7, w);
         fore.rotation.x = lerp2(fore.rotation.x, -bend, w);
       }
     }
@@ -46059,25 +47137,25 @@ void main() {
       const a = keys[i];
       const b = keys[Math.min(i + 1, keys.length - 1)];
       const f2 = b === a || t <= a.t ? 0 : smooth2(clamp2((t - a.t) / (b.t - a.t), 0, 1));
-      const mix = (k) => lerp2(a[k] || 0, b[k] || 0, f2) * w;
-      const twist = mix("twist");
-      this.group.rotation.y += mix("turn");
+      const mix2 = (k) => lerp2(a[k] || 0, b[k] || 0, f2) * w;
+      const twist = mix2("twist");
+      this.group.rotation.y += mix2("turn");
       r.chest.rotation.y += twist;
-      r.head.rotation.x += mix("nod");
-      r.head.rotation.y += mix("look") - twist * 0.8;
-      r.head.rotation.z += mix("tilt");
+      r.head.rotation.x += mix2("nod");
+      r.head.rotation.y += mix2("look") - twist * 0.8;
+      r.head.rotation.z += mix2("tilt");
       r.head.updateMatrix();
       const spot = (k, out) => k.head ? out.fromArray(k.at).applyMatrix4(r.head.matrix) : out.fromArray(k.at);
       spot(a, _ka).lerp(spot(b, _kb), f2);
       if (!it.hand) it.hand = _ka.clone();
       else it.hand.lerp(_ka, 1 - Math.exp(-24 * dt));
       _pole.copy(a.pole).lerp(b.pole, f2);
-      const bend = reach(_ka.copy(it.hand).sub(r.armR.position), _pole, _q6);
-      r.armR.quaternion.slerp(_q6, w);
+      const bend = reach(_ka.copy(it.hand).sub(r.armR.position), _pole, _q7);
+      r.armR.quaternion.slerp(_q7, w);
       r.foreR.rotation.x = lerp2(r.foreR.rotation.x, -bend, w);
       const held = r.comb;
       if (held && def.aim) {
-        const k = mix("aim");
+        const k = mix2("aim");
         held.quaternion.identity();
         if (k > 0) {
           r.head.getWorldQuaternion(_qa).multiply(def.aim);
@@ -46099,7 +47177,7 @@ void main() {
         const u = 1 - it.spin;
         _eu.set((1 - u * u * u) * Math.PI * 2, 0, 0);
         if (!s2) gun.quaternion.identity();
-        gun.quaternion.multiply(_q6.setFromEuler(_eu));
+        gun.quaternion.multiply(_q7.setFromEuler(_eu));
         if (it.spin >= 1) it.spin = -1;
       }
     }
@@ -46133,8 +47211,8 @@ void main() {
           if (!tr || !fx) continue;
           if (Math.random() >= dt * (tr.rate + (tr.run || 0) * Math.max(0, hs - 3))) continue;
           p.obj.updateWorldMatrix(true, false);
-          _v2.fromArray(tr.at).applyMatrix4(p.obj.matrixWorld);
-          fx.puff(_v2.x, _v2.y, _v2.z, tr.color, (Math.random() - 0.5) * 0.3, tr.rise === void 0 ? 0.5 : tr.rise, (Math.random() - 0.5) * 0.3, tr.life || 0.35, 0, tr.size);
+          _v3.fromArray(tr.at).applyMatrix4(p.obj.matrixWorld);
+          fx.puff(_v3.x, _v3.y, _v3.z, tr.color, (Math.random() - 0.5) * 0.3, tr.rise === void 0 ? 0.5 : tr.rise, (Math.random() - 0.5) * 0.3, tr.life || 0.35, 0, tr.size);
         }
       }
     }
@@ -46221,24 +47299,24 @@ void main() {
       const now = ctx.currentTime;
       if (this.last[name] && now - this.last[name] < 0.035) return;
       this.last[name] = now;
-      const [wave, f0, f1, dur, gain, mix] = def;
+      const [wave, f0, f1, dur, gain, mix2] = def;
       const g = ctx.createGain();
       g.gain.setValueAtTime(gain * vol, now);
       g.gain.exponentialRampToValueAtTime(1e-3, now + dur);
       g.connect(this.master);
-      if (mix < 1) {
+      if (mix2 < 1) {
         const o = ctx.createOscillator();
         o.type = wave;
         o.frequency.setValueAtTime(f0 * pitch, now);
         o.frequency.exponentialRampToValueAtTime(Math.max(20, f1 * pitch), now + dur);
         const og = ctx.createGain();
-        og.gain.value = 1 - mix * 0.6;
+        og.gain.value = 1 - mix2 * 0.6;
         o.connect(og);
         og.connect(g);
         o.start(now);
         o.stop(now + dur + 0.02);
       }
-      if (mix > 0 && this.noise) {
+      if (mix2 > 0 && this.noise) {
         const n = ctx.createBufferSource();
         n.buffer = this.noise;
         const f2 = ctx.createBiquadFilter();
@@ -46246,7 +47324,7 @@ void main() {
         f2.frequency.setValueAtTime(Math.max(200, f0 * 6 * pitch), now);
         f2.frequency.exponentialRampToValueAtTime(Math.max(100, f1 * 3 * pitch), now + dur);
         const ng = ctx.createGain();
-        ng.gain.value = mix;
+        ng.gain.value = mix2;
         n.connect(f2);
         f2.connect(ng);
         ng.connect(g);
@@ -46650,6 +47728,8 @@ void main() {
     daggers: rot(38, DAGGER) + rot(-38, DAGGER),
     dogs: f("M3.5 2.5l5.7 5h5.6l5.7-5 .8 8.6-4.6 5.3L12 21.5l-4.7-5.1-4.6-5.3z") + cutf("M6.8 10.6l3.6 1.5-.8 1.5zM17.2 10.6l-3.6 1.5.8 1.5z") + cutc(12, 18.2, 1.3),
     riptide: f("M2 19.5c2.2 0 3.3-1.5 4.6-4.2C8.5 11 10.9 6 15.6 6c3.4 0 5.9 2.3 5.9 5.2 0 2.1-1.4 3.6-3.3 3.6-1.5 0-2.6-1.1-2.6-2.5 0-.9.5-1.6 1.2-2-2.9-.3-4.9 2.3-6.2 5.5-1.1 2.8-1.9 4.2-.7 5.2H2z") + cutc(17.9, 12.1, 1.1) + s("M1.8 22h20.4", 1.6, 0.6),
+    // a bone blowpipe with its joints, and a dart leaving the end of it
+    blowpipe: s("M2.5 20.5L14 12", 3.2) + cut("M6.4 18.2l-1.2-1.7M10.2 15.5L9 13.8", 1.2) + c(15.4, 9.7, 1.7, 0.85) + f("M22 3.5l-6 3.4 1.4 1.9z") + s("M18.4 13.6c1.2.5 2.3.2 3-.7M17.6 16.4c1 .4 1.9.1 2.4-.6", 1.2, 0.55),
     crayon: rot(40, f("M9.6 6.5h4.8v12.5H9.6z") + f("M9.6 6.5L11.2 2h1.6l1.6 4.5z") + cut("M9.6 9.2h4.8M9.6 16.3h4.8", 1.3)) + s("M2.5 21.5c1.4-2.6 2.6.4 4-2s2.6.4 4-2", 1.7, 0.75),
     // ---------------------------------------------------------------- tomes
     might: f("M12 2l2.3 3.2V14H9.7V5.2z") + f("M7 14h10v2.2H7z") + f("M11 16.2h2V20h-2z") + c(12, 21, 1.5),
@@ -46718,6 +47798,8 @@ void main() {
     stickem: fanned(-34, 0.7, SHANK) + fanned(34, 0.7, SHANK) + SHANK + s("M6 21.5h12", 2.4),
     arise: c(12, 7.6, 3.4) + f("M5.2 19.5c0-4.4 3-7.3 6.8-7.3s6.8 2.9 6.8 7.3z") + cutc(10.7, 7.6, 0.8) + cutc(13.3, 7.6, 0.8) + s("M2.5 21h19", 2.2) + s("M2.8 10.5l1.9-2.4 1.9 2.4M17.4 10.5l1.9-2.4 1.9 2.4", 1.6, 0.7),
     scuffle: c(8.6, 13, 4.4) + c(13.6, 9.8, 4.8) + c(16.4, 14.6, 4) + c(11.2, 16.4, 3.8) + cut("M7 13.3c1.4-2.4 3.4-2.4 4.4 0s3.2 2.4 4.6-.4", 1.4) + s("M5 9L2.5 6.2M19.6 18.4l2.4 2.6M5.4 18.6l-2.6 2", 2.2) + c(2.6, 6, 1.6) + c(22, 21, 1.6) + f("M19.5 1.6l.9 1.9 2.1.3-1.5 1.5.4 2-1.9-1-1.9 1 .4-2-1.5-1.5 2.1-.3z"),
+    // a goblin flung up off a boar's back, darts raining down from him
+    hoglaunch: f("M3 21.5l1.4-3.6c.9-2 2.9-3.2 5.4-3.2h4c2.3 0 4 1.3 4.7 3.4l.9 3.4z") + cutc(15.6, 17.4, 0.8) + s("M18.2 19.6c1.9-.1 3-1.2 3.3-2.9", 1.5) + c(12, 4.6, 2.3) + s("M10 4.2L6.6 2.8M14 4.2l3.4-1.4", 1.5) + s("M5.8 8.8l-1 2.6M12 8.8v2.8M18.2 8.8l1 2.6", 1.7, 0.75),
     coldsnap: s("M12 1.5v11M7.2 4.3l9.6 5.4M7.2 9.7l9.6-5.4", 1.9) + s("M10.3 2.6L12 4.1l1.7-1.5M10.3 11.4l1.7-1.5 1.7 1.5", 1.3) + f("M1.5 21c2 0 2.5-3.6 5.3-3.6s3.1 3.6 5.2 3.6 2.6-3.6 5.3-3.6 3 3.6 5.2 3.6v1.5h-21z") + s("M1.5 16.2c2 0 2.5-1.8 5.3-1.8s3.1 1.8 5.2 1.8 2.6-1.8 5.3-1.8 3 1.8 5.2 1.8", 1.5, 0.6),
     tenshadows: f("M12 7.5c3.7 0 6.3 2.4 6.3 6.1 0 3.4-2.4 6-4 7.9h-4.6c-1.6-1.9-4-4.5-4-7.9 0-3.7 2.6-6.1 6.3-6.1z") + s("M6.4 10.2C3.4 9.6 1.9 7 2.5 3.6M17.6 10.2c3-.6 4.5-3.2 3.9-6.6", 2.3) + cutc(9.4, 12.8, 1.1) + cutc(14.6, 12.8, 1.1) + cutc(10.6, 18.6, 0.8) + cutc(13.4, 18.6, 0.8),
     // ---------------------------------------------------------------- shared
@@ -53261,6 +54343,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       const pz2 = lerp2(pc.prevPos.z, pc.pos.z, a);
       this.model.wear(this.state === "title" ? null : this.run.weapons);
       this.model.ride = this.state !== "title" && !this.downed && !!this.ability.riding;
+      this.model.perch = this.state !== "title" && !this.downed ? this.ability.perch || 0 : 0;
       if (this.state === "title") this.titleShot(dt, px2, py2, pz2);
       else {
         this.model.stopIntro();

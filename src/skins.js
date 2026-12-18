@@ -7,7 +7,8 @@
 //   look      laid over the hero's look: the colours that change (playermodel.js: palette), any colour
 //             of its own that its parts use, `card` (its swatch in the menus) and `lift`, which
 //             raises the whole figure for something worn under the feet (wheels, sandals).
-//   pelvis torso head quiff tail upperArm foreArm thigh shin gun crayon board
+//   pelvis torso head quiff tail upperArm foreArm thigh shin gun crayon board pipe
+//   hide snout hogTail foreLeg hindLeg foreHoof hindHoof (Snik's boar, tusk.js)
 //             (c, base, s) => parts for that piece of the figure (playermodel.js builds them the same
 //             way). `c` is the palette, `base()` builds the hero's own parts and `s` is the side of a
 //             limb (+1 left, -1 right). Leave one out and the hero's own is used. `without()` takes
@@ -480,6 +481,26 @@ export const SKINS = {
           P(GEO.box, c.trim, -0.045, 0.029, 0.04, 0.018, 0.006, 1.2),
           P(GEO.cone4, tone(wood, 0.7), 0, -0.1, -0.4, 0.03, 0.13, 0.12, null, Math.PI),
         ];
+      },
+    },
+  ],
+
+  snik: [
+    {
+      id: 'royalswine',
+      name: 'Royal Swine',
+      blurb: 'Snik crowned himself. A velvet hood with gold sewn on it, a tin crown, a gilded blowpipe, and Tusk scrubbed pink with his tusks capped in gold and a crimson saddle.',
+      look: { skin: 0x7fc06a, body: 0x5a2a7a, leather: 0xc9a24a, accent: 0xffd24a, trim: 0xf6e3a0, legs: 0x2e2448, boots: 0xc9a24a, hog: 0xeea49a, bristle: 0xf4e6c4, bristleTip: 0xfffaf0, tusk: 0xffd24a, snout: 0xe0787a, hoof: 0x5a3a3a, saddle: 0x8a2440, card: 0x7a3a9a },
+      // a tin crown on the hood, a ruby on its front
+      head(c, base) {
+        const tin = 0xd9c27a;
+        const p = [...base(), P(GEO.cyl, tin, 0, 0.445, -0.05, 0.25, 0.06, 0.25, { glow: 0.2 })];
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          p.push(cone(tin, [Math.sin(a) * 0.11, 0.47, -0.05 + Math.cos(a) * 0.11], [Math.sin(a) * 0.15, 1, Math.cos(a) * 0.15], 0.09, 0.05, 0.03, { glow: 0.2 }));
+        }
+        p.push(P(GEO.oct, 0xe0203a, 0, 0.45, 0.08, 0.05, 0.06, 0.03, { glow: 1.2 }));
+        return p;
       },
     },
   ],

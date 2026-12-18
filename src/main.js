@@ -2063,6 +2063,8 @@ class Game {
     this.model.wear(this.state === 'title' ? null : this.run.weapons);
     // Kai on his ice, up on his board
     this.model.ride = this.state !== 'title' && !this.downed && !!this.ability.riding;
+    // Snik thrown up off Tusk's back (Hog Launch), and how high
+    this.model.perch = this.state !== 'title' && !this.downed ? this.ability.perch || 0 : 0;
     if (this.state === 'title') this.titleShot(dt, px, py, pz);
     else {
       this.model.stopIntro(); // a flourish is for the title screen

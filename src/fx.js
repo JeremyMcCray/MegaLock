@@ -436,6 +436,23 @@ export class Batch {
     this.def('wax', merge([part(GEO.box, 0xffffff, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.55, shade: [0.85, 1.05] })], { raw: true }), solid, 720);
     // a puff of the fight cloud: a lumpy ball of paper with an ink line round it, tinted per puff
     this.def('scuff', lump(0xffffff, 0.46, 5, [0.8, 1.08]), solid, 64, true, line);
+    // Snik's poison dart flies point first along -z: a sliver of bone with a glowing green tip and a
+    // tuft of red fluff at the back; faceted, like the hero who spits it. Tinted per dart.
+    this.def(
+      'dart',
+      merge(
+        [
+          part(GEO.cone4, 0x9dff5a, 0, 0, -0.27, 0.05, 0.16, 0.05, -Math.PI / 2, 0, Math.PI / 4, { glow: 1.6 }),
+          part(GEO.box, 0xe9dfc4, 0, 0, -0.05, 0.03, 0.03, 0.32),
+          part(GEO.box, 0x6f9a3a, 0, 0, -0.17, 0.04, 0.04, 0.05),
+          part(GEO.ico, 0xd8453a, 0, 0, 0.14, 0.13, 0.13, 0.17),
+          part(GEO.cone4, 0xf08a5a, 0, 0, 0.23, 0.1, 0.12, 0.1, Math.PI / 2, 0, 0),
+        ],
+        { raw: true },
+      ),
+      solid,
+      480,
+    );
     // Kai's wave: a curl of water rolling forward (+z) on a flat foot, its back sloping up to a
     // crest that hooks over into a lip of foam hanging down in front of a hollow face; x across
     // (-1..1). It is the same all the way across, so it is sculpted narrow and stretched: the
