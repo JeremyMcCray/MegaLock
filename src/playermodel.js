@@ -330,14 +330,10 @@ function upperArmParts(c, kind, s) {
   return p;
 }
 
-function foreArmParts(c, kind, s) {
+function foreArmParts(c, kind) {
   switch (kind) {
-    case 'pomp': {
-      const p = [T(c.skin, 0, -0.12, 0, 0.115, 0.145, 0.24, 0.115, 0.145), P(GEO.box, c.trim, 0, -0.2, 0, 0.135, 0.06, 0.135), P(GEO.box, c.skin, 0, -0.29, 0.005, 0.12, 0.11, 0.13)];
-      // the sawn-off, in the right hand
-      if (s < 0) p.push(P(GEO.box, 0x5a3a22, 0, -0.3, -0.07, 0.05, 0.085, 0.16), P(GEO.box, c.metal, 0, -0.29, 0.1, 0.085, 0.075, 0.18), P(GEO.box, tone(c.metal, 0.6), 0.021, -0.28, 0.34, 0.038, 0.045, 0.34), P(GEO.box, tone(c.metal, 0.6), -0.021, -0.28, 0.34, 0.038, 0.045, 0.34));
-      return p;
-    }
+    case 'pomp': // the sawn-off in the right hand is a piece of its own (gunParts)
+      return [T(c.skin, 0, -0.12, 0, 0.115, 0.145, 0.24, 0.115, 0.145), P(GEO.box, c.trim, 0, -0.2, 0, 0.135, 0.06, 0.135), P(GEO.box, c.skin, 0, -0.29, 0.005, 0.12, 0.11, 0.13)];
     case 'fringe': // coat sleeves, black gloves, a dagger in each fist
       return [
         T(c.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13),
@@ -358,6 +354,26 @@ function foreArmParts(c, kind, s) {
     default:
       return [T(c.body, 0, -0.12, 0, 0.18, 0.13, 0.26, 0.18, 0.13, { top: c.bodyLt }), P(GEO.box, c.skin, 0, -0.29, 0.005, 0.11, 0.11, 0.12)];
   }
+}
+
+// What a fist holds is built around the grip, the middle of the fist (forearm space), so it can
+// leave the hand and come back: Shank's sawn-off goes into his belt for the comb (INTROS).
+const GRIP = [0, -0.29, 0];
+
+function gunParts(c) {
+  return [
+    P(GEO.box, 0x5a3a22, 0, -0.01, -0.07, 0.05, 0.085, 0.16),
+    P(GEO.box, c.metal, 0, 0, 0.1, 0.085, 0.075, 0.18),
+    P(GEO.box, tone(c.metal, 0.6), 0.021, 0.01, 0.34, 0.038, 0.045, 0.34),
+    P(GEO.box, tone(c.metal, 0.6), -0.021, 0.01, 0.34, 0.038, 0.045, 0.34),
+  ];
+}
+
+// a pocket comb held by its end, sticking out of the front of the fist with its teeth down
+function combParts(color) {
+  const p = [P(GEO.box, color, 0, 0.02, 0.15, 0.022, 0.04, 0.25, { top: tone(color, 1.3) })];
+  for (let i = 0; i < 6; i++) p.push(P(GEO.box, tone(color, 0.8), 0, -0.02, 0.09 + i * 0.03, 0.016, 0.045, 0.014));
+  return p;
 }
 
 function thighParts(c) {
@@ -431,6 +447,122 @@ function tailParts(c, kind) {
 
 // the left arm of a hero who carries his jacket over that shoulder: folded up, elbow out, fist at the collar
 const SLUNG = { armL: 0.9, elbL: 2.75, sprL: 0.25 };
+
+// A flourish the hero plays when picked on the title screen (look.intro names it). It moves the
+// right hand through `keys`, easing from each to the next; times are in seconds from the start.
+//   at     where the fist goes: chest space (the waist is the origin), or head space with `head`
+//   pole   the way the elbow points, in chest space
+//   turn   turns the whole figure on its feet (+ is to his left)
+//   twist  turns the chest (+ brings the right shoulder forward); the head stays facing ahead
+//   look   turns the head (+ is to his left), nod tips it (+ is chin down), tilt rolls it (+ toward his right shoulder)
+//   aim    how far what the fist holds is turned from lying in the fist to lying as `aim` says (head space)
+// `cues` happen once each, at their time. The flourish fades in over `in` and back out over `out`.
+const BELT = [-0.1, 0.05, -0.24]; // the small of the back, right of the jacket hanging there
+const POCKET = [-0.17, -0.03, -0.2]; // his right back pocket
+// head space: the fist by his cheek with the comb standing up the side of his hair, at the temple
+// and back by the ear, and lifted off the hair to start the next stroke
+const TEMPLE = [-0.25, 0.13, 0.09];
+const EAR = [-0.25, 0.12, -0.13];
+const OFF = [-0.33, 0.14, 0.08];
+const primp = (t, at, more) => ({ t, head: true, at, pole: [-1, -0.35, 0.15], turn: 0.5, twist: 0.1, look: 0.3, nod: -0.08, tilt: 0.06, aim: 1, ...more });
+const INTROS = {
+  // Shank tucks the sawn-off into the back of his belt, takes a comb from his back pocket, turns
+  // his good side to the camera and runs the comb back along his pompadour three times, puts it
+  // away and draws again with a spin
+  comb: {
+    len: 3.75,
+    in: 0.18,
+    out: 0.4,
+    // where the gun sits in his belt (chest space): stock up, barrels down the back of his jeans
+    stowed: { at: [-0.1, 0.05, -0.215], rot: [Math.PI / 2, 0, 0.12] },
+    // the comb up the side of his head (its length, then the way its teeth point), and leaning back a little
+    aim: [[0, 1, -0.25], [1, 0, 0]],
+    keys: [
+      { t: 0.2, at: [-0.5, 0.18, -0.12], pole: [-1, 0, -0.3], twist: -0.15 },
+      { t: 0.42, at: BELT, pole: [-0.7, 0, -0.7], twist: -0.3 },
+      { t: 0.62, at: POCKET, pole: [-0.7, -0.1, -0.7], twist: -0.25 },
+      { t: 0.84, at: [-0.5, 0.3, 0.05], pole: [-1, -0.4, 0], turn: 0.25 },
+      primp(1.05, OFF),
+      primp(1.12, TEMPLE),
+      primp(1.36, EAR),
+      primp(1.52, OFF),
+      primp(1.58, TEMPLE),
+      primp(1.82, EAR),
+      primp(1.98, OFF),
+      primp(2.04, TEMPLE),
+      // a slow last one, and a look at the result
+      primp(2.42, EAR, { nod: -0.14, look: 0.38 }),
+      primp(2.62, [-0.31, 0.1, -0.14], { nod: -0.14, look: 0.38 }),
+      { t: 2.84, at: [-0.52, 0.28, -0.06], pole: [-1, -0.3, -0.2], turn: 0.2 },
+      { t: 3.02, at: POCKET, pole: [-0.7, -0.1, -0.7], twist: -0.25 },
+      { t: 3.2, at: BELT, pole: [-0.7, 0, -0.7], twist: -0.3 },
+      { t: 3.44, at: [-0.45, 0.22, 0.15], pole: [-1, 0, -0.2] },
+    ],
+    cues: [
+      { t: 0.42, do: 'stow' },
+      { t: 0.62, do: 'comb' },
+      // each stroke tugs the quiff back a little as the comb leaves it
+      { t: 1.36, do: 'tug' },
+      { t: 1.82, do: 'tug' },
+      { t: 2.42, do: 'tug' },
+      { t: 3.02, do: 'pocket' },
+      { t: 3.2, do: 'draw' },
+      { t: 3.34, do: 'spin' },
+    ],
+  },
+};
+for (const def of Object.values(INTROS)) {
+  for (const k of def.keys) k.pole = new THREE.Vector3().fromArray(k.pole).normalize();
+  if (def.aim) {
+    // the held thing's own axes: its length is +Z, its teeth (or edge) point down -Y
+    const z = new THREE.Vector3().fromArray(def.aim[0]).normalize();
+    const y = new THREE.Vector3().fromArray(def.aim[1]).negate();
+    y.addScaledVector(z, -y.dot(z)).normalize();
+    def.aim = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+  }
+}
+
+const UPPER = 0.3; // shoulder to elbow
+const LOWER = -GRIP[1]; // elbow to the middle of the fist
+const _x = new THREE.Vector3();
+const _y = new THREE.Vector3();
+const _z = new THREE.Vector3();
+const _m = new THREE.Matrix4();
+const _n = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _qa = new THREE.Quaternion();
+const _qb = new THREE.Quaternion();
+const _ka = new THREE.Vector3();
+const _kb = new THREE.Vector3();
+const _pole = new THREE.Vector3();
+const _eu = new THREE.Euler();
+const smooth = (k) => k * k * (3 - 2 * k);
+
+/**
+ * Two-bone reach for an arm as it is built here (hanging straight down, bending forward at the
+ * elbow): sets `q` to the shoulder's turn that puts the fist at `to` (from the shoulder, in the
+ * parent's space) with the elbow out toward `pole`, and returns the elbow's bend. A point out of
+ * reach is reached for with the arm straight.
+ */
+function reach(to, pole, q) {
+  const d = clamp(to.length(), UPPER - LOWER + 0.05, UPPER + LOWER - 0.001);
+  const bend = Math.acos(clamp((d * d - UPPER * UPPER - LOWER * LOWER) / (2 * UPPER * LOWER), -1, 1));
+  // the arm's own frame: the elbow's hinge, the line from shoulder to fist, and the side the elbow is on
+  const fy = -UPPER - LOWER * Math.cos(bend);
+  const fz = LOWER * Math.sin(bend);
+  const fl = Math.hypot(fy, fz);
+  _y.set(0, fy / fl, fz / fl);
+  _z.set(0, -fz / fl, fy / fl);
+  _m.makeBasis(_x.set(1, 0, 0), _y, _z).transpose();
+  // the same frame where it has to be
+  _y.copy(to).normalize();
+  _z.copy(pole).addScaledVector(_y, -pole.dot(_y));
+  if (_z.lengthSq() < 1e-6) _z.set(-1, 0, 0).addScaledVector(_y, _y.x);
+  _z.normalize();
+  _x.crossVectors(_y, _z);
+  q.setFromRotationMatrix(_n.makeBasis(_x, _y, _z).multiply(_m));
+  return bend;
+}
 
 const POSE = ['lean', 'roll', 'twist', 'drop', 'head', 'armL', 'armR', 'elbL', 'elbR', 'sprL', 'sprR', 'legL', 'legR', 'kneeL', 'kneeR', 'splay', 'tail'];
 
@@ -510,7 +642,7 @@ export class PlayerModel {
       shoulder.add(mk(upperArmParts(c, kind, s)));
       const fore = new THREE.Group();
       fore.position.y = -0.3;
-      fore.add(mk(foreArmParts(c, kind, s)));
+      fore.add(mk(foreArmParts(c, kind)));
       shoulder.add(fore);
       chest.add(shoulder);
       return [shoulder, fore];
@@ -532,7 +664,20 @@ export class PlayerModel {
     const [legR, shinR] = leg(-1);
     body.add(chest);
     g.add(body);
-    this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR };
+    // what the right fist holds, and what it can swap that for in a flourish
+    const inFist = (parts) => {
+      const o = new THREE.Group();
+      o.position.fromArray(GRIP);
+      o.add(mk(parts));
+      foreR.add(o);
+      return o;
+    };
+    const gun = kind === 'pomp' ? inFist(gunParts(c)) : null;
+    this.introId = INTROS[ch.look.intro] ? ch.look.intro : '';
+    this.intro = null;
+    const comb = this.introId === 'comb' ? inFist(combParts(c.legs)) : null;
+    if (comb) comb.visible = false;
+    this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb };
     if (this.slung) {
       // the hand is on the jacket from the first frame, not on its way there
       Object.assign(this.pose, SLUNG);
@@ -775,6 +920,7 @@ export class PlayerModel {
     }
     this.group.position.set(x, y, z);
     this.group.rotation.y = fy + Math.PI; // model is built facing +Z, yaw 0 looks down -Z
+    if (this.intro) this.flourish(dt);
     if (this.wisp && this.fx && this.group.visible && Math.random() < dt * 16) {
       // shadow lifting off the right shoulder, which is at the model's -X
       const cy = -Math.cos(fy);
@@ -784,6 +930,111 @@ export class PlayerModel {
       this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
     }
     if (this.gear.length) this.moveGear(dt, hs);
+  }
+
+  /** Starts the hero's flourish (INTROS), if it has one and is not in the middle of it. Returns whether it started. */
+  playIntro() {
+    if (!this.introId || this.intro || !this.rig) return false;
+    this.intro = { def: INTROS[this.introId], t: 0, cue: 0, hand: null, slide: null, spin: -1 };
+    return true;
+  }
+
+  /** Ends a flourish where it is: whatever the fist held is back in it. */
+  stopIntro() {
+    if (!this.intro) return;
+    this.intro = null;
+    const r = this.rig;
+    if (r.gun) {
+      r.foreR.add(r.gun);
+      r.gun.position.fromArray(GRIP);
+      r.gun.rotation.set(0, 0, 0);
+    }
+    if (r.comb) r.comb.visible = false;
+  }
+
+  /** One frame of a flourish, laid over the pose update() has just set. */
+  flourish(dt) {
+    const it = this.intro;
+    const def = it.def;
+    const r = this.rig;
+    it.t += dt;
+    const t = it.t;
+    if (t >= def.len) return this.stopIntro();
+    // how much of the pose is the flourish's
+    const w = smooth(clamp(t / def.in, 0, 1)) * smooth(clamp((def.len - t) / def.out, 0, 1));
+    const keys = def.keys;
+    let i = 0;
+    while (i < keys.length - 1 && keys[i + 1].t <= t) i++;
+    const a = keys[i];
+    const b = keys[Math.min(i + 1, keys.length - 1)];
+    const f = b === a || t <= a.t ? 0 : smooth(clamp((t - a.t) / (b.t - a.t), 0, 1));
+    const mix = (k) => lerp(a[k] || 0, b[k] || 0, f) * w;
+    const twist = mix('twist');
+    this.group.rotation.y += mix('turn');
+    r.chest.rotation.y += twist;
+    r.head.rotation.x += mix('nod');
+    r.head.rotation.y += mix('look') - twist * 0.8;
+    r.head.rotation.z += mix('tilt');
+    r.head.updateMatrix();
+    // where the fist is going, in the chest's space; it follows closely, which rounds off the corners
+    const spot = (k, out) => (k.head ? out.fromArray(k.at).applyMatrix4(r.head.matrix) : out.fromArray(k.at));
+    spot(a, _ka).lerp(spot(b, _kb), f);
+    if (!it.hand) it.hand = _ka.clone();
+    else it.hand.lerp(_ka, 1 - Math.exp(-24 * dt));
+    _pole.copy(a.pole).lerp(b.pole, f);
+    const bend = reach(_ka.copy(it.hand).sub(r.armR.position), _pole, _q);
+    r.armR.quaternion.slerp(_q, w);
+    r.foreR.rotation.x = lerp(r.foreR.rotation.x, -bend, w);
+    // what the fist holds, turned in it to lie as the flourish wants it against the head
+    const held = r.comb;
+    if (held && def.aim) {
+      const k = mix('aim');
+      held.quaternion.identity();
+      if (k > 0) {
+        r.head.getWorldQuaternion(_qa).multiply(def.aim);
+        held.quaternion.slerp(r.foreR.getWorldQuaternion(_qb).invert().multiply(_qa), k);
+      }
+    }
+    // what happens now, with the arm where it is this frame (the gun changes hands where the fist is)
+    while (it.cue < def.cues.length && def.cues[it.cue].t <= t) this.cue(def.cues[it.cue++].do);
+    // the gun on its way into the belt or back into the fist, and its spin once it is out
+    const gun = r.gun;
+    const s = it.slide;
+    if (s) {
+      s.k = Math.min(1, s.k + dt / 0.16);
+      const k = smooth(s.k);
+      gun.position.lerpVectors(s.p0, s.p1, k);
+      gun.quaternion.slerpQuaternions(s.q0, s.q1, k);
+      if (s.k >= 1) it.slide = null;
+    }
+    if (it.spin >= 0 && gun) {
+      it.spin = Math.min(1, it.spin + dt / 0.38);
+      const u = 1 - it.spin;
+      // fast off the finger, slowing into the grip
+      _eu.set((1 - u * u * u) * Math.PI * 2, 0, 0);
+      if (!s) gun.quaternion.identity();
+      gun.quaternion.multiply(_q.setFromEuler(_eu));
+      if (it.spin >= 1) it.spin = -1;
+    }
+  }
+
+  /** Something that happens once in a flourish (INTROS cues). */
+  cue(what) {
+    const r = this.rig;
+    const it = this.intro;
+    // the gun changes hands where it is, then slides the rest of the way into place
+    const move = (to, at, rot) => {
+      if (!r.gun) return;
+      this.group.updateMatrixWorld(true);
+      to.attach(r.gun);
+      it.slide = { k: 0, p0: r.gun.position.clone(), q0: r.gun.quaternion.clone(), p1: new THREE.Vector3().fromArray(at), q1: new THREE.Quaternion().setFromEuler(_eu.set(rot[0], rot[1], rot[2])) };
+    };
+    if (what === 'stow') move(r.chest, it.def.stowed.at, it.def.stowed.rot);
+    else if (what === 'draw') move(r.foreR, GRIP, [0, 0, 0]);
+    else if (what === 'spin') it.spin = 0;
+    else if (what === 'comb' || what === 'pocket') {
+      if (r.comb) r.comb.visible = what === 'comb';
+    } else if (what === 'tug') this.quiffV += 2.5;
   }
 
   /** The gear that moves on its own (a halo bobbing, stones circling), and what burns or sparks off it. */

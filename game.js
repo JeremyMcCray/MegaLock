@@ -32410,11 +32410,11 @@ void main() {
       const n = this.n;
       const dx = Math.cos(ang);
       const dz = Math.sin(ang);
-      const reach = len + width;
-      const i0 = Math.max(0, Math.floor((x0 - reach + this.half) / c2));
-      const i1 = Math.min(n - 1, Math.ceil((x0 + reach + this.half) / c2));
-      const j0 = Math.max(0, Math.floor((z0 - reach + this.half) / c2));
-      const j1 = Math.min(n - 1, Math.ceil((z0 + reach + this.half) / c2));
+      const reach2 = len + width;
+      const i0 = Math.max(0, Math.floor((x0 - reach2 + this.half) / c2));
+      const i1 = Math.min(n - 1, Math.ceil((x0 + reach2 + this.half) / c2));
+      const j0 = Math.max(0, Math.floor((z0 - reach2 + this.half) / c2));
+      const j1 = Math.min(n - 1, Math.ceil((z0 + reach2 + this.half) / c2));
       for (let j = j0; j <= j1; j++) {
         for (let i = i0; i <= i1; i++) {
           const x = -this.half + i * c2 - x0;
@@ -36531,18 +36531,18 @@ void main() {
       SHARED.uCeilMap.value.set(1 / (c2 * n), (half / c2 + 0.5) / n, 2.5);
       const dirt = this.dirt = new Float32Array(N);
       const ao = new Float32Array(N).fill(1);
-      const rect = (x0, x1, z0, z1, reach, value, shade) => {
-        const i0 = Math.max(0, Math.floor((x0 - reach + half) / c2));
-        const i1 = Math.min(n - 1, Math.ceil((x1 + reach + half) / c2));
-        const j0 = Math.max(0, Math.floor((z0 - reach + half) / c2));
-        const j1 = Math.min(n - 1, Math.ceil((z1 + reach + half) / c2));
+      const rect = (x0, x1, z0, z1, reach2, value, shade) => {
+        const i0 = Math.max(0, Math.floor((x0 - reach2 + half) / c2));
+        const i1 = Math.min(n - 1, Math.ceil((x1 + reach2 + half) / c2));
+        const j0 = Math.max(0, Math.floor((z0 - reach2 + half) / c2));
+        const j1 = Math.min(n - 1, Math.ceil((z1 + reach2 + half) / c2));
         for (let j = j0; j <= j1; j++) {
           for (let i = i0; i <= i1; i++) {
             const x = -half + i * c2;
             const z = -half + j * c2;
             const d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
             const k = j * n + i;
-            const v = value * (1 - smooth(clamp2(d / reach, 0, 1)));
+            const v = value * (1 - smooth(clamp2(d / reach2, 0, 1)));
             if (v > dirt[k]) dirt[k] = v;
             if (shade) ao[k] = Math.min(ao[k], 1 - shade * (1 - smooth(clamp2(d / 3, 0, 1))));
           }
@@ -36636,11 +36636,11 @@ void main() {
         }
       }
       for (const kk of world.kickers) {
-        const reach = kk.len / 2 + kk.width / 2;
+        const reach2 = kk.len / 2 + kk.width / 2;
         const ca = Math.cos(kk.ang);
         const sa = Math.sin(kk.ang);
-        for (let j = Math.max(0, Math.floor((kk.z - reach + half) / c2)); j <= Math.min(n - 1, Math.ceil((kk.z + reach + half) / c2)); j++) {
-          for (let i = Math.max(0, Math.floor((kk.x - reach + half) / c2)); i <= Math.min(n - 1, Math.ceil((kk.x + reach + half) / c2)); i++) {
+        for (let j = Math.max(0, Math.floor((kk.z - reach2 + half) / c2)); j <= Math.min(n - 1, Math.ceil((kk.z + reach2 + half) / c2)); j++) {
+          for (let i = Math.max(0, Math.floor((kk.x - reach2 + half) / c2)); i <= Math.min(n - 1, Math.ceil((kk.x + reach2 + half) / c2)); i++) {
             const x = -half + i * c2 - kk.x;
             const z = -half + j * c2 - kk.z;
             const u = x * ca + z * sa + kk.len / 2;
@@ -36825,7 +36825,7 @@ void main() {
       const N = n * n;
       const pos = new Float32Array(N * 3);
       const mask = new Float32Array(N * 4);
-      const reach = (KICK_REACH + c2 * 1.5) ** 2;
+      const reach2 = (KICK_REACH + c2 * 1.5) ** 2;
       const kicks = world.kickers.slice(0, MAX_KICK);
       for (let j = 0; j < n; j++) {
         for (let i = 0; i < n; i++) {
@@ -36838,7 +36838,7 @@ void main() {
           mask[k * 4] = this.dirt[k];
           mask[k * 4 + 1] = this.ao[k];
           mask[k * 4 + 2] = this.rim[k];
-          mask[k * 4 + 3] = kicks.some((kk) => (x - kk.x) ** 2 + (z - kk.z) ** 2 < reach) ? 1 : 0;
+          mask[k * 4 + 3] = kicks.some((kk) => (x - kk.x) ** 2 + (z - kk.z) ** 2 < reach2) ? 1 : 0;
         }
       }
       const idx = new Uint16Array((n - 1) * (n - 1) * 6);
@@ -37757,9 +37757,9 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
         const cut2 = new ExtrudeGeometry(edge, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.05, bevelOffset: -0.05, bevelSegments: 1, curveSegments: 7 }).translate(0, 0, -0.01);
         const g = part(cut2, steel, 0, 0, 0, 1, 1, 1, 0, turn, 0, { glow: 0.15, top: 16777215 });
         g.deleteAttribute("normal");
-        const smooth2 = mergeVertices(g, 1e-4);
-        smooth2.computeVertexNormals();
-        return smooth2;
+        const smooth3 = mergeVertices(g, 1e-4);
+        smooth3.computeVertexNormals();
+        return smooth3;
       };
       this.def(
         "axe",
@@ -40452,7 +40452,8 @@ void main() {
     // `look.body` is Shank's jacket and Jinwoo's coat. `shirt` is what is worn under an open jacket,
     // `slung` keeps the left hand up on a jacket carried over that shoulder, and `card` is the colour
     // of the hero's card in the menus where the body colour would not read. `holds` names weapons the
-    // model already has in its hands, so they are not worn on the figure as well (gear.js).
+    // model already has in its hands, so they are not worn on the figure as well (gear.js). `intro`
+    // is the flourish the hero plays when picked on the title screen (playermodel.js: INTROS).
     {
       id: "shank",
       name: "Shank",
@@ -40462,7 +40463,7 @@ void main() {
       blurb: "Does his best work at arm\u2019s length. Sturdy, and hits 0.8% harder every level.",
       base: { maxHp: 120 },
       perLevel: { damage: 8e-3 },
-      look: { body: 7029800, trim: 1842210, skin: 14723202, head: "pomp", legs: 13120046, boots: 1842210, accent: 15326400, hair: 1447452, metal: 9345453, shirt: 15921126, card: 13120046, slung: true, holds: ["shotgun"] }
+      look: { body: 7029800, trim: 1842210, skin: 14723202, head: "pomp", legs: 13120046, boots: 1842210, accent: 15326400, hair: 1447452, metal: 9345453, shirt: 15921126, card: 13120046, slung: true, holds: ["shotgun"], intro: "comb" }
     },
     {
       id: "jinwoo",
@@ -42676,18 +42677,18 @@ void main() {
           }
           const tx = e ? e.x : p.x + Math.cos(s2.slot) * 3;
           const tz = e ? e.z : p.z + Math.sin(s2.slot) * 3;
-          const reach = e ? e.r + 1.3 : 0.3;
+          const reach2 = e ? e.r + 1.3 : 0.3;
           const dx = tx - s2.x;
           const dz = tz - s2.z;
           const d = Math.hypot(dx, dz) || 1e-3;
-          if (d > reach) {
-            const step = Math.min(d - reach, (e ? 12 : 9) * dt);
+          if (d > reach2) {
+            const step = Math.min(d - reach2, (e ? 12 : 9) * dt);
             s2.x += dx / d * step;
             s2.z += dz / d * step;
           }
-          if (e || d > reach + 0.2) s2.yaw = Math.atan2(-dx, -dz);
+          if (e || d > reach2 + 0.2) s2.yaw = Math.atan2(-dx, -dz);
           s2.y += (g.world.surfaceAt(s2.x, s2.z, s2.y + 1.2) - s2.y) * Math.min(1, dt * 12);
-          if (e && d <= reach + 0.4 && s2.cd <= 0 && Math.abs(e.y - s2.y) < 4) {
+          if (e && d <= reach2 + 0.4 && s2.cd <= 0 && Math.abs(e.y - s2.y) < 4) {
             s2.cd = 0.55;
             s2.lunge = 1;
             g.hitEnemy(e, dmg, ab.stat, dx / d, dz / d, 2);
@@ -43357,13 +43358,10 @@ void main() {
     if (kind === "antenna") p.push(P(GEO.ico, c2.metal, s2 * 0.02, -0.01, 0, 0.24, 0.22, 0.24));
     return p;
   }
-  function foreArmParts(c2, kind, s2) {
+  function foreArmParts(c2, kind) {
     switch (kind) {
-      case "pomp": {
-        const p = [T(c2.skin, 0, -0.12, 0, 0.115, 0.145, 0.24, 0.115, 0.145), P(GEO.box, c2.trim, 0, -0.2, 0, 0.135, 0.06, 0.135), P(GEO.box, c2.skin, 0, -0.29, 5e-3, 0.12, 0.11, 0.13)];
-        if (s2 < 0) p.push(P(GEO.box, 5913122, 0, -0.3, -0.07, 0.05, 0.085, 0.16), P(GEO.box, c2.metal, 0, -0.29, 0.1, 0.085, 0.075, 0.18), P(GEO.box, tone(c2.metal, 0.6), 0.021, -0.28, 0.34, 0.038, 0.045, 0.34), P(GEO.box, tone(c2.metal, 0.6), -0.021, -0.28, 0.34, 0.038, 0.045, 0.34));
-        return p;
-      }
+      case "pomp":
+        return [T(c2.skin, 0, -0.12, 0, 0.115, 0.145, 0.24, 0.115, 0.145), P(GEO.box, c2.trim, 0, -0.2, 0, 0.135, 0.06, 0.135), P(GEO.box, c2.skin, 0, -0.29, 5e-3, 0.12, 0.11, 0.13)];
       case "fringe":
         return [
           T(c2.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13),
@@ -43384,6 +43382,20 @@ void main() {
       default:
         return [T(c2.body, 0, -0.12, 0, 0.18, 0.13, 0.26, 0.18, 0.13, { top: c2.bodyLt }), P(GEO.box, c2.skin, 0, -0.29, 5e-3, 0.11, 0.11, 0.12)];
     }
+  }
+  var GRIP = [0, -0.29, 0];
+  function gunParts(c2) {
+    return [
+      P(GEO.box, 5913122, 0, -0.01, -0.07, 0.05, 0.085, 0.16),
+      P(GEO.box, c2.metal, 0, 0, 0.1, 0.085, 0.075, 0.18),
+      P(GEO.box, tone(c2.metal, 0.6), 0.021, 0.01, 0.34, 0.038, 0.045, 0.34),
+      P(GEO.box, tone(c2.metal, 0.6), -0.021, 0.01, 0.34, 0.038, 0.045, 0.34)
+    ];
+  }
+  function combParts(color) {
+    const p = [P(GEO.box, color, 0, 0.02, 0.15, 0.022, 0.04, 0.25, { top: tone(color, 1.3) })];
+    for (let i = 0; i < 6; i++) p.push(P(GEO.box, tone(color, 0.8), 0, -0.02, 0.09 + i * 0.03, 0.016, 0.045, 0.014));
+    return p;
   }
   function thighParts(c2) {
     return [T(c2.legs, 0, -0.21, 0, 0.15, 0.2, THIGH, 0.16, 0.22, { shade: [0.85, 1.05] })];
@@ -43449,6 +43461,99 @@ void main() {
     }
   }
   var SLUNG = { armL: 0.9, elbL: 2.75, sprL: 0.25 };
+  var BELT2 = [-0.1, 0.05, -0.24];
+  var POCKET = [-0.17, -0.03, -0.2];
+  var TEMPLE = [-0.25, 0.13, 0.09];
+  var EAR = [-0.25, 0.12, -0.13];
+  var OFF = [-0.33, 0.14, 0.08];
+  var primp = (t, at, more) => ({ t, head: true, at, pole: [-1, -0.35, 0.15], turn: 0.5, twist: 0.1, look: 0.3, nod: -0.08, tilt: 0.06, aim: 1, ...more });
+  var INTROS = {
+    // Shank tucks the sawn-off into the back of his belt, takes a comb from his back pocket, turns
+    // his good side to the camera and runs the comb back along his pompadour three times, puts it
+    // away and draws again with a spin
+    comb: {
+      len: 3.75,
+      in: 0.18,
+      out: 0.4,
+      // where the gun sits in his belt (chest space): stock up, barrels down the back of his jeans
+      stowed: { at: [-0.1, 0.05, -0.215], rot: [Math.PI / 2, 0, 0.12] },
+      // the comb up the side of his head (its length, then the way its teeth point), and leaning back a little
+      aim: [[0, 1, -0.25], [1, 0, 0]],
+      keys: [
+        { t: 0.2, at: [-0.5, 0.18, -0.12], pole: [-1, 0, -0.3], twist: -0.15 },
+        { t: 0.42, at: BELT2, pole: [-0.7, 0, -0.7], twist: -0.3 },
+        { t: 0.62, at: POCKET, pole: [-0.7, -0.1, -0.7], twist: -0.25 },
+        { t: 0.84, at: [-0.5, 0.3, 0.05], pole: [-1, -0.4, 0], turn: 0.25 },
+        primp(1.05, OFF),
+        primp(1.12, TEMPLE),
+        primp(1.36, EAR),
+        primp(1.52, OFF),
+        primp(1.58, TEMPLE),
+        primp(1.82, EAR),
+        primp(1.98, OFF),
+        primp(2.04, TEMPLE),
+        // a slow last one, and a look at the result
+        primp(2.42, EAR, { nod: -0.14, look: 0.38 }),
+        primp(2.62, [-0.31, 0.1, -0.14], { nod: -0.14, look: 0.38 }),
+        { t: 2.84, at: [-0.52, 0.28, -0.06], pole: [-1, -0.3, -0.2], turn: 0.2 },
+        { t: 3.02, at: POCKET, pole: [-0.7, -0.1, -0.7], twist: -0.25 },
+        { t: 3.2, at: BELT2, pole: [-0.7, 0, -0.7], twist: -0.3 },
+        { t: 3.44, at: [-0.45, 0.22, 0.15], pole: [-1, 0, -0.2] }
+      ],
+      cues: [
+        { t: 0.42, do: "stow" },
+        { t: 0.62, do: "comb" },
+        // each stroke tugs the quiff back a little as the comb leaves it
+        { t: 1.36, do: "tug" },
+        { t: 1.82, do: "tug" },
+        { t: 2.42, do: "tug" },
+        { t: 3.02, do: "pocket" },
+        { t: 3.2, do: "draw" },
+        { t: 3.34, do: "spin" }
+      ]
+    }
+  };
+  for (const def of Object.values(INTROS)) {
+    for (const k of def.keys) k.pole = new Vector3().fromArray(k.pole).normalize();
+    if (def.aim) {
+      const z = new Vector3().fromArray(def.aim[0]).normalize();
+      const y = new Vector3().fromArray(def.aim[1]).negate();
+      y.addScaledVector(z, -y.dot(z)).normalize();
+      def.aim = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z));
+    }
+  }
+  var UPPER = 0.3;
+  var LOWER = -GRIP[1];
+  var _x2 = new Vector3();
+  var _y2 = new Vector3();
+  var _z2 = new Vector3();
+  var _m7 = new Matrix4();
+  var _n2 = new Matrix4();
+  var _q5 = new Quaternion();
+  var _qa = new Quaternion();
+  var _qb = new Quaternion();
+  var _ka = new Vector3();
+  var _kb = new Vector3();
+  var _pole = new Vector3();
+  var _eu = new Euler();
+  var smooth2 = (k) => k * k * (3 - 2 * k);
+  function reach(to, pole, q) {
+    const d = clamp2(to.length(), UPPER - LOWER + 0.05, UPPER + LOWER - 1e-3);
+    const bend = Math.acos(clamp2((d * d - UPPER * UPPER - LOWER * LOWER) / (2 * UPPER * LOWER), -1, 1));
+    const fy = -UPPER - LOWER * Math.cos(bend);
+    const fz = LOWER * Math.sin(bend);
+    const fl = Math.hypot(fy, fz);
+    _y2.set(0, fy / fl, fz / fl);
+    _z2.set(0, -fz / fl, fy / fl);
+    _m7.makeBasis(_x2.set(1, 0, 0), _y2, _z2).transpose();
+    _y2.copy(to).normalize();
+    _z2.copy(pole).addScaledVector(_y2, -pole.dot(_y2));
+    if (_z2.lengthSq() < 1e-6) _z2.set(-1, 0, 0).addScaledVector(_y2, _y2.x);
+    _z2.normalize();
+    _x2.crossVectors(_y2, _z2);
+    q.setFromRotationMatrix(_n2.makeBasis(_x2, _y2, _z2).multiply(_m7));
+    return bend;
+  }
   var POSE = ["lean", "roll", "twist", "drop", "head", "armL", "armR", "elbL", "elbR", "sprL", "sprR", "legL", "legR", "kneeL", "kneeR", "splay", "tail"];
   var PlayerModel = class {
     /** `fx` is optional: with it, a hero whose look has a `wisp` colour trails it from the right shoulder. */
@@ -43521,7 +43626,7 @@ void main() {
         shoulder.add(mk(upperArmParts(c2, kind, s2)));
         const fore = new Group();
         fore.position.y = -0.3;
-        fore.add(mk(foreArmParts(c2, kind, s2)));
+        fore.add(mk(foreArmParts(c2, kind)));
         shoulder.add(fore);
         chest.add(shoulder);
         return [shoulder, fore];
@@ -43543,7 +43648,19 @@ void main() {
       const [legR, shinR] = leg(-1);
       body.add(chest);
       g.add(body);
-      this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR };
+      const inFist = (parts) => {
+        const o = new Group();
+        o.position.fromArray(GRIP);
+        o.add(mk(parts));
+        foreR.add(o);
+        return o;
+      };
+      const gun = kind === "pomp" ? inFist(gunParts(c2)) : null;
+      this.introId = INTROS[ch.look.intro] ? ch.look.intro : "";
+      this.intro = null;
+      const comb = this.introId === "comb" ? inFist(combParts(c2.legs)) : null;
+      if (comb) comb.visible = false;
+      this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb };
       if (this.slung) {
         Object.assign(this.pose, SLUNG);
         armL.rotation.set(-SLUNG.armL, 0, SLUNG.sprL);
@@ -43764,6 +43881,7 @@ void main() {
       }
       this.group.position.set(x, y, z);
       this.group.rotation.y = fy + Math.PI;
+      if (this.intro) this.flourish(dt);
       if (this.wisp && this.fx && this.group.visible && Math.random() < dt * 16) {
         const cy = -Math.cos(fy);
         const sy = -Math.sin(fy);
@@ -43772,6 +43890,100 @@ void main() {
         this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
       }
       if (this.gear.length) this.moveGear(dt, hs);
+    }
+    /** Starts the hero's flourish (INTROS), if it has one and is not in the middle of it. Returns whether it started. */
+    playIntro() {
+      if (!this.introId || this.intro || !this.rig) return false;
+      this.intro = { def: INTROS[this.introId], t: 0, cue: 0, hand: null, slide: null, spin: -1 };
+      return true;
+    }
+    /** Ends a flourish where it is: whatever the fist held is back in it. */
+    stopIntro() {
+      if (!this.intro) return;
+      this.intro = null;
+      const r = this.rig;
+      if (r.gun) {
+        r.foreR.add(r.gun);
+        r.gun.position.fromArray(GRIP);
+        r.gun.rotation.set(0, 0, 0);
+      }
+      if (r.comb) r.comb.visible = false;
+    }
+    /** One frame of a flourish, laid over the pose update() has just set. */
+    flourish(dt) {
+      const it = this.intro;
+      const def = it.def;
+      const r = this.rig;
+      it.t += dt;
+      const t = it.t;
+      if (t >= def.len) return this.stopIntro();
+      const w = smooth2(clamp2(t / def.in, 0, 1)) * smooth2(clamp2((def.len - t) / def.out, 0, 1));
+      const keys = def.keys;
+      let i = 0;
+      while (i < keys.length - 1 && keys[i + 1].t <= t) i++;
+      const a = keys[i];
+      const b = keys[Math.min(i + 1, keys.length - 1)];
+      const f2 = b === a || t <= a.t ? 0 : smooth2(clamp2((t - a.t) / (b.t - a.t), 0, 1));
+      const mix = (k) => lerp2(a[k] || 0, b[k] || 0, f2) * w;
+      const twist = mix("twist");
+      this.group.rotation.y += mix("turn");
+      r.chest.rotation.y += twist;
+      r.head.rotation.x += mix("nod");
+      r.head.rotation.y += mix("look") - twist * 0.8;
+      r.head.rotation.z += mix("tilt");
+      r.head.updateMatrix();
+      const spot = (k, out) => k.head ? out.fromArray(k.at).applyMatrix4(r.head.matrix) : out.fromArray(k.at);
+      spot(a, _ka).lerp(spot(b, _kb), f2);
+      if (!it.hand) it.hand = _ka.clone();
+      else it.hand.lerp(_ka, 1 - Math.exp(-24 * dt));
+      _pole.copy(a.pole).lerp(b.pole, f2);
+      const bend = reach(_ka.copy(it.hand).sub(r.armR.position), _pole, _q5);
+      r.armR.quaternion.slerp(_q5, w);
+      r.foreR.rotation.x = lerp2(r.foreR.rotation.x, -bend, w);
+      const held = r.comb;
+      if (held && def.aim) {
+        const k = mix("aim");
+        held.quaternion.identity();
+        if (k > 0) {
+          r.head.getWorldQuaternion(_qa).multiply(def.aim);
+          held.quaternion.slerp(r.foreR.getWorldQuaternion(_qb).invert().multiply(_qa), k);
+        }
+      }
+      while (it.cue < def.cues.length && def.cues[it.cue].t <= t) this.cue(def.cues[it.cue++].do);
+      const gun = r.gun;
+      const s2 = it.slide;
+      if (s2) {
+        s2.k = Math.min(1, s2.k + dt / 0.16);
+        const k = smooth2(s2.k);
+        gun.position.lerpVectors(s2.p0, s2.p1, k);
+        gun.quaternion.slerpQuaternions(s2.q0, s2.q1, k);
+        if (s2.k >= 1) it.slide = null;
+      }
+      if (it.spin >= 0 && gun) {
+        it.spin = Math.min(1, it.spin + dt / 0.38);
+        const u = 1 - it.spin;
+        _eu.set((1 - u * u * u) * Math.PI * 2, 0, 0);
+        if (!s2) gun.quaternion.identity();
+        gun.quaternion.multiply(_q5.setFromEuler(_eu));
+        if (it.spin >= 1) it.spin = -1;
+      }
+    }
+    /** Something that happens once in a flourish (INTROS cues). */
+    cue(what) {
+      const r = this.rig;
+      const it = this.intro;
+      const move = (to, at, rot2) => {
+        if (!r.gun) return;
+        this.group.updateMatrixWorld(true);
+        to.attach(r.gun);
+        it.slide = { k: 0, p0: r.gun.position.clone(), q0: r.gun.quaternion.clone(), p1: new Vector3().fromArray(at), q1: new Quaternion().setFromEuler(_eu.set(rot2[0], rot2[1], rot2[2])) };
+      };
+      if (what === "stow") move(r.chest, it.def.stowed.at, it.def.stowed.rot);
+      else if (what === "draw") move(r.foreR, GRIP, [0, 0, 0]);
+      else if (what === "spin") it.spin = 0;
+      else if (what === "comb" || what === "pocket") {
+        if (r.comb) r.comb.visible = what === "comb";
+      } else if (what === "tug") this.quiffV += 2.5;
     }
     /** The gear that moves on its own (a halo bobbing, stones circling), and what burns or sparks off it. */
     moveGear(dt, hs) {
@@ -46502,14 +46714,14 @@ void main() {
         b.title = open2 ? `${ch2.name}: ${w2.name}` : `${ch2.name} is locked`;
         b.innerHTML = `<div class="badge">${open2 ? icon(w2.id, w2.icon) : icon("lock")}</div><div><div class="role">${esc(ch2.title)}</div><h3>${esc(ch2.name)}</h3></div>`;
         b.onclick = () => {
-          if (this.selected === ch2.id) return;
+          if (this.selected === ch2.id) return void g.model.playIntro();
           this.selected = ch2.id;
           if (open2) {
             g.save.character = ch2.id;
             g.persist();
           }
           this.buildTitle();
-          g.previewCharacter(ch2.id);
+          g.previewCharacter(ch2.id, true);
         };
         if (open2) b.ondblclick = () => g.startRun(ch2.id);
         box.appendChild(b);
@@ -49323,13 +49535,15 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.hp = this.stats.maxHp;
       this.shield = this.stats.shield;
     }
-    previewCharacter(id) {
+    /** Stand hero `id` on the title screen; with `intro` (it has just been picked) it plays its flourish, if it has one. */
+    previewCharacter(id, intro = false) {
       const ch = CHARACTERS.find((c2) => c2.id === id) || CHARACTERS[0];
       this.model.setCharacter(ch);
       this.pc.reset();
       const spot = this.titleSpot || (this.titleSpot = this.findTitleSpot());
       this.pc.teleport(spot.x, spot.y, spot.z);
       this.pc.onGround = true;
+      if (intro) this.model.playIntro();
     }
     /** A run left from the pause menu still pays out what it earned. */
     bankRun() {
@@ -50840,6 +51054,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.model.wear(this.state === "title" ? null : this.run.weapons);
       if (this.state === "title") this.titleShot(dt, px2, py2, pz2);
       else {
+        this.model.stopIntro();
         this.model.update(dt, pc, px2, py2, pz2, this.cam.yaw);
         this.cam.update(dt, px2, py2, pz2, pc.crouching, pc.hspeed, this.world);
       }

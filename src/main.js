@@ -383,13 +383,15 @@ class Game {
     this.shield = this.stats.shield;
   }
 
-  previewCharacter(id) {
+  /** Stand hero `id` on the title screen; with `intro` (it has just been picked) it plays its flourish, if it has one. */
+  previewCharacter(id, intro = false) {
     const ch = CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
     this.model.setCharacter(ch);
     this.pc.reset();
     const spot = this.titleSpot || (this.titleSpot = this.findTitleSpot());
     this.pc.teleport(spot.x, spot.y, spot.z);
     this.pc.onGround = true;
+    if (intro) this.model.playIntro();
   }
 
   /** A run left from the pause menu still pays out what it earned. */
@@ -2036,6 +2038,7 @@ class Game {
     this.model.wear(this.state === 'title' ? null : this.run.weapons);
     if (this.state === 'title') this.titleShot(dt, px, py, pz);
     else {
+      this.model.stopIntro(); // a flourish is for the title screen
       this.model.update(dt, pc, px, py, pz, this.cam.yaw);
       this.cam.update(dt, px, py, pz, pc.crouching, pc.hspeed, this.world);
     }

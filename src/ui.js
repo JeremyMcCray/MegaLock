@@ -319,14 +319,15 @@ export class UI {
       b.title = open ? `${ch.name}: ${w.name}` : `${ch.name} is locked`;
       b.innerHTML = `<div class="badge">${open ? icon(w.id, w.icon) : icon('lock')}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div>`;
       b.onclick = () => {
-        if (this.selected === ch.id) return;
+        // picking a hero plays its flourish, and so does clicking it again once that is over
+        if (this.selected === ch.id) return void g.model.playIntro();
         this.selected = ch.id;
         if (open) {
           g.save.character = ch.id;
           g.persist();
         }
         this.buildTitle();
-        g.previewCharacter(ch.id);
+        g.previewCharacter(ch.id, true);
       };
       if (open) b.ondblclick = () => g.startRun(ch.id);
       box.appendChild(b);

@@ -235,7 +235,8 @@ export const CHARACTERS = [
   // `look.body` is Shank's jacket and Jinwoo's coat. `shirt` is what is worn under an open jacket,
   // `slung` keeps the left hand up on a jacket carried over that shoulder, and `card` is the colour
   // of the hero's card in the menus where the body colour would not read. `holds` names weapons the
-  // model already has in its hands, so they are not worn on the figure as well (gear.js).
+  // model already has in its hands, so they are not worn on the figure as well (gear.js). `intro`
+  // is the flourish the hero plays when picked on the title screen (playermodel.js: INTROS).
   {
     id: 'shank',
     name: 'Shank',
@@ -245,7 +246,7 @@ export const CHARACTERS = [
     blurb: 'Does his best work at arm’s length. Sturdy, and hits 0.8% harder every level.',
     base: { maxHp: 120 },
     perLevel: { damage: 0.008 },
-    look: { body: 0x6b4428, trim: 0x1c1c22, skin: 0xe0a882, head: 'pomp', legs: 0xc8322e, boots: 0x1c1c22, accent: 0xe9dcc0, hair: 0x16161c, metal: 0x8e99ad, shirt: 0xf2efe6, card: 0xc8322e, slung: true, holds: ['shotgun'] },
+    look: { body: 0x6b4428, trim: 0x1c1c22, skin: 0xe0a882, head: 'pomp', legs: 0xc8322e, boots: 0x1c1c22, accent: 0xe9dcc0, hair: 0x16161c, metal: 0x8e99ad, shirt: 0xf2efe6, card: 0xc8322e, slung: true, holds: ['shotgun'], intro: 'comb' },
   },
   {
     id: 'jinwoo',

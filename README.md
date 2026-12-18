@@ -143,7 +143,8 @@ Three things about the horde hold at every level:
 - **Heroes.** Ten in all. Seven are open from the start, Shank (a shotgun up close, a fan of
   ricocheting shanks) and Jinwoo (twin daggers, shadow soldiers raised where enemies fell) among
   them. Dusty, Kiln and Nyx each open by a deed (beat a boss, reach level 30, win a run) or can be
-  bought with shards from the title screen.
+  bought with shards from the title screen. Pick Shank there (or click him again) and he tucks the
+  shotgun into his belt, runs a comb through his pompadour and draws it again with a spin.
 - **Practice** (title screen). A course with no timer and no horde: a bunny hop lane, dash-jump
   gaps, mantle steps, a wall-jump chimney, a slide hill with a kicker, a bounce pad, strafe pillars
   and a yard of training dummies. Each station says what it trains when you walk into it. Nothing

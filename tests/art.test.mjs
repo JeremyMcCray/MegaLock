@@ -208,6 +208,71 @@ const scene = new THREE.Scene();
     });
     check('only Shank has a quiff to bounce', others.every((x) => x === null));
   }
+
+  // Picked on the title screen, Shank puts the sawn-off in his belt, combs his hair and draws again
+  {
+    // a twin standing beside him, breathing in step, is where his arm has to end up
+    const [pm, twin] = [0, 1].map(() => {
+      const m = new PlayerModel(new THREE.Group());
+      m.setCharacter(CHARACTERS.find((c) => c.id === 'shank'));
+      return m;
+    });
+    const r = pm.rig;
+    const pc = { vel: { x: 0, y: 0, z: 0 }, state: 'RUN', mantle: null, slamming: false };
+    const step = () => {
+      pm.update(1 / 60, pc, 0, 0, 0, 0);
+      twin.update(1 / 60, pc, 0, 0, 0, 0);
+    };
+    for (let i = 0; i < 60; i++) step();
+    const left = () => [r.armL.rotation.x, r.armL.rotation.z, r.foreL.rotation.x];
+    const leftBefore = left();
+    check('a hero picked on the title screen plays its flourish, once at a time', pm.playIntro() === true && pm.playIntro() === false);
+    const inv = new THREE.Matrix4();
+    const tooth = new THREE.Vector3();
+    let stowed = false;
+    let combing = 0;
+    let onHair = 0;
+    let leftMoved = 0;
+    let frames = 0;
+    while (pm.intro && frames < 600) {
+      step();
+      frames++;
+      if (r.gun.parent === r.chest) stowed = true;
+      leftMoved = Math.max(leftMoved, ...left().map((v, i) => Math.abs(v - leftBefore[i])));
+      if (!r.comb.visible) continue;
+      // the comb's teeth against the side of his hair (head space: it is at x -0.195, from y 0.2 up)
+      pm.group.updateMatrixWorld(true);
+      inv.copy(r.head.matrixWorld).invert();
+      r.comb.localToWorld(tooth.set(0, -0.04, 0.16)).applyMatrix4(inv);
+      combing++;
+      if (tooth.x > -0.23 && tooth.x < -0.18 && tooth.y > 0.2 && tooth.y < 0.4 && tooth.z > -0.2 && tooth.z < 0.12) onHair++;
+    }
+    const secs = frames / 60;
+    check('the gun goes into his belt and the comb comes out', stowed && combing > 60, `${combing} frames with the comb out`);
+    check('the comb runs along the side of his hair', onHair > 50, `${onHair} of ${combing} frames on the hair`);
+    check('his left hand keeps hold of the jacket all through it', leftMoved < 1e-6, leftMoved.toExponential(1));
+    check(
+      'it ends in a few seconds with the gun back in his hand and the comb away',
+      secs > 3 && secs < 4.5 && !pm.intro && r.gun.parent === r.foreR && r.gun.position.distanceTo(new THREE.Vector3(0, -0.29, 0)) < 1e-6 && r.gun.quaternion.angleTo(new THREE.Quaternion()) < 1e-6 && !r.comb.visible,
+      `${secs.toFixed(2)} s`,
+    );
+    for (let i = 0; i < 30; i++) step();
+    const t = twin.rig;
+    check('and stands as he did before it', r.armR.quaternion.angleTo(t.armR.quaternion) < 1e-4 && Math.abs(r.foreR.rotation.x - t.foreR.rotation.x) < 1e-4 && r.chest.quaternion.angleTo(t.chest.quaternion) < 1e-4 && r.head.quaternion.angleTo(t.head.quaternion) < 1e-4 && Math.abs(pm.group.rotation.y - twin.group.rotation.y) < 1e-6);
+
+    // cut short (the run starts), the gun is in his hand again at once
+    pm.playIntro();
+    for (let i = 0; i < 90; i++) step();
+    const midway = r.gun.parent === r.chest && r.comb.visible;
+    pm.stopIntro();
+    check('a flourish cut short puts the gun back in his hand', midway && !pm.intro && r.gun.parent === r.foreR && !r.comb.visible);
+    const others = CHARACTERS.filter((c) => c.id !== 'shank').map((c) => {
+      const m = new PlayerModel(new THREE.Group());
+      m.setCharacter(c);
+      return m.playIntro();
+    });
+    check('the heroes without one stand as they were', others.every((x) => x === false));
+  }
 }
 
 {
