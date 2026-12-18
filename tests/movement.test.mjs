@@ -256,6 +256,34 @@ function run(pc, inp, sec, each) {
   check('slide hop keeps the speed', hill.pc.hspeed > 12 && !hill.pc.onGround, `${hill.pc.hspeed.toFixed(2)} m/s`);
 }
 
+// 11b. a hero who glides (Kai): a slide faster than his free-slide speed loses nothing -----------
+{
+  const slide = (speed, free) => {
+    const s = make(-150, 60);
+    s.pc.mods.freeSlide = free;
+    s.pc.vel.x = speed; // the way he faces
+    s.inp.crouch = true;
+    s.inp.crouchPressed = true;
+    run(s.pc, s.inp, 0.05);
+    const start = s.pc.hspeed;
+    run(s.pc, s.inp, 3);
+    return { start, end: s.pc.hspeed, sliding: s.pc.sliding };
+  };
+  const fast = slide(19, 17.5);
+  const slow = slide(16, 17.5);
+  const plain = slide(19, 0);
+  // what the soft speed cap alone takes over the same 3 s (it holds everyone back over 14 m/s)
+  let capped = fast.start;
+  for (let t = 0; t < 3 - 1e-9; t += DT) capped -= M.DRAG_K * (capped - M.DRAG_START) ** 2 * DT;
+  check(
+    'above his free-slide speed a slide on the flat loses nothing to friction, only to the soft speed cap',
+    fast.sliding && fast.start > 18.5 && Math.abs(fast.end - capped) < 0.05,
+    `${fast.start.toFixed(2)} -> ${fast.end.toFixed(2)} m/s after 3 s; the cap alone: ${capped.toFixed(2)}`,
+  );
+  check('below it, it slows as anyone’s does', slow.end < 8, `16 -> ${slow.end.toFixed(2)} m/s after 3 s`);
+  check('and anyone else’s slide slows from any speed', plain.end < 12, `19 -> ${plain.end.toFixed(2)} m/s after 3 s`);
+}
+
 // 12. down dash + wall slide -----------------------------------------------------------
 {
   const { pc, inp } = make(-150, 60);

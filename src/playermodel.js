@@ -928,8 +928,9 @@ export class PlayerModel {
     this.signW = 0;
     this.slouch = 0;
     // Kai's board: whether the hero carries one, whether the game says he is on his ice, and how
-    // far he is from carrying it (0) to riding it (1)
+    // far he is from carrying it (0) to riding it (1); past `glide` (m/s) he rides it anyway
     this.carry = false;
+    this.glide = 0;
     this.ride = false;
     this.rideW = 0;
     // the quiff's spring: how far it is lifted (radians, + is up and back) and how fast it is moving
@@ -970,6 +971,8 @@ export class PlayerModel {
     this.sign = !!ch.look.sign;
     this.slouch = ch.look.slouch || 0;
     this.carry = !!ch.look.carry;
+    // and the speed past which he is up on it whatever he is doing (his slides stop slowing there)
+    this.glide = (ch.base && ch.base.freeSlide) || 0;
     this.rideW = 0;
     const kind = BODY[face] || (TAIL_AT[face] ? face : 'hat');
     const g = this.group;
@@ -1128,8 +1131,10 @@ export class PlayerModel {
     const hs = Math.hypot(v.x, v.z);
     const st = pc.state;
     // face the camera heading normally; face travel when committed to a slide, dash or high speed
-    // Kai rides his board on his ice and down any slope he surfs, while he is moving
-    const riding = this.carry && (this.ride || st === 'SURF') && !RIDE_FREE.has(st) && !pc.mantle && hs > 1.2;
+    // Kai rides his board on his ice and down any slope he surfs, while he is moving, and anywhere
+    // he is going faster than his slides slow (17.5 m/s)
+    const fast = this.glide > 0 && hs > this.glide;
+    const riding = this.carry && (this.ride || st === 'SURF' || fast) && !RIDE_FREE.has(st) && !pc.mantle && hs > 1.2;
     let want = camYaw;
     if ((st === 'SLIDE' || st === 'DASH' || st === 'AIR DASH' || st === 'SURF' || hs > 13 || riding) && hs > 1) want = Math.atan2(-v.x, -v.z);
     if (pc.mantle) want = Math.atan2(pc.mantle.nx, pc.mantle.nz);

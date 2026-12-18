@@ -158,8 +158,11 @@ Three things about the horde hold at every level:
   out in a straight line at the nearest enemy, hitting everything in its way and pushing it back.
   Cold Snap sends out a frozen wave of its own, and for 6 s every wave freezes into a trail of ice
   behind it: enemies on the ice are chilled and hurt, and on it Kai moves 35% faster and his
-  slides barely slow. When the time is up the ice melts. On the ice, and down any slope he surfs,
-  he drops the board under his feet and rides it. Dusty, Kiln and Nyx each open by a deed (beat a boss, reach level
+  slides barely slow. When the time is up the ice melts. A slide on the ice faster than 17.5 m/s
+  keeps it freezing under him wherever he goes, and none of it melts, until he drops below that
+  speed. Faster than 17.5 m/s his slides lose nothing to friction (the soft speed cap still bleeds
+  a little off on the flat), and there, on the ice and down any slope he surfs, he drops the board
+  under his feet and rides it. Dusty, Kiln and Nyx each open by a deed (beat a boss, reach level
   30, win a run) or can be bought with shards from the title screen. Pick Shank there (or click him again) and he tucks the
   shotgun into his belt, runs a comb through his pompadour and draws it again with a spin.
 - **Practice** (title screen). A course with no timer and no horde: a bunny hop lane, dash-jump

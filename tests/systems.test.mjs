@@ -1025,6 +1025,98 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     g.world = { ...g.world };
     ab.def.use(g, ab);
     check('a new stage starts with only the ice just made', ab.trails.length === 1);
+
+    // Surfing it: a slide on the ice faster than 17.5 m/s keeps it freezing under Kai, and holds
+    // it all from melting, until he drops below that speed
+    const surfer = (ground = () => 0) => {
+      const gs = arena('kai', []);
+      gs.world = { surfaceAt: (x, z) => ground(x, z), heightAt: (x, z) => ground(x, z), pointInBox: () => false };
+      gs.run = { weapons: [] };
+      const abs = makeAbility('coldsnap');
+      abs.def.use(gs, abs);
+      tick(gs, abs, 1); // its path, 18 m on ahead (-z)
+      const pc = (gs.pc = { pos: { x: 0, y: ground(0, -4), z: -4 }, vel: { x: 0, y: 0, z: -20 }, sliding: false });
+      // a frame of the game, in its order: the hero moves, the ice ticks, then says whether he is on it
+      const go = (secs, lift = 0) => {
+        for (let t = 0; t < secs - 1e-9; t += 1 / 60) {
+          pc.pos.x += pc.vel.x / 60;
+          pc.pos.z += pc.vel.z / 60;
+          pc.pos.y = ground(pc.pos.x, pc.pos.z) + lift;
+          if (abs.t > 0) {
+            abs.t -= 1 / 60;
+            abs.def.tick(gs, abs, 1 / 60);
+          }
+          abs.def.move(gs, abs, mods());
+        }
+      };
+      // whether there is ice at (x, z), at most 0.3 m from the height of the ground there
+      const iced = (x, z) =>
+        abs.trails.some((tr) => {
+          const ax = x - tr.x0;
+          const az = z - tr.z0;
+          const a = ax * tr.dx + az * tr.dz;
+          return a >= 0 && a <= tr.len && Math.abs(ax * tr.dz - az * tr.dx) <= tr.half && Math.abs(tr.y + (tr.dy || 0) * a - ground(x, z)) < 0.3;
+        });
+      const length = () => abs.trails.reduce((s, tr) => s + tr.len, 0);
+      return { gs, abs, pc, go, iced, length };
+    };
+    {
+      const { abs, pc, go, iced, length } = surfer();
+      go(0.3);
+      check('running over the ice, however fast, lays no more of it', abs.trails.length === 1 && !abs.surf && abs.riding);
+      pc.sliding = true;
+      pc.vel.z = -16;
+      go(0.3);
+      check('nor does a slide on it slower than 17.5 m/s', abs.trails.length === 1 && !abs.surf);
+      pc.vel.z = -20;
+      go(9); // past where the ice would have melted
+      const far = pc.pos.z;
+      let gap = 0;
+      for (let z = -2; z > far; z -= 2) if (!iced(0.1, z)) gap++;
+      check(
+        'a slide on it above 17.5 m/s keeps it freezing under Kai, all the way, and none of it melts',
+        abs.surf && abs.riding && abs.t > 0.6 && far < -180 && gap === 0 && iced(0, far),
+        `${(-far).toFixed(0)} m, ${abs.trails.length} stretches, ${gap} gaps, ${abs.t.toFixed(2)} s held`,
+      );
+      check('in long straight stretches, a few at a time', abs.trails.length <= 20, `${abs.trails.length} stretches`);
+      pc.sliding = false; // a hop along it
+      go(0.3, 1.2);
+      check('a hop along it keeps it coming', abs.surf && iced(0, pc.pos.z));
+      const before = pc.pos.z;
+      go(0.3, 4);
+      const air = pc.pos.z;
+      go(0.3);
+      check('higher than a hop there is none under him, and it picks up again where he comes down', abs.surf && !iced(0, (before + air) / 2) && iced(0, pc.pos.z) && abs.riding);
+      pc.vel.z = -17;
+      go(0.05);
+      const laid = length();
+      go(0.5);
+      check('below 17.5 m/s it stops', !abs.surf && Math.abs(length() - laid) < 1e-9 && !iced(0, pc.pos.z));
+      go(2);
+      check('and the ice it held melts away', abs.t <= 0 && abs.trails.length === 0);
+    }
+    {
+      // down a hill: 0.3 m down for every metre on
+      const { abs, pc, go, iced } = surfer((x, z) => z * 0.3);
+      pc.sliding = true;
+      go(0.1);
+      const n = abs.trails.length;
+      go(2);
+      const far = pc.pos.z;
+      let gap = 0;
+      for (let z = -6; z > far; z -= 2) if (!iced(0.1, z)) gap++;
+      check('down a slope it lies along the ground, a stretch at a time', abs.surf && abs.riding && gap === 0 && abs.trails.length - n <= 5, `${abs.trails.length - n} stretches over ${(-far - 6).toFixed(0)} m, ${gap} gaps`);
+    }
+    {
+      // flat, with a 2 m drop 30 m on
+      const { abs, pc, go, iced } = surfer((x, z) => (z > -30 ? 0 : -2));
+      pc.sliding = true;
+      go(2.5);
+      const tilted = abs.trails.filter((tr) => tr.dy !== 0).length;
+      check('off the edge of a drop it stays level, above it and below', abs.surf && tilted === 0 && iced(0, -29) && iced(0, -31) && iced(0, pc.pos.z), `${tilted} stretches tilted`);
+    }
+    const others = CHARACTERS.filter((c) => c.id !== 'kai').map((c) => computeStats(runOf(c.id)).freeSlide);
+    check('Kai’s slides lose nothing above 17.5 m/s; no one else’s', computeStats(runOf('kai')).freeSlide === 17.5 && others.every((v) => v === 0));
   }
 }
 

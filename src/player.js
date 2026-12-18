@@ -30,6 +30,7 @@ export class PlayerController {
       airJumps: 1,
       airDashes: 1,
       slideFriction: 1,
+      freeSlide: 0, // a slide faster than this (m/s) loses nothing to friction; 0 for none (Kai: 17.5)
       airAccel: 1,
       dashDist: 1,
     };
@@ -596,7 +597,9 @@ export class PlayerController {
     }
     const f = (this.slideT < this.slidePenaltyAt ? M.SLIDE_FRICTION : this.slideLate) * M.SLIDE_DRAG * this.mods.slideFriction;
     const sp = Math.hypot(v.x, v.z);
-    if (sp > 0.01) {
+    // a hero who glides (Kai) loses nothing to it while faster than his `freeSlide`
+    const free = this.mods.freeSlide > 0 && sp > this.mods.freeSlide;
+    if (sp > 0.01 && !free) {
       const ns = Math.max(0, sp - sp * f * dt) / sp;
       v.x *= ns;
       v.z *= ns;

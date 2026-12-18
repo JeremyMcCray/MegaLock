@@ -9,7 +9,7 @@ fix where there is an obvious one. Ordered by how much it matters.
 | Check | Result | What it does not tell you |
 |---|---|---|
 | `npm test`: 38 scripted movement checks on a hand-built test world | All pass | Whether the numbers feel right |
-| `npm test`, second half (`tests/systems.test.mjs`): 127 checks of the Workshop maths, a damaged save, hero unlocks, the evolution table, the stat sheet, default key clashes, card keys against game keys, 90 s of mashed input on the practice course, keys held through a card screen, the card tray's queue (level-ups, reroll, banish, skip, shrine and chest cards in order) run on the real `Game` methods with a stand-in UI, the shrine circuit (par, the rarity floor, the same dice with and without a chain, and legs made, missed and skipped on the real `Interactables` with a stand-in game), and Shank's, Jinwoo's, Megumi's, Scrawl's and Kai's weapons and abilities on a flat stand-in field (what a blast and a cross-slash hit, shanks ricocheting through the real projectile code, soldiers rising, hunting, catching up and running out, wolves biting what is close, beasts charging straight through two enemies each, crayon lines cutting only what they pass over, the tangle at the end of an evolved line, a fight cloud dragging in and pummelling what it catches, waves hitting and shoving what is on their line and nothing past their end, and Cold Snap's ice growing behind the waves, biting what stands on it, speeding Kai up on it and melting) | All pass | Anything that needs the game running |
+| `npm test`, second half (`tests/systems.test.mjs`): 127 checks of the Workshop maths, a damaged save, hero unlocks, the evolution table, the stat sheet, default key clashes, card keys against game keys, 90 s of mashed input on the practice course, keys held through a card screen, the card tray's queue (level-ups, reroll, banish, skip, shrine and chest cards in order) run on the real `Game` methods with a stand-in UI, the shrine circuit (par, the rarity floor, the same dice with and without a chain, and legs made, missed and skipped on the real `Interactables` with a stand-in game), and Shank's, Jinwoo's, Megumi's, Scrawl's and Kai's weapons and abilities on a flat stand-in field (what a blast and a cross-slash hit, shanks ricocheting through the real projectile code, soldiers rising, hunting, catching up and running out, wolves biting what is close, beasts charging straight through two enemies each, crayon lines cutting only what they pass over, the tangle at the end of an evolved line, a fight cloud dragging in and pummelling what it catches, waves hitting and shoving what is on their line and nothing past their end, and Cold Snap's ice growing behind the waves, biting what stands on it, speeding Kai up on it and melting, and freezing on under him in stretches that follow the slope while he slides it above 17.5 m/s, gaps where he is higher than a hop, then melting once he slows; and, in the movement checks, a 17.5 m/s free slide losing only what the soft speed cap takes) | All pass | Anything that needs the game running |
 | The card tray (level-up, shrine and chest cards offered during play instead of on a screen that stops it) | Its queue passes the node checks above. Its look was checked on static pages built from the real stylesheet and real cards at 960, 1280, 1600 and 1920 wide: it clears the health blade and the build rows. **It has not been run in the game in a browser**, and `features.py`, `bindflow.py`, `realflow.py`, `devflow.py`, `smoke.py` and `shots.py` were edited for it and **not run since**: the results in the rows below are from before the change | Whether the keys, the 250 ms guard on a new set and the tray's place on screen feel right in a fight; whether level-ups with no pause make the run too hard (the old screens were also a breather, and nothing was rebalanced) |
 | `tools/features.py`: 41 checks in headless Chromium. Workshop and hero purchase through the real buttons, banish, prize chest, peddler restock, all 13 evolutions taken through level-up offers and then fought with for 45 s each, all 8 abilities used by the bot over 75 s, lancers charging, the four elite modifiers, death payout, the Workshop revive, the practice course | All pass, no console errors | Whether any of it is fun, fair or readable. "Deals damage" is the bar the evolutions and abilities were held to |
 | Soak with the new systems: 600 s, three bosses, win screen, on into the second loop | No errors; a weapon evolved through the bot's own picks; 296 shards paid (with heavily boosted health and damage) | |
@@ -222,13 +222,21 @@ Specific suspects:
   21 m/s with a knockback of 9 (Rogue Wave 60% farther and a half slow for 2 s); Cold Snap's own
   wave 18 + 3 a level over 18 m, the ice biting 5 + 0.9 a level every 0.4 s for 6 s with a half
   slow, and on it 35% more speed and 70% less slide friction, on 16 s. His bonuses are 20% more
-  knockback and 1% less slide friction a level, so about 61% of the usual at level 40.
+  knockback and 1% less slide friction a level, so about 61% of the usual at level 40, and none at
+  all above 17.5 m/s (`freeSlide`). The soft speed cap still applies there, so on the flat a dash
+  jump's 19.5 m/s slide bleeds down to 17.5 in about 5 s and then dies as usual; downhill it never
+  does. A slide on his ice above that speed lays more ice under him (straight stretches up to 12 m
+  that overlap by about 2 m at each turn, so two see-through decals lie over each other there; how
+  that seam looks has not been seen) and holds all of it from melting, its bite included, for as
+  long as he keeps the speed: on a long hill that is the whole ride. At most 40 trails are kept, so
+  a long ride drops the oldest ice at once rather than melting it. Only the stretches he lays slope
+  with the ground; the crystals on the older trails stay level.
 - **Kai's waves and ice** go through structures and follow only the ground under them; the ice is
   a flat strip from where each wave started to where it broke, so over a roof it floats. The ice
   speeds him up in the air up to 2.5 m over it as well, so a bunny hop along it keeps the bonus.
   None of it is sent to a co-op partner, who sees the damage numbers and nothing else. A partner
-  or rival drawn as Kai rides his board down slopes he surfs but never on his ice: whether he is
-  on it is not sent.
+  or rival drawn as Kai rides his board down slopes he surfs and above 17.5 m/s (the figure works
+  that out from the speed it is sent) but never on his ice: whether he is on it is not sent.
 - **Heavy Blast aims itself** at the nearest enemy, like the Cleaver, and not where the hero
   faces; the figure does not turn to the shot, so a blast can leave over his shoulder.
 - **Shadow soldiers** walk through structures as the horde does, follow only the ground under
@@ -326,7 +334,8 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
 - **Characters** differ by starting weapon, a few base stats, per-level growth and one active
   ability. Dusty, Kiln and Nyx reuse the bodies of older ones under a new head (`BODY` in
   `playermodel.js`); Shank, Jinwoo, Megumi, Scrawl and Kai have bodies of their own. Movement is
-  identical for all thirteen, except that Kai's ice speeds him up while he is on it.
+  identical for all thirteen, except that Kai's ice speeds him up while he is on it and his slides
+  lose nothing to friction above 17.5 m/s.
 - **Weapons** have one evolution each and no other synergies. Evolved weapons keep levelling with
   the same upgrade table as before. The weapon's icon does not change when it evolves; the slot
   gets a gold border.

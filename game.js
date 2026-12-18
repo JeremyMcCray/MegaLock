@@ -32523,6 +32523,8 @@ void main() {
         airJumps: 1,
         airDashes: 1,
         slideFriction: 1,
+        freeSlide: 0,
+        // a slide faster than this (m/s) loses nothing to friction; 0 for none (Kai: 17.5)
         airAccel: 1,
         dashDist: 1
       };
@@ -33029,7 +33031,8 @@ void main() {
       }
       const f2 = (this.slideT < this.slidePenaltyAt ? MOVE.SLIDE_FRICTION : this.slideLate) * MOVE.SLIDE_DRAG * this.mods.slideFriction;
       const sp = Math.hypot(v.x, v.z);
-      if (sp > 0.01) {
+      const free = this.mods.freeSlide > 0 && sp > this.mods.freeSlide;
+      if (sp > 0.01 && !free) {
         const ns = Math.max(0, sp - sp * f2 * dt) / sp;
         v.x *= ns;
         v.z *= ns;
@@ -40399,6 +40402,8 @@ void main() {
       staminaMax: 3,
       staminaRegen: 1,
       slideFriction: 1,
+      freeSlide: 0,
+      // m/s: a slide faster than this loses no speed at all (0: none). Kai's is 17.5.
       airAccel: 1,
       momentum: 0,
       // +damage per m/s above 8
@@ -40627,15 +40632,17 @@ void main() {
     // Kai is a surfer: `body` is his open jacket and `shirt` what shows under it (his bare chest),
     // `legs` his board shorts with an `accent` stripe, and he goes barefoot (`boots` is his skin).
     // `board` is the colour of the crystal surfboard he carries under his right arm and rides on
-    // his ice (playermodel.js: CARRY and RIDE).
+    // his ice (playermodel.js: CARRY and RIDE). Past his `freeSlide` speed his slides lose nothing,
+    // he is up on the board whatever he is doing, and a slide on Cold Snap's ice keeps freezing it
+    // under him until he drops below it.
     {
       id: "kai",
       name: "Kai Frost",
       title: "Wave Rider",
       weapon: "riptide",
       ability: "coldsnap",
-      blurb: "Goes with the flow. Hits push 20% harder; slides lose 1% less speed every level.",
-      base: { maxHp: 100, knockback: 1.2 },
+      blurb: "Goes with the flow. Hits push 20% harder; slides slow 1% less a level, and not at all above 17.5 m/s.",
+      base: { maxHp: 100, knockback: 1.2, freeSlide: 17.5 },
       perLevel: { slideFriction: -0.01 },
       look: { body: 8377330, trim: 15334399, skin: 14264190, head: "shaggy", legs: 2051983, boots: 14264190, accent: 16747068, hair: 15660795, shirt: 14264190, board: 11136255, card: 3116996, carry: true }
     },
@@ -43472,12 +43479,14 @@ void main() {
     // The ice is a list of trails, each a strip `half` wide either side of a line from (x0, z0)
     // along (dx, dz) for `len` metres. A trail grows behind the wave it is the wake of (`src`: one of
     // Riptide's waves, or the frozen wave Cold Snap sends out itself) until that wave breaks, and
-    // its crest freezes where it broke. When the time is up every trail melts at once.
+    // its crest freezes where it broke. When the time is up every trail melts at once. A slide on
+    // the ice faster than Kai's slides slow (17.5 m/s) lays more of it under him as he goes, and
+    // holds it all from melting, until he drops below that speed (`surf`).
     coldsnap: {
       id: "coldsnap",
       name: "Cold Snap",
       cd: 16,
-      desc: "A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow.",
+      desc: "A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow. Slide on it above 17.5 m/s and it keeps freezing under you.",
       use(g, ab) {
         const st = rink(g, ab);
         const p = g.pc.pos;
@@ -43504,8 +43513,11 @@ void main() {
           st.trails.length = 0;
           st.fronts.length = 0;
           st.seen = /* @__PURE__ */ new WeakSet();
+          st.wake = null;
+          st.surf = false;
           return;
         }
+        surf(g, st);
         const open = ab.t > ICE_MELT;
         const dmg = power(g, 18, 3);
         const speed = ICE_SPEED_FRONT * g.stats.projSpeed;
@@ -43560,7 +43572,7 @@ void main() {
               const mx = tr.x0 + tr.dx * tr.len / 2;
               const mz = tr.z0 + tr.dz * tr.len / 2;
               g.enemies.forRadius(mx, mz, tr.len / 2 + tr.half + 0.5, (e) => {
-                if (done.has(e.id) || !onTrail(tr, e.x, e.z, e.r * 0.6) || Math.abs(e.y - tr.y) > 2.5) return;
+                if (done.has(e.id) || !onTrail(tr, e.x, e.z, e.r * 0.6) || Math.abs(e.y - iceY(tr, e.x, e.z)) > 2.5) return;
                 done.add(e.id);
                 g.hitEnemy(e, bite, ab.stat, 0, 0, 0);
                 chill(e, ICE_TICK + 0.2);
@@ -43572,7 +43584,7 @@ void main() {
           if (tr.len < 0.5 || Math.random() >= dt * 4) continue;
           const a = Math.random() * tr.len;
           const s2 = (Math.random() - 0.5) * 2 * tr.half;
-          g.fx.puff(tr.x0 + tr.dx * a - tr.dz * s2, tr.y + 0.15, tr.z0 + tr.dz * a + tr.dx * s2, 15400191, 0, 0.7, 0, 0.5, 0, 0.14);
+          g.fx.puff(tr.x0 + tr.dx * a - tr.dz * s2, tr.y + tr.dy * a + 0.15, tr.z0 + tr.dz * a + tr.dx * s2, 15400191, 0, 0.7, 0, 0.5, 0, 0.14);
         }
       },
       /** Called every frame: on the ice, Kai moves faster and his slides barely slow. */
@@ -43584,7 +43596,7 @@ void main() {
         if (p.y - ground > ICE_HOP) return;
         const melt = Math.min(1, ab.t / ICE_MELT);
         for (const tr of ab.trails) {
-          if (Math.abs(tr.y - ground) > 2 || !onTrail(tr, p.x, p.z, 0, melt)) continue;
+          if (!onTrail(tr, p.x, p.z, 0, melt) || Math.abs(iceY(tr, p.x, p.z) - ground) > 2) continue;
           ab.riding = true;
           mods.speed *= ICE_SPEED;
           mods.slideFriction *= ICE_SLICK;
@@ -43605,7 +43617,7 @@ void main() {
             const a = i * 1.3 - h * 0.5;
             const s2 = tr.half * melt * (0.75 + h * 0.2) * side;
             const k = (0.3 + h * 0.25) * melt;
-            batch.add("icicle", tr.x0 + tr.dx * a - tr.dz * s2, tr.y + 0.04, tr.z0 + tr.dz * a + tr.dx * s2, k, k * (1.3 + h), k, (h - 0.5) * 0.4, ry, side * (0.35 + h * 0.3));
+            batch.add("icicle", tr.x0 + tr.dx * a - tr.dz * s2, tr.y + tr.dy * a + 0.04, tr.z0 + tr.dz * a + tr.dx * s2, k, k * (1.3 + h), k, (h - 0.5) * 0.4, ry, side * (0.35 + h * 0.3));
           }
           if (tr.crest) batch.add("wave", tr.x0 + tr.dx * tr.len, tr.y, tr.z0 + tr.dz * tr.len, tr.half, Math.max(0.05, melt), 1, 0, ry, 0, 14874879);
         }
@@ -43625,17 +43637,71 @@ void main() {
   var ICE_SPEED = 1.35;
   var ICE_SLICK = 0.3;
   var ICE_HOP = 2.5;
+  var WAKE_BACK = 1;
+  var WAKE_LEAD = 0.8;
+  var WAKE_DRIFT = 0.35;
+  var WAKE_STEP = 0.3;
+  var WAKE_LEN = 12;
+  var WAKE_HOLD = 1;
   function rink(g, ab) {
     if (ab.world !== g.world || !ab.trails) {
       ab.world = g.world;
       ab.trails = [];
       ab.fronts = [];
       ab.seen = /* @__PURE__ */ new WeakSet();
+      ab.wake = null;
+      ab.surf = false;
     }
     return ab;
   }
   function trailOf(v) {
-    return { src: v, x0: v.x0, z0: v.z0, y: v.y, dx: v.dx, dz: v.dz, half: v.half, len: Math.min(v.run, v.range), crest: false, seed: Math.random() * 100 };
+    return { src: v, x0: v.x0, z0: v.z0, y: v.y, dy: 0, dx: v.dx, dz: v.dz, half: v.half, len: Math.min(v.run, v.range), crest: false, seed: Math.random() * 100 };
+  }
+  function iceY(tr, x, z) {
+    return tr.y + tr.dy * ((x - tr.x0) * tr.dx + (z - tr.z0) * tr.dz);
+  }
+  function surf(g, st) {
+    const pc = g.pc;
+    const v = pc.vel;
+    const fast = g.stats.freeSlide;
+    const hs = v ? Math.hypot(v.x, v.z) : 0;
+    if (!(fast > 0) || hs <= fast || g.downed) {
+      st.surf = false;
+      st.wake = null;
+      return;
+    }
+    if (!st.surf && !(pc.sliding && st.riding)) return;
+    st.surf = true;
+    st.t = Math.max(st.t, ICE_MELT + WAKE_HOLD);
+    const p = pc.pos;
+    const world = g.world;
+    const ground = world.surfaceAt(p.x, p.z, p.y + 0.5);
+    if (p.y - ground > ICE_HOP) {
+      st.wake = null;
+      return;
+    }
+    let tr = st.wake;
+    if (tr && st.trails.includes(tr)) {
+      const ax = p.x - tr.x0;
+      const az = p.z - tr.z0;
+      const along = ax * tr.dx + az * tr.dz;
+      const keep = along > tr.len - WAKE_LEAD - 1 && along < WAKE_LEN && Math.abs(ax * tr.dz - az * tr.dx) < tr.half * WAKE_DRIFT && Math.abs(ground - (tr.y + tr.dy * along)) < WAKE_STEP;
+      if (keep) {
+        tr.len = Math.max(tr.len, along + WAKE_LEAD);
+        return;
+      }
+    }
+    const dx = v.x / hs;
+    const dz = v.z / hs;
+    const up = world.surfaceAt(p.x + dx, p.z + dz, p.y + 0.5) - ground;
+    const back = ground - world.surfaceAt(p.x - dx, p.z - dz, p.y + 0.5);
+    const slope = Math.abs(up - back) > 0.5 ? Math.abs(up) < Math.abs(back) ? up : back : (up + back) / 2;
+    const dy = Math.max(-1.5, Math.min(1.5, slope));
+    const half = ICE_HALF * Math.sqrt(g.stats.size);
+    tr = { src: null, x0: p.x - dx * WAKE_BACK, z0: p.z - dz * WAKE_BACK, y: ground - dy * WAKE_BACK, dy, dx, dz, half, len: WAKE_BACK + WAKE_LEAD, crest: false, seed: Math.random() * 100 };
+    st.wake = tr;
+    st.trails.push(tr);
+    if (st.trails.length > ICE_MAX) st.trails.splice(0, st.trails.length - ICE_MAX);
   }
   function freeze(g, st) {
     const rip = g.run && g.run.weapons ? g.run.weapons.find((w) => w.def.id === "riptide") : null;
@@ -44898,6 +44964,7 @@ void main() {
       this.signW = 0;
       this.slouch = 0;
       this.carry = false;
+      this.glide = 0;
       this.ride = false;
       this.rideW = 0;
       this.quiffA = 0;
@@ -44933,6 +45000,7 @@ void main() {
       this.sign = !!ch.look.sign;
       this.slouch = ch.look.slouch || 0;
       this.carry = !!ch.look.carry;
+      this.glide = ch.base && ch.base.freeSlide || 0;
       this.rideW = 0;
       const kind = BODY[face] || (TAIL_AT[face] ? face : "hat");
       const g = this.group;
@@ -45082,7 +45150,8 @@ void main() {
       const v = pc.vel;
       const hs = Math.hypot(v.x, v.z);
       const st = pc.state;
-      const riding = this.carry && (this.ride || st === "SURF") && !RIDE_FREE.has(st) && !pc.mantle && hs > 1.2;
+      const fast = this.glide > 0 && hs > this.glide;
+      const riding = this.carry && (this.ride || st === "SURF" || fast) && !RIDE_FREE.has(st) && !pc.mantle && hs > 1.2;
       let want = camYaw;
       if ((st === "SLIDE" || st === "DASH" || st === "AIR DASH" || st === "SURF" || hs > 13 || riding) && hs > 1) want = Math.atan2(-v.x, -v.z);
       if (pc.mantle) want = Math.atan2(pc.mantle.nx, pc.mantle.nz);
@@ -51503,6 +51572,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       m.airJumps = s2.airJumps;
       m.airDashes = s2.airDashes;
       m.slideFriction = s2.slideFriction;
+      m.freeSlide = s2.freeSlide;
       m.airAccel = s2.airAccel;
       this.hooks = {};
       for (const it of this.run.items) if (it.def.hook) this.hooks[it.def.hook] = it.count;

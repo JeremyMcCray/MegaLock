@@ -262,6 +262,13 @@ const scene = new THREE.Scene();
     check('on his ice he rides it, side-on, both feet on it', ridden(ride), fmt(ride) + ' feet ' + ride.feet.map((f) => f.toArray().map((v) => v.toFixed(2)).join(',')).join(' | '));
     check('and down a slope he surfs, ice or no ice', ridden(surf), fmt(surf));
     check('he tucks it away again to stand still or to climb', tucked(still) && tucked(climb), `${fmt(still)}; ${fmt(climb)}`);
+    // past 17.5 m/s (where his slides stop slowing) he is up on it, ice or no ice
+    const glide = look(false, 'SLIDE', 18, 60);
+    const fly = look(false, 'AIR', 18, 60);
+    const dash = look(false, 'RUN', 18, 60);
+    const under = look(false, 'RUN', 17, 60);
+    check('above 17.5 m/s he rides it anywhere: sliding, in the air, on the run', ridden(glide) && ridden(fly) && ridden(dash), `${fmt(glide)}; ${fmt(fly)}; ${fmt(dash)}`);
+    check('and just under it he carries it', tucked(under), fmt(under));
     const rook = new PlayerModel(new THREE.Group());
     rook.setCharacter(CHARACTERS.find((c) => c.id === 'rook'));
     check('no one else carries a board', !rook.rig.board);

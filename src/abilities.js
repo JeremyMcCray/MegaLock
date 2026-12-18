@@ -637,12 +637,14 @@ export const ABILITIES = {
   // The ice is a list of trails, each a strip `half` wide either side of a line from (x0, z0)
   // along (dx, dz) for `len` metres. A trail grows behind the wave it is the wake of (`src`: one of
   // Riptide's waves, or the frozen wave Cold Snap sends out itself) until that wave breaks, and
-  // its crest freezes where it broke. When the time is up every trail melts at once.
+  // its crest freezes where it broke. When the time is up every trail melts at once. A slide on
+  // the ice faster than Kai's slides slow (17.5 m/s) lays more of it under him as he goes, and
+  // holds it all from melting, until he drops below that speed (`surf`).
   coldsnap: {
     id: 'coldsnap',
     name: 'Cold Snap',
     cd: 16,
-    desc: 'A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow.',
+    desc: 'A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow. Slide on it above 17.5 m/s and it keeps freezing under you.',
     use(g, ab) {
       const st = rink(g, ab);
       const p = g.pc.pos;
@@ -670,8 +672,12 @@ export const ABILITIES = {
         st.trails.length = 0;
         st.fronts.length = 0;
         st.seen = new WeakSet();
+        st.wake = null;
+        st.surf = false;
         return;
       }
+      // Kai surfing it: more ice under him, and none of it melting, while he keeps his speed
+      surf(g, st);
       const open = ab.t > ICE_MELT;
       // the frozen wave out ahead: it rolls like one of Riptide's, hitting and shoving what it reaches
       const dmg = power(g, 18, 3);
@@ -730,7 +736,7 @@ export const ABILITIES = {
             const mx = tr.x0 + (tr.dx * tr.len) / 2;
             const mz = tr.z0 + (tr.dz * tr.len) / 2;
             g.enemies.forRadius(mx, mz, tr.len / 2 + tr.half + 0.5, (e) => {
-              if (done.has(e.id) || !onTrail(tr, e.x, e.z, e.r * 0.6) || Math.abs(e.y - tr.y) > 2.5) return;
+              if (done.has(e.id) || !onTrail(tr, e.x, e.z, e.r * 0.6) || Math.abs(e.y - iceY(tr, e.x, e.z)) > 2.5) return;
               done.add(e.id);
               g.hitEnemy(e, bite, ab.stat, 0, 0, 0);
               chill(e, ICE_TICK + 0.2);
@@ -743,7 +749,7 @@ export const ABILITIES = {
         if (tr.len < 0.5 || Math.random() >= dt * 4) continue;
         const a = Math.random() * tr.len;
         const s = (Math.random() - 0.5) * 2 * tr.half;
-        g.fx.puff(tr.x0 + tr.dx * a - tr.dz * s, tr.y + 0.15, tr.z0 + tr.dz * a + tr.dx * s, 0xeafcff, 0, 0.7, 0, 0.5, 0, 0.14);
+        g.fx.puff(tr.x0 + tr.dx * a - tr.dz * s, tr.y + tr.dy * a + 0.15, tr.z0 + tr.dz * a + tr.dx * s, 0xeafcff, 0, 0.7, 0, 0.5, 0, 0.14);
       }
     },
     /** Called every frame: on the ice, Kai moves faster and his slides barely slow. */
@@ -756,7 +762,7 @@ export const ABILITIES = {
       if (p.y - ground > ICE_HOP) return;
       const melt = Math.min(1, ab.t / ICE_MELT);
       for (const tr of ab.trails) {
-        if (Math.abs(tr.y - ground) > 2 || !onTrail(tr, p.x, p.z, 0, melt)) continue;
+        if (!onTrail(tr, p.x, p.z, 0, melt) || Math.abs(iceY(tr, p.x, p.z) - ground) > 2) continue;
         ab.riding = true;
         mods.speed *= ICE_SPEED;
         mods.slideFriction *= ICE_SLICK;
@@ -779,7 +785,7 @@ export const ABILITIES = {
           const a = i * 1.3 - h * 0.5;
           const s = tr.half * melt * (0.75 + h * 0.2) * side;
           const k = (0.3 + h * 0.25) * melt;
-          batch.add('icicle', tr.x0 + tr.dx * a - tr.dz * s, tr.y + 0.04, tr.z0 + tr.dz * a + tr.dx * s, k, k * (1.3 + h), k, (h - 0.5) * 0.4, ry, side * (0.35 + h * 0.3));
+          batch.add('icicle', tr.x0 + tr.dx * a - tr.dz * s, tr.y + tr.dy * a + 0.04, tr.z0 + tr.dz * a + tr.dx * s, k, k * (1.3 + h), k, (h - 0.5) * 0.4, ry, side * (0.35 + h * 0.3));
         }
         if (tr.crest) batch.add('wave', tr.x0 + tr.dx * tr.len, tr.y, tr.z0 + tr.dz * tr.len, tr.half, Math.max(0.05, melt), 1, 0, ry, 0, 0xe2f8ff);
       }
@@ -803,6 +809,16 @@ const ICE_TICK = 0.4;
 const ICE_SPEED = 1.35;
 const ICE_SLICK = 0.3;
 const ICE_HOP = 2.5;
+// Kai surfing it: each stretch laid under him starts this far behind him and reaches this far
+// ahead (m); a new one starts when he has drifted off its line by this much of its half width,
+// when the ground has left its slope by this much (m), or when it is this long (m); and when he
+// slows, the ice he held stays this long (s) before it melts
+const WAKE_BACK = 1;
+const WAKE_LEAD = 0.8;
+const WAKE_DRIFT = 0.35;
+const WAKE_STEP = 0.3;
+const WAKE_LEN = 12;
+const WAKE_HOLD = 1;
 
 /** Cold Snap's ice on the stage being played. A new stage starts with none. */
 function rink(g, ab) {
@@ -811,13 +827,80 @@ function rink(g, ab) {
     ab.trails = [];
     ab.fronts = [];
     ab.seen = new WeakSet();
+    ab.wake = null;
+    ab.surf = false;
   }
   return ab;
 }
 
-/** A trail of ice that grows in the wake of wave `v`. */
+/**
+ * A trail of ice that grows in the wake of wave `v`. It lies level at the height the wave started
+ * from; `dy` is how much a trail rises per metre along it (only the ones Kai lays as he surfs slope).
+ */
 function trailOf(v) {
-  return { src: v, x0: v.x0, z0: v.z0, y: v.y, dx: v.dx, dz: v.dz, half: v.half, len: Math.min(v.run, v.range), crest: false, seed: Math.random() * 100 };
+  return { src: v, x0: v.x0, z0: v.z0, y: v.y, dy: 0, dx: v.dx, dz: v.dz, half: v.half, len: Math.min(v.run, v.range), crest: false, seed: Math.random() * 100 };
+}
+
+/** The height of a trail's ice beside (x, z). */
+function iceY(tr, x, z) {
+  return tr.y + tr.dy * ((x - tr.x0) * tr.dx + (z - tr.z0) * tr.dz);
+}
+
+/**
+ * Kai surfing his ice. A slide on it faster than his slides slow (his `freeSlide`, 17.5 m/s) starts
+ * it; from then on the ice keeps freezing under him, a straight stretch at a time, along the way he
+ * is going and down the slope he is on, and none of it melts, until he drops below that speed.
+ * Higher over the ground than a hop he lays none, and picks it up again where he comes down.
+ */
+function surf(g, st) {
+  const pc = g.pc;
+  const v = pc.vel;
+  const fast = g.stats.freeSlide;
+  const hs = v ? Math.hypot(v.x, v.z) : 0;
+  if (!(fast > 0) || hs <= fast || g.downed) {
+    st.surf = false;
+    st.wake = null;
+    return;
+  }
+  if (!st.surf && !(pc.sliding && st.riding)) return;
+  st.surf = true;
+  st.t = Math.max(st.t, ICE_MELT + WAKE_HOLD);
+  const p = pc.pos;
+  const world = g.world;
+  const ground = world.surfaceAt(p.x, p.z, p.y + 0.5);
+  if (p.y - ground > ICE_HOP) {
+    st.wake = null;
+    return;
+  }
+  let tr = st.wake;
+  if (tr && st.trails.includes(tr)) {
+    const ax = p.x - tr.x0;
+    const az = p.z - tr.z0;
+    const along = ax * tr.dx + az * tr.dz;
+    const keep =
+      along > tr.len - WAKE_LEAD - 1 &&
+      along < WAKE_LEN &&
+      Math.abs(ax * tr.dz - az * tr.dx) < tr.half * WAKE_DRIFT &&
+      Math.abs(ground - (tr.y + tr.dy * along)) < WAKE_STEP;
+    if (keep) {
+      tr.len = Math.max(tr.len, along + WAKE_LEAD);
+      return;
+    }
+  }
+  // a new stretch, from a little behind him (over the end of the last one) the way he is going,
+  // sloped like the ground a metre either side of him; at the edge of a roof or a drop the two
+  // sides disagree, and it takes the one he is still on
+  const dx = v.x / hs;
+  const dz = v.z / hs;
+  const up = world.surfaceAt(p.x + dx, p.z + dz, p.y + 0.5) - ground;
+  const back = ground - world.surfaceAt(p.x - dx, p.z - dz, p.y + 0.5);
+  const slope = Math.abs(up - back) > 0.5 ? (Math.abs(up) < Math.abs(back) ? up : back) : (up + back) / 2;
+  const dy = Math.max(-1.5, Math.min(1.5, slope));
+  const half = ICE_HALF * Math.sqrt(g.stats.size);
+  tr = { src: null, x0: p.x - dx * WAKE_BACK, z0: p.z - dz * WAKE_BACK, y: ground - dy * WAKE_BACK, dy, dx, dz, half, len: WAKE_BACK + WAKE_LEAD, crest: false, seed: Math.random() * 100 };
+  st.wake = tr;
+  st.trails.push(tr);
+  if (st.trails.length > ICE_MAX) st.trails.splice(0, st.trails.length - ICE_MAX);
 }
 
 /** Freeze the wakes of the hero's Riptide waves that are not ice yet: the ones out now, and any sent since. */

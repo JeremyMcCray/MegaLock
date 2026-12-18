@@ -50,6 +50,7 @@ export function baseStats() {
     staminaMax: 3,
     staminaRegen: 1,
     slideFriction: 1,
+    freeSlide: 0, // m/s: a slide faster than this loses no speed at all (0: none). Kai's is 17.5.
     airAccel: 1,
     momentum: 0, // +damage per m/s above 8
     overclock: 0, // +attack speed per m/s above 8
@@ -291,15 +292,17 @@ export const CHARACTERS = [
   // Kai is a surfer: `body` is his open jacket and `shirt` what shows under it (his bare chest),
   // `legs` his board shorts with an `accent` stripe, and he goes barefoot (`boots` is his skin).
   // `board` is the colour of the crystal surfboard he carries under his right arm and rides on
-  // his ice (playermodel.js: CARRY and RIDE).
+  // his ice (playermodel.js: CARRY and RIDE). Past his `freeSlide` speed his slides lose nothing,
+  // he is up on the board whatever he is doing, and a slide on Cold Snap's ice keeps freezing it
+  // under him until he drops below it.
   {
     id: 'kai',
     name: 'Kai Frost',
     title: 'Wave Rider',
     weapon: 'riptide',
     ability: 'coldsnap',
-    blurb: 'Goes with the flow. Hits push 20% harder; slides lose 1% less speed every level.',
-    base: { maxHp: 100, knockback: 1.2 },
+    blurb: 'Goes with the flow. Hits push 20% harder; slides slow 1% less a level, and not at all above 17.5 m/s.',
+    base: { maxHp: 100, knockback: 1.2, freeSlide: 17.5 },
     perLevel: { slideFriction: -0.01 },
     look: { body: 0x7fd3f2, trim: 0xe9fbff, skin: 0xd9a77e, head: 'shaggy', legs: 0x1f4f8f, boots: 0xd9a77e, accent: 0xff8a3c, hair: 0xeef6fb, shirt: 0xd9a77e, board: 0xa9ecff, card: 0x2f8fc4, carry: true },
   },
