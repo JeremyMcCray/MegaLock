@@ -17,10 +17,18 @@
 //   Co-op      One stage and one horde for both, stage after stage, like a run of your own. The
 //              host picks its threat level (config.js: THREAT), in the lobby and during the run.
 //
+// Any mode can be played on Halo World's rings (ring.js) instead of craters: the host picks the
+// world in the lobby, and every map of the match is then a ring built from the match seed. On a
+// ring there is no gate to find: a lap raises the boss shrine (main.js: haloUpdate). Each game
+// counts its own hero's x on round the ring, so a position heard from the other game is moved by
+// whole laps to the copy nearest this game's hero (here for the hero, in enemies.js and coop.js
+// for the rest).
+//
 // What the two games say to each other in a match: `st` ten times a second (position, health,
-// level, kills, boss health; in a High Score Challenge also `sc` the score, `stg` the stage, `bo`
-// the bosses killed and, once the run is over, `fin`: 'down' or 'clear'), `out` (a round's
-// outcome), `atk` (a Horde War attack sent), `threat` (co-op), `bye`, and coop.js's own.
+// level, kills, boss health; on a ring `hl`, how far round the lap is; in a High Score Challenge
+// also `sc` the score, `stg` the stage, `bo` the bosses killed and, once the run is over, `fin`:
+// 'down' or 'clear'), `out` (a round's outcome), `atk` (a Horde War attack sent), `threat`
+// (co-op), `bye`, and coop.js's own.
 //
 // Pure logic: no page and no three.js here. The link comes from net.js; the screens are in ui.js.
 
@@ -28,11 +36,12 @@ import { mulberry32, mixSeed, clamp, TAU } from './util.js';
 import { CHARACTERS } from './data.js';
 import { THREAT_DEFAULT, threatIndex } from './config.js';
 import { World, THEMES } from './world.js';
+import { RingWorld } from './ring.js';
 import { scoreOf, clockBonus } from './seeded.js';
 import { Coop } from './coop.js';
 
 /** Both sides must speak the same version of the messages below. */
-export const PROTO = 4;
+export const PROTO = 5;
 
 export const MODES = {
   coop: {
@@ -175,6 +184,7 @@ export class Versus {
     this.host = false;
     this.mode = 'coop'; // a lobby opens on co-op; the host can switch to a 1v1 mode
     this.threat = THREAT_DEFAULT; // the threat level of a co-op run (config.js: THREAT). The host picks it; the 1v1 modes do not use it.
+    this.halo = false; // the match is played on Halo World's rings, not on craters. The host picks it, for any mode.
     // each player's hero, and the skin they wear it in ('' for its own look)
     this.me = { hero: 'rook', skin: '', ready: false };
     this.them = { hero: 'rook', skin: '', ready: false, here: false };
@@ -210,7 +220,8 @@ export class Versus {
   freshRival() {
     // score, stage, bosses and over (a High Score Challenge run: '' while it is going, else 'down' or 'clear')
     // gear: the weapons the rival holds, [{ id, evo }], so its figure wears them (null until heard)
-    return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: 'RUN', age: 0, seen: false, down: false, rev: 0, score: 0, stage: 0, bosses: 0, over: '', gear: null };
+    // hl: on a ring, how far round its lap the rival is, 0..1 (1 once its shrine is up); -1 off a ring
+    return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: 'RUN', age: 0, seen: false, down: false, rev: 0, score: 0, stage: 0, bosses: 0, over: '', gear: null, hl: -1 };
   }
 
   // ---------------------------------------------------------------- what the game asks
@@ -258,12 +269,12 @@ export class Versus {
     return mulberry32(mixSeed(this.seed, `${kind}:${n}`));
   }
 
-  /** The map of a round, built from the match seed. In a High Score Challenge, the map of a stage of the run. */
+  /** The map of a round, built from the match seed: a crater, or a ring in a Halo World match. In a High Score Challenge, the map of a stage of the run. */
   world(round) {
     const seed = 1 + (mixSeed(this.seed, 'stage:' + round) % 999983);
     // a race and a high score run walk the three stages in order; a war picks one of them by the seed
     const theme = this.mode === 'war' ? mixSeed(this.seed, 'theme') % THEMES.length : round % THEMES.length;
-    return new World(seed, theme).generate();
+    return (this.halo ? new RingWorld(seed, theme) : new World(seed, theme)).generate();
   }
 
   /** This player's High Score Challenge score: as it stands while the run is going, as it ended once it is over. */
@@ -284,6 +295,7 @@ export class Versus {
     this.note = '';
     this.me.ready = false;
     this.mode = 'coop'; // every new lobby starts on co-op (a guest is then told the host's pick)
+    this.halo = false; // and on craters
     this.me.hero = heroOk(this.g.save && this.g.save.character) ? this.g.save.character : this.me.hero;
     this.me.skin = this.savedSkin(this.me.hero);
     this.them = { hero: 'rook', skin: '', ready: false, here: false };
@@ -304,7 +316,7 @@ export class Versus {
 
   /** `ask` wants the other side's lobby state back: for a player who has just come in from the result screen. */
   sendLobby(ask = false) {
-    this.send({ t: 'lobby', hero: this.me.hero, skin: this.me.skin, ready: this.me.ready, mode: this.mode, threat: this.threat, ask });
+    this.send({ t: 'lobby', hero: this.me.hero, skin: this.me.skin, ready: this.me.ready, mode: this.mode, threat: this.threat, halo: this.halo ? 1 : 0, ask });
   }
 
   /** The skin this player has picked for hero `id` (main.js: skinFor). */
@@ -337,6 +349,17 @@ export class Versus {
   setMode(id) {
     if (this.phase !== 'lobby' || !this.host || !MODES[id] || this.mode === id) return;
     this.mode = id;
+    this.me.ready = false;
+    this.them.ready = false;
+    this.sendLobby();
+    this.changed();
+  }
+
+  /** Only the host picks the world, craters or Halo World's rings, for any mode; like the mode, changing it takes both players' "ready" back. */
+  setHalo(on) {
+    on = !!on;
+    if (this.phase !== 'lobby' || !this.host || this.halo === on) return;
+    this.halo = on;
     this.me.ready = false;
     this.them.ready = false;
     this.sendLobby();
@@ -378,8 +401,8 @@ export class Versus {
   maybeStart() {
     if (!this.host || this.phase !== 'lobby' || !this.me.ready || !this.them.ready || !this.them.here) return;
     const seed = (Math.floor(Math.random() * 0x7fffffff) + 1) >>> 0;
-    this.send({ t: 'start', mode: this.mode, seed, threat: this.threat });
-    this.begin(this.mode, seed, this.threat);
+    this.send({ t: 'start', mode: this.mode, seed, threat: this.threat, halo: this.halo ? 1 : 0 });
+    this.begin(this.mode, seed, this.threat, this.halo);
   }
 
   /** Leave the lobby or the match and drop the link. */
@@ -446,12 +469,14 @@ export class Versus {
         if (this.phase !== 'lobby') break;
         if (m.ask) this.sendLobby();
         if (!this.host) {
-          // the host's mode and threat are the lobby's; a change to either takes this player's "ready" back
+          // the host's mode, threat and world are the lobby's; a change to any of them takes this player's "ready" back
           const mode = MODES[m.mode] ? m.mode : this.mode;
           const threat = m.threat === undefined ? this.threat : threatIndex(m.threat);
-          if (mode !== this.mode || threat !== this.threat) {
+          const halo = m.halo === undefined ? this.halo : !!m.halo;
+          if (mode !== this.mode || threat !== this.threat || halo !== this.halo) {
             this.mode = mode;
             this.threat = threat;
+            this.halo = halo;
             this.me.ready = false;
             this.sendLobby();
           }
@@ -461,7 +486,7 @@ export class Versus {
         break;
       case 'start':
         if (this.host || this.phase !== 'lobby' || !MODES[m.mode]) break;
-        this.begin(m.mode, m.seed >>> 0, m.threat === undefined ? this.threat : m.threat);
+        this.begin(m.mode, m.seed >>> 0, m.threat === undefined ? this.threat : m.threat, m.halo === undefined ? this.halo : !!m.halo);
         break;
       case 'threat':
         // the host changed the threat in the middle of a co-op run
@@ -497,6 +522,10 @@ export class Versus {
     r.x = +p[0] || 0;
     r.y = +p[1] || 0;
     r.z = +p[2] || 0;
+    // on a ring the other game's x counts the laps its own hero ran: take it to the copy nearest this hero
+    const w = this.g.world;
+    if (w && w.ring) r.x = w.near(r.x, this.g.pc.pos.x);
+    r.hl = m.hl === undefined ? -1 : clamp(+m.hl || 0, 0, 1);
     r.vx = +v[0] || 0;
     r.vy = +v[1] || 0;
     r.vz = +v[2] || 0;
@@ -528,9 +557,10 @@ export class Versus {
 
   // ---------------------------------------------------------------- match flow
 
-  begin(mode, seed, threat = this.threat) {
+  begin(mode, seed, threat = this.threat, halo = this.halo) {
     this.mode = mode;
     this.threat = threatIndex(threat);
+    this.halo = !!halo;
     this.seed = seed >>> 0;
     this.results = [];
     this.draws = {};
@@ -566,9 +596,10 @@ export class Versus {
     this.rival.gate = -1;
     g.vsStage(round, this.world(round), first);
     const md = MODES[this.mode];
-    if (md.coop) g.ui.banner('CO-OP', 'Stay close: kills near you pay you both, and a fallen hero gets up when the other stands by them.', '#ffffff');
+    if (md.coop) g.ui.banner('CO-OP', this.halo ? 'Kills near you pay you both, and a fallen hero gets up when the other stands by them. The first of you all the way round the ring raises the boss shrine.' : 'Stay close: kills near you pay you both, and a fallen hero gets up when the other stands by them.', '#ffffff');
     else if (this.mode === 'score') g.ui.banner('HIGH SCORE CHALLENGE', 'One run each on the same maps. Kill, level up and take the bosses fast: the higher score when both runs are over wins.', '#ffffff');
-    else g.ui.banner(this.mode === 'race' ? `ROUND ${round + 1}` : md.name.toUpperCase(), this.mode === 'race' ? 'Find the gate, kill the boss. First kill takes the round.' : `Outlast your rival. ${g.input.label('send')} sends what you have banked.`, '#ffffff');
+    else if (this.mode === 'race') g.ui.banner(`ROUND ${round + 1}`, this.halo ? 'Run the ring to raise the boss shrine, then kill the boss. First kill takes the round.' : 'Find the gate, kill the boss. First kill takes the round.', '#ffffff');
+    else g.ui.banner(md.name.toUpperCase(), `Outlast your rival. ${g.input.label('send')} sends what you have banked.`, '#ffffff');
   }
 
   /** Called every frame, in every state, while there is a link. */
@@ -665,6 +696,9 @@ export class Versus {
       // the weapons held, for the figure to wear: an id each, with + once evolved
       wp: g.run && g.run.weapons ? g.run.weapons.map((w) => w.def.id + (w.evo ? '+' : '')) : undefined,
     };
+    // on a ring, how far round the lap is (1 once the shrine is up), for the other player's panel
+    const hr = g.haloRun;
+    if (hr) msg.hl = hr.done ? 1 : r2(clamp(Math.abs(hr.lap), 0, 0.99));
     if (this.mode === 'score') {
       const f = this.final; // a run that is over is sent as it ended
       msg.sc = this.runScore();

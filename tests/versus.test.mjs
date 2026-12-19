@@ -5,6 +5,7 @@
 import { Versus, MODES, WAR, ATTACKS, PROTO, SCORE_STAGES, decide, decideScore, runText, mixSeed, styleMul, chargeCost, killPoints, attackWave } from '../src/versus.js';
 import { scoreOf, clockBonus, SCORE } from '../src/seeded.js';
 import { THEMES } from '../src/world.js';
+import { RingWorld, HALO } from '../src/ring.js';
 import { loopbackPair, LocalLink, RtcLink, Meet, makeCode, readCode, CODE_LENGTH } from '../src/net.js';
 import { CHARACTER_BY_ID, baseStats, xpForLevel } from '../src/data.js';
 import { makeWeapon, WEAPON_BY_ID } from '../src/weapons.js';
@@ -572,6 +573,68 @@ function table() {
   ld.send({ t: 'hello', v: PROTO + 1 });
   lc.pump();
   check('a different version is turned away with a reason', C.versus.phase === 'off' && /version/.test(C.versus.note));
+}
+
+// ---------------------------------------------------------------- Halo World in a match: the lobby and the maps
+{
+  const { A, B, la, run } = table();
+  const a = A.versus;
+  const b = B.versus;
+  check('a new lobby is played on craters', !a.halo && !b.halo);
+  a.setMode('race');
+  la.pump();
+  b.setHalo(true);
+  la.pump();
+  check('only the host picks the world', !a.halo && !b.halo);
+  b.setReady(true);
+  la.pump();
+  a.setHalo(true);
+  la.pump();
+  check('the host picks Halo World, and the other game is told', a.halo && b.halo);
+  check('which takes "ready" back, like a change of mode', !b.me.ready && !a.them.ready);
+  b.setReady(true);
+  la.pump();
+  a.setReady(true);
+  la.pump();
+  check('the match is played on rings', A.world && A.world.ring && B.world && B.world.ring && A.world instanceof RingWorld);
+  check('the same ring for both players', A.world.seed === B.world.seed && A.world.theme.id === B.world.theme.id && A.world.boxes.length === B.world.boxes.length);
+  check('built from the match seed like a crater would be', A.world.seed === a.world(0).seed && a.world(1).ring && a.world(1).theme.id === THEMES[1].id);
+  const crater = new Versus(fakeGame());
+  crater.seed = a.seed;
+  crater.mode = 'race';
+  check('a match on craters gets craters from the same seed', !crater.world(0).ring && crater.world(0).seed === a.world(0).seed);
+
+  // each game counts its own hero's laps: the other's position comes to the copy nearest this hero
+  run(3.2);
+  const L = HALO.L;
+  A.pc.pos.x = 2 * L + 10;
+  B.pc.pos.x = 14;
+  B.haloRun = { lap: -0.42, done: false };
+  b.sendState();
+  la.pump();
+  check('a rival two laps behind by their own count stands where they are on this lap', Math.abs(a.rival.x - (2 * L + 14)) < 1e-6, `x ${a.rival.x.toFixed(1)}`);
+  check('and says how far round their lap is, either way round', Math.abs(a.rival.hl - 0.42) < 1e-9);
+  B.haloRun.done = true;
+  b.sendState();
+  la.pump();
+  check('or that their shrine is up', a.rival.hl === 1);
+  B.haloRun = null;
+  b.sendState();
+  la.pump();
+  check('and nothing off a ring', a.rival.hl === -1);
+
+  // back in the lobby the world is kept; a new lobby starts on craters again
+  const C = fakeGame();
+  const D = fakeGame();
+  const [lc, ld] = loopbackPair();
+  C.versus.open(lc, true);
+  D.versus.open(ld, false);
+  lc.pump();
+  C.versus.setHalo(true);
+  lc.pump();
+  check('the guest is told the world when the host changes it', D.versus.halo);
+  C.versus.open(lc, true);
+  check('and a lobby opened again starts on craters', !C.versus.halo);
 }
 
 // ---------------------------------------------------------------- a Seed Race, start to finish

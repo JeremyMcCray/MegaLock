@@ -55,6 +55,22 @@ function threatHtml(sel, off, attr, extra = '') {
   );
 }
 
+/** The lobby's world picker, craters or Halo World's rings (versus.js: halo), and what the choice means in the mode picked. Only the host can change it. */
+function worldHtml(vs) {
+  const opts = [
+    { id: 'crater', name: 'Craters', color: '#c8ff3e' },
+    { id: 'halo', name: 'Halo World', color: '#8cf0ff' },
+  ];
+  const sel = vs.halo ? 'halo' : 'crater';
+  let note;
+  if (!vs.halo) note = 'The usual stages: find the boss gate, marked on the rim of the minimap.';
+  else if (vs.mode === 'war') note = 'A ring 2.6 km round that arches up overhead. A Horde War has no boss, so the lap counts for nothing: the ring is room to run.';
+  else if (vs.mode === 'coop') note = 'Stages on the inside of a giant ring. There is no gate: the first of you to run all the way round raises the boss shrine for both.';
+  else note = 'Stages on the inside of a giant ring. There is no gate: each of you runs all the way round your own copy to raise the boss shrine.';
+  const buttons = opts.map((o) => `<button class="tbtn${o.id === sel ? ' sel' : ''}" data-vworld="${o.id}" style="--tc:${o.color}"${vs.host ? '' : ' disabled'}>${esc(o.name)}</button>`).join('');
+  return `<div class="threat vworld"><div class="tlv">${buttons}</div><div class="note">${esc(note)} ${vs.host ? 'You pick it.' : 'The host picks it.'}</div></div>`;
+}
+
 /** The controls cheat sheet, written with whatever keys are bound right now. */
 function controlsHtml(inp) {
   const k = (a) => esc(inp.label(a));
@@ -117,16 +133,18 @@ export class UI {
           <div id="tray-cards"></div>
           <div id="tray-foot"></div>
         </div>
-        <div id="vs">
-          <div id="vs-head"></div>
-          <div class="vrow"><b>YOU</b><span class="vpips" id="vs-mypips"></span><div class="vbar"><div id="vs-mybar"></div></div><small id="vs-mytxt"></small></div>
-          <div class="vrow foe"><b id="vs-foename">RIVAL</b><span class="vpips" id="vs-foepips"></span><div class="vbar"><div id="vs-foebar"></div></div><small id="vs-foetxt"></small></div>
-          <div id="vs-war"><div class="vcharges"><i><b id="vs-c0"></b></i><i><b id="vs-c1"></b></i><i><b id="vs-c2"></b></i></div><em id="vs-mul"></em><div id="vs-next"></div></div>
-          <div id="vs-note"></div>
+        <div id="tl">
+          <div id="vs">
+            <div id="vs-head"></div>
+            <div class="vrow"><b>YOU</b><span class="vpips" id="vs-mypips"></span><div class="vbar"><div id="vs-mybar"></div></div><small id="vs-mytxt"></small></div>
+            <div class="vrow foe"><b id="vs-foename">RIVAL</b><span class="vpips" id="vs-foepips"></span><div class="vbar"><div id="vs-foebar"></div></div><small id="vs-foetxt"></small></div>
+            <div id="vs-war"><div class="vcharges"><i><b id="vs-c0"></b></i><i><b id="vs-c1"></b></i><i><b id="vs-c2"></b></i></div><em id="vs-mul"></em><div id="vs-next"></div></div>
+            <div id="vs-note"></div>
+          </div>
+          <div id="sdh"><div id="sdh-seed"></div><div id="sdh-score"></div><div id="sdh-next"></div></div>
+          <div id="halo"><div id="halo-head">HALO WORLD · LAP</div><div id="halo-pct"></div><div class="bar"><div id="halo-fill"></div></div><div id="halo-sub"></div><div id="halo-them"></div></div>
         </div>
         <div id="vs-count"></div>
-        <div id="sdh"><div id="sdh-seed"></div><div id="sdh-score"></div><div id="sdh-next"></div></div>
-        <div id="halo"><div id="halo-head">HALO WORLD · LAP</div><div id="halo-pct"></div><div class="bar"><div id="halo-fill"></div></div><div id="halo-sub"></div></div>
         <div id="clickresume">CLICK TO RESUME</div>
       </div>
       <div class="screen" id="title">
@@ -635,7 +653,8 @@ export class UI {
     this.set('timer', g.practice ? fmtTime(g.runTime) : left >= 0 ? fmtTime(left) : '+' + fmtTime(-left));
     this.flag('timer', 'final', left < 0);
     // a co-op run names its stage like any run: the panel underneath says it is co-op
-    const vsName = g.vsMode === 'race' ? `Round ${g.versus.round + 1} · ${g.world.theme.name}` : g.vsMode === 'war' ? `${MODES[g.vsMode].name} · ${g.world.theme.name}` : '';
+    const vsWhere = (g.halo ? 'Halo World · ' : '') + g.world.theme.name;
+    const vsName = g.vsMode === 'race' ? `Round ${g.versus.round + 1} · ${vsWhere}` : g.vsMode === 'war' ? `${MODES[g.vsMode].name} · ${vsWhere}` : '';
     const th = threatOf(g);
     const thName = th.id !== 'standard' ? ' · ' + th.name : '';
     this.set('stagename', vsName || (g.practice ? 'Practice course' : `${g.halo ? 'Halo World · ' : ''}Stage ${g.stage + 1}${g.loop ? ' · Loop ' + (g.loop + 1) : ''} · ${g.world.theme.name}${thName}`));
@@ -799,8 +818,12 @@ export class UI {
         sub = `The boss shrine is ${d} m away`;
       }
     }
+    // co-op: how far round the partner is, until one of you has raised the shrine (a 1v1 rival's lap is on the match panel)
+    const r = g.versus && g.versus.rival;
+    const them = g.coop && !hr.done && r && r.seen && r.hl >= 0 ? `Your partner is ${Math.floor(r.hl * 100)}% of the way round` : '';
     this.set('halo-pct', big);
     this.set('halo-sub', sub);
+    this.set('halo-them', them);
     this.width('halo-fill', f);
     this.flag('halo', 'done', hr.done);
   }
@@ -1617,15 +1640,19 @@ export class UI {
       const mine = boss && boss.alive ? boss.hp / boss.maxHp : -1;
       const gate = g.objects.gate;
       const dist = gate ? Math.round(Math.hypot(gate.x - g.pc.pos.x, gate.z - g.pc.pos.z)) : -1;
-      const line = (lv, frac, d) => `LV ${lv} · ` + (frac >= 0 ? `boss ${Math.round(frac * 100)}%` : d >= 0 ? `gate ${d} m` : 'no gate');
+      // on a ring there is no gate until a lap raises the shrine: until then, how far round each player is
+      const hr = g.haloRun;
+      const myLap = hr && !hr.done ? clamp(Math.abs(hr.lap), 0, 0.99) : -1;
+      const where = g.world.ring ? 'shrine' : 'gate';
+      const line = (lv, frac, d, lap) => `LV ${lv} · ` + (frac >= 0 ? `boss ${Math.round(frac * 100)}%` : d >= 0 ? `${where} ${d} m` : lap >= 0 && lap < 1 ? `lap ${Math.floor(lap * 100)}%` : `no ${where}`);
       this.set('vs-mypips', '●'.repeat(a) + '○'.repeat(Math.max(0, MODES.race.need - a)));
       this.set('vs-foepips', '●'.repeat(b) + '○'.repeat(Math.max(0, MODES.race.need - b)));
       this.width('vs-mybar', mine >= 0 ? mine : 1);
       this.width('vs-foebar', r.boss >= 0 ? r.boss : 1);
       this.flag('vs-mybar', 'idle', mine < 0);
       this.flag('vs-foebar', 'idle', r.boss < 0);
-      this.set('vs-mytxt', line(g.level, mine, dist));
-      this.set('vs-foetxt', r.seen ? line(r.lv, r.boss, r.gate) : 'waiting…');
+      this.set('vs-mytxt', line(g.level, mine, dist, myLap));
+      this.set('vs-foetxt', r.seen ? line(r.lv, r.boss, r.gate, r.hl) : 'waiting…');
     } else if (mode === 'coop') {
       // the bars are each hero's health; a downed partner's bar is the revive filling up
       const far = Math.round(Math.hypot(vs.ghost.x - g.pc.pos.x, vs.ghost.z - g.pc.pos.z));
@@ -1923,10 +1950,11 @@ export class UI {
     const who = vs.other; // 'rival', or 'partner' in co-op
     const status = !vs.them.here ? `Waiting for your ${who}’s game…` : vs.me.ready && vs.them.ready ? 'Starting…' : vs.me.ready ? `Waiting for your ${who} to ready up.` : vs.them.ready ? `Your ${who} is ready.` : 'Pick a hero, then ready up.';
     const rules = vs.mode === 'coop' ? 'Every hero is open. Your Workshop upgrades count, and the run is recorded and pays shards like a run of your own.' : 'Every hero is open in a match, Workshop upgrades are off for both players, and a match is not recorded and pays no shards.';
+    const threatPanel = vs.mode === 'coop' ? `<div class="panel"><h4>Threat</h4>${threatHtml(threatIndex(vs.threat), !vs.host, 'data-vthreat', vs.host ? 'You pick it, and can change it during the run from the run menu.' : 'The host picks it, and can change it during the run.')}</div>` : '';
     box.innerHTML =
       `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? ' sel' : ''}" data-mode="${m.id}"${vs.host ? '' : ' disabled'}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join('')}</div>` +
       `<div class="note" style="margin-top:6px">${vs.host ? 'You are the host: you pick the mode.' : 'The host picks the mode.'} ${rules}${vs.mode === 'score' ? ' ' + esc('The score, as in a seeded run: ' + scoreText()) : ''}</div>` +
-      (vs.mode === 'coop' ? `<div class="panel" style="margin-top:14px"><h4>Threat</h4>${threatHtml(threatIndex(vs.threat), !vs.host, 'data-vthreat', vs.host ? 'You pick it, and can change it during the run from the run menu.' : 'The host picks it, and can change it during the run.')}</div>` : '') +
+      `<div class="vopts">${threatPanel}<div class="panel"><h4>World</h4>${worldHtml(vs)}</div></div>` +
       `<div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` +
       CHARACTERS.map((ch) => {
         const w = WEAPON_BY_ID[ch.weapon];
@@ -1937,6 +1965,7 @@ export class UI {
       `<div class="row"><button class="btn big${vs.me.ready ? ' ghost' : ''}" id="vs-ready">${vs.me.ready ? 'Not ready' : 'Ready'}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
     for (const b of box.querySelectorAll('[data-mode]')) b.onclick = () => vs.setMode(b.dataset.mode);
     for (const b of box.querySelectorAll('[data-vthreat]')) b.onclick = () => vs.setThreat(+b.dataset.vthreat);
+    for (const b of box.querySelectorAll('[data-vworld]')) b.onclick = () => vs.setHalo(b.dataset.vworld === 'halo');
     for (const b of box.querySelectorAll('[data-hero]')) {
       b.onclick = () => {
         vs.setHero(b.dataset.hero);

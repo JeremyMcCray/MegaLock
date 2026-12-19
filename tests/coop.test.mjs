@@ -11,6 +11,7 @@ import { Projectiles, Zones } from '../src/combat.js';
 import { Pickups } from '../src/objects.js';
 import { PlayerController } from '../src/player.js';
 import { makeTestWorld } from '../src/world.js';
+import { HALO } from '../src/ring.js';
 import { CHARACTERS, baseStats } from '../src/data.js';
 import { defaultMeta, buyUpgrade } from '../src/meta.js';
 import { newCheats } from '../src/dev.js';
@@ -114,9 +115,12 @@ function makeGame(name) {
       this.gate = s ? { type: 'gate', x: s.x, y: s.y, z: s.z, portal: false } : null;
       this.added = [];
     },
-    add(type) {
+    add(type, x, y, z) {
+      // on a ring the boss shrine is added when a lap raises it (main.js: raiseShrine)
       this.added.push(type);
-      return {};
+      const o = { type, x, y, z, portal: false, mesh: { rotation: { y: 0 } } };
+      if (type === 'gate') this.gate = o;
+      return o;
     },
     openPortal() {
       if (this.gate) this.gate.portal = true;
@@ -146,9 +150,13 @@ function table() {
   const run = (seconds, dt = 1 / 60) => {
     for (let t = 0; t < seconds - 1e-9; t += dt) step(dt);
   };
-  /** Into a co-op run and through the countdown. The heroes cannot be hurt and nothing spawns unless a check asks for it. */
-  const start = () => {
-    A.versus.setMode('coop');
+  /**
+   * Into a co-op run and through the countdown. The heroes cannot be hurt and nothing spawns unless a check asks for it.
+   * `halo`: on Halo World's rings; `mode`: another mode of the lobby.
+   */
+  const start = (halo = false, mode = 'coop') => {
+    A.versus.setMode(mode);
+    A.versus.setHalo(halo);
     la.pump();
     B.versus.setReady(true);
     la.pump();
@@ -663,6 +671,123 @@ const fellBoss = (T) => {
   T.run(0.5);
   check('and each player keeps their own horde to themselves', A.enemies.remotes.size === 0 && A.enemies.list.every((e) => !e.remote) && A.proj.list.every((s) => !s.hostile) && A.director.scale().hp === B.director.scale().hp);
   check('in a stage of their own', !A.downed && A.aimAt({ atkIndex: 2 }) === A.pc);
+}
+
+// ---------------------------------------------------------------- co-op on Halo World's rings
+{
+  const T = table();
+  const { A, B, la, run } = T;
+  T.start(true);
+  const L = HALO.L;
+  const w = A.world;
+  const x0 = w.spawn.x;
+  check('a co-op run can be played on Halo World', A.halo && B.halo && w.ring && B.world.ring && A.coop && A.versus.phase === 'play');
+  check('both on the same ring, with no gate to find', w.seed === B.world.seed && !A.objects.gate && !B.objects.gate);
+  check('each game counts its own hero\'s lap from the start line', A.haloRun && B.haloRun && A.haloRun.x0 === x0 && B.haloRun.x0 === x0 && !A.haloRun.done && !B.haloRun.done);
+
+  // they went round opposite ways and met on the far side: by their own counts, a whole lap apart
+  put(A, x0 + L / 2, 6);
+  put(B, x0 - L / 2 + 1.5, 6);
+  run(0.6);
+  const gA = A.versus.ghost;
+  const gB = B.versus.ghost;
+  check('a partner a lap away by the count stands beside you', gA.show && Math.hypot(gA.x - (B.pc.pos.x + L), gA.z - B.pc.pos.z) < 1 && Math.abs(gA.x - A.pc.pos.x) < 3, `${(gA.x - A.pc.pos.x).toFixed(1)} m from A`);
+  check('on both screens', gB.show && Math.hypot(gB.x - (A.pc.pos.x - L), gB.z - A.pc.pos.z) < 1);
+  check('and how far round each is goes across', Math.abs(A.versus.rival.hl - 0.5) < 0.02 && Math.abs(B.versus.rival.hl - 0.5) < 0.02, `${A.versus.rival.hl} and ${B.versus.rival.hl}`);
+  B.versus.coop.goDown();
+  run(COOP.REVIVE_TIME + 0.4);
+  check('and can get you up there', !B.versus.coop.down && A.versus.coop.revived === 1);
+
+  // their enemies, and what those throw, land on this lap
+  let at = beside(B, 8, 0);
+  const e = B.enemies.spawn('brute', at.x, at.z);
+  run(0.3);
+  const m = A.enemies.remotes.get(e.id);
+  check('a partner\'s enemy shows up by you, not a lap away', !!m && Math.hypot(m.x - (e.x + L), m.z - e.z) < 2.5, m && `${(m.x - A.pc.pos.x).toFixed(1)} m from A`);
+  const hp0 = e.hp;
+  A.hitEnemy(m, 20, null, 1, 0, 6);
+  A.versus.coop.flush();
+  la.pump();
+  check('a hit on it there reaches its own game', e.hp < hp0 - 19, `${hp0.toFixed(1)} -> ${e.hp.toFixed(1)}`);
+  B.killEnemy(e, null);
+  run(0.3);
+  check('and so does its death', !m.alive && A.enemies.remotes.size === 0);
+  at = beside(B, 4, 0);
+  B.zones.spawn({ type: 'telegraph', x: at.x, y: B.pc.pos.y, z: at.z, r: 3, damage: 5, life: 1 });
+  la.pump();
+  const zn = A.zones.list.find((z) => z.echo);
+  check('a blast circle comes to the same spot, by you', !!zn && Math.abs(zn.x - (at.x + L)) < 0.05 && Math.abs(zn.z - at.z) < 0.05, zn && `x ${zn.x.toFixed(1)}, A at ${A.pc.pos.x.toFixed(1)}`);
+  run(1.2);
+
+  // the joiner comes all the way round first (backwards): the host's game raises the shrine for both
+  put(B, x0 - L - 1, 0);
+  B.step(1 / 60);
+  check('the joiner\'s lap is reported to the host, not raised', B.haloRun.asked && !B.haloRun.done && !B.objects.gate && !A.objects.gate);
+  la.pump();
+  const ga = A.objects.gate;
+  const gb = B.objects.gate;
+  check('the host\'s game raises it', A.haloRun.done && A.haloRun.dir === -1 && !!ga);
+  check('and the joiner\'s as soon as the host says so', B.haloRun.done && B.haloRun.dir === -1 && !!gb);
+  const onRing = (x) => ((x % L) + L) % L;
+  check('in the same place in both, past the start line the way the joiner came', ga && gb && Math.abs(onRing(ga.x) - onRing(gb.x)) < 1e-6 && Math.abs(onRing(ga.x) - (L - HALO.GATE_AHEAD)) < 1e-6 && ga.z === gb.z, ga && gb && `${onRing(ga.x).toFixed(1)} and ${onRing(gb.x).toFixed(1)}`);
+  check('each on its own hero\'s lap', ga && gb && Math.abs(ga.x - A.pc.pos.x) <= L / 2 && Math.abs(gb.x - B.pc.pos.x) <= L / 2);
+  check('and each player is told who came round', A.ui.banners.includes('YOUR PARTNER CIRCLED THE RING') && B.ui.banners.includes('THE RING IS CIRCLED'));
+  put(A, x0 + L + 1, 0);
+  run(0.3);
+  check('a second lap, the other way, raises no second shrine', A.objects.added.filter((t) => t === 'gate').length === 1 && B.objects.added.filter((t) => t === 'gate').length === 1);
+
+  // the boss: summoned by the joiner, run by the host, and seen by the joiner by its own shrine
+  B.summonBoss(gb);
+  la.pump();
+  run(0.3);
+  const boss = A.enemies.boss;
+  const shown = B.enemies.boss;
+  check('the joiner\'s shrine asks the host for the boss', !!boss && !boss.remote && Math.abs(boss.x - (ga.x - 16)) < 4, boss && `${(boss.x - ga.x).toFixed(1)} m from the host's shrine`);
+  check('which the joiner sees by its own shrine', !!shown && shown.remote && Math.abs(shown.x - (gb.x - 16)) < 4, shown && `${(shown.x - gb.x).toFixed(1)} m from the joiner's shrine`);
+  A.killEnemy(boss, null);
+  la.pump();
+  check('its fall opens both portals', ga.portal && gb.portal);
+  A.versus.coop.portal();
+  la.pump();
+  B.versus.coop.portal();
+  la.pump();
+  check('and the portal takes both to the next ring', A.world.ring && B.world.ring && A.world.seed === B.world.seed && A.world.theme.id === 'dunes' && A.versus.round === 1 && B.versus.round === 1);
+  check('where the lap starts again, with no shrine', !A.haloRun.done && !B.haloRun.done && !A.haloRun.asked && !B.haloRun.asked && !A.objects.gate && !B.objects.gate);
+}
+
+{
+  // the joiner came round, and the host left before saying the shrine was up
+  const T = table();
+  const { B } = T;
+  T.start(true);
+  put(B, B.world.spawn.x + HALO.L + 1, 0);
+  B.step(1 / 60);
+  check('(a lap reported)', B.haloRun.asked && !B.objects.gate);
+  B.versus.lost('The connection closed.');
+  B.step(1 / 60);
+  check('the run goes on alone, and the shrine rises there', !B.coop && B.haloRun.done && B.haloRun.dir === 1 && !!B.objects.gate && B.ui.banners.includes('THE RING IS CIRCLED'));
+}
+
+{
+  const T = table();
+  const { A, B } = T;
+  T.start(true, 'war');
+  check('a Horde War can be played on a ring', A.vsMode === 'war' && A.world.ring && B.world.ring && A.world.seed === B.world.seed);
+  check('with no lap to run, as it has no boss', !A.haloRun && !B.haloRun);
+  put(A, A.world.spawn.x + HALO.L + 5, 0);
+  T.run(0.2);
+  check('so going all the way round raises nothing', !A.objects.gate && !A.objects.added.includes('gate'));
+}
+
+{
+  const T = table();
+  const { A, B } = T;
+  T.start(true, 'race');
+  check('a Seed Race can be played on rings', A.vsMode === 'race' && A.world.ring && B.world.ring && A.world.seed === B.world.seed && A.haloRun && B.haloRun);
+  put(A, A.world.spawn.x - HALO.L - 2, 0);
+  T.run(0.2);
+  check('where each player raises their own shrine', A.haloRun.done && !!A.objects.gate && !B.haloRun.done && !B.objects.gate);
+  check('and the rival sees how far round the other is', B.versus.rival.hl === 1 && A.versus.rival.hl >= 0 && A.versus.rival.hl < 0.05);
 }
 
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);

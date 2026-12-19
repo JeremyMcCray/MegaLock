@@ -476,17 +476,38 @@ class Game {
     hr.lap = lapsOf(this.pc.pos.x, hr.x0);
     hr.best = Math.max(hr.best, Math.abs(hr.lap));
     if (hr.done || Math.abs(hr.lap) < 1) return;
+    const dir = Math.sign(hr.lap);
+    if (this.coop && !this.versus.host) {
+      // co-op: the host's game raises the shrine for both (coop.js), so the joiner's lap is only
+      // reported. Should the partner leave before answering, the run is this game's own again and
+      // the next frame raises it here.
+      if (!hr.asked) this.versus.coop.lapped(dir);
+      hr.asked = true;
+      return;
+    }
+    this.raiseShrine(dir, true);
+    if (this.coop) this.versus.coop.lapped(dir); // the partner's game raises it too
+  }
+
+  /**
+   * Halo World: the ring is circled, going `dir` (+1 or -1), and the boss shrine rises past the
+   * start line on that side, on the lap this hero is on. `mine`: this player came round, not a co-op partner.
+   */
+  raiseShrine(dir, mine) {
+    const hr = this.haloRun;
+    if (!hr || hr.done || !this.world.ring) return;
     hr.done = true;
-    hr.dir = Math.sign(hr.lap);
-    const s = gateSiteFor(this.world, hr.dir, this.pc.pos.x);
+    hr.dir = dir;
+    const s = gateSiteFor(this.world, dir, this.pc.pos.x);
     const o = this.objects.add('gate', s.x, s.y, s.z);
-    o.mesh.rotation.y = Math.atan2(-hr.dir, 0); // its face to the hero coming round
+    o.mesh.rotation.y = Math.atan2(-dir, 0); // its face to whoever is coming round
     this.fx.burst(s.x, s.y + 3, s.z, 0xc77dff, 40, 9, 0.9, 6, 2, 0.5);
     this.fx.ring(s.x, s.y + 0.3, s.z, 1, 14, 0.6, 0xc77dff, 'zthick');
     this.camShake(0.5);
     this.audio.play('roar', 0.7, 0.8);
     this.audio.play('shrine', 0.8, 0.6);
-    this.ui.banner('THE RING IS CIRCLED', `The boss shrine has risen ${HALO.GATE_AHEAD} m ahead, past the start line.`, '#c77dff');
+    if (mine) this.ui.banner('THE RING IS CIRCLED', `The boss shrine has risen ${HALO.GATE_AHEAD} m ahead, past the start line.`, '#c77dff');
+    else this.ui.banner('YOUR PARTNER CIRCLED THE RING', `The boss shrine has risen ${HALO.GATE_AHEAD} m past the start line, ${Math.round(Math.hypot(s.x - this.pc.pos.x, s.z - this.pc.pos.z))} m from you.`, '#c77dff');
   }
 
   /**
@@ -608,6 +629,7 @@ class Game {
     this.bankRun();
     this.resetRun(ch, mode !== 'coop');
     this.vsMode = mode;
+    this.halo = !!this.versus.halo; // the host picked Halo World's rings: every stage of the match is one
     // a co-op run is played at the threat the host picked in the lobby; a 1v1 match is always Standard
     this.threat = mode === 'coop' ? threatIndex(this.versus.threat) : THREAT_DEFAULT;
     this.model.setCharacter(ch, this.skinFor(ch.id));
@@ -859,14 +881,16 @@ class Game {
     for (const w of this.run.weapons) w.lx = undefined;
     this.haloRun = null;
     if (this.world.ring) {
-      // the lap is counted from the start line, and the run sets off along the ring
-      this.haloRun = { x0: this.world.spawn.x, lap: 0, best: 0, done: false, dir: 0 };
+      // the run sets off along the ring, and the lap is counted from the start line (a Horde War has no boss to raise)
       this.cam.yaw = -Math.PI / 2;
       this.cam.pitch = -0.05;
-      this.ui.banner(this.world.theme.name.toUpperCase(), `Halo World, stage ${index + 1} of 3. Run all the way round the ring to raise the boss shrine.`, '#ffffff');
+      if (this.vsMode !== 'war') this.haloRun = { x0: this.world.spawn.x, lap: 0, best: 0, done: false, dir: 0, asked: false };
     }
     // a high score run is a run: it names its stages (the first one's banner is the match's)
-    else if (!this.practice && (!this.duel || this.vsMode === 'score')) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, '#ffffff');
+    if (!this.practice && (!this.duel || this.vsMode === 'score')) {
+      const what = this.world.ring ? `Halo World, stage ${index + 1} of 3. Run all the way round the ring to raise the boss shrine.` : `Stage ${index + 1} of 3. Find the gate before the timer runs out.`;
+      this.ui.banner(this.world.theme.name.toUpperCase(), what, '#ffffff');
+    }
   }
 
   nextStageName() {

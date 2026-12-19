@@ -3,8 +3,12 @@
 // Nobody's game is in charge of everything. Each game runs the enemies that hunt its own hero, at
 // full frame rate and with no delay, so what hits you is what you saw coming. Ten times a second
 // it tells the other game where those enemies are, and the other game shows them and lets its
-// weapons hit them; the damage is sent back. Two things have one owner, the host's game: the stage
-// boss, which goes for each player in turn, and the summoning of it.
+// weapons hit them; the damage is sent back. Three things have one owner, the host's game: the
+// stage boss, which goes for each player in turn, the summoning of it and, on Halo World's rings,
+// the raising of the boss shrine once either player has come all the way round.
+//
+// On a ring each game counts its own hero's laps in x (ring.js), so every x heard from the other
+// game is moved by whole laps to the copy nearest this game's hero before it is used.
 //
 // What the two games say to each other, on top of versus.js's `st` (which here also carries `dn`,
 // this player is down, and `rev`, how far along their revive is). `r` is the stage counter, so a
@@ -15,6 +19,8 @@
 //   hz    { r, k, ... }         something of mine that can hurt you: an enemy shot, a blast circle, a shockwave, a bloat going off
 //   gate  { r }                 the joiner asks the host to summon the boss
 //   bd    { r }                 the host's boss is dead
+//   lap   { r, dir }            a ring is circled: from the joiner, "I came all the way round, going dir";
+//                               from the host, "the shrine has risen past the start line on that side"
 //   go    { r, now }            I am at the portal to stage r; `now`: we both are, or time is up
 //   up    {}                    you got me up
 //   wipe  {}                    we are both down: the run is over
@@ -157,7 +163,29 @@ export class Coop {
       case 'bd':
         if (!v.host) g.coopBossDead();
         break;
+      case 'lap': {
+        const dir = m.dir < 0 ? -1 : 1;
+        const hr = g.haloRun;
+        if (!hr) break;
+        if (!v.host) g.raiseShrine(dir, !!hr.asked); // the host has raised it
+        else if (!hr.done) {
+          // the partner came round first: raise it here, where they say, and tell them it is up
+          g.raiseShrine(dir, false);
+          this.lapped(dir);
+        }
+        break;
+      }
     }
+  }
+
+  // ---------------------------------------------------------------- Halo World
+
+  /**
+   * This hero came all the way round the ring, going `dir` (+1 or -1). From the host this says the
+   * shrine is up; from the joiner it asks the host to raise it, so the two games never raise two.
+   */
+  lapped(dir) {
+    this.send({ t: 'lap', dir });
   }
 
   // ---------------------------------------------------------------- hitting the partner's enemies
@@ -226,7 +254,9 @@ export class Coop {
 
   hazardHere(m) {
     const g = this.g;
-    const x = num(m.x, -400, 400);
+    const w = g.world;
+    // on a ring, the copy of the spot nearest this hero (a crater is never more than 400 m across)
+    const x = w && w.ring ? w.near(num(m.x, -1e7, 1e7), g.pc.pos.x) : num(m.x, -400, 400);
     const y = num(m.y, -100, 400);
     const z = num(m.z, -400, 400);
     const rad = num(m.rad, 0.1, 60);

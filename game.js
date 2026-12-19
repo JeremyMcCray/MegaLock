@@ -41160,17 +41160,20 @@ void main() {
     applySnapshot(m) {
       const g = this.g;
       const n = num(m.n);
+      const w = g.world && g.world.ring ? g.world : null;
+      const X = w ? (v) => w.near(num(v), g.pc.pos.x) : num;
       const fresh = /* @__PURE__ */ new Map();
       for (const s2 of Array.isArray(m.s) ? m.s : []) if (Array.isArray(s2)) fresh.set(s2[0], s2);
       for (const row of Array.isArray(m.e) ? m.e : []) {
         if (!Array.isArray(row)) continue;
+        const x = X(row[1]);
         let e = this.remotes.get(row[0]);
         if (!e) {
           const s2 = fresh.get(row[0]);
-          e = s2 ? this.addRemote(s2, row) : null;
+          e = s2 ? this.addRemote(s2, row, x) : null;
           if (!e) continue;
         }
-        this.aimRemote(e, num(row[1]), num(row[2]), num(row[3]));
+        this.aimRemote(e, x, num(row[2]), num(row[3]));
         e.yaw = num(row[4]);
         const hp = num(row[5]);
         if (hp < e.hp) {
@@ -41206,7 +41209,7 @@ void main() {
       const b = Array.isArray(m.b) ? m.b : null;
       let boss = this.boss && this.boss.remote ? this.boss : null;
       if (b && !this.boss) {
-        boss = this.spawnBoss(num(b[1]), num(b[3]), clamp2(b[9] | 0, 0, BOSSES.length - 1));
+        boss = this.spawnBoss(X(b[1]), num(b[3]), clamp2(b[9] | 0, 0, BOSSES.length - 1));
         boss.remote = true;
         boss.rid = b[0];
         boss.maxHp = boss.hp = Math.max(1, num(b[10]));
@@ -41218,7 +41221,7 @@ void main() {
       }
       if (b && boss && boss.rid === b[0]) {
         const flew = boss.state === "leap";
-        this.aimRemote(boss, num(b[1]), num(b[2]), num(b[3]));
+        this.aimRemote(boss, X(b[1]), num(b[2]), num(b[3]));
         boss.yaw = num(b[4]);
         const hp = Math.max(1, num(b[5]));
         if (hp < boss.hp) {
@@ -41230,9 +41233,9 @@ void main() {
         boss.st = num(b[8]);
         boss.leaping = boss.state === "leap" && b.length >= 17;
         if (boss.leaping) {
-          boss.sx = num(b[12]);
+          boss.sx = X(b[12]);
           boss.sz = num(b[13]);
-          boss.lx = num(b[14]);
+          boss.lx = X(b[14]);
           boss.lz = num(b[15]);
           boss.lt = Math.max(0, num(b[16]));
         }
@@ -41245,10 +41248,11 @@ void main() {
         this.removeBoss();
       }
     }
-    addRemote(s2, row) {
+    /** `x` is the row's x as this game places it (on a ring, on the lap nearest this hero). */
+    addRemote(s2, row, x = num(row[1])) {
       const type = TYPE_IDS[s2[1]];
       if (!type) return null;
-      const e = this.spawn(type, num(row[1]), num(row[3]), { elite: !!s2[6], affix: AFFIX_IDS[s2[7] - 1] || false });
+      const e = this.spawn(type, x, num(row[3]), { elite: !!s2[6], affix: AFFIX_IDS[s2[7] - 1] || false });
       e.y = num(row[2]);
       e.scale = clamp2(num(s2[2]) || 1, 0.2, 6);
       e.r = e.type.r * e.scale;
@@ -50149,7 +50153,26 @@ void main() {
         case "bd":
           if (!v.host) g.coopBossDead();
           break;
+        case "lap": {
+          const dir = m.dir < 0 ? -1 : 1;
+          const hr = g.haloRun;
+          if (!hr) break;
+          if (!v.host) g.raiseShrine(dir, !!hr.asked);
+          else if (!hr.done) {
+            g.raiseShrine(dir, false);
+            this.lapped(dir);
+          }
+          break;
+        }
       }
+    }
+    // ---------------------------------------------------------------- Halo World
+    /**
+     * This hero came all the way round the ring, going `dir` (+1 or -1). From the host this says the
+     * shrine is up; from the joiner it asks the host to raise it, so the two games never raise two.
+     */
+    lapped(dir) {
+      this.send({ t: "lap", dir });
     }
     // ---------------------------------------------------------------- hitting the partner's enemies
     /** A weapon of this game hurt one of the partner's enemies: tell its own game, in the next report. */
@@ -50209,7 +50232,8 @@ void main() {
     }
     hazardHere(m) {
       const g = this.g;
-      const x = num2(m.x, -400, 400);
+      const w = g.world;
+      const x = w && w.ring ? w.near(num2(m.x, -1e7, 1e7), g.pc.pos.x) : num2(m.x, -400, 400);
       const y = num2(m.y, -100, 400);
       const z = num2(m.z, -400, 400);
       const rad = num2(m.rad, 0.1, 60);
@@ -50363,7 +50387,7 @@ void main() {
   };
 
   // src/versus.js
-  var PROTO = 4;
+  var PROTO = 5;
   var MODES = {
     coop: {
       id: "coop",
@@ -50464,6 +50488,7 @@ void main() {
       this.host = false;
       this.mode = "coop";
       this.threat = THREAT_DEFAULT;
+      this.halo = false;
       this.me = { hero: "rook", skin: "", ready: false };
       this.them = { hero: "rook", skin: "", ready: false, here: false };
       this.seed = 0;
@@ -50492,7 +50517,7 @@ void main() {
       this.ghost = { show: false, x: 0, y: 0, z: 0, yaw: 0, state: "RUN", vel: { x: 0, y: 0, z: 0 }, mantle: null, wallNx: 0, wallNz: 0, groundN: { x: 0, y: 1, z: 0 }, slamming: false, fresh: true };
     }
     freshRival() {
-      return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: "RUN", age: 0, seen: false, down: false, rev: 0, score: 0, stage: 0, bosses: 0, over: "", gear: null };
+      return { hp: 1, lv: 1, kills: 0, boss: -1, gate: -1, charges: 0, time: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, state: "RUN", age: 0, seen: false, down: false, rev: 0, score: 0, stage: 0, bosses: 0, over: "", gear: null, hl: -1 };
     }
     // ---------------------------------------------------------------- what the game asks
     /** A match is under way: the clock does not stop for a menu. */
@@ -50531,11 +50556,11 @@ void main() {
       const n = this.draws[kind] = (this.draws[kind] || 0) + 1;
       return mulberry32(mixSeed(this.seed, `${kind}:${n}`));
     }
-    /** The map of a round, built from the match seed. In a High Score Challenge, the map of a stage of the run. */
+    /** The map of a round, built from the match seed: a crater, or a ring in a Halo World match. In a High Score Challenge, the map of a stage of the run. */
     world(round) {
       const seed = 1 + mixSeed(this.seed, "stage:" + round) % 999983;
       const theme = this.mode === "war" ? mixSeed(this.seed, "theme") % THEMES.length : round % THEMES.length;
-      return new World(seed, theme).generate();
+      return (this.halo ? new RingWorld(seed, theme) : new World(seed, theme)).generate();
     }
     /** This player's High Score Challenge score: as it stands while the run is going, as it ended once it is over. */
     runScore() {
@@ -50553,6 +50578,7 @@ void main() {
       this.note = "";
       this.me.ready = false;
       this.mode = "coop";
+      this.halo = false;
       this.me.hero = heroOk(this.g.save && this.g.save.character) ? this.g.save.character : this.me.hero;
       this.me.skin = this.savedSkin(this.me.hero);
       this.them = { hero: "rook", skin: "", ready: false, here: false };
@@ -50570,7 +50596,7 @@ void main() {
     }
     /** `ask` wants the other side's lobby state back: for a player who has just come in from the result screen. */
     sendLobby(ask = false) {
-      this.send({ t: "lobby", hero: this.me.hero, skin: this.me.skin, ready: this.me.ready, mode: this.mode, threat: this.threat, ask });
+      this.send({ t: "lobby", hero: this.me.hero, skin: this.me.skin, ready: this.me.ready, mode: this.mode, threat: this.threat, halo: this.halo ? 1 : 0, ask });
     }
     /** The skin this player has picked for hero `id` (main.js: skinFor). */
     savedSkin(id) {
@@ -50598,6 +50624,16 @@ void main() {
     setMode(id) {
       if (this.phase !== "lobby" || !this.host || !MODES[id] || this.mode === id) return;
       this.mode = id;
+      this.me.ready = false;
+      this.them.ready = false;
+      this.sendLobby();
+      this.changed();
+    }
+    /** Only the host picks the world, craters or Halo World's rings, for any mode; like the mode, changing it takes both players' "ready" back. */
+    setHalo(on) {
+      on = !!on;
+      if (this.phase !== "lobby" || !this.host || this.halo === on) return;
+      this.halo = on;
       this.me.ready = false;
       this.them.ready = false;
       this.sendLobby();
@@ -50636,8 +50672,8 @@ void main() {
     maybeStart() {
       if (!this.host || this.phase !== "lobby" || !this.me.ready || !this.them.ready || !this.them.here) return;
       const seed = Math.floor(Math.random() * 2147483647) + 1 >>> 0;
-      this.send({ t: "start", mode: this.mode, seed, threat: this.threat });
-      this.begin(this.mode, seed, this.threat);
+      this.send({ t: "start", mode: this.mode, seed, threat: this.threat, halo: this.halo ? 1 : 0 });
+      this.begin(this.mode, seed, this.threat, this.halo);
     }
     /** Leave the lobby or the match and drop the link. */
     leave() {
@@ -50700,9 +50736,11 @@ void main() {
           if (!this.host) {
             const mode = MODES[m.mode] ? m.mode : this.mode;
             const threat = m.threat === void 0 ? this.threat : threatIndex(m.threat);
-            if (mode !== this.mode || threat !== this.threat) {
+            const halo = m.halo === void 0 ? this.halo : !!m.halo;
+            if (mode !== this.mode || threat !== this.threat || halo !== this.halo) {
               this.mode = mode;
               this.threat = threat;
+              this.halo = halo;
               this.me.ready = false;
               this.sendLobby();
             }
@@ -50712,7 +50750,7 @@ void main() {
           break;
         case "start":
           if (this.host || this.phase !== "lobby" || !MODES[m.mode]) break;
-          this.begin(m.mode, m.seed >>> 0, m.threat === void 0 ? this.threat : m.threat);
+          this.begin(m.mode, m.seed >>> 0, m.threat === void 0 ? this.threat : m.threat, m.halo === void 0 ? this.halo : !!m.halo);
           break;
         case "threat":
           if (this.host || this.mode !== "coop" || !this.running) break;
@@ -50746,6 +50784,9 @@ void main() {
       r.x = +p[0] || 0;
       r.y = +p[1] || 0;
       r.z = +p[2] || 0;
+      const w = this.g.world;
+      if (w && w.ring) r.x = w.near(r.x, this.g.pc.pos.x);
+      r.hl = m.hl === void 0 ? -1 : clamp2(+m.hl || 0, 0, 1);
       r.vx = +v[0] || 0;
       r.vy = +v[1] || 0;
       r.vz = +v[2] || 0;
@@ -50774,9 +50815,10 @@ void main() {
       this.judge();
     }
     // ---------------------------------------------------------------- match flow
-    begin(mode, seed, threat = this.threat) {
+    begin(mode, seed, threat = this.threat, halo = this.halo) {
       this.mode = mode;
       this.threat = threatIndex(threat);
+      this.halo = !!halo;
       this.seed = seed >>> 0;
       this.results = [];
       this.draws = {};
@@ -50811,9 +50853,10 @@ void main() {
       this.rival.gate = -1;
       g.vsStage(round, this.world(round), first);
       const md = MODES[this.mode];
-      if (md.coop) g.ui.banner("CO-OP", "Stay close: kills near you pay you both, and a fallen hero gets up when the other stands by them.", "#ffffff");
+      if (md.coop) g.ui.banner("CO-OP", this.halo ? "Kills near you pay you both, and a fallen hero gets up when the other stands by them. The first of you all the way round the ring raises the boss shrine." : "Stay close: kills near you pay you both, and a fallen hero gets up when the other stands by them.", "#ffffff");
       else if (this.mode === "score") g.ui.banner("HIGH SCORE CHALLENGE", "One run each on the same maps. Kill, level up and take the bosses fast: the higher score when both runs are over wins.", "#ffffff");
-      else g.ui.banner(this.mode === "race" ? `ROUND ${round + 1}` : md.name.toUpperCase(), this.mode === "race" ? "Find the gate, kill the boss. First kill takes the round." : `Outlast your rival. ${g.input.label("send")} sends what you have banked.`, "#ffffff");
+      else if (this.mode === "race") g.ui.banner(`ROUND ${round + 1}`, this.halo ? "Run the ring to raise the boss shrine, then kill the boss. First kill takes the round." : "Find the gate, kill the boss. First kill takes the round.", "#ffffff");
+      else g.ui.banner(md.name.toUpperCase(), `Outlast your rival. ${g.input.label("send")} sends what you have banked.`, "#ffffff");
     }
     /** Called every frame, in every state, while there is a link. */
     update(dt) {
@@ -50904,6 +50947,8 @@ void main() {
         // the weapons held, for the figure to wear: an id each, with + once evolved
         wp: g.run && g.run.weapons ? g.run.weapons.map((w) => w.def.id + (w.evo ? "+" : "")) : void 0
       };
+      const hr = g.haloRun;
+      if (hr) msg.hl = hr.done ? 1 : r23(clamp2(Math.abs(hr.lap), 0, 0.99));
       if (this.mode === "score") {
         const f2 = this.final;
         msg.sc = this.runScore();
@@ -51706,6 +51751,20 @@ void main() {
   function threatHtml(sel, off, attr, extra = "") {
     return '<div class="threat"><div class="tlv">' + THREAT.map((t, i) => `<button class="tbtn${i === sel ? " sel" : ""}" ${attr}="${i}" style="--tc:${t.color}"${off ? " disabled" : ""}>${esc(t.name)}</button>`).join("") + `</div><div class="note">${esc(threatText(sel))}${extra ? " " + esc(extra) : ""}</div></div>`;
   }
+  function worldHtml(vs) {
+    const opts2 = [
+      { id: "crater", name: "Craters", color: "#c8ff3e" },
+      { id: "halo", name: "Halo World", color: "#8cf0ff" }
+    ];
+    const sel = vs.halo ? "halo" : "crater";
+    let note;
+    if (!vs.halo) note = "The usual stages: find the boss gate, marked on the rim of the minimap.";
+    else if (vs.mode === "war") note = "A ring 2.6 km round that arches up overhead. A Horde War has no boss, so the lap counts for nothing: the ring is room to run.";
+    else if (vs.mode === "coop") note = "Stages on the inside of a giant ring. There is no gate: the first of you to run all the way round raises the boss shrine for both.";
+    else note = "Stages on the inside of a giant ring. There is no gate: each of you runs all the way round your own copy to raise the boss shrine.";
+    const buttons = opts2.map((o) => `<button class="tbtn${o.id === sel ? " sel" : ""}" data-vworld="${o.id}" style="--tc:${o.color}"${vs.host ? "" : " disabled"}>${esc(o.name)}</button>`).join("");
+    return `<div class="threat vworld"><div class="tlv">${buttons}</div><div class="note">${esc(note)} ${vs.host ? "You pick it." : "The host picks it."}</div></div>`;
+  }
   function controlsHtml(inp) {
     const k = (a) => esc(inp.label(a));
     const kk = (a) => esc(inp.labels(a));
@@ -51766,16 +51825,18 @@ void main() {
           <div id="tray-cards"></div>
           <div id="tray-foot"></div>
         </div>
-        <div id="vs">
-          <div id="vs-head"></div>
-          <div class="vrow"><b>YOU</b><span class="vpips" id="vs-mypips"></span><div class="vbar"><div id="vs-mybar"></div></div><small id="vs-mytxt"></small></div>
-          <div class="vrow foe"><b id="vs-foename">RIVAL</b><span class="vpips" id="vs-foepips"></span><div class="vbar"><div id="vs-foebar"></div></div><small id="vs-foetxt"></small></div>
-          <div id="vs-war"><div class="vcharges"><i><b id="vs-c0"></b></i><i><b id="vs-c1"></b></i><i><b id="vs-c2"></b></i></div><em id="vs-mul"></em><div id="vs-next"></div></div>
-          <div id="vs-note"></div>
+        <div id="tl">
+          <div id="vs">
+            <div id="vs-head"></div>
+            <div class="vrow"><b>YOU</b><span class="vpips" id="vs-mypips"></span><div class="vbar"><div id="vs-mybar"></div></div><small id="vs-mytxt"></small></div>
+            <div class="vrow foe"><b id="vs-foename">RIVAL</b><span class="vpips" id="vs-foepips"></span><div class="vbar"><div id="vs-foebar"></div></div><small id="vs-foetxt"></small></div>
+            <div id="vs-war"><div class="vcharges"><i><b id="vs-c0"></b></i><i><b id="vs-c1"></b></i><i><b id="vs-c2"></b></i></div><em id="vs-mul"></em><div id="vs-next"></div></div>
+            <div id="vs-note"></div>
+          </div>
+          <div id="sdh"><div id="sdh-seed"></div><div id="sdh-score"></div><div id="sdh-next"></div></div>
+          <div id="halo"><div id="halo-head">HALO WORLD \xB7 LAP</div><div id="halo-pct"></div><div class="bar"><div id="halo-fill"></div></div><div id="halo-sub"></div><div id="halo-them"></div></div>
         </div>
         <div id="vs-count"></div>
-        <div id="sdh"><div id="sdh-seed"></div><div id="sdh-score"></div><div id="sdh-next"></div></div>
-        <div id="halo"><div id="halo-head">HALO WORLD \xB7 LAP</div><div id="halo-pct"></div><div class="bar"><div id="halo-fill"></div></div><div id="halo-sub"></div></div>
         <div id="clickresume">CLICK TO RESUME</div>
       </div>
       <div class="screen" id="title">
@@ -52241,7 +52302,8 @@ void main() {
       const left = GAME.STAGE_TIME - g.stageTime;
       this.set("timer", g.practice ? fmtTime(g.runTime) : left >= 0 ? fmtTime(left) : "+" + fmtTime(-left));
       this.flag("timer", "final", left < 0);
-      const vsName = g.vsMode === "race" ? `Round ${g.versus.round + 1} \xB7 ${g.world.theme.name}` : g.vsMode === "war" ? `${MODES[g.vsMode].name} \xB7 ${g.world.theme.name}` : "";
+      const vsWhere = (g.halo ? "Halo World \xB7 " : "") + g.world.theme.name;
+      const vsName = g.vsMode === "race" ? `Round ${g.versus.round + 1} \xB7 ${vsWhere}` : g.vsMode === "war" ? `${MODES[g.vsMode].name} \xB7 ${vsWhere}` : "";
       const th = threatOf(g);
       const thName = th.id !== "standard" ? " \xB7 " + th.name : "";
       this.set("stagename", vsName || (g.practice ? "Practice course" : `${g.halo ? "Halo World \xB7 " : ""}Stage ${g.stage + 1}${g.loop ? " \xB7 Loop " + (g.loop + 1) : ""} \xB7 ${g.world.theme.name}${thName}`));
@@ -52389,8 +52451,11 @@ void main() {
           sub = `The boss shrine is ${d} m away`;
         }
       }
+      const r = g.versus && g.versus.rival;
+      const them = g.coop && !hr.done && r && r.seen && r.hl >= 0 ? `Your partner is ${Math.floor(r.hl * 100)}% of the way round` : "";
       this.set("halo-pct", big);
       this.set("halo-sub", sub);
+      this.set("halo-them", them);
       this.width("halo-fill", f2);
       this.flag("halo", "done", hr.done);
     }
@@ -53128,15 +53193,18 @@ void main() {
         const mine = boss && boss.alive ? boss.hp / boss.maxHp : -1;
         const gate = g.objects.gate;
         const dist = gate ? Math.round(Math.hypot(gate.x - g.pc.pos.x, gate.z - g.pc.pos.z)) : -1;
-        const line = (lv, frac, d) => `LV ${lv} \xB7 ` + (frac >= 0 ? `boss ${Math.round(frac * 100)}%` : d >= 0 ? `gate ${d} m` : "no gate");
+        const hr = g.haloRun;
+        const myLap = hr && !hr.done ? clamp2(Math.abs(hr.lap), 0, 0.99) : -1;
+        const where = g.world.ring ? "shrine" : "gate";
+        const line = (lv, frac, d, lap) => `LV ${lv} \xB7 ` + (frac >= 0 ? `boss ${Math.round(frac * 100)}%` : d >= 0 ? `${where} ${d} m` : lap >= 0 && lap < 1 ? `lap ${Math.floor(lap * 100)}%` : `no ${where}`);
         this.set("vs-mypips", "\u25CF".repeat(a) + "\u25CB".repeat(Math.max(0, MODES.race.need - a)));
         this.set("vs-foepips", "\u25CF".repeat(b) + "\u25CB".repeat(Math.max(0, MODES.race.need - b)));
         this.width("vs-mybar", mine >= 0 ? mine : 1);
         this.width("vs-foebar", r.boss >= 0 ? r.boss : 1);
         this.flag("vs-mybar", "idle", mine < 0);
         this.flag("vs-foebar", "idle", r.boss < 0);
-        this.set("vs-mytxt", line(g.level, mine, dist));
-        this.set("vs-foetxt", r.seen ? line(r.lv, r.boss, r.gate) : "waiting\u2026");
+        this.set("vs-mytxt", line(g.level, mine, dist, myLap));
+        this.set("vs-foetxt", r.seen ? line(r.lv, r.boss, r.gate, r.hl) : "waiting\u2026");
       } else if (mode === "coop") {
         const far = Math.round(Math.hypot(vs.ghost.x - g.pc.pos.x, vs.ghost.z - g.pc.pos.z));
         this.set("vs-mypips", "");
@@ -53404,12 +53472,14 @@ void main() {
       const who = vs.other;
       const status = !vs.them.here ? `Waiting for your ${who}\u2019s game\u2026` : vs.me.ready && vs.them.ready ? "Starting\u2026" : vs.me.ready ? `Waiting for your ${who} to ready up.` : vs.them.ready ? `Your ${who} is ready.` : "Pick a hero, then ready up.";
       const rules = vs.mode === "coop" ? "Every hero is open. Your Workshop upgrades count, and the run is recorded and pays shards like a run of your own." : "Every hero is open in a match, Workshop upgrades are off for both players, and a match is not recorded and pays no shards.";
-      box.innerHTML = `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? " sel" : ""}" data-mode="${m.id}"${vs.host ? "" : " disabled"}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join("")}</div><div class="note" style="margin-top:6px">${vs.host ? "You are the host: you pick the mode." : "The host picks the mode."} ${rules}${vs.mode === "score" ? " " + esc("The score, as in a seeded run: " + scoreText()) : ""}</div>` + (vs.mode === "coop" ? `<div class="panel" style="margin-top:14px"><h4>Threat</h4>${threatHtml(threatIndex(vs.threat), !vs.host, "data-vthreat", vs.host ? "You pick it, and can change it during the run from the run menu." : "The host picks it, and can change it during the run.")}</div>` : "") + `<div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` + CHARACTERS.map((ch) => {
+      const threatPanel = vs.mode === "coop" ? `<div class="panel"><h4>Threat</h4>${threatHtml(threatIndex(vs.threat), !vs.host, "data-vthreat", vs.host ? "You pick it, and can change it during the run from the run menu." : "The host picks it, and can change it during the run.")}</div>` : "";
+      box.innerHTML = `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? " sel" : ""}" data-mode="${m.id}"${vs.host ? "" : " disabled"}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join("")}</div><div class="note" style="margin-top:6px">${vs.host ? "You are the host: you pick the mode." : "The host picks the mode."} ${rules}${vs.mode === "score" ? " " + esc("The score, as in a seeded run: " + scoreText()) : ""}</div><div class="vopts">${threatPanel}<div class="panel"><h4>World</h4>${worldHtml(vs)}</div></div><div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` + CHARACTERS.map((ch) => {
         const w = WEAPON_BY_ID[ch.weapon];
         return `<button class="char${ch.id === me.id ? " sel" : ""}" data-hero="${ch.id}" style="--cc:${cardHex(ch)}"${vs.me.ready ? " disabled" : ""}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
       }).join("") + `</div>${skinsHtml(me, vs.me.skin, "data-vskin", vs.me.ready)}<div class="note">${esc(me.blurb)}</div></div><div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? " ok" : ""}">${vs.them.ready ? "Ready" : vs.them.here ? "Choosing" : "Linking"}</span></h4>${about(foe, vs.them.skin)}</div></div><div class="row"><button class="btn big${vs.me.ready ? " ghost" : ""}" id="vs-ready">${vs.me.ready ? "Not ready" : "Ready"}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
       for (const b of box.querySelectorAll("[data-mode]")) b.onclick = () => vs.setMode(b.dataset.mode);
       for (const b of box.querySelectorAll("[data-vthreat]")) b.onclick = () => vs.setThreat(+b.dataset.vthreat);
+      for (const b of box.querySelectorAll("[data-vworld]")) b.onclick = () => vs.setHalo(b.dataset.vworld === "halo");
       for (const b of box.querySelectorAll("[data-hero]")) {
         b.onclick = () => {
           vs.setHero(b.dataset.hero);
@@ -54953,17 +55023,34 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       hr.lap = lapsOf(this.pc.pos.x, hr.x0);
       hr.best = Math.max(hr.best, Math.abs(hr.lap));
       if (hr.done || Math.abs(hr.lap) < 1) return;
+      const dir = Math.sign(hr.lap);
+      if (this.coop && !this.versus.host) {
+        if (!hr.asked) this.versus.coop.lapped(dir);
+        hr.asked = true;
+        return;
+      }
+      this.raiseShrine(dir, true);
+      if (this.coop) this.versus.coop.lapped(dir);
+    }
+    /**
+     * Halo World: the ring is circled, going `dir` (+1 or -1), and the boss shrine rises past the
+     * start line on that side, on the lap this hero is on. `mine`: this player came round, not a co-op partner.
+     */
+    raiseShrine(dir, mine) {
+      const hr = this.haloRun;
+      if (!hr || hr.done || !this.world.ring) return;
       hr.done = true;
-      hr.dir = Math.sign(hr.lap);
-      const s2 = gateSiteFor(this.world, hr.dir, this.pc.pos.x);
+      hr.dir = dir;
+      const s2 = gateSiteFor(this.world, dir, this.pc.pos.x);
       const o = this.objects.add("gate", s2.x, s2.y, s2.z);
-      o.mesh.rotation.y = Math.atan2(-hr.dir, 0);
+      o.mesh.rotation.y = Math.atan2(-dir, 0);
       this.fx.burst(s2.x, s2.y + 3, s2.z, 13073919, 40, 9, 0.9, 6, 2, 0.5);
       this.fx.ring(s2.x, s2.y + 0.3, s2.z, 1, 14, 0.6, 13073919, "zthick");
       this.camShake(0.5);
       this.audio.play("roar", 0.7, 0.8);
       this.audio.play("shrine", 0.8, 0.6);
-      this.ui.banner("THE RING IS CIRCLED", `The boss shrine has risen ${HALO.GATE_AHEAD} m ahead, past the start line.`, "#c77dff");
+      if (mine) this.ui.banner("THE RING IS CIRCLED", `The boss shrine has risen ${HALO.GATE_AHEAD} m ahead, past the start line.`, "#c77dff");
+      else this.ui.banner("YOUR PARTNER CIRCLED THE RING", `The boss shrine has risen ${HALO.GATE_AHEAD} m past the start line, ${Math.round(Math.hypot(s2.x - this.pc.pos.x, s2.z - this.pc.pos.z))} m from you.`, "#c77dff");
     }
     /**
      * A seeded run: the maps and the card dice come from `cfg.seed`, and the run is scored for its
@@ -55075,6 +55162,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.bankRun();
       this.resetRun(ch, mode !== "coop");
       this.vsMode = mode;
+      this.halo = !!this.versus.halo;
       this.threat = mode === "coop" ? threatIndex(this.versus.threat) : THREAT_DEFAULT;
       this.model.setCharacter(ch, this.skinFor(ch.id));
       this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
@@ -55298,11 +55386,14 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       for (const w of this.run.weapons) w.lx = void 0;
       this.haloRun = null;
       if (this.world.ring) {
-        this.haloRun = { x0: this.world.spawn.x, lap: 0, best: 0, done: false, dir: 0 };
         this.cam.yaw = -Math.PI / 2;
         this.cam.pitch = -0.05;
-        this.ui.banner(this.world.theme.name.toUpperCase(), `Halo World, stage ${index + 1} of 3. Run all the way round the ring to raise the boss shrine.`, "#ffffff");
-      } else if (!this.practice && (!this.duel || this.vsMode === "score")) this.ui.banner(this.world.theme.name.toUpperCase(), `Stage ${index + 1} of 3. Find the gate before the timer runs out.`, "#ffffff");
+        if (this.vsMode !== "war") this.haloRun = { x0: this.world.spawn.x, lap: 0, best: 0, done: false, dir: 0, asked: false };
+      }
+      if (!this.practice && (!this.duel || this.vsMode === "score")) {
+        const what = this.world.ring ? `Halo World, stage ${index + 1} of 3. Run all the way round the ring to raise the boss shrine.` : `Stage ${index + 1} of 3. Find the gate before the timer runs out.`;
+        this.ui.banner(this.world.theme.name.toUpperCase(), what, "#ffffff");
+      }
     }
     nextStageName() {
       return THEMES[(this.stage + 1) % THEMES.length].name;

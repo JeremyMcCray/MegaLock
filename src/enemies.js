@@ -785,17 +785,21 @@ export class Enemies {
   applySnapshot(m) {
     const g = this.g;
     const n = num(m.n);
+    // Halo World: the partner's game counts its own laps, so each x is taken to the copy nearest this hero
+    const w = g.world && g.world.ring ? g.world : null;
+    const X = w ? (v) => w.near(num(v), g.pc.pos.x) : num;
     const fresh = new Map();
     for (const s of Array.isArray(m.s) ? m.s : []) if (Array.isArray(s)) fresh.set(s[0], s);
     for (const row of Array.isArray(m.e) ? m.e : []) {
       if (!Array.isArray(row)) continue;
+      const x = X(row[1]);
       let e = this.remotes.get(row[0]);
       if (!e) {
         const s = fresh.get(row[0]);
-        e = s ? this.addRemote(s, row) : null;
+        e = s ? this.addRemote(s, row, x) : null;
         if (!e) continue;
       }
-      this.aimRemote(e, num(row[1]), num(row[2]), num(row[3]));
+      this.aimRemote(e, x, num(row[2]), num(row[3]));
       e.yaw = num(row[4]);
       const hp = num(row[5]);
       if (hp < e.hp) {
@@ -833,7 +837,7 @@ export class Enemies {
     const b = Array.isArray(m.b) ? m.b : null;
     let boss = this.boss && this.boss.remote ? this.boss : null;
     if (b && !this.boss) {
-      boss = this.spawnBoss(num(b[1]), num(b[3]), clamp(b[9] | 0, 0, BOSSES.length - 1));
+      boss = this.spawnBoss(X(b[1]), num(b[3]), clamp(b[9] | 0, 0, BOSSES.length - 1));
       boss.remote = true;
       boss.rid = b[0];
       boss.maxHp = boss.hp = Math.max(1, num(b[10]));
@@ -845,7 +849,7 @@ export class Enemies {
     }
     if (b && boss && boss.rid === b[0]) {
       const flew = boss.state === 'leap';
-      this.aimRemote(boss, num(b[1]), num(b[2]), num(b[3]));
+      this.aimRemote(boss, X(b[1]), num(b[2]), num(b[3]));
       boss.yaw = num(b[4]);
       const hp = Math.max(1, num(b[5]));
       if (hp < boss.hp) {
@@ -857,9 +861,9 @@ export class Enemies {
       boss.st = num(b[8]);
       boss.leaping = boss.state === 'leap' && b.length >= 17;
       if (boss.leaping) {
-        boss.sx = num(b[12]);
+        boss.sx = X(b[12]);
         boss.sz = num(b[13]);
-        boss.lx = num(b[14]);
+        boss.lx = X(b[14]);
         boss.lz = num(b[15]);
         boss.lt = Math.max(0, num(b[16]));
       }
@@ -875,10 +879,11 @@ export class Enemies {
     }
   }
 
-  addRemote(s, row) {
+  /** `x` is the row's x as this game places it (on a ring, on the lap nearest this hero). */
+  addRemote(s, row, x = num(row[1])) {
     const type = TYPE_IDS[s[1]];
     if (!type) return null;
-    const e = this.spawn(type, num(row[1]), num(row[3]), { elite: !!s[6], affix: AFFIX_IDS[s[7] - 1] || false });
+    const e = this.spawn(type, x, num(row[3]), { elite: !!s[6], affix: AFFIX_IDS[s[7] - 1] || false });
     e.y = num(row[2]);
     e.scale = clamp(num(s[2]) || 1, 0.2, 6);
     e.r = e.type.r * e.scale;

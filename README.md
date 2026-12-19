@@ -234,7 +234,8 @@ screen.
 - The stage timer, the horde, shrines and chests work as in any run, and a Halo World run is
   recorded and pays shards like any other. A ring holds more of everything, as it has about three
   times a crater's room, but rally shrines and golden statues are only a little more common.
-- Solo only: Halo World is not available in co-op, 1v1 or seeded runs.
+- **With a friend.** Pick Halo World as the world in the multiplayer lobby and every mode is played
+  on rings (see Multiplayer below). Seeded runs are on craters only.
 
 ### Seeded runs
 
@@ -302,7 +303,9 @@ To try it alone, open the game in two windows of the same browser, open the Mult
 both and press **Link windows** in both.
 
 **The lobby.** Each player picks a hero (all ten are open here) and presses Ready. The host, who
-opened the match, picks the mode. A match starts when both are ready, after a three second count.
+opened the match, picks the mode and the world: **Craters**, the usual stages, or **Halo World**,
+the same stages on the inside of a giant ring (see Halo World above). A new lobby starts on
+craters. A match starts when both are ready, after a three second count.
 
 **Co-op.** One run for two: the same stage, the same horde, the same boss, the same portal. It is
 a real run. Your Workshop upgrades count, and it is recorded and pays shards like a run of your
@@ -376,6 +379,17 @@ The panel at the top left shows both scores, each player's stage and bosses (the
 far ahead or behind you are. Your rival shows as a see-through figure only while you are both on
 the same stage.
 
+**On Halo World.** Every map of the match is a ring built from the match seed, so both players get
+the same rings. There is no gate: a lap raises the boss shrine, as in a Halo World run of your own,
+and the lap panel sits under the match panel at the top left.
+
+- **Co-op.** The first of you to come all the way round raises the shrine for both, at the same
+  spot past the start line in both games, and the other player is told how far off it is. You can
+  split up and go round opposite ways. The lap panel shows how far round your partner is.
+- **Seed Race and High Score Challenge.** Each of you runs your own lap in your own copy of the
+  ring. In a Seed Race the match panel shows how far round each of you is until a shrine is up.
+- **Horde War.** It has no boss, so there is no lap and no shrine: the ring is just room to run.
+
 **Rules that differ from a normal run.** In every mode the clock never stops: the pause key opens
 a menu, and cards and the shop are dealt with while the horde keeps coming. In the three 1v1 modes
 Workshop upgrades are off for both players, the threat level is always Standard, a match is not
@@ -392,15 +406,17 @@ npm run watch      # rebuild on change
 npm test           # 52 scripted movement checks, then 277 checks of upgrades, unlocks, evolutions,
                    # stats, key bindings, held keys, the practice course, the card tray's
                    # queue, the shrine circuit, golden statues, the skins kept in the save and the newest heroes' weapons and abilities, then 60 checks of
-                   # the dev toolkit's commands, then 185 checks of versus (two stand-in games
+                   # the dev toolkit's commands, then 199 checks of versus (two stand-in games
                    # linked in memory play a full Seed Race and a full Horde War; who wins a
                    # round, shared cards and maps, match codes, the skin each wears, a rival who leaves or goes
-                   # quiet), then 90 checks of the art: every model sculpts
+                   # quiet, the host's pick of craters or Halo World's rings), then 90 checks of the art: every model sculpts
                    # into sound geometry within its triangle budget, the hero wears what it holds,
                    # every hero in every skin stays in budget and stands on the ground, a skin changes
-                   # only the look, every material finds its patch points in the three.js shaders, then 115 checks of co-op (two
+                   # only the look, every material finds its patch points in the three.js shaders, then 146 checks of co-op (two
                    # stand-in games share a horde and a boss, go down and get each other up,
-                   # take the portal together, wipe, and carry on alone when one leaves),
+                   # take the portal together, wipe, and carry on alone when one leaves; then
+                   # co-op, a Seed Race and a Horde War on Halo World's rings: a partner a lap
+                   # away by the count stands beside you, and one lap raises one shrine for both),
                    # then 58 checks of how the horde scales (the threat levels, the
                    # director's clock and curves, a crowd wearing down the grace after a
                    # blow, what a level pays), then 110 checks of seeded runs (the dice and
@@ -541,8 +557,8 @@ done();
 | `src/ui.js` + `index.html` | HUD, minimap, the card tray, menus. CSS lives in `index.html`. |
 | `src/audio.js` | WebAudio synthesised sound effects. |
 | `src/input.js` | Keys, mouse, pointer lock, key bindings. The actions and their default keys are the `ACTIONS` table at the top; the player's own bindings are saved in `localStorage`. |
-| `src/coop.js` | Co-op. Pure logic: hits on the partner's enemies, deaths, the boss's owner, down and revive, the portal count, leaving. The enemy mirroring itself (`snapshot`, `applySnapshot`, `updateRemote`) is in `enemies.js`. The messages are listed at the top. The game calls into it from `main.js` (search for `coop`). |
-| `src/versus.js` | The lobby and link handling for every two-player mode, and the 1v1 modes. Pure logic: the lobby, the countdown, rounds and who wins them (`decide`), the Horde War meter and attacks (`WAR`, `ATTACKS`), who has a High Score Challenge (`decideScore`; the score itself is `scoreOf` in `seeded.js`), the rival's ghost, the shared dice (`Versus.dice`) and maps. The messages the two games exchange are listed at the top. The game calls into it from `main.js` (search for `versus.` and `vsMode`). |
+| `src/coop.js` | Co-op. Pure logic: hits on the partner's enemies, deaths, the boss's owner, down and revive, the portal count, leaving, and on Halo World the shrine one lap raises for both. The enemy mirroring itself (`snapshot`, `applySnapshot`, `updateRemote`) is in `enemies.js`. The messages are listed at the top. The game calls into it from `main.js` (search for `coop`). |
+| `src/versus.js` | The lobby and link handling for every two-player mode, and the 1v1 modes. Pure logic: the lobby, the countdown, rounds and who wins them (`decide`), the Horde War meter and attacks (`WAR`, `ATTACKS`), who has a High Score Challenge (`decideScore`; the score itself is `scoreOf` in `seeded.js`), the rival's ghost, the shared dice (`Versus.dice`) and maps (craters, or rings when the host picks Halo World). The messages the two games exchange are listed at the top. The game calls into it from `main.js` (search for `versus.` and `vsMode`). |
 | `src/net.js` | The link between two games: `RtcLink` (a WebRTC data channel; the two games find each other by a five letter match code through `Meet`, a meeting point on public MQTT brokers), `LocalLink` (two windows of one browser) and `loopbackPair()` (in memory, for the tests). |
 | `src/util.js` | Small shared helpers with no three.js in them, so the pure-logic files run in node: `clamp`, `lerp`, the seeded random numbers (`mulberry32`, and `mixSeed` to give each use of one seed its own stream), the terrain's value noise (`makeNoise`), `SpatialHash` for "what is near this point", `fmtTime` and `weightedPick`. |
 | `src/dev.js` | The dev toolkit: cheats, the panel, the readout, hotkeys and the `MEGALOCK.dev` console commands. Off unless the page is opened with `?dev`. See Dev toolkit below. |
