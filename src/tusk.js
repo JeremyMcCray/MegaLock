@@ -216,6 +216,39 @@ const WHETTER = [
   [0.165, 0.02, 0.47],
   [0.17, 0.07, 0.42],
 ];
+/** The point of the left tusk (head space), where the sparks stream off it while he gores. */
+export const TIP = TUSK[TUSK.length - 1];
+
+/**
+ * The heat in the tusks while Tusk gores (gore.js): a skin of light a little thicker than each
+ * tusk and each short one over it, dim at the root and white hot at the point (head space).
+ * playermodel.js draws it unlit and added over them, and fades it in and out.
+ */
+export function goreParts(color) {
+  const p = [];
+  for (const s of [1, -1]) {
+    for (const [line, w0, w1, k] of [
+      [TUSK, 0.145, 0.085, 1],
+      [WHETTER, 0.085, 0.06, 0.6],
+    ]) {
+      const pts = line.map(([x, y, z]) => [s * x, y, z]);
+      const n = pts.length - 1;
+      for (let i = 0; i < n; i++) {
+        const f = i / Math.max(1, n - 1);
+        const col = mix(tone(color, (0.35 + 0.65 * f) * k), 0xfff2dc, f * f * 0.5);
+        const w = w0 + (w1 - w0) * f;
+        const a = pts[i];
+        const b = pts[i + 1];
+        // each stretch runs a little past the next joint, and the last well past the point, so
+        // the glow closes over the tusk all the way
+        const over = i === n - 1 ? 0.35 : 0.12;
+        const e = [b[0] + (b[0] - a[0]) * over, b[1] + (b[1] - a[1]) * over, b[2] + (b[2] - a[2]) * over];
+        p.push(rod(i === n - 1 ? GEO.cone : GEO.cyl6, col, a, e, w, w));
+      }
+    }
+  }
+  return p;
+}
 
 /** The head: a long wedge of a skull ending in a flat snout, small mean eyes, ears, tusks and a war harness (head space). */
 export function headParts(c) {

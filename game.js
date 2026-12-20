@@ -41987,6 +41987,8 @@ void main() {
       lifesteal: 0,
       // chance per hit to heal 1 HP
       thorns: 0,
+      gore: 0,
+      // what the hero's charge does to whatever is in front of him above 14 m/s, grown with his level (gore.js). Snik & Tusk's is 20.
       damage: 1,
       crit: 0.05,
       critDmg: 2,
@@ -42244,9 +42246,10 @@ void main() {
     // `board` is the colour of the crystal surfboard he carries under his right arm and rides on
     // his ice (playermodel.js: CARRY and RIDE). Past his `freeSlide` speed his slides lose nothing,
     // he is up on the board whatever he is doing, and a slide on Cold Snap's ice keeps freezing it
-    // under him until he drops below it. His soft speed cap starts just over that (`dragStart`), so
-    // on the flat a slide that fast never slows below it. A slide up a hill loses him half what it
-    // loses anyone else (`uphill`), and down one he gains it all, so he rides hills like waves.
+    // under him, with a frozen wave at the nose of the board, until he drops below it. His soft
+    // speed cap starts just over that (`dragStart`), so on the flat a slide that fast never slows
+    // below it. A slide up a hill loses him half what it loses anyone else (`uphill`), and down one
+    // he gains it all, so he rides hills like waves.
     {
       id: "kai",
       name: "Kai Frost",
@@ -42263,15 +42266,16 @@ void main() {
     // and `leather` for its patches, `trim` the bone of his blowpipe, and `legs` and `boots` his
     // trousers and foot wraps. `hog` is Tusk's hide, `bristle` and `bristleTip` his mohawk, `tusk`
     // his tusks, `snout` and `hoof` the rest of him, and `saddle` the leather he wears; `venom` is
-    // the green of the poison. The game moves the boar: Snik only sits on him, and spits.
+    // the green of the poison. The game moves the boar: Snik only sits on him, and spits. Faster than
+    // 14 m/s Tusk gores whatever is in front of him (`gore`, gore.js), and his tusks glow with it.
     {
       id: "snik",
       name: "Snik & Tusk",
       title: "Boar Raider",
       weapon: "blowpipe",
       ability: "hoglaunch",
-      blurb: "A goblin with a grudge on a boar with a temper. Sturdy, Tusk\u2019s bristles prick whatever hits them, and poison lasts 1% longer every level.",
-      base: { maxHp: 120, thorns: 8 },
+      blurb: "A goblin with a grudge on a boar with a temper. Sturdy and prickly; above 14 m/s Tusk gores whatever is in front of him, and poison lasts 1% longer every level.",
+      base: { maxHp: 120, thorns: 8, gore: 20 },
       perLevel: { duration: 0.01 },
       look: {
         head: "goblin",
@@ -45300,12 +45304,13 @@ void main() {
     // Riptide's waves, or the frozen wave Cold Snap sends out itself) until that wave breaks, and
     // its crest freezes where it broke. When the time is up every trail melts at once. A slide on
     // the ice faster than Kai's slides slow (17.5 m/s) lays more of it under him as he goes, and
-    // holds it all from melting, until he drops below that speed (`surf`).
+    // holds it all from melting, until he drops below that speed (`surf`); all that time a frozen
+    // wave rides at the nose of his board (`bow`).
     coldsnap: {
       id: "coldsnap",
       name: "Cold Snap",
       cd: 16,
-      desc: "A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow. Slide on it above 17.5 m/s and it keeps freezing under you.",
+      desc: "A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow. Slide on it above 17.5 m/s and it keeps freezing under you, a frozen wave riding the nose of your board and throwing aside what it reaches.",
       use(g, ab) {
         const st = rink(g, ab);
         const p = g.pc.pos;
@@ -45334,9 +45339,11 @@ void main() {
           st.seen = /* @__PURE__ */ new WeakSet();
           st.wake = null;
           st.surf = false;
+          st.bow = null;
           return;
         }
         surf(g, st);
+        bow(g, st, ab, dt);
         const open = ab.t > ICE_MELT;
         const dmg = power(g, 18, 3);
         const speed = ICE_SPEED_FRONT * g.stats.projSpeed;
@@ -45443,6 +45450,20 @@ void main() {
         for (const v of ab.fronts) {
           const rise = Math.min(1, v.t / 0.12);
           batch.add("wave", v.x, v.y, v.z, v.half, rise * 1.1, 1.1, 0, Math.atan2(v.dx, v.dz), 0, 14874879);
+        }
+        const b = ab.bow;
+        if (b) {
+          const pc = g.pc;
+          const a = g.simLive && g.simLive() ? clamp2(g.acc / GAME.TICK, 0, 1) : 1;
+          const q = pc.prevPos || pc.pos;
+          const fy = g.model ? g.model.yaw : Math.atan2(-b.dx, -b.dz);
+          const fx = -Math.sin(fy);
+          const fz = -Math.cos(fy);
+          const x = q.x + (pc.pos.x - q.x) * a + fx * BOW_AHEAD;
+          const y = q.y + (pc.pos.y - q.y) * a + b.dy * BOW_AHEAD;
+          const z = q.z + (pc.pos.z - q.z) * a + fz * BOW_AHEAD;
+          const rise = Math.min(1, b.t / 0.12);
+          batch.add("wave", x, y, z, b.half, rise * BOW_TALL, BOW_LONG, Math.atan(-b.dy), Math.atan2(fx, fz), 0, 14874879);
         }
       }
     },
@@ -45782,6 +45803,9 @@ void main() {
   var WAKE_STEP = 0.3;
   var WAKE_LEN = 12;
   var WAKE_HOLD = 1;
+  var BOW_AHEAD = 1.4;
+  var BOW_TALL = 0.75;
+  var BOW_LONG = 0.8;
   function rink(g, ab) {
     if (ab.world !== g.world || !ab.trails) {
       ab.world = g.world;
@@ -45790,6 +45814,7 @@ void main() {
       ab.seen = /* @__PURE__ */ new WeakSet();
       ab.wake = null;
       ab.surf = false;
+      ab.bow = null;
     }
     return ab;
   }
@@ -45841,6 +45866,47 @@ void main() {
     st.wake = tr;
     st.trails.push(tr);
     if (st.trails.length > ICE_MAX) st.trails.splice(0, st.trails.length - ICE_MAX);
+  }
+  function bow(g, st, ab, dt) {
+    const tr = st.wake;
+    let b = st.bow;
+    if (!tr) {
+      if (b) {
+        st.bow = null;
+        g.fx.burst(b.x, b.y + 0.6, b.z, 15137791, 10, 3, 0.4, 2, 1.5, 0.3);
+      }
+      return;
+    }
+    const p = g.pc.pos;
+    const v = g.pc.vel;
+    const hs = Math.hypot(v.x, v.z);
+    if (!b) b = st.bow = { x: 0, y: 0, z: 0, dx: 0, dz: 0, dy: 0, half: tr.half, t: 0, hit: /* @__PURE__ */ new Set() };
+    b.t += dt;
+    b.dx = v.x / hs;
+    b.dz = v.z / hs;
+    b.dy = tr.dy;
+    b.half = tr.half;
+    b.x = p.x + b.dx * BOW_AHEAD;
+    b.y = p.y + b.dy * BOW_AHEAD;
+    b.z = p.z + b.dz * BOW_AHEAD;
+    const dmg = power(g, 18, 3);
+    g.enemies.forRadius(b.x, b.z, b.half + BOW_AHEAD + 1, (e) => {
+      if (b.hit.has(e.id) || Math.abs(e.y - b.y) > 3) return;
+      const ex = e.x - b.x;
+      const ez = e.z - b.z;
+      const along3 = ex * b.dx + ez * b.dz;
+      const across = ex * b.dz - ez * b.dx;
+      if (along3 > BOW_LONG + e.r || along3 < -(BOW_AHEAD + e.r) || Math.abs(across) > b.half + e.r * 0.6) return;
+      b.hit.add(e.id);
+      const s2 = across < 0 ? -0.8 : 0.8;
+      g.hitEnemy(e, dmg, ab.stat, b.dx * 0.6 + b.dz * s2, b.dz * 0.6 - b.dx * s2, 6);
+      chill(e, 1.5);
+      g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 15137791, 5, 4, 0.25, 4, 1, 0.2);
+    });
+    if (Math.random() < dt * 24) {
+      const s2 = (Math.random() - 0.5) * 2 * b.half;
+      g.fx.puff(b.x - b.dz * s2, b.y + 0.7 + Math.random() * 0.3, b.z + b.dx * s2, 15924479, b.dx * 2, 1, b.dz * 2, 0.4, 0, 0.3);
+    }
   }
   function freeze(g, st) {
     const rip = g.run && g.run.weapons ? g.run.weapons.find((w) => w.def.id === "riptide") : null;
@@ -45950,6 +46016,81 @@ void main() {
   function makeAbility(id) {
     const def = ABILITIES[id] || null;
     return { def, cd: 0, t: 0, acc: 0, n: 0, stat: { def: { id: id || "ability", icon: "\u2726", name: def ? def.name : "" }, level: 0, dealt: 0, kills: 0, ability: true } };
+  }
+
+  // src/gore.js
+  var GORE = {
+    speed: 14,
+    // m/s: faster than this, the tusks hurt
+    reach: 2,
+    // m: how far ahead of the hero's middle the lane runs (the tusks are 1.2 m ahead)
+    half: 0.6,
+    // m: half the lane's width; an enemy in it by any part of its body is gored
+    under: 0.5,
+    // m: how far under his hooves the lane reaches, so a hop does not lift him clear
+    over: 1.4,
+    // m: and how far over them (a high jump does clear a crawler)
+    again: 0.6,
+    // s before the same enemy can be gored again
+    knock: 10,
+    // how hard a gored enemy is thrown aside
+    daze: 0.5,
+    // s a gored enemy cannot hit back (the boss is never dazed)
+    level: 0.08,
+    // the damage grows by this much of itself every hero level, as thorns do
+    color: 16742954
+    // the heat in his tusks, and the sparks off them
+  };
+  function backsUp(state, vx, vz, camYaw) {
+    const go = Math.atan2(-vx, -vz);
+    const off = Math.atan2(Math.sin(go - camYaw), Math.cos(go - camYaw));
+    return (state === "RUN" || state === "CROUCH") && Math.abs(off) > 2.1;
+  }
+  function goring(pc, camYaw) {
+    const v = pc.vel;
+    return Math.hypot(v.x, v.z) > GORE.speed && !backsUp(pc.state, v.x, v.z, camYaw);
+  }
+  function goreRecord() {
+    return { def: { id: "gore", icon: "\u2694", name: "Tusks" }, level: 0, dealt: 0, kills: 0, passive: true };
+  }
+  function goreDamage(g, speed) {
+    return g.stats.gore * (1 + g.level * GORE.level) * g.damageMul() * (speed / GORE.speed);
+  }
+  function gore(g) {
+    if (!(g.stats.gore > 0)) return 0;
+    const pc = g.pc;
+    if (!goring(pc, g.cam.yaw)) return 0;
+    const p = pc.pos;
+    const v = pc.vel;
+    const hs = Math.hypot(v.x, v.z);
+    const fx = v.x / hs;
+    const fz = v.z / hs;
+    const rx = -fz;
+    const rz = fx;
+    const dmg = goreDamage(g, hs);
+    let n = 0;
+    g.enemies.forRadius(p.x + fx * GORE.reach * 0.5, p.z + fz * GORE.reach * 0.5, Math.hypot(GORE.reach * 0.5, GORE.half), (e) => {
+      if (e.goreAt !== void 0 && g.time >= e.goreAt && g.time - e.goreAt < GORE.again) return;
+      const dx = e.x - p.x;
+      const dz = e.z - p.z;
+      const along3 = dx * fx + dz * fz;
+      const side = dx * rx + dz * rz;
+      if (along3 + e.r < 0 || along3 - e.r > GORE.reach || Math.abs(side) - e.r > GORE.half) return;
+      if (e.y > p.y + GORE.over || e.y + e.h < p.y - GORE.under) return;
+      e.goreAt = g.time;
+      const s2 = side < 0 ? -1 : 1;
+      let kx = rx * s2 * 0.8 + fx * 0.6;
+      let kz = rz * s2 * 0.8 + fz * 0.6;
+      const kl = Math.hypot(kx, kz);
+      kx /= kl;
+      kz /= kl;
+      if (!e.boss) e.atkCd = Math.max(e.atkCd || 0, GORE.daze);
+      g.fx.burst(e.x - fx * e.r, Math.min(p.y + 0.6, e.y + e.h * 0.5), e.z - fz * e.r, GORE.color, 9, 6, 0.35, 12, 2, 0.24);
+      g.hitEnemy(e, dmg, g.goreStat, kx, kz, GORE.knock);
+      n++;
+    });
+    if (n) g.audio.play("gore", 0.6);
+    return n;
   }
 
   // src/gear.js
@@ -47126,6 +47267,30 @@ void main() {
     [0.165, 0.02, 0.47],
     [0.17, 0.07, 0.42]
   ];
+  var TIP = TUSK[TUSK.length - 1];
+  function goreParts(color) {
+    const p = [];
+    for (const s2 of [1, -1]) {
+      for (const [line, w0, w1, k] of [
+        [TUSK, 0.145, 0.085, 1],
+        [WHETTER, 0.085, 0.06, 0.6]
+      ]) {
+        const pts = line.map(([x, y, z]) => [s2 * x, y, z]);
+        const n = pts.length - 1;
+        for (let i = 0; i < n; i++) {
+          const f2 = i / Math.max(1, n - 1);
+          const col2 = mix(tone2(color, (0.35 + 0.65 * f2) * k), 16773852, f2 * f2 * 0.5);
+          const w = w0 + (w1 - w0) * f2;
+          const a = pts[i];
+          const b = pts[i + 1];
+          const over = i === n - 1 ? 0.35 : 0.12;
+          const e = [b[0] + (b[0] - a[0]) * over, b[1] + (b[1] - a[1]) * over, b[2] + (b[2] - a[2]) * over];
+          p.push(rod2(i === n - 1 ? GEO.cone : GEO.cyl6, col2, a, e, w, w));
+        }
+      }
+    }
+    return p;
+  }
   function headParts(c2) {
     const hog = c2.hog;
     const dk = tone2(hog, 0.78);
@@ -47256,7 +47421,9 @@ void main() {
       tusk: look.tusk || 15919308,
       snout: look.snout || 10118752,
       hoof: look.hoof || 2300438,
-      saddle: look.saddle || 6963240
+      saddle: look.saddle || 6963240,
+      gore: look.gore || GORE.color
+      // the heat in his tusks while he gores (gore.js)
     };
   }
   function named(name, ...parts) {
@@ -48399,6 +48566,7 @@ void main() {
       this.flyW = 0;
       this.lastPerch = 0;
       this.buckT = this.crashT = 99;
+      this.goreW = 0;
       this.quiffA = 0;
       this.quiffV = 0;
       this.group = new Group();
@@ -48449,6 +48617,7 @@ void main() {
       if (this.mount) this.slouch = MOUNT.hunch;
       this.perch = this.lastPerch = this.flyW = this.spin = this.aim = 0;
       this.buckT = this.crashT = 99;
+      this.goreW = 0;
       for (const k of HOG_POSE) this.hogT[k] = this.hogP[k] = 0;
       const kind = BODY[face] || (TAIL_AT2[face] ? face : "hat");
       const g = this.group;
@@ -48632,8 +48801,7 @@ void main() {
       this.backing = false;
       if (this.mount && hs > 1.5) {
         const go = Math.atan2(-v.x, -v.z);
-        const off = Math.atan2(Math.sin(go - camYaw), Math.cos(go - camYaw));
-        this.backing = (st === "RUN" || st === "CROUCH") && Math.abs(off) > 2.1;
+        this.backing = backsUp(st, v.x, v.z, camYaw);
         want = this.backing ? go + Math.PI : go;
       }
       if (pc.mantle) want = Math.atan2(pc.mantle.nx, pc.mantle.nz);
@@ -48840,7 +49008,11 @@ void main() {
       if (r.hog) this.rideHog(dt, pc, hs, st, v, camYaw);
       if (this.gear.length || this.extras.length) this.moveGear(dt, hs);
     }
-    /** Tusk's pieces (tusk.js), jointed: { root, hide, head, tail, legs: [{ upper, lower, hind }] } front left, front right, hind left, hind right. */
+    /**
+     * Tusk's pieces (tusk.js), jointed: { root, hide, head, tail, legs: [{ upper, lower, hind }],
+     * hot } with the legs front left, front right, hind left, hind right, and `hot` the glow over
+     * his tusks while he gores.
+     */
     buildHog(c2, dress) {
       const piece = (slot, base, s2) => this.mesh(dress(slot, base, s2));
       const root = new Group();
@@ -48850,6 +49022,11 @@ void main() {
       const head = new Group();
       head.position.fromArray(HEAD_AT);
       head.add(piece("snout", () => headParts(c2)));
+      this.goreMat = this.goreMat || glow({ key: "hero-gore", transparent: true, depthWrite: false, blending: AdditiveBlending, power: 2.4, fog: "additive" });
+      const hot = new Mesh(merge(goreParts(c2.gore), { raw: true }), this.goreMat);
+      hot.visible = false;
+      head.add(hot);
+      this.goreColor = c2.gore;
       const tail = new Group();
       tail.position.fromArray(TAIL_AT);
       tail.add(piece("hogTail", () => tailParts(c2)));
@@ -48870,7 +49047,7 @@ void main() {
         }
       }
       root.add(hide);
-      return { root, hide, head, tail, legs };
+      return { root, hide, head, tail, legs, hot };
     }
     /** Snik's own pose in the saddle (or up in the air), laid over the targets `t`. */
     saddled(t) {
@@ -48892,6 +49069,8 @@ void main() {
     rideHog(dt, pc, hs, st, v, camYaw) {
       const t = this.hogT;
       for (const k2 of HOG_POSE) t[k2] = 0;
+      const goring2 = hs > GORE.speed && !this.backing;
+      this.goreW += ((goring2 ? 1 : 0) - this.goreW) * (1 - Math.exp(-(goring2 ? 14 : 5) * dt));
       const run = clamp2(hs / 8, 0, 1.3);
       this.gait += dt * (this.backing ? -1 : 1) * Math.min(hs * 4.2, 11 + hs * 1.1);
       const g = this.gait;
@@ -48971,6 +49150,7 @@ void main() {
         t.tail = 1.4;
       }
       if (!(st === "SURF" || st === "WALL SLIDE")) t.roll = clamp2(-this.turn * Math.min(hs, 12) * 0.012, -0.3, 0.3);
+      t.nod += 0.2 * this.goreW;
       if (this.perch > 0.02 && this.lastPerch <= 0.02) this.buckT = 0;
       if (this.perch <= 0.02 && this.lastPerch > 0.02) this.crashT = 0;
       this.lastPerch = this.perch;
@@ -49002,12 +49182,28 @@ void main() {
       const k = 1 - Math.exp(-16 * dt);
       for (const key of HOG_POSE) this.hogP[key] = lerp2(this.hogP[key], t[key], k);
       this.poseHog();
+      this.heat(dt);
       this.flyW = smooth2(clamp2(this.perch / 1.2, 0, 1));
       const aim2 = this.flyW > 0.3 ? 0 : clamp2(Math.atan2(Math.sin(camYaw - this.yaw), Math.cos(camYaw - this.yaw)), -MOUNT.twist, MOUNT.twist);
       this.aim += (aim2 - this.aim) * (1 - Math.exp(-10 * dt));
       if (this.flyW > 0.5) this.spin += dt * FLY.spin * this.flyW;
       else this.spin += (Math.round(this.spin / (Math.PI * 2)) * Math.PI * 2 - this.spin) * (1 - Math.exp(-6 * dt));
       this.seat(jolt, run, st);
+    }
+    /** Tusk's tusks alight while he gores (gore.js): a flickering glow, and sparks streaming off the points. */
+    heat(dt) {
+      const h = this.rig.hog;
+      const w = this.goreW;
+      h.hot.visible = w > 0.02;
+      if (!h.hot.visible) return;
+      this.goreMat.opacity = w * (0.8 + 0.2 * Math.sin(this.time * 37) * Math.sin(this.time * 23));
+      if (!this.fx || !this.group.visible || w < 0.5) return;
+      h.head.updateWorldMatrix(true, false);
+      for (const s2 of [1, -1]) {
+        if (Math.random() >= dt * 70 * w) continue;
+        _v3.set(s2 * TIP[0], TIP[1], TIP[2]).applyMatrix4(h.head.matrixWorld);
+        this.fx.puff(_v3.x, _v3.y, _v3.z, this.goreColor, (Math.random() - 0.5) * 0.8, 0.4 + Math.random() * 0.6, (Math.random() - 0.5) * 0.8, 0.22, 0, 0.16);
+      }
     }
     /** Tusk's pose (hogP) on his joints. */
     poseHog() {
@@ -49240,7 +49436,9 @@ void main() {
     // Aaron's gear: the anchor shot out, biting in, and steam venting
     hook: ["square", 1100, 260, 0.16, 0.28, 0.55],
     latch: ["square", 220, 70, 0.14, 0.45, 0.6],
-    steam: ["sawtooth", 2600, 1500, 0.3, 0.32, 1]
+    steam: ["sawtooth", 2600, 1500, 0.3, 0.32, 1],
+    // Tusk running something through at a charge (gore.js): a meaty thud
+    gore: ["sawtooth", 170, 50, 0.14, 0.42, 0.6]
   };
   var Audio2 = class {
     constructor() {
@@ -49811,6 +50009,8 @@ void main() {
     stickem: fanned(-34, 0.7, SHANK) + fanned(34, 0.7, SHANK) + SHANK + s("M6 21.5h12", 2.4),
     arise: c(12, 7.6, 3.4) + f("M5.2 19.5c0-4.4 3-7.3 6.8-7.3s6.8 2.9 6.8 7.3z") + cutc(10.7, 7.6, 0.8) + cutc(13.3, 7.6, 0.8) + s("M2.5 21h19", 2.2) + s("M2.8 10.5l1.9-2.4 1.9 2.4M17.4 10.5l1.9-2.4 1.9 2.4", 1.6, 0.7),
     scuffle: c(8.6, 13, 4.4) + c(13.6, 9.8, 4.8) + c(16.4, 14.6, 4) + c(11.2, 16.4, 3.8) + cut("M7 13.3c1.4-2.4 3.4-2.4 4.4 0s3.2 2.4 4.6-.4", 1.4) + s("M5 9L2.5 6.2M19.6 18.4l2.4 2.6M5.4 18.6l-2.6 2", 2.2) + c(2.6, 6, 1.6) + c(22, 21, 1.6) + f("M19.5 1.6l.9 1.9 2.1.3-1.5 1.5.4 2-1.9-1-1.9 1 .4-2-1.5-1.5 2.1-.3z"),
+    // Tusk's charge (gore.js): a pair of tusks curling up, and the rush of air past them
+    gore: f("M4.5 21C2.8 15 4 9 9 4c-2.4 5.6-2.8 11.2-1.4 17z") + f("M19.5 21c1.7-6 .5-12-4.5-17 2.4 5.6 2.8 11.2 1.4 17z") + s("M12 6v3.5M12 12.5V16", 1.6, 0.55),
     // a goblin flung up off a boar's back, darts raining down from him
     hoglaunch: f("M3 21.5l1.4-3.6c.9-2 2.9-3.2 5.4-3.2h4c2.3 0 4 1.3 4.7 3.4l.9 3.4z") + cutc(15.6, 17.4, 0.8) + s("M18.2 19.6c1.9-.1 3-1.2 3.3-2.9", 1.5) + c(12, 4.6, 2.3) + s("M10 4.2L6.6 2.8M14 4.2l3.4-1.4", 1.5) + s("M5.8 8.8l-1 2.6M12 8.8v2.8M18.2 8.8l1 2.6", 1.7, 0.75),
     coldsnap: s("M12 1.5v11M7.2 4.3l9.6 5.4M7.2 9.7l9.6-5.4", 1.9) + s("M10.3 2.6L12 4.1l1.7-1.5M10.3 11.4l1.7-1.5 1.7 1.5", 1.3) + f("M1.5 21c2 0 2.5-3.6 5.3-3.6s3.1 3.6 5.2 3.6 2.6-3.6 5.3-3.6 3 3.6 5.2 3.6v1.5h-21z") + s("M1.5 16.2c2 0 2.5-1.8 5.3-1.8s3.1 1.8 5.2 1.8 2.6-1.8 5.3-1.8 3 1.8 5.2 1.8", 1.5, 0.6),
@@ -52855,6 +53055,8 @@ void main() {
         ["Armour", p(s2.armor / (0.75 + s2.armor))],
         ["Evasion", p(s2.evasion / (1 + s2.evasion))],
         ["Thorns", Math.round(s2.thorns * (1 + g.level * 0.08))],
+        // a hero who gores at a charge (gore.js), and what a gore does at the slowest that counts
+        ...s2.gore > 0 ? [[`Gore (over ${GORE.speed} m/s)`, Math.round(s2.gore * (1 + g.level * GORE.level))]] : [],
         ["Damage", p(s2.damage)],
         ["Attack speed", p(s2.attackSpeed)],
         ["Crit chance", p(s2.crit)],
@@ -52884,9 +53086,10 @@ void main() {
       const g = this.g;
       const ws = g.run.weapons.slice();
       if (g.ability.def && g.ability.stat.dealt > 0) ws.push(g.ability.stat);
+      if (g.goreStat && g.goreStat.dealt > 0) ws.push(g.goreStat);
       ws.sort((a, b) => b.dealt - a.dealt);
       const total = ws.reduce((n, w) => n + w.dealt, 0) || 1;
-      return ws.map((w) => `<tr><td>${icon(w.def.id, w.def.icon)}${esc(w.ability ? w.def.name : weaponName(w))} <span style="color:var(--dim)">${w.ability ? "ability" : "lv " + w.level}</span></td><td>${Math.round(w.dealt).toLocaleString()} dmg \xB7 ${Math.round(w.dealt / total * 100)}%</td></tr>`).join("");
+      return ws.map((w) => `<tr><td>${icon(w.def.id, w.def.icon)}${esc(w.ability || w.passive ? w.def.name : weaponName(w))} <span style="color:var(--dim)">${w.ability ? "ability" : w.passive ? "passive" : "lv " + w.level}</span></td><td>${Math.round(w.dealt).toLocaleString()} dmg \xB7 ${Math.round(w.dealt / total * 100)}%</td></tr>`).join("");
     }
     /** Where each weapon stands on the way to its evolved form. */
     evoRows() {
@@ -54932,6 +55135,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.vsMode = null;
       this.seeded = null;
       this.ability = makeAbility(character.ability);
+      this.goreStat = goreRecord();
       this.guardT = 0;
       this.overdriveT = 0;
       for (const b of ["damage", "attackSpeed", "count", "size", "crit", "maxHp", "regen", "shield", "armor", "moveSpeed", "luck", "xp", "pickup", "staminaRegen", "jump"]) this.run.boons[b] = 0;
@@ -56450,6 +56654,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
           });
         }
       }
+      if (s2.gore > 0 && !down) gore(this);
       const fx = this.fx;
       if (pc.sliding && pc.onGround && Math.random() < dt * 42) fx.dust(p.x + (Math.random() - 0.5) * 0.5, p.y + 0.06, p.z + (Math.random() - 0.5) * 0.5, 1, 0.8, 0.9, 0.5, 0.5);
       if (pc.dashT >= 0 && Math.random() < dt * 90) fx.puff(p.x, p.y + 0.4 + Math.random() * 1.2, p.z, this.invulnT > 0 ? 12155647 : 10475775, 0, 0, 0, 0.28);

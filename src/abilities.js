@@ -598,12 +598,13 @@ export const ABILITIES = {
   // Riptide's waves, or the frozen wave Cold Snap sends out itself) until that wave breaks, and
   // its crest freezes where it broke. When the time is up every trail melts at once. A slide on
   // the ice faster than Kai's slides slow (17.5 m/s) lays more of it under him as he goes, and
-  // holds it all from melting, until he drops below that speed (`surf`).
+  // holds it all from melting, until he drops below that speed (`surf`); all that time a frozen
+  // wave rides at the nose of his board (`bow`).
   coldsnap: {
     id: 'coldsnap',
     name: 'Cold Snap',
     cd: 16,
-    desc: 'A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow. Slide on it above 17.5 m/s and it keeps freezing under you.',
+    desc: 'A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow. Slide on it above 17.5 m/s and it keeps freezing under you, a frozen wave riding the nose of your board and throwing aside what it reaches.',
     use(g, ab) {
       const st = rink(g, ab);
       const p = g.pc.pos;
@@ -633,10 +634,13 @@ export const ABILITIES = {
         st.seen = new WeakSet();
         st.wake = null;
         st.surf = false;
+        st.bow = null;
         return;
       }
-      // Kai surfing it: more ice under him, and none of it melting, while he keeps his speed
+      // Kai surfing it: more ice under him, and none of it melting, while he keeps his speed, and
+      // a frozen wave at the nose of his board
       surf(g, st);
+      bow(g, st, ab, dt);
       const open = ab.t > ICE_MELT;
       // the frozen wave out ahead: it rolls like one of Riptide's, hitting and shoving what it reaches
       const dmg = power(g, 18, 3);
@@ -751,6 +755,22 @@ export const ABILITIES = {
       for (const v of ab.fronts) {
         const rise = Math.min(1, v.t / 0.12);
         batch.add('wave', v.x, v.y, v.z, v.half, rise * 1.1, 1.1, 0, Math.atan2(v.dx, v.dz), 0, 0xe2f8ff);
+      }
+      const b = ab.bow;
+      if (b) {
+        // at the nose of the board: ahead of the figure where it is drawn this frame, the way it
+        // faces (the board lies along that), and leaning down the slope he is on
+        const pc = g.pc;
+        const a = g.simLive && g.simLive() ? clamp(g.acc / GAME.TICK, 0, 1) : 1;
+        const q = pc.prevPos || pc.pos;
+        const fy = g.model ? g.model.yaw : Math.atan2(-b.dx, -b.dz);
+        const fx = -Math.sin(fy);
+        const fz = -Math.cos(fy);
+        const x = q.x + (pc.pos.x - q.x) * a + fx * BOW_AHEAD;
+        const y = q.y + (pc.pos.y - q.y) * a + b.dy * BOW_AHEAD;
+        const z = q.z + (pc.pos.z - q.z) * a + fz * BOW_AHEAD;
+        const rise = Math.min(1, b.t / 0.12);
+        batch.add('wave', x, y, z, b.half, rise * BOW_TALL, BOW_LONG, Math.atan(-b.dy), Math.atan2(fx, fz), 0, 0xe2f8ff);
       }
     },
   },
@@ -1133,6 +1153,12 @@ const WAKE_DRIFT = 0.35;
 const WAKE_STEP = 0.3;
 const WAKE_LEN = 12;
 const WAKE_HOLD = 1;
+// and all the while a frozen wave rides at the nose of his board, as wide as the ice: its middle
+// this far ahead of him (m), with its back to the nose, and this tall and this long (the scale of
+// the 'wave' model; the wave Cold Snap sends out is 1.1 both ways)
+const BOW_AHEAD = 1.4;
+const BOW_TALL = 0.75;
+const BOW_LONG = 0.8;
 
 /** Cold Snap's ice on the stage being played. A new stage starts with none. */
 function rink(g, ab) {
@@ -1143,6 +1169,7 @@ function rink(g, ab) {
     ab.seen = new WeakSet();
     ab.wake = null;
     ab.surf = false;
+    ab.bow = null;
   }
   return ab;
 }
@@ -1215,6 +1242,57 @@ function surf(g, st) {
   st.wake = tr;
   st.trails.push(tr);
   if (st.trails.length > ICE_MAX) st.trails.splice(0, st.trails.length - ICE_MAX);
+}
+
+/**
+ * The frozen wave at the nose of Kai's board (`st.bow`), there for as long as he surfs his ice and
+ * it keeps freezing under him (`st.wake`). It rises as he starts, points the way he is going and
+ * leans down the slope of the ice he is laying. It hits and chills each enemy it reaches once,
+ * throwing it forward and out to the side it was on, and it breaks when he slows below 17.5 m/s or
+ * jumps higher than a hop. `dy` is the slope (m of rise a metre on).
+ */
+function bow(g, st, ab, dt) {
+  const tr = st.wake;
+  let b = st.bow;
+  if (!tr) {
+    if (b) {
+      st.bow = null;
+      g.fx.burst(b.x, b.y + 0.6, b.z, 0xe6fbff, 10, 3, 0.4, 2, 1.5, 0.3);
+    }
+    return;
+  }
+  const p = g.pc.pos;
+  const v = g.pc.vel;
+  const hs = Math.hypot(v.x, v.z);
+  if (!b) b = st.bow = { x: 0, y: 0, z: 0, dx: 0, dz: 0, dy: 0, half: tr.half, t: 0, hit: new Set() };
+  b.t += dt;
+  b.dx = v.x / hs;
+  b.dz = v.z / hs;
+  b.dy = tr.dy;
+  b.half = tr.half;
+  b.x = p.x + b.dx * BOW_AHEAD;
+  b.y = p.y + b.dy * BOW_AHEAD;
+  b.z = p.z + b.dz * BOW_AHEAD;
+  // what it reaches: anything from Kai himself out to its crest, across the width of it
+  const dmg = power(g, 18, 3);
+  g.enemies.forRadius(b.x, b.z, b.half + BOW_AHEAD + 1, (e) => {
+    if (b.hit.has(e.id) || Math.abs(e.y - b.y) > 3) return;
+    const ex = e.x - b.x;
+    const ez = e.z - b.z;
+    const along = ex * b.dx + ez * b.dz;
+    const across = ex * b.dz - ez * b.dx;
+    if (along > BOW_LONG + e.r || along < -(BOW_AHEAD + e.r) || Math.abs(across) > b.half + e.r * 0.6) return;
+    b.hit.add(e.id);
+    const s = across < 0 ? -0.8 : 0.8;
+    g.hitEnemy(e, dmg, ab.stat, b.dx * 0.6 + b.dz * s, b.dz * 0.6 - b.dx * s, 6);
+    chill(e, 1.5);
+    g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 0xe6fbff, 5, 4, 0.25, 4, 1, 0.2);
+  });
+  // spray off its crest
+  if (Math.random() < dt * 24) {
+    const s = (Math.random() - 0.5) * 2 * b.half;
+    g.fx.puff(b.x - b.dz * s, b.y + 0.7 + Math.random() * 0.3, b.z + b.dx * s, 0xf2fcff, b.dx * 2, 1, b.dz * 2, 0.4, 0, 0.3);
+  }
 }
 
 /** Freeze the wakes of the hero's Riptide waves that are not ice yet: the ones out now, and any sent since. */

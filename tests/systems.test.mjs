@@ -16,6 +16,7 @@ import { mulberry32 } from '../src/util.js';
 import { Projectiles } from '../src/combat.js';
 import { normalizeSkins } from '../src/skins.js';
 import { dosed, MOUTH } from '../src/venom.js';
+import { GORE, gore, goring, goreRecord } from '../src/gore.js';
 
 let failed = 0;
 const results = [];
@@ -588,8 +589,8 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
       audio: { play() {} },
       fx: { bolt() {}, puff() {}, slash() {}, ring() {}, burst() {} },
       hits: [],
-      hitEnemy(e, dmg, w) {
-        this.hits.push({ e, dmg, w });
+      hitEnemy(e, dmg, w, kx = 0, kz = 0) {
+        this.hits.push({ e, dmg, w, kx, kz });
         if (w) w.dealt += dmg;
       },
       enemies: {
@@ -1117,8 +1118,8 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
 
     // Surfing it: a slide on the ice faster than 17.5 m/s keeps it freezing under Kai, and holds
     // it all from melting, until he drops below that speed
-    const surfer = (ground = () => 0) => {
-      const gs = arena('kai', []);
+    const surfer = (ground = () => 0, foes = []) => {
+      const gs = arena('kai', foes);
       gs.world = { surfaceAt: (x, z) => ground(x, z), heightAt: (x, z) => ground(x, z), pointInBox: () => false };
       gs.run = { weapons: [] };
       const abs = makeAbility('coldsnap');
@@ -1147,16 +1148,32 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
           return a >= 0 && a <= tr.len && Math.abs(ax * tr.dz - az * tr.dx) <= tr.half && Math.abs(tr.y + (tr.dy || 0) * a - ground(x, z)) < 0.3;
         });
       const length = () => abs.trails.reduce((s, tr) => s + tr.len, 0);
-      return { gs, abs, pc, go, iced, length };
+      // the frozen waves drawn this frame
+      const waves = () => {
+        const out = [];
+        abs.def.draw(gs, abs, { add: (k, x, y, z, sx, sy, sz, rx, ry) => k === 'wave' && out.push({ x, y, z, sx, sy, rx, ry }) });
+        return out;
+      };
+      // a wave drawn at the nose of the board: 1.4 m on from him the way he is going, as wide as the ice
+      const atNose = () => {
+        const p = pc.pos;
+        const d = Math.hypot(pc.vel.x, pc.vel.z);
+        return waves().some((w) => Math.hypot(w.x - (p.x + (pc.vel.x / d) * 1.4), w.z - (p.z + (pc.vel.z / d) * 1.4)) < 1e-6 && Math.abs(w.sx - 1.4) < 1e-6 && w.sy > 0.5);
+      };
+      return { gs, abs, pc, go, iced, length, atNose };
     };
     {
-      const { abs, pc, go, iced, length } = surfer();
+      const { abs, pc, go, iced, length, atNose } = surfer();
       go(0.3);
       check('running over the ice, however fast, lays no more of it', abs.trails.length === 1 && !abs.surf && abs.riding);
+      check('and there is no wave at the nose of his board', !abs.bow && !atNose());
       pc.sliding = true;
       pc.vel.z = -16;
       go(0.3);
-      check('nor does a slide on it slower than 17.5 m/s', abs.trails.length === 1 && !abs.surf);
+      check('nor does a slide on it slower than 17.5 m/s', abs.trails.length === 1 && !abs.surf && !abs.bow);
+      pc.vel.z = -20;
+      go(0.3);
+      check('a slide on it above 17.5 m/s pushes a frozen wave along at the nose of his board', abs.surf && abs.bow && atNose() && abs.bow.dz < -0.99);
       pc.vel.z = -20;
       go(9); // past where the ice would have melted
       const far = pc.pos.z;
@@ -1168,19 +1185,23 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
         `${(-far).toFixed(0)} m, ${abs.trails.length} stretches, ${gap} gaps, ${abs.t.toFixed(2)} s held`,
       );
       check('in long straight stretches, a few at a time', abs.trails.length <= 20, `${abs.trails.length} stretches`);
+      check('and the wave stays at the nose of his board all the way', atNose());
       pc.sliding = false; // a hop along it
       go(0.3, 1.2);
-      check('a hop along it keeps it coming', abs.surf && iced(0, pc.pos.z));
+      check('a hop along it keeps it coming, and the wave with it', abs.surf && iced(0, pc.pos.z) && atNose());
       const before = pc.pos.z;
       go(0.3, 4);
       const air = pc.pos.z;
+      const flew = !abs.bow && !atNose();
       go(0.3);
       check('higher than a hop there is none under him, and it picks up again where he comes down', abs.surf && !iced(0, (before + air) / 2) && iced(0, pc.pos.z) && abs.riding);
+      check('the wave breaks when he leaves the ice behind, and rises again when he comes down', flew && atNose());
       pc.vel.z = -17;
       go(0.05);
       const laid = length();
       go(0.5);
       check('below 17.5 m/s it stops', !abs.surf && Math.abs(length() - laid) < 1e-9 && !iced(0, pc.pos.z));
+      check('and the wave breaks', !abs.bow && !atNose());
       go(2);
       check('and the ice it held melts away', abs.t <= 0 && abs.trails.length === 0);
     }
@@ -1195,6 +1216,26 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
       let gap = 0;
       for (let z = -6; z > far; z -= 2) if (!iced(0.1, z)) gap++;
       check('down a slope it lies along the ground, a stretch at a time', abs.surf && abs.riding && gap === 0 && abs.trails.length - n <= 5, `${abs.trails.length - n} stretches over ${(-far - 6).toFixed(0)} m, ${gap} gaps`);
+      const b = abs.bow;
+      check('and the wave at the nose of his board sits on the slope ahead, leaning down it', b && Math.abs(b.y - b.z * 0.3) < 0.05 && Math.abs(b.dy + 0.3) < 0.05, b ? `${(b.y - b.z * 0.3).toFixed(2)} m off the ground, slope ${b.dy.toFixed(2)}` : 'none');
+    }
+    {
+      // the wave at the nose of his board, through a few enemies ahead
+      const path = foe(0.3, -40, { slowT: 0, slowMul: 1 });
+      const side = foe(-1.2, -45, { slowT: 0, slowMul: 1 });
+      const clear = foe(4, -50, { slowT: 0, slowMul: 1 });
+      const { gs, abs, pc, go } = surfer(undefined, [path, side, clear]);
+      pc.sliding = true;
+      go(3);
+      const thrown = (e) => on(gs, e).filter((h) => h.kx || h.kz);
+      const [a] = thrown(path);
+      const [s] = thrown(side);
+      check(
+        'it hits and chills each enemy it reaches, once, throwing it on and out to the side it was on',
+        abs.surf && thrown(path).length === 1 && thrown(side).length === 1 && a.w === abs.stat && a.kz < 0 && a.kx > 0 && s.kz < 0 && s.kx < 0 && path.slowMul === 0.5 && side.slowT > 0,
+        `${thrown(path).length} and ${thrown(side).length} hits`,
+      );
+      check('and leaves alone what is clear of it', on(gs, clear).length === 0);
     }
     {
       // flat, with a 2 m drop 30 m on
@@ -1216,6 +1257,8 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('Snik & Tusk are open from the start, with Spit Darts and Hog Launch, the blowpipe in his hands and the boar under him', snik && !snik.unlock && snik.weapon === 'blowpipe' && snik.ability === 'hoglaunch' && (snik.look.holds || []).includes('blowpipe') && snik.look.mount === true);
   const snikStats = computeStats(runOf('snik', { level: 21 }));
   check('they are sturdy, prick whatever hits them, and their poison lasts longer as they level', snikStats.maxHp === 120 && snikStats.thorns === 8 && Math.abs(snikStats.duration - 1.2) < 1e-9, `HP ${snikStats.maxHp}, thorns ${snikStats.thorns}, duration ${snikStats.duration.toFixed(3)}`);
+  const gorers = CHARACTERS.filter((c) => computeStats(runOf(c.id)).gore > 0).map((c) => c.id);
+  check('Tusk gores at a charge, and no other hero does', snikStats.gore === 20 && gorers.join() === 'snik', gorers.join(', '));
 
   // Spit Darts: a dart flies to each of the nearest enemies and leaves its poison in them
   {
@@ -1353,6 +1396,55 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     play(6);
     check('and wears off in the end', ab.t <= 0 && crowd.every((e) => dosed(g, ab, e) === 0) && ab.stat.dealt > 0);
     check('he can be launched again', ab.def.use(g, ab) !== false);
+  }
+
+  // Tusk's charge: faster than 14 m/s the boar gores whatever is in a lane just ahead of him
+  {
+    const ahead = foe(0, -1.5);
+    const edge = foe(0.95, -1.2); // only its side in the lane
+    const far = foe(0, -3.2);
+    const behind = foe(0, 1.4);
+    const beside = foe(1.8, 0);
+    const above = foe(0, -1.2, { y: 2.2 });
+    const boss = foe(-0.4, -1.4, { boss: true, r: 1.2, h: 3 });
+    const all = [ahead, edge, far, behind, beside, above, boss];
+    for (const e of all) e.atkCd = 0;
+    const g = arena('snik', all);
+    g.goreStat = goreRecord();
+    const knocks = new Map();
+    const hit = g.hitEnemy;
+    g.hitEnemy = function (e, dmg, w, kx, kz, knock) {
+      knocks.set(e, { kx, kz, knock });
+      return hit.call(this, e, dmg, w);
+    };
+    g.pc.state = 'RUN';
+    const at = (vx, vz, state = 'RUN') => {
+      g.pc.vel = { x: vx, y: 0, z: vz };
+      g.pc.state = state;
+      g.hits.length = 0;
+      knocks.clear();
+      return gore(g);
+    };
+    check('running at 13 m/s, or at 14, his tusks do nothing', at(0, -13) === 0 && at(0, -14) === 0 && !g.hits.length);
+    at(0, -16);
+    const gored = new Set(g.hits.map((h) => h.e));
+    check('faster, they gore what is just ahead of him, the boss too, and nothing behind, beside, beyond or over him', gored.size === 3 && gored.has(ahead) && gored.has(edge) && gored.has(boss), all.map((e, i) => (gored.has(e) ? i : '')).join(''));
+    const dmg = 20 * (1 + GORE.level) * (16 / 14);
+    check('a gore does his gore damage, grown with his level, and more the faster he goes', g.hits.every((h) => Math.abs(h.dmg - dmg) < 1e-9 && h.w === g.goreStat), `${g.hits[0] && g.hits[0].dmg.toFixed(2)} of ${dmg.toFixed(2)}`);
+    const k = knocks.get(edge);
+    check('the gored are thrown aside, each to its own side of his line', k && k.knock === GORE.knock && k.kx > 0.5 && k.kz < 0 && knocks.get(boss).kx < 0, k ? `${k.kx.toFixed(2)}, ${k.kz.toFixed(2)}` : 'not thrown');
+    check('and are too dazed to hit back for a moment, all but the boss', ahead.atkCd === GORE.daze && edge.atkCd === GORE.daze && boss.atkCd === 0);
+    check('the same pass does not gore them twice', at(0, -20) === 0);
+    g.time += GORE.again + 0.01;
+    check('a moment later it can', at(0, -20) === 3);
+    g.time += 1;
+    check('going back toward the camera on foot, he backs up and his tusks do nothing', at(0, 16) === 0 && !goring(g.pc, g.cam.yaw));
+    g.time += 1;
+    const turned = at(0, 16, 'AIR');
+    check('in the air he turns round, and gores what is behind', turned === 1 && g.hits[0].e === behind && goring(g.pc, g.cam.yaw));
+    g.time += 1;
+    g.stats = computeStats(runOf('rook'));
+    check('a hero without the stat gores nothing at any speed', at(0, -30) === 0);
   }
 }
 

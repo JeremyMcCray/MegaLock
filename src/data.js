@@ -30,6 +30,7 @@ export function baseStats() {
     evasion: 0, // internal; dodge chance is evasion/(1+evasion)
     lifesteal: 0, // chance per hit to heal 1 HP
     thorns: 0,
+    gore: 0, // what the hero's charge does to whatever is in front of him above 14 m/s, grown with his level (gore.js). Snik & Tusk's is 20.
     damage: 1,
     crit: 0.05,
     critDmg: 2,
@@ -297,9 +298,10 @@ export const CHARACTERS = [
   // `board` is the colour of the crystal surfboard he carries under his right arm and rides on
   // his ice (playermodel.js: CARRY and RIDE). Past his `freeSlide` speed his slides lose nothing,
   // he is up on the board whatever he is doing, and a slide on Cold Snap's ice keeps freezing it
-  // under him until he drops below it. His soft speed cap starts just over that (`dragStart`), so
-  // on the flat a slide that fast never slows below it. A slide up a hill loses him half what it
-  // loses anyone else (`uphill`), and down one he gains it all, so he rides hills like waves.
+  // under him, with a frozen wave at the nose of the board, until he drops below it. His soft
+  // speed cap starts just over that (`dragStart`), so on the flat a slide that fast never slows
+  // below it. A slide up a hill loses him half what it loses anyone else (`uphill`), and down one
+  // he gains it all, so he rides hills like waves.
   {
     id: 'kai',
     name: 'Kai Frost',
@@ -316,15 +318,16 @@ export const CHARACTERS = [
   // and `leather` for its patches, `trim` the bone of his blowpipe, and `legs` and `boots` his
   // trousers and foot wraps. `hog` is Tusk's hide, `bristle` and `bristleTip` his mohawk, `tusk`
   // his tusks, `snout` and `hoof` the rest of him, and `saddle` the leather he wears; `venom` is
-  // the green of the poison. The game moves the boar: Snik only sits on him, and spits.
+  // the green of the poison. The game moves the boar: Snik only sits on him, and spits. Faster than
+  // 14 m/s Tusk gores whatever is in front of him (`gore`, gore.js), and his tusks glow with it.
   {
     id: 'snik',
     name: 'Snik & Tusk',
     title: 'Boar Raider',
     weapon: 'blowpipe',
     ability: 'hoglaunch',
-    blurb: 'A goblin with a grudge on a boar with a temper. Sturdy, Tusk’s bristles prick whatever hits them, and poison lasts 1% longer every level.',
-    base: { maxHp: 120, thorns: 8 },
+    blurb: 'A goblin with a grudge on a boar with a temper. Sturdy and prickly; above 14 m/s Tusk gores whatever is in front of him, and poison lasts 1% longer every level.',
+    base: { maxHp: 120, thorns: 8, gore: 20 },
     perLevel: { duration: 0.01 },
     look: {
       head: 'goblin',

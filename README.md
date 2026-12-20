@@ -161,15 +161,20 @@ Three things about the horde hold at every level:
   behind it: enemies on the ice are chilled and hurt, and on it Kai moves 35% faster and his
   slides barely slow. When the time is up the ice melts. A slide on the ice faster than 17.5 m/s
   keeps it freezing under him wherever he goes, and none of it melts, until he drops below that
-  speed. Faster than 17.5 m/s his slides lose nothing to friction, and his soft speed cap starts
-  at 17.6 m/s rather than everyone else's 14, so on the flat a slide that fast never ends. A hill
-  pulls his slides back half as hard as anyone's going up it and just as hard down it, so he rides
-  hills like waves. There, on the ice and down any slope he surfs, he drops the board under his
-  feet and rides it. Snik & Tusk are two: a small, hunched goblin in a hood of leather patches,
+  speed; all that time a frozen wave rides at the nose of his board, hitting and chilling whatever
+  it reaches and throwing it aside. Faster than 17.5 m/s his slides lose nothing to friction, and
+  his soft speed cap starts at 17.6 m/s rather than everyone else's 14, so on the flat a slide that
+  fast never ends. A hill pulls his slides back half as hard as anyone's going up it and just as
+  hard down it, so he rides hills like waves. There, on the ice and down any slope he surfs, he
+  drops the board under his feet and rides it. Snik & Tusk are two: a small, hunched goblin in a
+  hood of leather patches,
   his ears out to the sides as long as his head is wide and a bone blowpipe at his lips, perched
   in the saddle of a bulky boar with oversized curved tusks and a bristly mohawk down his spine.
   Tusk goes where you steer, facing the way he runs (or backing up, if that is toward the camera),
-  and Snik turns in the saddle to aim. Spit Darts is a volley of poison darts, one at each of the
+  and Snik turns in the saddle to aim. Faster than 14 m/s Tusk charges: he puts his head down, his
+  tusks glow hot and stream sparks, and whatever is just in front of him is gored, thrown aside
+  and too dazed to hit back for half a second. A gore does 20 damage at 14 m/s, more the faster
+  he goes, and grows with his level as thorns do; each enemy is gored once a pass. Spit Darts is a volley of poison darts, one at each of the
   nearest enemies in mid range: each stings, and its poison hurts again every half second for
   3 s, up to four doses in one enemy. Hog Launch: Tusk bucks and kicks Snik high into the air,
   and for 3 s he spins up there raining lobbed poison darts on every enemy below, then crashes
@@ -403,13 +408,13 @@ player.
 npm install        # three + esbuild
 npm run build      # bundles src/main.js -> game.js (what index.html loads)
 npm run watch      # rebuild on change
-npm test           # 52 scripted movement checks, then 277 checks of upgrades, unlocks, evolutions,
+npm test           # 52 scripted movement checks, then 290 checks of upgrades, unlocks, evolutions,
                    # stats, key bindings, held keys, the practice course, the card tray's
                    # queue, the shrine circuit, golden statues, the skins kept in the save and the newest heroes' weapons and abilities, then 60 checks of
                    # the dev toolkit's commands, then 199 checks of versus (two stand-in games
                    # linked in memory play a full Seed Race and a full Horde War; who wins a
                    # round, shared cards and maps, match codes, the skin each wears, a rival who leaves or goes
-                   # quiet, the host's pick of craters or Halo World's rings), then 90 checks of the art: every model sculpts
+                   # quiet, the host's pick of craters or Halo World's rings), then 93 checks of the art: every model sculpts
                    # into sound geometry within its triangle budget, the hero wears what it holds,
                    # every hero in every skin stays in budget and stands on the ground, a skin changes
                    # only the look, every material finds its patch points in the three.js shaders, then 146 checks of co-op (two
@@ -426,7 +431,9 @@ npm test           # 52 scripted movement checks, then 277 checks of upgrades, u
                    # toolkit below (tests/heroes.test.mjs), then 49 checks of Aaron's anchor line: the
                    # rope, the slack it takes in, the steam Dash vents on it, the anchor aimed down the crosshair and let go
                    # of, the steam tank, the ray it is aimed with on a crater and a ring, and Twin
-                   # Blades at speed (tests/anchor.test.mjs)
+                   # Blades at speed (tests/anchor.test.mjs), then 5 checks of Tusk's charge in
+                   # the whole game: Snik through a line of grubs and one of brutes at 18 m/s,
+                   # and nothing at 12 m/s or as another hero (tests/gore.test.mjs)
                    # (node, no browser)
 node tests/fuzz.test.mjs 16 300     # random-input fuzz on 16 generated maps, 300 s each
 node tools/photo.mjs hero:kai --view all   # pictures on a blank background (see Toolkit for agents below)
@@ -551,7 +558,8 @@ done();
 | `src/data.js` | Rarities, characters (with their ability and how they unlock), tomes, items, shrine boons, golden statue buffs (`STATUE_BUFFS`), stat math, XP curve. |
 | `src/fx.js` | Immediate-mode instancing batch (and the models it draws: gems, coins, shots, the axe, arrows), particles, lightning, rings, damage numbers. |
 | `src/playermodel.js` | Procedural hero rig and its pose logic. |
-| `src/tusk.js` | Tusk, the boar Snik rides: body and saddle, head, tail and legs, each piece built round the joint it turns on. `playermodel.js` puts them together and moves them. |
+| `src/tusk.js` | Tusk, the boar Snik rides: body and saddle, head, tail and legs, each piece built round the joint it turns on, and the glow over his tusks while he gores. `playermodel.js` puts them together and moves them. |
+| `src/gore.js` | Tusk's charge, for Snik & Tusk (the `gore` stat). Pure logic: faster than 14 m/s the boar gores whatever is in a lane just ahead of him. `goring()` decides both the damage and the glow on his tusks (`playermodel.js`), so the two always agree. |
 | `src/skins.js` | The heroes' skins (`SKINS`): what each is called, the colours it lays over the hero's own look, and the parts it adds to or takes off the figure, piece by piece (a skin names the piece and gets the hero's own parts to change). The header lists what a skin can set. Which skin each hero wears is kept in the save (`main.js`: `skinFor`, `setSkin`). Start here to add a skin. |
 | `src/gear.js` | What the hero wears for each weapon it holds, and where on the figure each piece hangs. |
 | `src/ui.js` + `index.html` | HUD, minimap, the card tray, menus. CSS lives in `index.html`. |

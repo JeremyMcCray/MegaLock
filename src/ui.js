@@ -4,6 +4,7 @@
 import { CHARACTERS, RARITIES, TOME_BY_ID } from './data.js';
 import { WEAPON_BY_ID, EVOLUTIONS, EVO_LEVEL, weaponName } from './weapons.js';
 import { ABILITIES } from './abilities.js';
+import { GORE } from './gore.js';
 import { META_UPGRADES, metaCost, metaSpent, heroUnlocked } from './meta.js';
 import { GAME, THREAT, threatIndex, threatOf, threatText } from './config.js';
 import { fmtTime, clamp, TAU } from './util.js';
@@ -1256,6 +1257,8 @@ export class UI {
       ['Armour', p(s.armor / (0.75 + s.armor))],
       ['Evasion', p(s.evasion / (1 + s.evasion))],
       ['Thorns', Math.round(s.thorns * (1 + g.level * 0.08))],
+      // a hero who gores at a charge (gore.js), and what a gore does at the slowest that counts
+      ...(s.gore > 0 ? [[`Gore (over ${GORE.speed} m/s)`, Math.round(s.gore * (1 + g.level * GORE.level))]] : []),
       ['Damage', p(s.damage)],
       ['Attack speed', p(s.attackSpeed)],
       ['Crit chance', p(s.crit)],
@@ -1287,10 +1290,11 @@ export class UI {
     const g = this.g;
     const ws = g.run.weapons.slice();
     if (g.ability.def && g.ability.stat.dealt > 0) ws.push(g.ability.stat); // the hero ability counts as a damage source
+    if (g.goreStat && g.goreStat.dealt > 0) ws.push(g.goreStat); // and so does Tusk's charge (gore.js)
     ws.sort((a, b) => b.dealt - a.dealt);
     const total = ws.reduce((n, w) => n + w.dealt, 0) || 1;
     return ws
-      .map((w) => `<tr><td>${icon(w.def.id, w.def.icon)}${esc(w.ability ? w.def.name : weaponName(w))} <span style="color:var(--dim)">${w.ability ? 'ability' : 'lv ' + w.level}</span></td><td>${Math.round(w.dealt).toLocaleString()} dmg · ${Math.round((w.dealt / total) * 100)}%</td></tr>`)
+      .map((w) => `<tr><td>${icon(w.def.id, w.def.icon)}${esc(w.ability || w.passive ? w.def.name : weaponName(w))} <span style="color:var(--dim)">${w.ability ? 'ability' : w.passive ? 'passive' : 'lv ' + w.level}</span></td><td>${Math.round(w.dealt).toLocaleString()} dmg · ${Math.round((w.dealt / total) * 100)}%</td></tr>`)
       .join('');
   }
 

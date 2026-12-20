@@ -39,6 +39,8 @@ const DEFS = {
   hook: ['square', 1100, 260, 0.16, 0.28, 0.55],
   latch: ['square', 220, 70, 0.14, 0.45, 0.6],
   steam: ['sawtooth', 2600, 1500, 0.3, 0.32, 1],
+  // Tusk running something through at a charge (gore.js): a meaty thud
+  gore: ['sawtooth', 170, 50, 0.14, 0.42, 0.6],
 };
 
 export class Audio {

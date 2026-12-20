@@ -18,6 +18,7 @@ import { WEAPONS, WEAPON_BY_ID, makeWeapon, rollWeaponUpgrade, EVOLUTIONS, EVO_L
 import { CHARACTERS, TOMES, TOME_BY_ID, RARITIES, rollRarity, rollItem, computeStats, xpForLevel, baseStats } from './data.js';
 import { defaultMeta, normalizeMeta, metaStats, metaPerks, shardsFor, heroUnlocked, unlockByFeats, buyUpgrade, refundAll, buyHero } from './meta.js';
 import { makeAbility } from './abilities.js';
+import { gore, goreRecord } from './gore.js';
 import { PlayerModel } from './playermodel.js';
 import { skinOf, normalizeSkins } from './skins.js';
 import { Audio } from './audio.js';
@@ -380,6 +381,7 @@ class Game {
     this.vsMode = null; // 'race', 'war' or 'score' while the run is a versus match, 'coop' while it is a co-op run
     this.seeded = null; // the seed, dice and score of a seeded run (seeded.js); null in any other
     this.ability = makeAbility(character.ability);
+    this.goreStat = goreRecord(); // what Tusk's charge has done (gore.js), for the damage table
     this.guardT = 0;
     this.overdriveT = 0;
     for (const b of ['damage', 'attackSpeed', 'count', 'size', 'crit', 'maxHp', 'regen', 'shield', 'armor', 'moveSpeed', 'luck', 'xp', 'pickup', 'staminaRegen', 'jump']) this.run.boons[b] = 0;
@@ -2037,6 +2039,8 @@ class Game {
         });
       }
     }
+    // Snik & Tusk: faster than 14 m/s the boar gores whatever is in front of him
+    if (s.gore > 0 && !down) gore(this);
 
     // --- movement feedback particles
     const fx = this.fx;

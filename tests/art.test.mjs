@@ -24,6 +24,7 @@ const { Batch } = await import('../src/fx.js');
 const { Enemies, makeBossRig, buildGeo, BOSSES, ENEMY_TYPES } = await import('../src/enemies.js');
 const { PlayerModel, PIPE } = await import('../src/playermodel.js');
 const TUSK = await import('../src/tusk.js');
+const { goring } = await import('../src/gore.js');
 const { GEAR_IDS } = await import('../src/gear.js');
 const { WEAPONS, WEAPON_BY_ID, makeWeapon, evolveWeapon } = await import('../src/weapons.js');
 const { geoFor } = await import('../src/objects.js');
@@ -309,6 +310,37 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
     const back = build();
     for (let i = 0; i < 60; i++) back.update(1 / 60, mover('RUN', 0, 6), 0, 0, 0, 0);
     check('going back toward the camera, he backs up rather than turn round', back.backing && Math.abs(back.yaw) < 0.1, `yaw ${back.yaw.toFixed(2)}`);
+
+    // charging (gore.js): faster than 14 m/s his tusks are alight and his head is down, exactly
+    // when the game says he gores; the glow is gone again soon after he slows
+    const hot = (pm) => pm.rig.hog.hot.visible && pm.goreMat.opacity > 0.5;
+    const moves = [
+      ['RUN', 0, -8],
+      ['RUN', 0, -14],
+      ['RUN', 0, -16],
+      ['DASH', 0, -20],
+      ['SLIDE', 12, -12],
+      ['AIR', -18, 0],
+      ['RUN', 0, 16],
+      ['AIR', 0, 16],
+    ];
+    const disagree = [];
+    let nod = 0;
+    for (const [state, vx, vz] of moves) {
+      const m = build();
+      const mv = mover(state, vx, vz);
+      for (let i = 0; i < 40; i++) m.update(1 / 60, mv, 0, 0, 0, 0);
+      if (hot(m) !== goring(mv, 0)) disagree.push(`${state} ${vx},${vz}: ${hot(m) ? 'alight' : 'cold'}`);
+      if (state === 'RUN' && vz === -16) nod = m.rig.hog.head.rotation.x;
+    }
+    check('Tusk’s tusks are alight exactly when the game says he gores', !disagree.length, disagree.join('; '));
+    const trot = build();
+    for (let i = 0; i < 40; i++) trot.update(1 / 60, mover('RUN', 0, -8), 0, 0, 0, 0);
+    check('and he puts his head down to charge', nod > trot.rig.hog.head.rotation.x + 0.12, `nod ${nod.toFixed(2)} charging, ${trot.rig.hog.head.rotation.x.toFixed(2)} at a run`);
+    const cool = build();
+    for (let i = 0; i < 40; i++) cool.update(1 / 60, mover('DASH', 0, -20), 0, 0, 0, 0);
+    for (let i = 0; i < 60; i++) cool.update(1 / 60, mover('RUN', 0, -8), 0, 0, 0, 0);
+    check('a second after he slows, the glow is gone', !cool.rig.hog.hot.visible, `${cool.goreW.toFixed(3)} left`);
 
     // Hog Launch: thrown up out of the saddle as high as the game says, nose-down buck under him,
     // and back down into the saddle at the end

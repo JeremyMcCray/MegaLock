@@ -6,12 +6,13 @@
 
 import * as THREE from 'three';
 import { GEO, P, T, merge } from './geo.js';
-import { lit, hooks, GLOW_ATTR, RIM, HEADLIGHT, SEE_THROUGH } from './gfx.js';
+import { lit, glow, hooks, GLOW_ATTR, RIM, HEADLIGHT, SEE_THROUGH } from './gfx.js';
 import { clamp, lerp } from './util.js';
 import { gearPieces } from './gear.js';
 import { skinOf } from './skins.js';
 import * as TUSK from './tusk.js';
 import { rod, blade } from './tusk.js';
+import { GORE, backsUp } from './gore.js';
 
 const HIP = 0.88; // hip joint height when standing
 const THIGH = 0.42;
@@ -46,6 +47,7 @@ function palette(look) {
     snout: look.snout || 0x9a6660,
     hoof: look.hoof || 0x231a16,
     saddle: look.saddle || 0x6a4028,
+    gore: look.gore || GORE.color, // the heat in his tusks while he gores (gore.js)
   };
 }
 
@@ -1376,6 +1378,8 @@ export class PlayerModel {
     this.flyW = 0;
     this.lastPerch = 0;
     this.buckT = this.crashT = 99;
+    // how far his tusks are alight (0..1): they are while he gores (gore.js)
+    this.goreW = 0;
     // the quiff's spring: how far it is lifted (radians, + is up and back) and how fast it is moving
     this.quiffA = 0;
     this.quiffV = 0;
@@ -1434,6 +1438,7 @@ export class PlayerModel {
     if (this.mount) this.slouch = MOUNT.hunch;
     this.perch = this.lastPerch = this.flyW = this.spin = this.aim = 0;
     this.buckT = this.crashT = 99;
+    this.goreW = 0;
     for (const k of HOG_POSE) this.hogT[k] = this.hogP[k] = 0;
     const kind = BODY[face] || (TAIL_AT[face] ? face : 'hat');
     const g = this.group;
@@ -1635,8 +1640,7 @@ export class PlayerModel {
     this.backing = false;
     if (this.mount && hs > 1.5) {
       const go = Math.atan2(-v.x, -v.z);
-      const off = Math.atan2(Math.sin(go - camYaw), Math.cos(go - camYaw));
-      this.backing = (st === 'RUN' || st === 'CROUCH') && Math.abs(off) > 2.1;
+      this.backing = backsUp(st, v.x, v.z, camYaw);
       want = this.backing ? go + Math.PI : go;
     }
     if (pc.mantle) want = Math.atan2(pc.mantle.nx, pc.mantle.nz);
@@ -1873,7 +1877,11 @@ export class PlayerModel {
     if (this.gear.length || this.extras.length) this.moveGear(dt, hs);
   }
 
-  /** Tusk's pieces (tusk.js), jointed: { root, hide, head, tail, legs: [{ upper, lower, hind }] } front left, front right, hind left, hind right. */
+  /**
+   * Tusk's pieces (tusk.js), jointed: { root, hide, head, tail, legs: [{ upper, lower, hind }],
+   * hot } with the legs front left, front right, hind left, hind right, and `hot` the glow over
+   * his tusks while he gores.
+   */
   buildHog(c, dress) {
     const piece = (slot, base, s) => this.mesh(dress(slot, base, s));
     const root = new THREE.Group();
@@ -1883,6 +1891,12 @@ export class PlayerModel {
     const head = new THREE.Group();
     head.position.fromArray(TUSK.HEAD_AT);
     head.add(piece('snout', () => TUSK.headParts(c)));
+    // the heat in his tusks while he gores (gore.js): unlit and added over them, faded in by heat()
+    this.goreMat = this.goreMat || glow({ key: 'hero-gore', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, power: 2.4, fog: 'additive' });
+    const hot = new THREE.Mesh(merge(TUSK.goreParts(c.gore), { raw: true }), this.goreMat);
+    hot.visible = false;
+    head.add(hot);
+    this.goreColor = c.gore;
     const tail = new THREE.Group();
     tail.position.fromArray(TUSK.TAIL_AT);
     tail.add(piece('hogTail', () => TUSK.tailParts(c)));
@@ -1903,7 +1917,7 @@ export class PlayerModel {
       }
     }
     root.add(hide);
-    return { root, hide, head, tail, legs };
+    return { root, hide, head, tail, legs, hot };
   }
 
   /** Snik's own pose in the saddle (or up in the air), laid over the targets `t`. */
@@ -1927,6 +1941,9 @@ export class PlayerModel {
   rideHog(dt, pc, hs, st, v, camYaw) {
     const t = this.hogT;
     for (const k of HOG_POSE) t[k] = 0;
+    // charging (gore.js): his tusks catch fire at once and cool off a little slower
+    const goring = hs > GORE.speed && !this.backing;
+    this.goreW += ((goring ? 1 : 0) - this.goreW) * (1 - Math.exp(-(goring ? 14 : 5) * dt));
     const run = clamp(hs / 8, 0, 1.3);
     // one stride a turn of the phase: quicker steps than a man's, the legs being shorter
     this.gait += dt * (this.backing ? -1 : 1) * Math.min(hs * 4.2, 11 + hs * 1.1);
@@ -2016,6 +2033,8 @@ export class PlayerModel {
       t.tail = 1.4;
     }
     if (!(st === 'SURF' || st === 'WALL SLIDE')) t.roll = clamp(-this.turn * Math.min(hs, 12) * 0.012, -0.3, 0.3);
+    // and he puts his head down to charge, tusks first
+    t.nod += 0.2 * this.goreW;
     // Hog Launch: up off the saddle, then back down into it
     if (this.perch > 0.02 && this.lastPerch <= 0.02) this.buckT = 0;
     if (this.perch <= 0.02 && this.lastPerch > 0.02) this.crashT = 0;
@@ -2050,6 +2069,7 @@ export class PlayerModel {
     const k = 1 - Math.exp(-16 * dt);
     for (const key of HOG_POSE) this.hogP[key] = lerp(this.hogP[key], t[key], k);
     this.poseHog();
+    this.heat(dt);
     // Snik: up in the air as far as he is thrown, turned to aim, spinning up there
     this.flyW = smooth(clamp(this.perch / 1.2, 0, 1));
     const aim = this.flyW > 0.3 ? 0 : clamp(Math.atan2(Math.sin(camYaw - this.yaw), Math.cos(camYaw - this.yaw)), -MOUNT.twist, MOUNT.twist);
@@ -2057,6 +2077,22 @@ export class PlayerModel {
     if (this.flyW > 0.5) this.spin += dt * FLY.spin * this.flyW;
     else this.spin += (Math.round(this.spin / (Math.PI * 2)) * Math.PI * 2 - this.spin) * (1 - Math.exp(-6 * dt));
     this.seat(jolt, run, st);
+  }
+
+  /** Tusk's tusks alight while he gores (gore.js): a flickering glow, and sparks streaming off the points. */
+  heat(dt) {
+    const h = this.rig.hog;
+    const w = this.goreW;
+    h.hot.visible = w > 0.02;
+    if (!h.hot.visible) return;
+    this.goreMat.opacity = w * (0.8 + 0.2 * Math.sin(this.time * 37) * Math.sin(this.time * 23));
+    if (!this.fx || !this.group.visible || w < 0.5) return;
+    h.head.updateWorldMatrix(true, false);
+    for (const s of [1, -1]) {
+      if (Math.random() >= dt * 70 * w) continue;
+      _v.set(s * TUSK.TIP[0], TUSK.TIP[1], TUSK.TIP[2]).applyMatrix4(h.head.matrixWorld);
+      this.fx.puff(_v.x, _v.y, _v.z, this.goreColor, (Math.random() - 0.5) * 0.8, 0.4 + Math.random() * 0.6, (Math.random() - 0.5) * 0.8, 0.22, 0, 0.16);
+    }
   }
 
   /** Tusk's pose (hogP) on his joints. */
