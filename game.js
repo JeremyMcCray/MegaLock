@@ -45838,20 +45838,24 @@ void main() {
     // and on a lucky run the chain goes on, each link less likely than the one before.
     // A critical cut is seen and heard: the soldier's blade flashes white with a glint on it, the
     // slash is a bright cross, and the edge rings, a step higher for each link of the chain.
+    // The Slashes upgrade (`w.s.slashes`) has every soldier cut more than once before it sinks away,
+    // SOLDIER_RECUT apart, down and back up in turn. Each of those cuts that crits casts a fresh
+    // soldier, so more slashes start more chains, and the soldiers cast again slash as often.
     // Each soldier is kept on the weapon (`w.troop`, one list per stage) as
-    //   { e, tid, x, y, z, ox, oz, yaw, t, struck, lunge, flash, chance, gen }
-    // `e` is what it rose for (`tid` its id: enemy records are reused), `ox`/`oz` where it stands
+    //   { e, tid, x, y, z, ox, oz, yaw, t, struck, lunge, flash, chance, gen, n, cuts }
+    // `e` is what it is cutting (`tid` its id: enemy records are reused), `ox`/`oz` where it stands
     // from it, `t` its age in seconds (below 0 it has not risen yet), `flash` how lit its blade
     // still is from a critical cut (1 falling to 0), `chance` the crit chance it cuts with (null:
-    // the hero's own) and `gen` how many soldiers came before it in its chain.
+    // the hero's own), `gen` how many soldiers came before it in its chain, `n` how many cuts it
+    // makes and `cuts` how many it has made.
     // Shadow Legion: heavier cuts, and each one sweeps through everything close round what is cut.
     {
       id: "soldiers",
       name: "Shadow Soldiers",
       icon: "\u265F",
-      desc: "A soldier of shadow rises behind each of the nearest enemies in mid range, cuts it and vanishes. One whose cut is a critical hit flashes its blade and is cast again at whatever is closest, with three quarters of the crit chance, so a lucky run of crits can chain on and on. Extra projectiles call more soldiers.",
-      base: { damage: 5, cooldown: 0.85, count: 2, size: 1, knock: 1 },
-      ups: [U.dmg(1.15), U.cd(0.93), U.count(0.45), U.size(0.12)],
+      desc: "A soldier of shadow rises behind each of the nearest enemies in mid range, cuts it and vanishes. One whose cut is a critical hit flashes its blade and is cast again at whatever is closest, with three quarters of the crit chance, so a lucky run of crits can chain on and on. Extra projectiles call more soldiers; extra slashes have each one cut again before it goes, and every cut that crits casts another.",
+      base: { damage: 5, cooldown: 0.85, count: 2, size: 1, knock: 1, slashes: 1 },
+      ups: [U.dmg(1.15), U.cd(0.93), U.count(0.45), U.size(0.12), { stat: "slashes", add: 1, label: "Slashes", int: true, w: 0.3 }],
       reach: (w, g) => SOLDIER_REACH * Math.sqrt(sizeOf(w, g)),
       /** The soldiers standing on this stage. A new stage starts with none. */
       squad(w, g) {
@@ -45882,8 +45886,8 @@ void main() {
       },
       /**
        * A soldier for enemy `e`, standing on its far side from (fx, fz) (`turn` radians round from
-       * there), that cuts with crit chance `chance` (null: the hero's own); `gen` soldiers came before
-       * it, and `t0` below 0 holds it back.
+       * there), that cuts with crit chance `chance` (null: the hero's own) as many times as the
+       * weapon has slashes; `gen` soldiers came before it, and `t0` below 0 holds it back.
        */
       call(w, g, e, fx, fz, chance, gen, t0 = 0, turn = 0) {
         const a = (Math.abs(e.x - fx) + Math.abs(e.z - fz) > 0.01 ? Math.atan2(e.z - fz, e.x - fx) : Math.random() * TAU) + turn + (Math.random() - 0.5) * 1.2;
@@ -45891,8 +45895,11 @@ void main() {
         const oz = Math.sin(a) * (e.r + SOLDIER_GAP);
         const x = e.x + ox;
         const z = e.z + oz;
-        this.squad(w, g).push({ e, tid: e.id, x, y: g.world.surfaceAt(x, z, e.y + 1.5), z, ox, oz, yaw: Math.atan2(ox, oz), t: t0, struck: false, lunge: 0, flash: 0, chance, gen });
+        const n = Math.max(1, Math.round(w.s.slashes || 1));
+        this.squad(w, g).push({ e, tid: e.id, x, y: g.world.surfaceAt(x, z, e.y + 1.5), z, ox, oz, yaw: Math.atan2(ox, oz), t: t0, struck: false, lunge: 0, flash: 0, chance, gen, n, cuts: 0 });
       },
+      /** When soldier `s` makes its last cut, in seconds of its age; it sinks away SOLDIER_FADE after. */
+      lastCut: (s2) => SOLDIER_RISE + (s2.n - 1) * SOLDIER_RECUT,
       /** One soldier's frame. Returns true once it has gone. */
       step(s2, w, g, dt) {
         const was = s2.t;
@@ -45902,7 +45909,7 @@ void main() {
         s2.flash = Math.max(0, s2.flash - dt * SOLDIER_FLASH);
         const e = s2.e;
         const live = e.alive && e.id === s2.tid;
-        if (!s2.struck) {
+        if (s2.cuts < s2.n) {
           if (live) {
             s2.x = e.x + s2.ox;
             s2.z = e.z + s2.oz;
@@ -45912,12 +45919,19 @@ void main() {
             g.fx.ring(s2.x, s2.y + 0.2, s2.z, 0.3, 1.3, 0.3, 10116351, "zthick");
             g.fx.burst(s2.x, s2.y + 0.3, s2.z, 8015103, 8, 2.5, 0.45, -5, 1.5);
           }
-          if (s2.t < SOLDIER_RISE) return false;
+          if (s2.t < SOLDIER_RISE + s2.cuts * SOLDIER_RECUT) return false;
           s2.struck = true;
           s2.lunge = 1;
           const o = live ? e : g.enemies.nearest(s2.x, s2.z, SOLDIER_GAP + 2);
+          if (o && !live) {
+            s2.e = o;
+            s2.tid = o.id;
+            s2.ox = s2.x - o.x;
+            s2.oz = s2.z - o.z;
+          }
           const crit = o ? this.cut(s2, w, g, o) : 0;
-          const tilt = s2.gen & 1 ? -0.7 : 0.7;
+          const tilt = s2.gen + s2.cuts & 1 ? -0.7 : 0.7;
+          s2.cuts++;
           if (crit) {
             s2.flash = 1;
             g.fx.slash(s2.x, s2.y + 1, s2.z, s2.yaw, 2.3, 16777215, tilt);
@@ -45927,11 +45941,11 @@ void main() {
           g.audio.play("swing", 0.14, Math.min(2.6, 1.6 + s2.gen * 0.15));
           return false;
         }
-        if (s2.t < SOLDIER_RISE + SOLDIER_FADE) return false;
+        if (s2.t < this.lastCut(s2) + SOLDIER_FADE) return false;
         g.fx.burst(s2.x, s2.y + 1, s2.z, 8015103, 6, 3, 0.35, -3);
         return true;
       },
-      /** Soldier `s` cuts enemy `o`; a crit casts it again. Returns how many times the cut crit. */
+      /** Soldier `s` cuts enemy `o`; a crit (any of its cuts) casts it again. Returns how many times the cut crit. */
       cut(s2, w, g, o) {
         const dx = o.x - s2.x;
         const dz = o.z - s2.z;
@@ -45958,8 +45972,9 @@ void main() {
             next = e;
           }
         });
-        if (next) this.call(w, g, next, o.x, o.z, chance * SOLDIER_KEEP, s2.gen + 1);
-        else if (o.alive) this.call(w, g, o, s2.x, s2.z, chance * SOLDIER_KEEP, s2.gen + 1);
+        const turn = s2.cuts * 2.1;
+        if (next) this.call(w, g, next, o.x, o.z, chance * SOLDIER_KEEP, s2.gen + 1, 0, turn);
+        else if (o.alive) this.call(w, g, o, s2.x, s2.z, chance * SOLDIER_KEEP, s2.gen + 1, 0, turn);
         g.fx.burst(o.x, o.y + o.h * 0.6, o.z, 15787775, 10, 5, 0.25);
         return crits;
       },
@@ -45968,10 +45983,17 @@ void main() {
         const sc = w.evo ? 1.12 : 1;
         for (const s2 of w.troop) {
           if (s2.t < 0) continue;
-          const k = Math.min(1, s2.t / SOLDIER_RISE, (SOLDIER_RISE + SOLDIER_FADE - s2.t) / (SOLDIER_FADE * 0.6));
+          const k = Math.min(1, s2.t / SOLDIER_RISE, (this.lastCut(s2) + SOLDIER_FADE - s2.t) / (SOLDIER_FADE * 0.6));
           if (k <= 0.02) continue;
           const l = Math.sin(s2.lunge * Math.PI) * 0.55;
-          const swing = s2.struck ? 1 - 0.5 * s2.lunge * s2.lunge : 0.5 * Math.pow(s2.t / SOLDIER_RISE, 3);
+          let swing = 0.5 * Math.pow(s2.t / SOLDIER_RISE, 3);
+          if (s2.struck) {
+            const down = s2.cuts & 1;
+            if (s2.cuts < s2.n) {
+              const u = clamp2((s2.t - SOLDIER_RISE) / SOLDIER_RECUT - (s2.cuts - 1), 0, 1);
+              swing = 0.5 + (down ? 0.5 : -0.5) * Math.sin(u * Math.PI);
+            } else swing = down ? 1 - 0.5 * s2.lunge * s2.lunge : 0.5 * s2.lunge * s2.lunge;
+          }
           drawShade(batch, s2.x - Math.sin(s2.yaw) * l, s2.y, s2.z - Math.cos(s2.yaw) * l, s2.yaw, k, -s2.lunge * 0.3, swing, s2.flash, sc);
           batch.add("zring", s2.x, s2.y + 0.14, s2.z, 0.85 * k, 1, 0.85 * k, 0, g.time * 1.5, 0, 9067775);
         }
@@ -46972,6 +46994,7 @@ void main() {
   var SOLDIER_GAP = 0.9;
   var SOLDIER_RISE = 0.2;
   var SOLDIER_FADE = 0.35;
+  var SOLDIER_RECUT = 0.2;
   var SOLDIER_HOP = 9;
   var SOLDIER_KEEP = 0.75;
   var SOLDIER_CLEAVE = 2.2;

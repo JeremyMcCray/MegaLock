@@ -7,8 +7,8 @@
 // Run with: npm test   (or on its own: node tests/loadouts.test.mjs)
 
 import { suite, makeGame, Bot } from '../tools/lib/headless.mjs';
-import { CHARACTER_BY_ID, LOADOUTS, computeStats, heroAs } from '../src/data.js';
-import { WEAPON_BY_ID, EVOLUTIONS, makeWeapon, evolveWeapon, weaponName, BOWS } from '../src/weapons.js';
+import { CHARACTER_BY_ID, LOADOUTS, RARITIES, computeStats, heroAs } from '../src/data.js';
+import { WEAPON_BY_ID, EVOLUTIONS, makeWeapon, evolveWeapon, weaponName, rollWeaponUpgrade, BOWS } from '../src/weapons.js';
 import { Projectiles } from '../src/combat.js';
 import { dosed } from '../src/venom.js';
 import { makeAbility } from '../src/abilities.js';
@@ -273,6 +273,55 @@ const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps * Math.max(1, Math.abs
   const w7 = arm('soldiers', true);
   run(w7, g7, 0.5);
   check('Shadow Legion: the cut sweeps through everything close round the enemy cut, and no farther', weaponName(w7) === 'Shadow Legion' && on(g7, mid).length === 1 && side.every((e) => on(g7, e).length === 1) && !on(g7, out).length, `${g7.hits.length} hits`);
+
+  // Slashes: an upgrade that has every soldier cut once more before it goes
+  const always = Object.assign(() => 0.9999, { chance: () => false }); // always the last upgrade on the list
+  const wu = arm('soldiers');
+  const [card] = rollWeaponUpgrade(always, wu, RARITIES[RARITIES.length - 1]);
+  card.apply(wu.s);
+  check('Slashes: a level of Shadow Soldiers can offer one more slash, one whatever the rarity', card.text === 'Slashes +1' && wu.s.slashes === 2, `${card.text}, ${wu.s.slashes}`);
+
+  const twice = foe(0, -6);
+  const g9 = one([twice], 0.4, 0);
+  const tilts = [];
+  g9.fx = { ...g9.fx, slash: (x, y, z, yaw, r, col, tilt) => tilts.push(tilt) };
+  const w9 = arm('soldiers');
+  w9.s.slashes = 2;
+  run(w9, g9, 0.3);
+  check('with two slashes a soldier has cut once at 0.3 s, and is still standing', on(g9, twice).length === 1 && w9.troop.length === 1, `${on(g9, twice).length} cuts`);
+  const drawn9 = [];
+  w9.def.draw(w9, g9, { add: (kind) => drawn9.push(kind) });
+  check('and is drawn, body and sword, between its cuts', drawn9.includes('shade') && drawn9.includes('shadearm'), drawn9.join());
+  run(w9, g9, 0.6);
+  const cuts9 = on(g9, twice);
+  check('it cuts the same enemy again a fifth of a second later, then sinks away', cuts9.length === 2 && Math.abs(cuts9[1].t - cuts9[0].t - 0.2) < 0.02 && w9.troop.length === 0, `${cuts9.length} cuts, ${w9.troop.length} standing`);
+  check('the first cut goes down and the next comes back up, its slash leaning the other way', tilts.length === 2 && tilts[0] === -tilts[1], tilts.join());
+
+  // a crit for any roll at 35% or more: both cuts of the first soldier crit (40%), and none of the
+  // cuts of the soldiers it casts (30%)
+  const g10 = one(pack(), 0.4, (c) => (c >= 0.35 ? 1 : 0));
+  const w10 = arm('soldiers');
+  w10.s.slashes = 2;
+  run(w10, g10, 0.45);
+  const cast = w10.troop.filter((s) => s.gen === 1);
+  const round = (s) => Math.atan2(s.oz, s.ox); // where a soldier stands round its enemy
+  const apartBy = cast.length === 2 ? Math.abs(Math.atan2(Math.sin(round(cast[0]) - round(cast[1])), Math.cos(round(cast[0]) - round(cast[1])))) : 0;
+  const turned = cast.length === 2 && cast[0].e === cast[1].e && apartBy > 0.8;
+  run(w10, g10, 2);
+  const firsts = g10.hits.filter((h) => near(h.crit, 0.4));
+  const thens = g10.hits.filter((h) => near(h.crit, 0.3));
+  check('every cut that crits casts a soldier of its own, not only the first: two crits, two more soldiers, which slash twice too', firsts.length === 2 && thens.length === 4 && g10.hits.length === 6, `${firsts.length} first cuts, ${thens.length} cast cuts, ${g10.hits.length} in all`);
+  check('the soldier the second crit casts stands well round from the one the first did', turned, `${cast.length} cast`);
+
+  const c2 = foe(0, -6);
+  const by2 = foe(0.6, -7.2);
+  const g11 = one([c2, by2], 0.1, 0);
+  const w11 = arm('soldiers');
+  w11.s.slashes = 2;
+  run(w11, g11, 0.3);
+  c2.alive = false; // its first cut killed it
+  run(w11, g11, 0.6);
+  check('one whose enemy dies between its cuts makes the next at whatever is closest to it', on(g11, c2).length === 1 && on(g11, by2).length === 1, `${on(g11, c2).length} and ${on(g11, by2).length}`);
 }
 
 // ---------------------------------------------------------------- Shadow Mire (Megumi)
