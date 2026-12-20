@@ -51570,7 +51570,6 @@ void main() {
         <div class="hero">
           <div class="hero-left">
             <h1 class="logo">MEGA<span>LOCK</span></h1>
-            <p class="tag">A horde-survival roguelike you play at speed. Weapons fire on their own. Your job is movement: dash, slide, wall jump, mantle and air strafe through the swarm, find the gate, kill the boss before the clock runs out.</p>
             <div class="chars" id="chars"></div>
             <div class="lockbox" id="lockbox" hidden></div>
             <div class="threatbox"><h4>Threat</h4><div id="threat-title"></div></div>
