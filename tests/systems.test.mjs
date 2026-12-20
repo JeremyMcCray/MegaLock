@@ -1,18 +1,18 @@
 // Headless checks for the systems that are plain data and logic: permanent upgrades, hero unlocks,
 // weapon evolutions, the stat sheet, key bindings, the practice course, the card tray's queue, the
-// shrine circuit, golden statues, the skins kept in the save, and the weapons and abilities of
-// Shank, Jinwoo, Megumi, Scrawl, Kai and Snik & Tusk.
+// shrine circuit, golden statues, the skins and loadouts kept in the save, the loadouts themselves,
+// and the weapons and abilities of Shank, Jinwoo, Megumi, Scrawl, Kai and Snik & Tusk.
 // Run with: npm test
 
 import { META_UPGRADES, metaCost, metaSpent, defaultMeta, normalizeMeta, metaStats, metaPerks, buyUpgrade, refundAll, shardsFor, heroUnlocked, unlockByFeats, buyHero } from '../src/meta.js';
-import { CHARACTERS, CHARACTER_BY_ID, TOMES, TOME_BY_ID, PROJECTILE_CARD, ITEMS, RARITIES, computeStats, baseStats, xpForLevel } from '../src/data.js';
+import { CHARACTERS, CHARACTER_BY_ID, TOMES, TOME_BY_ID, PROJECTILE_CARD, ITEMS, RARITIES, LOADOUTS, LOADOUT_WEAPONS, loadoutOf, heroAs, normalizeLoadouts, computeStats, baseStats, xpForLevel } from '../src/data.js';
 import { WEAPONS, WEAPON_BY_ID, EVOLUTIONS, EVO_LEVEL, makeWeapon, canEvolve, evolveWeapon, weaponName } from '../src/weapons.js';
 import { ABILITIES, makeAbility } from '../src/abilities.js';
 import { ACTIONS, Input, defaultBinds, normalizeBinds, isCloseChord } from '../src/input.js';
 import { hasIcon } from '../src/icons.js';
 import { makePracticeWorld } from '../src/world.js';
 import { PlayerController } from '../src/player.js';
-import { GAME } from '../src/config.js';
+import { GAME, MELEE } from '../src/config.js';
 import { mulberry32 } from '../src/util.js';
 import { Projectiles } from '../src/combat.js';
 import { normalizeSkins } from '../src/skins.js';
@@ -141,6 +141,76 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('every hero has a finite stat sheet at level 40', stats.every((s) => Object.values(s).every((v) => typeof v !== 'number' || Number.isFinite(v))));
 }
 
+// ---------------------------------------------------------------- loadouts (data.js: LOADOUTS)
+{
+  const base = baseStats();
+  check('every hero has another loadout', CHARACTERS.every((c) => (LOADOUTS[c.id] || []).length >= 1) && Object.keys(LOADOUTS).every((id) => CHARACTER_BY_ID[id]));
+  const all = Object.entries(LOADOUTS).flatMap(([hero, list]) => list.map((l) => ({ hero, ...l })));
+  const badId = all.filter((l) => !/^[a-z]{1,12}$/.test(l.id) || LOADOUTS[l.hero].filter((o) => o.id === l.id).length > 1);
+  check('loadout ids are a few small letters (they ride in challenge codes), one each per hero', !badId.length, badId.map((l) => l.hero + '/' + l.id).join());
+  check('every loadout has a title and a blurb', all.every((l) => l.title && l.blurb && !/TODO/.test(l.blurb)));
+  const badStat = all.filter((l) => [...Object.keys(l.base || {}), ...Object.keys(l.perLevel || {})].some((k) => !(k in base)));
+  check('their stats are real stats', !badStat.length, badStat.map((l) => l.id).join());
+  const own = new Set(CHARACTERS.map((c) => c.weapon));
+  const badW = all.filter((l) => !WEAPON_BY_ID[l.weapon] || own.has(l.weapon) || all.filter((o) => o.weapon === l.weapon).length > 1);
+  check('each starts with a weapon of its own, which no hero and no other loadout starts with', !badW.length && LOADOUT_WEAPONS.size === all.length, badW.map((l) => l.id).join());
+  check('a loadout weapon is listed with the weapons, after all the others', WEAPONS.slice(-all.length).every((w) => LOADOUT_WEAPONS.has(w.id)));
+
+  const kai = CHARACTER_BY_ID.kai;
+  const tide = heroAs(kai, 'undertow');
+  check('a hero in a loadout is the same hero with its weapon, title and blurb', tide.id === 'kai' && tide.look === kai.look && tide.ability === kai.ability && tide.weapon === 'whirlpool' && tide.title === 'Tide Caller' && tide.blurb === loadoutOf('kai', 'undertow').blurb && tide.loadout === 'undertow' && tide.classic === kai);
+  check('and the same object every time', heroAs(kai, 'undertow') === tide && Object.isFrozen(tide));
+  check('its own way, or a loadout it does not have, is the hero itself', heroAs(kai, '') === kai && heroAs(kai, 'wired') === kai && heroAs(kai, undefined) === kai && !kai.loadout);
+  // stats are laid over the hero's own, one by one
+  const zip = computeStats(runOf('zip'));
+  const wired = computeStats({ ...runOf('zip'), character: heroAs(CHARACTER_BY_ID.zip, 'wired') });
+  check('a loadout changes only the stats it names', wired.staminaMax === zip.staminaMax && wired.maxHp === zip.maxHp && wired.momentum === 0 && zip.momentum > 0 && wired.overclock > 0 && zip.overclock === 0);
+  const bog = computeStats({ ...runOf('snik', { level: 11 }), character: heroAs(CHARACTER_BY_ID.snik, 'bog') });
+  const snik = computeStats(runOf('snik', { level: 11 }));
+  check('a stat put back to its base value, or to 0 per level, takes away the hero’s own', bog.thorns === 0 && snik.thorns > 0 && bog.duration === 1 && snik.duration > 1 && bog.size > 1 && bog.gore === snik.gore && bog.maxHp === 130);
+  check('every hero in every loadout has a finite stat sheet at level 40', all.every((l) => Object.values(computeStats({ ...runOf(l.hero, { level: 40 }), character: heroAs(CHARACTER_BY_ID[l.hero], l.id) })).every((v) => typeof v !== 'number' || Number.isFinite(v))));
+
+  const saved = normalizeLoadouts(JSON.parse('{"zip":"wired","shank":"wired","dusty":"nonsense","nobody":"wired","jinwoo":5,"__proto__":{"megumi":"binder"},"kai":"undertow"}'));
+  check('a damaged list of loadouts keeps only loadouts their heroes have', JSON.stringify(saved) === '{"zip":"wired","kai":"undertow"}', JSON.stringify(saved));
+  check('and a missing or mangled one is an empty list', [null, undefined, 'zip', 3, [], ['wired']].every((v) => JSON.stringify(normalizeLoadouts(v)) === '{}'));
+}
+
+{
+  // a loadout picked for a hero is kept for that hero (the real Game methods, on a stand-in), and
+  // the hero stands on the title screen dressed for the weapon it starts with
+  const had = globalThis.window;
+  globalThis.window = { addEventListener() {} };
+  const { Game } = await import('../src/main.js');
+  globalThis.window = had;
+  const g = Object.create(Game.prototype);
+  let built = null;
+  let saved = 0;
+  Object.assign(g, {
+    save: { skins: {}, loadouts: {} },
+    persist() {
+      saved++;
+    },
+    model: {
+      setCharacter(ch) {
+        built = ch;
+      },
+      playIntro() {},
+    },
+    pc: { reset() {}, teleport() {} },
+    titleSpot: { x: 0, y: 0, z: 0 },
+  });
+  check('a loadout picked for a hero is kept for that hero', g.setLoadout('kai', 'undertow') === true && g.save.loadouts.kai === 'undertow' && saved === 1 && g.loadoutFor('kai') === 'undertow' && g.loadoutFor('zip') === '');
+  check('another hero’s loadout, or one there is not, is refused', g.setLoadout('kai', 'wired') === false && g.setLoadout('kai', 'nonsense') === false && g.loadoutFor('kai') === 'undertow' && saved === 1);
+  g.previewCharacter('kai');
+  const shown = built;
+  g.setLoadout('kai', '');
+  g.previewCharacter('kai');
+  check('the hero stands on the title screen in it, and its own way again once that is picked', shown.weapon === 'whirlpool' && built === CHARACTER_BY_ID.kai && !('kai' in g.save.loadouts) && saved === 2);
+  const old = Object.create(Game.prototype);
+  old.save = {};
+  check('a save from before there were loadouts plays every hero its own way', old.loadoutFor('kai') === '' && old.heroFor(CHARACTER_BY_ID.kai) === CHARACTER_BY_ID.kai);
+}
+
 // ---------------------------------------------------------------- evolutions
 {
   const missing = WEAPONS.filter((w) => !EVOLUTIONS[w.id]).map((w) => w.id);
@@ -149,8 +219,11 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('every evolution names a real tome', !noTome.length, noTome.join(','));
   const noWeapon = Object.keys(EVOLUTIONS).filter((id) => !WEAPON_BY_ID[id]);
   check('every evolution belongs to a real weapon', !noWeapon.length, noWeapon.join(','));
-  const tomes = Object.values(EVOLUTIONS).map((e) => e.tome);
-  check('no two evolutions want the same tome', new Set(tomes).size === tomes.length);
+  // a tome evolves one weapon that level-ups deal; a loadout's weapon wants its hero's tome as well
+  const tomes = WEAPONS.filter((w) => !LOADOUT_WEAPONS.has(w.id)).map((w) => EVOLUTIONS[w.id].tome);
+  check('no two weapons dealt at level-ups want the same tome', new Set(tomes).size === tomes.length);
+  const twins = Object.entries(LOADOUTS).flatMap(([hero, list]) => list.filter((l) => EVOLUTIONS[l.weapon].tome !== EVOLUTIONS[CHARACTER_BY_ID[hero].weapon].tome).map((l) => l.weapon));
+  check('a loadout’s weapon evolves with the same tome as its hero’s own weapon', !twins.length, twins.join());
   const badKey = [];
   for (const [id, e] of Object.entries(EVOLUTIONS)) for (const k of Object.keys(e.mul || {})) if (!(k in WEAPON_BY_ID[id].base)) badKey.push(`${id}.${k}`);
   check('evolution multipliers touch stats the weapon has', !badKey.length, badKey.join(','));
@@ -448,6 +521,12 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('every +1 Projectile card is Legendary', all.length > 0 && all.every((c) => c.rarity === legendary && c.lines[0].startsWith('<b>+1</b>')), `${all.length} cards`);
   check('it comes up far less often than another level of a tome', plain.proj.length * 40 < plain.might, `${plain.proj.length} +1 Projectile vs ${plain.might} Might in ${plain.n} level-ups`);
   check('it still comes up with every tome slot taken', packed.proj.length > 0, `${packed.proj.length} in ${packed.n}`);
+  // a loadout's weapon is its hero's alone: never dealt, even to that hero, while the rest are
+  const dealt = new Set();
+  const g2 = game([], 0);
+  for (let i = 0; i < 4000; i++) for (const c of g2.makeOffers()) if (c.kind === 'New weapon') dealt.add(c.title);
+  const names = (pred) => WEAPONS.filter(pred).map((w) => w.name);
+  check('level-ups deal every weapon but the loadouts’', names((w) => !LOADOUT_WEAPONS.has(w.id) && w.id !== CHARACTERS[0].weapon).every((n) => dealt.has(n)) && names((w) => LOADOUT_WEAPONS.has(w.id)).every((n) => !dealt.has(n)), [...dealt].join(', '));
   check('luck makes it come up more often', lucky.proj.length > plain.proj.length * 5, `${lucky.proj.length} with luck vs ${plain.proj.length} without`);
   const g = game(full, 0);
   const before = computeStats(g.run).count;
@@ -657,8 +736,8 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
       audio: { play() {} },
       fx: { bolt() {}, puff() {}, slash() {}, ring() {}, burst() {} },
       hits: [],
-      hitEnemy(e, dmg, w, kx = 0, kz = 0) {
-        this.hits.push({ e, dmg, w, kx, kz });
+      hitEnemy(e, dmg, w, kx = 0, kz = 0, knock = 0) {
+        this.hits.push({ e, dmg, w, kx, kz, knock });
         if (w) w.dealt += dmg;
       },
       enemies: {
@@ -1288,13 +1367,17 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
       check('and the wave at the nose of his board sits on the slope ahead, leaning down it', b && Math.abs(b.y - b.z * 0.3) < 0.05 && Math.abs(b.dy + 0.3) < 0.05, b ? `${(b.y - b.z * 0.3).toFixed(2)} m off the ground, slope ${b.dy.toFixed(2)}` : 'none');
     }
     {
-      // the wave at the nose of his board, through a few enemies ahead
-      const path = foe(0.3, -40, { slowT: 0, slowMul: 1 });
-      const side = foe(-1.2, -45, { slowT: 0, slowMul: 1 });
-      const clear = foe(4, -50, { slowT: 0, slowMul: 1 });
-      const { gs, abs, pc, go } = surfer(undefined, [path, side, clear]);
+      // the wave at the nose of his board, through a few enemies ahead: a light one in his path, a
+      // heavy one beside it, one just out of his reach but in the wave's, one clear of the wave, and
+      // the boss
+      const path = foe(0.3, -40, { slowT: 0, slowMul: 1, mass: 1 });
+      const heavy = foe(-0.6, -45, { slowT: 0, slowMul: 1, mass: 20, r: 1.15 });
+      const side = foe(-1.2, -50, { slowT: 0, slowMul: 1, mass: 1 });
+      const clear = foe(4, -55, { slowT: 0, slowMul: 1, mass: 1 });
+      const boss = foe(0, -70, { slowT: 0, slowMul: 1, mass: 60, r: 2, boss: true });
+      const { gs, abs, pc, go } = surfer(undefined, [path, heavy, side, clear, boss]);
       pc.sliding = true;
-      go(3);
+      go(4);
       const thrown = (e) => on(gs, e).filter((h) => h.kx || h.kz);
       const [a] = thrown(path);
       const [s] = thrown(side);
@@ -1304,6 +1387,36 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
         `${thrown(path).length} and ${thrown(side).length} hits`,
       );
       check('and leaves alone what is clear of it', on(gs, clear).length === 0);
+      check('what it hits cannot hit back for half a second, as when Tusk gores it; the boss still can', [path, heavy, side].every((e) => e.atkCd === 0.5) && thrown(boss).length === 1 && !boss.atkCd);
+      // how far off his line (x = 0) a throw leaves an enemy, once it has carried it all the way, and
+      // how far that is out of his reach
+      const lands = (e) => {
+        const [h] = thrown(e);
+        return Math.abs(e.x + (h.kx * h.knock * gs.stats.knockback) / e.mass / MELEE.KNOCK_FADE);
+      };
+      const clearOf = (e) => lands(e) - (e.r + MELEE.REACH);
+      check(
+        'it throws what was in his reach half a metre out of it, a brute twenty times heavier as far as a grub',
+        Math.abs(clearOf(path) - 0.5) < 1e-9 && Math.abs(clearOf(heavy) - 0.5) < 1e-9,
+        `${clearOf(path).toFixed(2)} and ${clearOf(heavy).toFixed(2)} m clear`,
+      );
+      check('and what was out of it already, half a metre further out', Math.abs(lands(side) - 1.7) < 1e-9, `${lands(side).toFixed(2)} m off his line`);
+      check('the boss it only nudges', thrown(boss)[0].knock === 6);
+    }
+    {
+      // an enemy that keeps up with him, just ahead of him in the wave
+      const pacer = foe(0, -6, { slowT: 0, slowMul: 1, mass: 1 });
+      const { gs, pc, go } = surfer(undefined, [pacer]);
+      pc.sliding = true;
+      const at = [];
+      for (let t = 0; t < 2.5; t += 1 / 60) {
+        pacer.z = pc.pos.z - 1.5;
+        const n = gs.hits.length;
+        go(1 / 60);
+        if (gs.hits.slice(n).some((h) => h.e === pacer && (h.kx || h.kz))) at.push(t);
+      }
+      const gaps = at.slice(1).map((t, i) => t - at[i]);
+      check('it hits an enemy that keeps up with it again every 0.6 s, and no more often', at.length >= 3 && gaps.every((d) => Math.abs(d - 0.6) < 0.02), gaps.map((d) => d.toFixed(2)).join(' '));
     }
     {
       // flat, with a 2 m drop 30 m on

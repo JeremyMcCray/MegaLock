@@ -1,0 +1,414 @@
+// Headless checks of the loadouts (data.js: LOADOUTS), every hero's other way to play, and of the
+// nine weapons they start with. First each weapon on a flat stand-in field whose enemies only record
+// what hits them (as in tests/systems.test.mjs), plain and evolved; then the real game (Game's own
+// methods on stand-ins for the page, the renderer and the sound: see tools/lib/headless.mjs): every
+// kind of run starts a hero in its loadout with the loadout's weapon, and every loadout weapon, plain
+// and evolved, plays a bot run without an error.
+// Run with: npm test   (or on its own: node tests/loadouts.test.mjs)
+
+import { suite, makeGame, Bot } from '../tools/lib/headless.mjs';
+import { CHARACTER_BY_ID, LOADOUTS, computeStats, heroAs } from '../src/data.js';
+import { WEAPON_BY_ID, EVOLUTIONS, makeWeapon, evolveWeapon, weaponName } from '../src/weapons.js';
+import { Projectiles } from '../src/combat.js';
+import { dosed } from '../src/venom.js';
+import { defaultSeeded } from '../src/seeded.js';
+
+const { check, done } = suite();
+
+// ---------------------------------------------------------------- a stand-in field
+let ids = 0;
+const foe = (x, z, o = {}) => ({ id: ++ids, x, y: 0, z, r: 0.5, h: 1.6, alive: true, boss: false, elite: false, remote: false, mass: 1, kx: 0, kz: 0, slowT: 0, slowMul: 1, speed: 4, ...o });
+/**
+ * A flat field with hero `hero` (in loadout `lo`) at its middle, and enemies that only record what
+ * hits them. `g.crits` is what every blow returns (how many times it crit).
+ */
+function arena(hero, lo, foes) {
+  const near = (x, z, range, filter) => {
+    let best = null;
+    let bd = range;
+    for (const e of foes) {
+      const d = Math.hypot(e.x - x, e.z - z);
+      if (e.alive && d < bd && (!filter || filter(e))) {
+        bd = d;
+        best = e;
+      }
+    }
+    return best;
+  };
+  const character = heroAs(CHARACTER_BY_ID[hero], lo);
+  const g = {
+    time: 0,
+    level: 1,
+    stats: computeStats({ character, level: 1, tomes: [], boons: {}, items: [] }),
+    pc: { pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 } },
+    cam: { yaw: 0, pitch: 0 },
+    world: { surfaceAt: () => 0, heightAt: () => 0, pointInBox: () => false },
+    ability: {},
+    crits: 0,
+    damageMul: () => 1,
+    attackSpeedMul: () => 1,
+    camShake() {},
+    heal() {},
+    audio: { play() {} },
+    fx: { bolt() {}, puff() {}, slash() {}, ring() {}, burst() {} },
+    hits: [],
+    hitEnemy(e, dmg, w, kx = 0, kz = 0, knock = 0) {
+      this.hits.push({ e, dmg, w, kx, kz, knock, t: this.time });
+      if (w) w.dealt += dmg;
+      return this.crits;
+    },
+    enemies: {
+      boss: null,
+      hash: { query: (x, z, r, fn) => foes.forEach((e) => fn(e)) },
+      forRadius(x, z, r, fn) {
+        for (const e of foes) {
+          const d = Math.hypot(e.x - x, e.z - z);
+          if (e.alive && d <= r + e.r) fn(e, d);
+        }
+      },
+      nearest: near,
+      nearestPriority: near,
+    },
+  };
+  g.proj = new Projectiles(g);
+  return g;
+}
+const on = (g, e) => g.hits.filter((h) => h.e === e);
+/** `secs` of the weapon and the shots it fired, a frame at a time (`each` runs before every frame). */
+function run(w, g, secs, each = null) {
+  const dt = 1 / 60;
+  for (let t = 0; t < secs - 1e-9; t += dt) {
+    if (each) each(dt);
+    g.time += dt;
+    w.def.update(w, g, dt);
+    g.proj.update(dt);
+  }
+}
+/** A weapon, ready to fire, evolved if asked. */
+function arm(id, evo = false) {
+  const w = makeWeapon(WEAPON_BY_ID[id]);
+  if (evo) evolveWeapon(w, { flags: {} });
+  w.t = 0;
+  return w;
+}
+const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps * Math.max(1, Math.abs(b));
+
+// ---------------------------------------------------------------- Live Wire (Zip)
+{
+  const e = foe(3, -3);
+  const g = arena('zip', 'wired', [e]);
+  const w = arm('livewire');
+  run(w, g, 1);
+  check('Live Wire: standing still it charges slowly, and has not fired in a second', g.hits.length === 0);
+  run(w, g, 2.2);
+  check('but it has after three', on(g, e).length === 1 && on(g, e)[0].dmg === w.s.damage, `${g.hits.length} hits`);
+
+  const e2 = foe(3, -3);
+  const g2 = arena('zip', 'wired', [e2]);
+  const w2 = arm('livewire');
+  run(w2, g2, 0.5, (dt) => (g2.pc.pos.x += 15 * dt)); // 7.5 m at 15 m/s
+  check('covering ground charges it: 7.5 m at a run fires an arc', on(g2, e2).length >= 1, `${g2.hits.length} hits`);
+
+  // an arc jumps on from the first enemy to the next, losing a fifth each time, twice
+  const line = [foe(0, -4), foe(0, -9), foe(0, -14), foe(0, -19)];
+  const g3 = arena('zip', 'wired', line);
+  const w3 = arm('livewire');
+  w3.def.update(w3, g3, 1 / 60); // the first frame sets it up
+  w3.charge = 1e9; // as if it had run far enough
+  w3.def.update(w3, g3, 1 / 60);
+  const d = line.map((x) => (on(g3, x)[0] || { dmg: 0 }).dmg);
+  check('an arc hits the nearest enemy, and jumps on to two more, each a fifth weaker', near(d[0], w3.s.damage) && near(d[1], w3.s.damage * 0.8) && near(d[2], w3.s.damage * 0.64) && d[3] === 0, d.map((v) => v.toFixed(1)).join(' '));
+
+  const far = foe(0, -40);
+  const list = [far];
+  const g4 = arena('zip', 'wired', list);
+  const w4 = arm('livewire');
+  run(w4, g4, 4);
+  const held = w4.charge;
+  far.z = -5;
+  run(w4, g4, 1 / 60);
+  check('with nothing in reach it holds the charge, and fires the moment something comes', g4.hits.length === 1 && held > 5, `held ${held.toFixed(1)} m`);
+
+  // Tesla Stride: arcs that lose nothing, and a crackle all round him
+  const pack = [foe(0, -4), foe(0, -9), foe(0, -14), foe(2, 1)];
+  const g5 = arena('zip', 'wired', pack);
+  const w5 = arm('livewire', true);
+  w5.def.update(w5, g5, 1 / 60);
+  w5.charge = 1e9;
+  w5.def.update(w5, g5, 1 / 60);
+  const d5 = pack.slice(0, 3).map((x) => on(g5, x)[0].dmg);
+  check('Tesla Stride: its arcs lose nothing as they jump, and it crackles round him', weaponName(w5) === 'Tesla Stride' && d5.every((v) => near(v, w5.s.damage)) && on(g5, pack[3]).some((h) => near(h.dmg, w5.s.damage * 0.5)), d5.join(' '));
+}
+
+// ---------------------------------------------------------------- Slug Shot (Shank)
+{
+  const line = [foe(0, -5), foe(0, -8), foe(0, -11), foe(0, -14)];
+  const aside = foe(4, -8);
+  const g = arena('shank', 'slugger', [...line, aside]);
+  const w = arm('slug');
+  run(w, g, 0.6);
+  const d = line.map((x) => on(g, x).map((h) => h.dmg));
+  check('Slug Shot: one slug goes through every enemy in its line, once each', d.every((x) => x.length === 1) && !on(g, aside).length, d.map((x) => x.length).join());
+  check('each one it goes through makes it hit 15% harder', d.every((x, i) => near(x[0], w.s.damage * Math.pow(1.15, i))), d.map((x) => x[0].toFixed(1)).join(' '));
+  const g2 = arena('shank', 'slugger', [foe(0, -34)]);
+  const w2 = arm('slug');
+  run(w2, g2, 0.6);
+  check('it reaches about thirty metres', g2.hits.length === 0 && !g2.proj.list.length);
+
+  // Breaching Round: through everything (no more than three times as hard), and a burst where it stops
+  const crowd = [];
+  for (let i = 0; i < 14; i++) crowd.push(foe(0, -3 - i * 0.9));
+  const g3 = arena('shank', 'slugger', crowd);
+  const w3 = arm('slug', true);
+  let burst = null;
+  const breach = w3.def.breach;
+  w3.def = { ...w3.def, breach: (ww, gg, at, dmg) => ((burst = { x: at.x, z: at.z }), breach.call(w3.def, ww, gg, at, dmg)) };
+  run(w3, g3, 1);
+  const first = crowd.map((x) => on(g3, x)[0]);
+  const top = Math.max(...first.map((h) => (h ? h.dmg : 0)));
+  check('Breaching Round: it goes through a crowd of fourteen, hitting no more than three times as hard', first.every(Boolean) && near(top, w3.s.damage * 3, 1e-3), `${first.filter(Boolean).length} hit, top ${(top / w3.s.damage).toFixed(2)}x`);
+  const last = crowd[crowd.length - 1];
+  check('and bursts at the last enemy it went through, hurting everything round it', !!burst && Math.hypot(burst.x - last.x, burst.z - last.z) < 0.01 && on(g3, last).length === 2 && on(g3, crowd[crowd.length - 3]).length === 2, burst ? `at z ${burst.z.toFixed(1)}` : 'no burst');
+}
+
+// ---------------------------------------------------------------- Shadow Kunai (Jinwoo)
+{
+  const a = foe(-3, -6);
+  const b = foe(4, -7);
+  const g = arena('jinwoo', 'hunter', [a, b]);
+  const w = arm('kunai');
+  run(w, g, 0.5);
+  check('Shadow Kunai: a kunai at each of the two nearest enemies', on(g, a).length === 1 && on(g, b).length === 1, `${on(g, a).length} and ${on(g, b).length}`);
+
+  const pack = [foe(0, -6), foe(2, -9), foe(-2, -9), foe(0, -12), foe(3, -12), foe(-3, -12), foe(1, -15)];
+  const g2 = arena('jinwoo', 'hunter', pack);
+  g2.stats.count = -1; // one kunai a throw
+  const w2 = arm('kunai');
+  run(w2, g2, 0.6);
+  check('one that does not crit does not split', g2.hits.length === 1, `${g2.hits.length} hits`);
+  const g3 = arena('jinwoo', 'hunter', pack);
+  g3.stats.count = -1;
+  g3.crits = 1;
+  const w3 = arm('kunai');
+  run(w3, g3, 0.7);
+  check('one that crits splits into two that fly on, and those split again, but no deeper', g3.hits.length === 7, `${g3.hits.length} hits (1 + 2 + 4)`);
+  const split = g3.hits.slice(1);
+  check('the pieces keep three quarters of what they split from', split.slice(0, 2).every((h) => near(h.dmg, w3.s.damage * 0.75)) && split.slice(2).every((h) => near(h.dmg, w3.s.damage * 0.5625)));
+  const g4 = arena('jinwoo', 'hunter', pack);
+  g4.stats.count = -1;
+  g4.crits = 1;
+  const w4 = arm('kunai', true);
+  run(w4, g4, 0.8);
+  check('Night Rain: a crit splits one into three', weaponName(w4) === 'Night Rain' && g4.hits.length > 7, `${g4.hits.length} hits`);
+}
+
+// ---------------------------------------------------------------- Shadow Mire (Megumi)
+{
+  const e = foe(0, -8);
+  const by = foe(1.5, -8);
+  const out = foe(5, -8);
+  const g = arena('megumi', 'binder', [e, by, out]);
+  const w = arm('mire');
+  run(w, g, 0.1);
+  const pool = w.mires[0];
+  check('Shadow Mire: a pool opens under the nearest enemy', w.mires.length === 1 && Math.hypot(pool.x - e.x, pool.z - e.z) < 0.01);
+  const life = pool.life;
+  run(w, g, life);
+  check('it cuts what stands in it every 0.4 s while it is open, and nothing outside it', on(g, e).length >= 6 && on(g, e).length <= 7 && on(g, by).length === on(g, e).length && !on(g, out).length, `${on(g, e).length} cuts`);
+  check('and slows it by 30%', e.slowMul === 0.7 && e.slowT > 0);
+  run(w, g, 0.4);
+  check('then it closes and is gone', !w.mires.some((p) => p === pool));
+
+  const f = foe(2, -8);
+  const g2 = arena('megumi', 'binder', [foe(0, -8), f]);
+  const w2 = arm('mire', true);
+  run(w2, g2, 0.6);
+  check('Abyssal Mire: what stands in it is dragged toward the middle, and all but stopped', weaponName(w2) === 'Abyssal Mire' && f.kx < -0.5 && Math.abs(f.kz) < 0.1 && f.slowMul === 0.3, `kx ${f.kx.toFixed(2)}, slow ${f.slowMul}`);
+}
+
+// ---------------------------------------------------------------- Crayon Circle (Scrawl)
+{
+  const e = foe(0, -8);
+  const inside = foe(1.5, -8);
+  const out = foe(6, -8);
+  const g = arena('scrawl', 'marker', [e, inside, out]);
+  const w = arm('circle');
+  run(w, g, 0.3);
+  check('Crayon Circle: it is drawn round the nearest enemy, and cuts nothing while it is being drawn', w.circles.length === 1 && g.hits.length === 0 && Math.hypot(w.circles[0].x - e.x, w.circles[0].z - e.z) < 0.01);
+  run(w, g, 0.2);
+  const cut = on(g, inside)[0];
+  check('when it closes it cuts everything inside it once, and pulls it in', on(g, e).length === 1 && on(g, inside).length === 1 && !on(g, out).length && cut.kx < -0.99 && cut.knock === w.s.knock);
+  let drawn = 0;
+  w.def.draw(w, g, { add: () => drawn++ });
+  check('it is drawn as strokes of wax', drawn >= 10);
+  const c = w.circles[0];
+  run(w, g, 0.6);
+  check('then it fades away', !w.circles.includes(c));
+
+  const g2 = arena('scrawl', 'marker', [foe(0, -8)]);
+  const w2 = arm('circle', true);
+  run(w2, g2, 0.8);
+  const two = g2.hits.map((h) => h.dmg / w2.s.damage);
+  check('Magic Circle: the star inside cuts again a moment later, for 60%', weaponName(w2) === 'Magic Circle' && two.length === 2 && near(two[0], 1) && near(two[1], 0.6), two.join(' '));
+}
+
+// ---------------------------------------------------------------- Whirlpool (Kai)
+{
+  const e = foe(0, -8);
+  const rim = foe(4, -8);
+  const g = arena('kai', 'undertow', [e, rim]);
+  const w = arm('whirlpool');
+  run(w, g, 0.5);
+  const v = w.eddies[0];
+  check('Whirlpool: it opens under the nearest enemy', w.eddies.length === 1 && Math.hypot(v.x - e.x, v.z - e.z) < 0.01);
+  check('and drags what is round it in toward the middle, and round', rim.kx < -0.5 && Math.abs(rim.kz) > 0.1, `kx ${rim.kx.toFixed(2)} kz ${rim.kz.toFixed(2)}`);
+  const churn = on(g, e).length;
+  run(w, g, v.life);
+  const slaps = on(g, e).filter((h) => near(h.dmg, w.s.damage * 2));
+  check('it churns what is in it, and slaps down on it once as it closes', churn >= 1 && slaps.length === 1 && on(g, rim).every((h) => h.dmg === w.s.damage || near(h.dmg, w.s.damage * 2)), `${on(g, e).length} hits`);
+  run(w, g, 0.5);
+  check('then it is gone', !w.eddies.includes(v));
+  // a boss counts as nearer than it is, so the pool is put down by hand beside one
+  const boss = foe(2, -8, { boss: true });
+  const g1 = arena('kai', 'undertow', [boss]);
+  const w1 = arm('whirlpool');
+  w1.t = 99;
+  w1.def.pools(w1, g1).push({ x: 0, y: 0, z: -8, r: 3.3, t: 0, life: 2, tick: 0 });
+  run(w1, g1, 0.5);
+  check('but it does not drag a boss', boss.kx === 0 && boss.kz === 0 && on(g1, boss).length >= 1);
+
+  const f = foe(1, -8);
+  const g2 = arena('kai', 'undertow', [foe(0, -8), f]);
+  const w2 = arm('whirlpool', true);
+  run(w2, g2, w2.s.duration * g2.stats.duration + 0.4);
+  const geyser = on(g2, f).find((h) => near(h.dmg, w2.s.damage * 4));
+  check('Maelstrom: it ends in a geyser that throws everything in it away', weaponName(w2) === 'Maelstrom' && geyser && geyser.kx > 0.9 && geyser.knock > w2.s.knock * 2);
+}
+
+// ---------------------------------------------------------------- Puffball (Snik & Tusk)
+{
+  const e = foe(0, -9);
+  const out = foe(8, -9);
+  const g = arena('snik', 'bog', [e, out]);
+  const w = arm('puffball');
+  run(w, g, 1.2);
+  const c = w.puffs[0];
+  check('Puffball: a puffball is lobbed at the nearest enemy and bursts where it lands, in a cloud', w.puffs.length === 1 && Math.hypot(c.x - e.x, c.z - e.z) < 1.5, w.puffs.length ? `${Math.hypot(c.x - e.x, c.z - e.z).toFixed(2)} m off` : 'no cloud');
+  run(w, g, 1.5);
+  check('the longer an enemy stays in it the more poison it carries', dosed(g, w, e) >= 3 && dosed(g, w, out) === 0, `${dosed(g, w, e)} doses`);
+  check('and the poison hurts it', on(g, e).length >= 3 && !on(g, out).length);
+  run(w, g, 3);
+  check('the cloud thins away', !w.puffs.includes(c));
+
+  const v = foe(0, -9);
+  const g2 = arena('snik', 'bog', [v]);
+  const w2 = arm('puffball', true);
+  run(w2, g2, 2);
+  const before = w2.puffs.length;
+  v.alive = false; // it dies with spores in it
+  run(w2, g2, 1 / 60);
+  check('Rot Bloom: what dies with spores in it bursts in a cloud of its own', weaponName(w2) === 'Rot Bloom' && w2.puffs.length === before + 1 && w2.puffs[w2.puffs.length - 1].small);
+}
+
+// ---------------------------------------------------------------- Blast Lances (Aaron Hunter)
+{
+  const e = foe(0, -12);
+  const by = foe(2, -12);
+  const out = foe(6, -12);
+  const g = arena('aaron', 'siege', [e, by, out]);
+  const w = arm('lances');
+  run(w, g, 0.3);
+  check('Blast Lances: a lance sticks in the nearest enemy, and has not gone off yet', w.stuck.length === 1 && w.stuck[0].e === e && !on(g, by).length);
+  e.x = 1; // it moves, and the lance with it
+  run(w, g, 1 / 60);
+  check('it stays in the enemy as the enemy moves', near(w.stuck[0].x - e.x, w.stuck[0].ox));
+  run(w, g, 0.5);
+  const blast = on(g, by)[0];
+  check('then it blows up, hurting everything round it but not farther off', w.stuck.length === 0 && blast && near(blast.dmg, w.s.damage) && !on(g, out).length);
+
+  const g2 = arena('aaron', 'siege', [foe(0, -12)]);
+  g2.pc.vel.x = 20;
+  const w2 = arm('lances');
+  run(w2, g2, 0.9);
+  const big = Math.max(...g2.hits.map((h) => h.dmg));
+  check('fired at 20 m/s, it hits twice as hard', near(big, w2.s.damage * 2), `${(big / w2.s.damage).toFixed(2)}x`);
+
+  const path = [foe(0, -5), foe(0.3, -6.5)];
+  const beyond = foe(0, -14);
+  const g3 = arena('aaron', 'siege', [...path, beyond]);
+  const w3 = arm('lances', true);
+  run(w3, g3, 0.5);
+  check('Thunderhead: it cuts through what is in its way, and blows up at once where it lands, just past its enemy', weaponName(w3) === 'Thunderhead' && path.every((x) => on(g3, x).length === 2) && !on(g3, beyond).length && !w3.stuck.length, [...path, beyond].map((x) => on(g3, x).length).join());
+}
+
+// ---------------------------------------------------------------- Dynamite (Dusty)
+{
+  const e = foe(0, -12, { speed: 4 });
+  const g = arena('dusty', 'prospector', [e]);
+  const w = arm('dynamite');
+  const blasts = [];
+  const blast = w.def.blast;
+  w.def = { ...w.def, blast: (ww, gg, x, y, z, dmg, small) => (blasts.push({ x, z, t: g.time, small }), blast.call(w.def, ww, gg, x, y, z, dmg, small)) };
+  run(w, g, 0.85);
+  check('Dynamite: a stick is lobbed, and has not gone off before its fuse is out', blasts.length === 0 && g.hits.length === 0);
+  run(w, g, 0.3);
+  check('then it goes off, a second after the throw', blasts.length === 1 && blasts[0].t > 0.9 && blasts[0].t < 1.05, blasts.map((b) => b.t.toFixed(2)).join());
+  check('in front of the enemy, where it is coming to: nearer the hero than the enemy is', blasts.length && blasts[0].z > e.z + 0.5 && blasts[0].z < 0, blasts.length ? `at z ${blasts[0].z.toFixed(1)}, the enemy at ${e.z}` : '');
+
+  const g2 = arena('dusty', 'prospector', [foe(0, -12)]);
+  const w2 = arm('dynamite', true);
+  const b2 = [];
+  const blast2 = w2.def.blast;
+  w2.def = { ...w2.def, blast: (ww, gg, x, y, z, dmg, small) => (b2.push({ small, dmg }), blast2.call(w2.def, ww, gg, x, y, z, dmg, small)) };
+  run(w2, g2, 2);
+  check('Nitro: every blast scatters four smaller sticks that go off after it, half as hard', weaponName(w2) === 'Nitro' && b2.filter((b) => !b.small).length >= 1 && b2.filter((b) => b.small).length === 4 && b2.filter((b) => b.small).every((b) => near(b.dmg, w2.s.damage * 0.5)), b2.map((b) => (b.small ? 's' : 'B')).join(''));
+}
+
+// ---------------------------------------------------------------- the real game
+{
+  // every kind of run starts a hero in its loadout with the loadout's weapon
+  const g = await makeGame({ seed: 7, hero: 'kai' });
+  g.setLoadout('kai', 'undertow');
+  const starts = [];
+  for (const start of [() => g.startRun('kai'), () => g.startHalo('kai'), () => g.startPractice('kai'), () => g.restart()]) {
+    start();
+    starts.push(`${g.run.character.loadout}:${g.run.weapons[0].def.id}`);
+  }
+  check('a run, a Halo World run, the practice course and a restart all start Kai in his loadout', starts.every((s) => s === 'undertow:whirlpool'), starts.join(' '));
+  check('his stats are the loadout’s', g.stats.duration > 1.19 && g.stats.knockback === 1 && g.stats.freeSlide === 17.5);
+  check('and his ability is his own', g.ability.def.id === 'coldsnap');
+  g.save.seeded = defaultSeeded();
+  g.startSeeded({ seed: 'TIDE', hero: 'kai', loadout: 'undertow', threat: 1 });
+  check('a seeded run is played in the loadout it names, and its code carries it', g.run.weapons[0].def.id === 'whirlpool' && g.seeded.loadout === 'undertow' && g.save.seeded.last.loadout === 'undertow');
+  g.startSeeded({ seed: 'TIDE', hero: 'kai', threat: 1 });
+  check('and in the hero’s own way when it names none, whatever the title screen has picked', g.run.weapons[0].def.id === 'riptide' && g.seeded.loadout === '');
+  g.setLoadout('kai', '');
+  g.startRun('kai');
+  check('back on Classic, he starts with Riptide again', g.run.weapons[0].def.id === 'riptide' && !g.run.character.loadout && g.stats.knockback > 1.19);
+}
+
+{
+  // every loadout weapon, plain and evolved, plays a bot run without an error and hits
+  const bad = [];
+  for (const [hero, list] of Object.entries(LOADOUTS)) {
+    for (const lo of list) {
+      for (const evo of [false, true]) {
+        const g = await makeGame({ seed: 21, hero });
+        g.setLoadout(hero, lo.id);
+        g.startRun(hero);
+        const w = g.run.weapons[0];
+        if (evo) evolveWeapon(w, g.run);
+        const r = new Bot(g, { immortal: true, seed: 3 }).play(20).report();
+        const mine = r.damage.find((d) => d.id === lo.weapon);
+        const name = `${hero}@${lo.id}${evo ? ' ' + EVOLUTIONS[lo.weapon].name : ''}`;
+        if (w.def.id !== lo.weapon) bad.push(`${name}: started with ${w.def.id}`);
+        if (r.errors.length) bad.push(`${name}: ${r.errors[0].message} ${r.errors[0].stack.split('\n')[1]}`);
+        if (r.drawFaults.length) bad.push(`${name}: ${r.drawFaults[0]}`);
+        if (!mine || !(mine.dealt > 0)) bad.push(`${name}: its weapon dealt nothing`);
+      }
+    }
+  }
+  check('every loadout weapon, plain and evolved, plays 20 s of a bot run: no error, nothing drawn broken, and it hits', !bad.length, bad.join('; '));
+}
+
+done();

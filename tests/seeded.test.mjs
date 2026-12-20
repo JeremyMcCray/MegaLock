@@ -39,7 +39,7 @@ import { Projectiles, Zones } from '../src/combat.js';
 import { Pickups } from '../src/objects.js';
 import { PlayerController } from '../src/player.js';
 import { makeTestWorld, THEMES } from '../src/world.js';
-import { CHARACTERS, CHARACTER_BY_ID, baseStats, computeStats } from '../src/data.js';
+import { CHARACTERS, CHARACTER_BY_ID, LOADOUTS, baseStats, computeStats } from '../src/data.js';
 import { defaultMeta, buyUpgrade } from '../src/meta.js';
 import { newCheats } from '../src/dev.js';
 import { SpatialHash, mulberry32 } from '../src/util.js';
@@ -138,7 +138,7 @@ const throws = (fn) => {
 
 // ---------------------------------------------------------------- challenge codes
 {
-  const c = { seed: 'PIZZA', hero: 'dusty', threat: 2, score: 48210, level: 23, kills: 1840, bosses: 2, secs: 754, name: 'Keems' };
+  const c = { seed: 'PIZZA', hero: 'dusty', loadout: '', threat: 2, score: 48210, level: 23, kills: 1840, bosses: 2, secs: 754, name: 'Keems' };
   const code = encodeChallenge(c);
   const back = decodeChallenge(code);
   check('a code is short and plain', /^ML1(-[A-Z0-9]+){10}$/.test(code) && code.length < 64, code);
@@ -184,6 +184,22 @@ const throws = (fn) => {
   // a code for a hero that is not in this game: right check, unknown hero
   const body = code.split('-');
   check('the code names its parts in order', body[1] === 'PIZZA' && body[2] === 'DUSTY' && body[3] === '2' && body[9] === 'KEEMS');
+
+  // a loadout goes after the hero, with a dot; the hero's own way has none, as codes did before loadouts
+  const lo = { ...c, hero: 'kai', loadout: 'undertow', name: 'KEEMS' };
+  const loCode = encodeChallenge(lo);
+  check('a loadout rides in the hero part of a code', loCode.split('-')[2] === 'KAI.UNDERTOW' && JSON.stringify(decodeChallenge(loCode)) === JSON.stringify(lo), loCode);
+  let every = true;
+  for (const ch of CHARACTERS) for (const l of LOADOUTS[ch.id] || []) {
+    const d = decodeChallenge(encodeChallenge({ ...c, hero: ch.id, loadout: l.id }));
+    if (d.hero !== ch.id || d.loadout !== l.id) every = false;
+  }
+  check('every loadout of every hero goes through a code', every);
+  check('a loadout the hero does not have is left out of the code', encodeChallenge({ ...c, hero: 'zip', loadout: 'undertow' }).split('-')[2] === 'ZIP');
+  let slips = 0;
+  for (let i = 4; i < loCode.length; i++) if (loCode[i] !== '-' && !throws(() => decodeChallenge(loCode.slice(0, i) + (loCode[i] === 'A' ? 'B' : 'A') + loCode.slice(i + 1)))) slips++;
+  check('a wrong character in a loadout code is caught too', slips === 0, `${slips} slipped through`);
+  check('its file names the loadout', challengeFile(lo).includes('as Kai Frost (Tide Caller)'));
 }
 
 // ---------------------------------------------------------------- boards
@@ -204,6 +220,13 @@ const throws = (fn) => {
   check('a better run takes its place', better.best && better.before === 4500 && b.mine.score === 9000 && b.mine.level === 12 && b.runs === 3);
   check('the last seed played is remembered', store.last.seed === 'PIZZA' && store.last.hero === 'zip' && store.last.threat === 1);
   check('hero and threat make another board', boardFor(store, { seed: 'PIZZA', hero: 'dusty', threat: 1 }) === null && boardFor(store, { seed: 'PIZZA', hero: 'zip', threat: 2 }) === null && boardKey('PIZZA', 'zip', 1) !== boardKey('PIZZA', 'zip', 2));
+  check('and so does a loadout', boardFor(store, { seed: 'PIZZA', hero: 'zip', loadout: 'wired', threat: 1 }) === null && boardKey('PIZZA', 'zip', 1, 'wired') !== boardKey('PIZZA', 'zip', 1));
+  check('the hero’s own way keeps the key its boards had before loadouts', boardKey('PIZZA', 'zip', 1) === 'PIZZA.zip.1' && boardFor(store, { seed: 'PIZZA', hero: 'zip', loadout: '', threat: 1 }) === b && boardFor(store, { seed: 'PIZZA', hero: 'zip', threat: 1 }) === b);
+  const wired = recordResult(store, makeSeedRun({ seed: 'PIZZA', hero: 'zip', loadout: 'wired', threat: 1 }), res(700), 13);
+  const wb = boardFor(store, { seed: 'PIZZA', hero: 'zip', loadout: 'wired', threat: 1 });
+  check('a loadout’s score goes on a board of its own', wired.best && wb && wb !== b && wb.mine.score === 700 && wb.loadout === 'wired' && b.mine.score === 9000 && store.last.loadout === 'wired');
+  check('a seeded run in a loadout the hero does not have is played its own way', makeSeedRun({ seed: 'PIZZA', hero: 'zip', loadout: 'undertow' }).loadout === '' && makeSeedRun({ seed: 'PIZZA', hero: 'kai', loadout: 'undertow' }).loadout === 'undertow');
+  recordResult(store, sr, res(1), 13); // the last played is the hero's own way again
 
   addRival(store, { ...sr, ...res(12000), name: 'JO' }, 14);
   addRival(store, { ...sr, ...res(5000), name: 'SAM' }, 15);
@@ -240,6 +263,7 @@ const throws = (fn) => {
     boards: {
       junk: 7,
       gone: { seed: 'A', hero: 'nobody', threat: 1, mine: res(5) },
+      lost: { seed: 'BB', hero: 'zip', loadout: 'nothing', threat: 99, mine: res(50) },
       odd: { seed: 'b b', hero: 'zip', threat: 99, at: -4, runs: 'x', mine: { score: -5, level: 0, kills: 2.9, bosses: null, secs: 'x' }, rivals: [null, { name: '', score: 5 }, { name: 'al', score: 7.8, level: 3, kills: 1, bosses: 0, secs: 9 }, 'x'] },
     },
   });

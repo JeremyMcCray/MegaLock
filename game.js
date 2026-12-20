@@ -31736,6 +31736,10 @@ void main() {
     PILE_ON: 0.07,
     FLOOR: 0.3
   };
+  var MELEE = {
+    REACH: 0.55,
+    KNOCK_FADE: 7
+  };
   var THREAT = [
     { id: "calm", name: "Calm", color: "#63d86b", hp: 0.75, dmg: 0.7, speed: 0.95, count: 0.85, elite: 0.8, ramp: 0.85, shards: 0.75 },
     { id: "standard", name: "Standard", color: "#c3cad6", hp: 1, dmg: 1, speed: 1, count: 1, elite: 1, ramp: 1, shards: 1 },
@@ -39655,6 +39659,75 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
         solid,
         400
       );
+      this.def(
+        "thorn",
+        merge(
+          [
+            part(GEO.cone4, 1448488, 0, 0.5, 0, 0.2, 1, 0.2, 0, 0, 0, { shade: [0.7, 1.1] }),
+            part(GEO.cone4, 2436160, 0.16, 0.3, 0.05, 0.14, 0.62, 0.14, 0, 0, -0.45),
+            part(GEO.cone4, 2436160, -0.12, 0.26, -0.1, 0.12, 0.52, 0.12, 0.35, 0, 0.5),
+            part(GEO.cone4, 9416959, 0, 0.93, 0, 0.06, 0.15, 0.06, 0, 0, 0, { glow: 2.4 }),
+            part(GEO.cone4, 9416959, 0.29, 0.53, 0.05, 0.05, 0.1, 0.05, 0, 0, -0.45, { glow: 2 })
+          ],
+          { raw: true }
+        ),
+        solid,
+        220
+      );
+      this.def("spore", lump(16777215, 0.46, 9, [0.82, 1.08]), solid, 120, false, line);
+      this.def(
+        "pod",
+        sculpt(
+          [
+            ell(15260852, 0, 0, 0, 0.26, 0.22, 0.26, { detail: true, shade: [0.8, 1.1] }),
+            ell(9071162, 0.12, 0.1, 0.12, 0.05, 0.04, 0.05, { detail: true, level: 0 }),
+            ell(9071162, -0.14, 0.06, 0.08, 0.04, 0.035, 0.04, { detail: true, level: 0 }),
+            ell(9071162, 0.02, 0.12, -0.16, 0.045, 0.04, 0.045, { detail: true, level: 0 }),
+            ell(10276698, 0, 0.2, 0, 0.07, 0.06, 0.07, { detail: true, glow: 0.8 })
+          ],
+          { detailLevel: 1 }
+        ),
+        solid,
+        24,
+        true,
+        line
+      );
+      {
+        const steel2 = 13226716;
+        const dark = 5068128;
+        this.def(
+          "lance",
+          merge(
+            [
+              part(GEO.cone4, steel2, 0, 0, -0.62, 0.1, 0.36, 0.1, -Math.PI / 2, Math.PI / 4, 0, { glow: 0.3 }),
+              part(GEO.box, dark, 0, 0, -0.38, 0.07, 0.07, 0.14),
+              part(GEO.box, steel2, 0, 0, -0.06, 0.04, 0.04, 0.52),
+              part(GEO.cyl, 8018490, 0, 0, 0.26, 0.15, 0.24, 0.15, Math.PI / 2, 0, 0),
+              part(GEO.cyl, 16756816, 0, 0, 0.26, 0.16, 0.05, 0.16, Math.PI / 2, 0, 0, { glow: 1.6 }),
+              part(GEO.cone4, dark, 0, 0, 0.42, 0.1, 0.1, 0.1, Math.PI / 2, Math.PI / 4, 0)
+            ],
+            { raw: true }
+          ),
+          solid,
+          48,
+          true
+        );
+      }
+      this.def(
+        "dynamite",
+        merge(
+          [
+            part(GEO.cyl, 13120046, 0, 0, 0, 0.13, 0.5, 0.13, Math.PI / 2, 0, 0, { shade: [0.8, 1.1] }),
+            part(GEO.cyl, 15326400, 0, 0, 0, 0.135, 0.16, 0.135, Math.PI / 2, 0, 0),
+            part(GEO.box, 2763306, 0, 0.02, 0.29, 0.02, 0.02, 0.1, -0.5, 0, 0),
+            part(GEO.ico, 16769162, 0, 0.06, 0.34, 0.06, 0.06, 0.06, 0, 0, 0, { glow: 3 })
+          ],
+          { raw: true }
+        ),
+        solid,
+        48,
+        true
+      );
       this.def("zdisc", ringed(0), decal("zdisc", false, 0.62), 300);
       this.def("zring", ringed(0.86), decal("zring", true, 1), 120);
       this.def("zthick", ringed(0.6), decal("zthick", true, 1), 80);
@@ -40132,7 +40205,8 @@ void main() {
      *       pierce (extra enemies it may pass through; Infinity ok), bounces, gravity, knock,
      *       explode (radius), returning (distance before it turns back), spin, scale, color, onExpire,
      *       ramp (damage multiplier applied at each ricochet), leech (HP healed per hit),
-     *       onHit (called with the projectile and each enemy it hits, after the hit: a dart's poison)
+     *       onHit (called with the projectile, each enemy it hits and how many times that blow crit,
+     *       after the hit: a dart's poison, a kunai that splits on a crit)
      */
     spawn(o) {
       const p = this.pool.pop() || {};
@@ -40229,9 +40303,9 @@ void main() {
             if (p.hits.indexOf(e.id) >= 0) return;
             p.hits.push(e.id);
             const sp = Math.hypot(p.vx, p.vz) || 1;
-            g.hitEnemy(e, p.damage, p.weapon, p.vx / sp, p.vz / sp, p.knock);
+            const crits = g.hitEnemy(e, p.damage, p.weapon, p.vx / sp, p.vz / sp, p.knock);
             if (p.leech) g.heal(p.leech);
-            if (p.onHit) p.onHit(p, e);
+            if (p.onHit) p.onHit(p, e, crits);
             if (p.explode) {
               self2.explodeAt(p);
               p.dead = true;
@@ -40297,8 +40371,8 @@ void main() {
         const p = this.list[i];
         const yaw = Math.atan2(-p.vx, -p.vz);
         const sp = Math.hypot(p.vx, p.vz);
-        const pitch = p.kind === "arrow" || p.kind === "bullet" || p.kind === "shank" || p.kind === "dart" ? Math.atan2(p.vy, sp) : 0;
-        if (p.kind === "axe") batch.add("axe", p.x, p.y, p.z, p.scale, p.scale, p.scale, p.rot, yaw, 0, p.color);
+        const pitch = p.kind === "arrow" || p.kind === "bullet" || p.kind === "shank" || p.kind === "dart" || p.kind === "lance" ? Math.atan2(p.vy, sp) : 0;
+        if (p.kind === "axe" || p.kind === "dynamite") batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, p.rot, yaw, 0, p.color);
         else if (p.kind === "disc") batch.add("disc", p.x, p.y, p.z, p.scale, p.scale, p.scale, 0, p.rot, 0, p.color);
         else batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, pitch, yaw, p.rot, p.color);
       }
@@ -40888,7 +40962,7 @@ void main() {
         const e = this.list[i];
         if (e.alive) hash2.insert(e.x, e.z, e);
       }
-      const knockDecay = Math.exp(-7 * dt);
+      const knockDecay = Math.exp(-MELEE.KNOCK_FADE * dt);
       for (let i = this.list.length - 1; i >= 0; i--) {
         const e = this.list[i];
         if (!e.alive) {
@@ -41069,7 +41143,7 @@ void main() {
     touch(e, d) {
       const g = this.g;
       const pl = g.pc.pos;
-      if (e.atkCd > 0 || e.type.bomb || d >= e.r + 0.55 || pl.y >= e.y + e.h + 0.3 || pl.y + g.pc.height <= e.y - 0.2) return;
+      if (e.atkCd > 0 || e.type.bomb || d >= e.r + MELEE.REACH || pl.y >= e.y + e.h + 0.3 || pl.y + g.pc.height <= e.y - 0.2) return;
       e.atkCd = 1;
       if (e.cs === 2) {
         g.hurtPlayer(e.dmg * 1.8, e);
@@ -42129,7 +42203,7 @@ void main() {
       blurb: "Does his best work at arm\u2019s length. Sturdy, and hits 0.8% harder every level.",
       base: { maxHp: 120 },
       perLevel: { damage: 8e-3 },
-      look: { body: 7029800, trim: 1842210, skin: 14723202, head: "pomp", legs: 13120046, boots: 1842210, accent: 15326400, hair: 1447452, metal: 9345453, shirt: 15921126, card: 13120046, slung: true, holds: ["shotgun"], intro: "comb" }
+      look: { body: 7029800, trim: 1842210, skin: 14723202, head: "pomp", legs: 13120046, boots: 1842210, accent: 15326400, hair: 1447452, metal: 9345453, shirt: 15921126, card: 13120046, slung: true, holds: ["shotgun", "slug"], intro: "comb" }
     },
     {
       id: "jinwoo",
@@ -42140,7 +42214,7 @@ void main() {
       blurb: "Fast, sharp and thin-skinned. Starts with 10% crit chance; +2% crit damage every level.",
       base: { maxHp: 85, crit: 0.1 },
       perLevel: { critDmg: 0.02 },
-      look: { body: 2368047, trim: 4866662, skin: 15125944, head: "fringe", legs: 1512989, boots: 986900, accent: 10116351, hair: 855314, metal: 13225952, card: 3878008, wisp: 6963152, holds: ["daggers"] }
+      look: { body: 2368047, trim: 4866662, skin: 15125944, head: "fringe", legs: 1512989, boots: 986900, accent: 10116351, hair: 855314, metal: 13225952, card: 3878008, wisp: 6963152, holds: ["daggers", "kunai"] }
     },
     // `sign` keeps both hands locked together in front of the chest (playermodel.js: SIGN), with
     // shadow dripping from them in the `wisp` colour; `slouch` tips the chest forward (radians).
@@ -42153,7 +42227,7 @@ void main() {
       blurb: "Lets his shadows do the fighting. Ability recharge starts 10% faster; 0.8% faster every level.",
       base: { maxHp: 95, abilityCd: 0.9 },
       perLevel: { abilityCd: -8e-3 },
-      look: { body: 1909040, trim: 13215054, skin: 15389634, head: "spiky", legs: 1645607, boots: 1119e3, accent: 8363263, hair: 921622, card: 2834298, wisp: 3494080, sign: true, slouch: 0.26, holds: ["dogs"] }
+      look: { body: 1909040, trim: 13215054, skin: 15389634, head: "spiky", legs: 1645607, boots: 1119e3, accent: 8363263, hair: 921622, card: 2834298, wisp: 3494080, sign: true, slouch: 0.26, holds: ["dogs", "mire"] }
     },
     // Scrawl is a sketch come off the page: `body` is the paper of the chest and `skin` of the head
     // and hands, `trim` the ballpoint ink of the stick-thin arms and of every line drawn on him,
@@ -42168,7 +42242,7 @@ void main() {
       blurb: "Scribbled in a hurry and never finished. Learns 15% faster; 1% luckier every level.",
       base: { maxHp: 90, xp: 1.15 },
       perLevel: { luck: 0.01 },
-      look: { body: 15986139, trim: 2770600, skin: 16249572, head: "scribble", legs: 2770600, boots: 16249572, accent: 14173498, hair: 1912184, rule: 9416934, crayon: 15764004, card: 2770600, holds: ["crayon"] }
+      look: { body: 15986139, trim: 2770600, skin: 16249572, head: "scribble", legs: 2770600, boots: 16249572, accent: 14173498, hair: 1912184, rule: 9416934, crayon: 15764004, card: 2770600, holds: ["crayon", "circle"] }
     },
     // Kai is a surfer: `body` is his open jacket and `shirt` what shows under it (his bare chest),
     // `legs` his board shorts with an `accent` stripe, and he goes barefoot (`boots` is his skin).
@@ -42226,7 +42300,7 @@ void main() {
         saddle: 6963240,
         venom: 9429066,
         card: 5929514,
-        holds: ["blowpipe"]
+        holds: ["blowpipe", "puffball"]
       }
     },
     // Aaron is a soldier in a cropped military jacket (`body`) over a white shirt (`shirt`), white
@@ -42260,7 +42334,7 @@ void main() {
         iris: 2275484,
         card: 9069632,
         tall: 1.05,
-        holds: ["blades"]
+        holds: ["blades", "lances"]
       }
     },
     // The hero below starts locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
@@ -42279,6 +42353,126 @@ void main() {
     }
   ];
   var CHARACTER_BY_ID = Object.fromEntries(CHARACTERS.map((c2) => [c2.id, c2]));
+  var LOADOUTS = {
+    zip: [
+      {
+        id: "wired",
+        title: "Spark Runner",
+        weapon: "livewire",
+        blurb: "Lives on speed, and runs hot. Four stamina bars, +0.8% attack speed per m/s over 8.",
+        base: { momentum: 0, overclock: 8e-3 }
+      }
+    ],
+    shank: [
+      {
+        id: "slugger",
+        title: "Slugger",
+        weapon: "slug",
+        blurb: "Steps back and lines them up. Less sturdy, but starts with 10% crit chance, and hits 0.8% harder every level.",
+        base: { maxHp: 105, crit: 0.1 }
+      }
+    ],
+    jinwoo: [
+      {
+        id: "hunter",
+        title: "Shadow Hunter",
+        weapon: "kunai",
+        blurb: "Strikes from the edge of the fight. Starts with 15% crit chance; +0.4% crit chance every level.",
+        base: { crit: 0.15 },
+        perLevel: { critDmg: 0, crit: 4e-3 }
+      }
+    ],
+    megumi: [
+      {
+        id: "binder",
+        title: "Shadow Binder",
+        weapon: "mire",
+        blurb: "Lets his shadow spread. Everything he casts is 10% bigger, and 0.8% bigger again every level.",
+        base: { abilityCd: 1, size: 1.1 },
+        perLevel: { abilityCd: 0, size: 8e-3 }
+      }
+    ],
+    scrawl: [
+      {
+        id: "marker",
+        title: "Magic Marker",
+        weapon: "circle",
+        blurb: "Scribbled in a hurry and never finished. Starts 15% luckier; learns 1% faster every level.",
+        base: { xp: 1, luck: 0.15 },
+        perLevel: { luck: 0, xp: 0.01 }
+      }
+    ],
+    kai: [
+      {
+        id: "undertow",
+        title: "Tide Caller",
+        weapon: "whirlpool",
+        blurb: "Goes with the flow. His currents run 20% longer; slides slow 1% less a level, and not at all above 17.5 m/s.",
+        base: { knockback: 1, duration: 1.2 }
+      }
+    ],
+    snik: [
+      {
+        id: "bog",
+        title: "Bog Raider",
+        weapon: "puffball",
+        blurb: "A goblin with a grudge on a boar with a temper. Tougher but not prickly; above 14 m/s Tusk gores whatever is in front of him, and spores spread 1% wider every level.",
+        base: { maxHp: 130, thorns: 0 },
+        perLevel: { duration: 0, size: 0.01 }
+      }
+    ],
+    aaron: [
+      {
+        id: "siege",
+        title: "Siege Scout",
+        weapon: "lances",
+        blurb: "Never on the ground for long. Steers 20% better in the air, and every level his anchor line recharges 0.6% faster.",
+        perLevel: { momentum: 0, abilityCd: -6e-3 }
+      }
+    ],
+    dusty: [
+      {
+        id: "prospector",
+        title: "Prospector",
+        weapon: "dynamite",
+        blurb: "Short fuse. Hits 1% harder every level, and gold comes easier.",
+        perLevel: { attackSpeed: 0, damage: 0.01 }
+      }
+    ]
+  };
+  var loadoutOf = (heroId, id) => id && (LOADOUTS[heroId] || []).find((l) => l.id === id) || null;
+  function normalizeLoadouts(saved) {
+    const out = {};
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return out;
+    for (const hero of Object.keys(LOADOUTS)) {
+      const id = Object.prototype.hasOwnProperty.call(saved, hero) ? saved[hero] : null;
+      if (loadoutOf(hero, id)) out[hero] = id;
+    }
+    return out;
+  }
+  var LOADOUT_WEAPONS = new Set(Object.values(LOADOUTS).flatMap((list) => list.map((l) => l.weapon)));
+  var _dressed = /* @__PURE__ */ new Map();
+  function heroAs(ch, id) {
+    const lo = ch && loadoutOf(ch.id, id);
+    if (!lo) return ch;
+    const key = `${ch.id}/${lo.id}`;
+    let out = _dressed.get(key);
+    if (!out) {
+      out = Object.freeze({
+        ...ch,
+        title: lo.title || ch.title,
+        weapon: lo.weapon,
+        ability: lo.ability || ch.ability,
+        blurb: lo.blurb,
+        base: { ...ch.base, ...lo.base },
+        perLevel: { ...ch.perLevel, ...lo.perLevel },
+        loadout: lo.id,
+        classic: ch
+      });
+      _dressed.set(key, out);
+    }
+    return out;
+  }
   function computeStats(run) {
     const s2 = baseStats();
     const ch = run.character;
@@ -44529,6 +44723,977 @@ void main() {
         } else g.fx.slash(p.x, p.y + 1, p.z, yaw, R, col2, hand * 0.7);
         g.audio.play("swing", 0.24, 1.35 + k * 0.3);
       }
+    },
+    // ================================================================== loadout weapons
+    // Each of these is what one hero starts with in its other loadout (data.js: LOADOUTS). None is
+    // dealt at a level-up, and each evolves with the same tome as its hero's own weapon.
+    // ------------------------------------------------------------------ Live Wire
+    // Zip's. The ground he covers charges him up: at a cooldown of 1 s he has to cover WIRE_RUN
+    // metres (attack speed shortens it, so Overclock does too), and then the charge jumps to the
+    // nearest enemy as an arc of lightning and on from it. Standing still he charges slowly
+    // (WIRE_IDLE, as if walking). Full and with nothing in reach, he holds it until something comes.
+    {
+      id: "livewire",
+      name: "Live Wire",
+      icon: "\u2301",
+      desc: "Running charges you up. Every few metres the charge jumps to the nearest enemy as an arc of lightning, and on to two more. The faster you go, the more often it fires. Extra projectiles add arcs to each discharge.",
+      base: { damage: 9, cooldown: 0.6, count: 1, size: 1, knock: 0, bounces: 2 },
+      ups: [U.dmg(2), U.cd(), U.size(0.12), U.count(0.4), { stat: "bounces", add: 1, label: "Chains", int: true, w: 0.7 }],
+      update(w, g, dt) {
+        const p = g.pc.pos;
+        if (w.world !== g.world || w.lx === void 0) {
+          w.world = g.world;
+          w.lx = p.x;
+          w.ly = p.y;
+          w.lz = p.z;
+          w.charge = 0;
+        }
+        const moved = Math.min(3, Math.hypot(p.x - w.lx, p.y - w.ly, p.z - w.lz));
+        w.lx = p.x;
+        w.ly = p.y;
+        w.lz = p.z;
+        const need = cdOf(w, g) * WIRE_RUN;
+        w.charge = Math.min(need, w.charge + moved + WIRE_IDLE * dt);
+        if (Math.random() < dt * 9 * (w.charge / need)) g.fx.puff(p.x + (Math.random() - 0.5) * 0.8, p.y + 0.6 + Math.random(), p.z + (Math.random() - 0.5) * 0.8, w.evo ? 16773792 : 10483455, 0, 1.5, 0, 0.18, 0, 0.12);
+        if (w.charge < need) return;
+        const prey = targets(g, countOf(w, g), WIRE_REACH * Math.sqrt(sizeOf(w, g)));
+        if (!prey[0]) return;
+        w.charge = 0;
+        const dmg = dmgOf(w, g);
+        const color = w.evo ? 16773792 : 10483455;
+        const seen = /* @__PURE__ */ new Set();
+        for (let i = 0; i < prey.length; i++) {
+          let e = prey[i];
+          if (prey.indexOf(e) < i) continue;
+          g.fx.bolt(p.x, p.y + 1.1, p.z, e.x, e.y + e.h * 0.5, e.z, 0.6, color, 0.3);
+          seen.add(e.id);
+          let d = dmg;
+          g.hitEnemy(e, d, w, 0, 0, 0);
+          g.fx.burst(e.x, e.y + e.h * 0.5, e.z, color, 5, 4, 0.2);
+          for (let b = 0; b < w.s.bounces; b++) {
+            const next = g.enemies.nearest(e.x, e.z, WIRE_HOP, (o) => !seen.has(o.id));
+            if (!next) break;
+            g.fx.bolt(e.x, e.y + e.h * 0.5, e.z, next.x, next.y + next.h * 0.5, next.z, 0.45, color, 0.22);
+            if (!w.evo) d *= WIRE_FADE;
+            g.hitEnemy(next, d, w, 0, 0, 0);
+            seen.add(next.id);
+            e = next;
+          }
+        }
+        if (w.evo) {
+          const R = WIRE_NOVA * Math.sqrt(sizeOf(w, g));
+          g.enemies.forRadius(p.x, p.z, R, (e) => {
+            if (Math.abs(e.y - p.y) < 3) g.hitEnemy(e, dmg * 0.5, w, 0, 0, 0);
+          });
+          g.fx.ring(p.x, p.y + 0.3, p.z, 0.3, R, 0.22, color);
+        }
+        g.audio.play("zap", 0.3, 1.25);
+      }
+    },
+    // ------------------------------------------------------------------ Slug Shot
+    // Shank's other shell. One heavy slug, fired level through the nearest enemy and on through
+    // whatever stands behind it; each enemy it passes through makes it hit SLUG_GAIN times harder, up
+    // to SLUG_MAX times what it left the barrel with.
+    // Breaching Round: it goes through everything, and bursts at the last enemy it went through (where
+    // it stopped, if it went through none).
+    {
+      id: "slug",
+      name: "Slug Shot",
+      icon: "\u27B8",
+      desc: "Fires a heavy slug straight through the nearest enemy and everything behind it, out to long range. Each enemy it passes through makes it hit 15% harder, up to three times as hard. Extra projectiles fire another slug at the next enemy.",
+      base: { damage: 34, cooldown: 1.2, count: 1, size: 1, knock: 6, pierce: 5 },
+      ups: [U.dmg(7.5), U.cd(), U.count(0.35), { stat: "pierce", add: 2, label: "Pierce", int: true, w: 0.8 }, U.knock(1.5)],
+      update(w, g, dt) {
+        if (w.queue > 0) {
+          w.qt -= dt;
+          if (w.qt <= 0) {
+            const e = w.tg[w.qi++ % w.tg.length];
+            w.queue--;
+            w.qt = 0.16;
+            if (e && e.alive) this.fire(w, g, e);
+          }
+        }
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        w.tg = targets(g, n, SLUG_REACH);
+        if (!w.tg[0]) {
+          w.t = 0.15;
+          return;
+        }
+        w.t = cdOf(w, g);
+        w.queue = n;
+        w.qi = 0;
+        w.qt = 0;
+      },
+      fire(w, g, e) {
+        const p = g.pc.pos;
+        const mid = e.y + e.h * 0.5;
+        const sy = Math.abs(mid - (p.y + 1.15)) < 1.2 ? mid : p.y + 1.15;
+        const dx = e.x - p.x;
+        const dy = mid - sy;
+        const dz = e.z - p.z;
+        const d = Math.hypot(dx, dy, dz) || 1;
+        const sp = SLUG_SPEED * g.stats.projSpeed;
+        const evo = !!w.evo;
+        const sx = p.x + dx / d * 0.7;
+        const sz = p.z + dz / d * 0.7;
+        const dmg = dmgOf(w, g);
+        const slug = g.proj.spawn({
+          kind: "bullet",
+          x: sx,
+          y: sy,
+          z: sz,
+          vx: dx / d * sp,
+          vy: dy / d * sp,
+          vz: dz / d * sp,
+          r: 0.55,
+          damage: dmg,
+          weapon: w,
+          pierce: evo ? Infinity : w.s.pierce,
+          knock: w.s.knock,
+          life: SLUG_REACH * 1.25 / sp,
+          scale: evo ? 2.6 : 2.1,
+          color: evo ? 16756848 : 16769704,
+          onHit: (pr, o) => {
+            pr.damage = Math.min(pr.damage * SLUG_GAIN, dmg * SLUG_MAX);
+            pr.past = { x: o.x, y: o.y + o.h * 0.5, z: o.z };
+          },
+          onExpire: evo ? (pr) => this.breach(w, g, pr.past || pr, pr.damage) : null
+        });
+        slug.past = null;
+        const len = Math.min(SLUG_REACH, d + 6);
+        g.fx.bolt(sx, sy, sz, sx + dx / d * len, sy + dy / d * len, sz + dz / d * len, 0, evo ? 16751194 : 16767120, 0.12);
+        for (let i = 0; i < 6; i++) g.fx.puff(sx, sy, sz, i % 2 ? 16756832 : 16773312, dx / d * (6 + i * 2) + (Math.random() - 0.5) * 3, Math.random() * 2, dz / d * (6 + i * 2) + (Math.random() - 0.5) * 3, 0.15, 0, 0.35);
+        g.audio.play("shot", 0.45, 0.6);
+        g.audio.play("boom", 0.15, 2);
+      },
+      /** Breaching Round: the slug bursts at `at` ({ x, y, z }), at 60% of `dmg`, what it hit last for. */
+      breach(w, g, at, dmg) {
+        const R = SLUG_BURST * sizeOf(w, g);
+        g.enemies.forRadius(at.x, at.z, R, (e, d) => {
+          if (Math.abs(e.y + e.h * 0.5 - at.y) > R + 1) return;
+          const k = d > 0.01 ? 1 / d : 0;
+          g.hitEnemy(e, dmg * 0.6, w, (e.x - at.x) * k, (e.z - at.z) * k, w.s.knock);
+        });
+        g.fx.ring(at.x, at.y, at.z, 0.3, R, 0.25, 16751194, "zthick");
+        g.fx.burst(at.x, at.y, at.z, 16760944, 12, 6, 0.35);
+        g.audio.play("boom", 0.3, 1.3);
+      }
+    },
+    // ------------------------------------------------------------------ Shadow Kunai
+    // Jinwoo's other blades: thrown, not swung. A kunai that crits splits into KUNAI_SPLIT more
+    // (three once evolved) that fly on from where it struck at whatever is closest, and those can
+    // split again, KUNAI_GENS deep in all.
+    {
+      id: "kunai",
+      name: "Shadow Kunai",
+      icon: "\u27E1",
+      desc: "Throws a kunai of shadow at each of the nearest enemies in mid range. One that lands a critical hit splits into two more, which fly on at whatever is closest. Extra projectiles throw more kunai.",
+      base: { damage: 5, cooldown: 0.85, count: 2, size: 1, knock: 1 },
+      ups: [U.dmg(1.15), U.cd(0.93), U.count(0.45), U.size(0.12)],
+      update(w, g, dt) {
+        if (w.queue > 0) {
+          w.qt -= dt;
+          while (w.queue > 0 && w.qt <= 0) {
+            const e = w.tg[w.qi++];
+            w.queue--;
+            w.qt += 0.06;
+            const p = g.pc.pos;
+            if (e && e.alive) this.throw(w, g, p.x, p.y + 1.2, p.z, e, dmgOf(w, g), 0, w.qi & 1 ? 1 : -1);
+          }
+        }
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        const tg = targets(g, n, KUNAI_REACH * Math.sqrt(sizeOf(w, g)));
+        if (!tg[0]) {
+          w.t = 0.12;
+          return;
+        }
+        w.t = cdOf(w, g);
+        w.tg = tg;
+        w.queue = n;
+        w.qi = 0;
+        w.qt = 0;
+      },
+      /** A kunai from (x, y, z) at enemy `e`, `gen` splits deep; `hand` leans it off to one side. */
+      throw(w, g, x, y, z, e, dmg, gen, hand = 0) {
+        const dx = e.x - x;
+        const dy = e.y + e.h * 0.5 - y;
+        const dz = e.z - z;
+        const d = Math.hypot(dx, dz) || 1;
+        const a = Math.atan2(dz, dx) + hand * 0.06;
+        const sp = KUNAI_SPEED * g.stats.projSpeed;
+        const size = Math.sqrt(sizeOf(w, g));
+        g.proj.spawn({
+          kind: "shank",
+          x: x + Math.cos(a) * 0.5,
+          y,
+          z: z + Math.sin(a) * 0.5,
+          vx: Math.cos(a) * sp,
+          vy: dy / d * sp,
+          vz: Math.sin(a) * sp,
+          r: 0.45 * size,
+          damage: dmg,
+          weapon: w,
+          pierce: w.evo ? 1 : 0,
+          knock: w.s.knock,
+          life: d / sp + 0.35,
+          scale: (gen ? 1.05 : 1.3) * size,
+          color: w.evo ? 14268671 : 11832063,
+          onHit: gen < KUNAI_GENS ? (pr, o, crits) => crits && this.split(w, g, o, dmg, gen + 1) : null
+        });
+        if (!gen) g.audio.play("swing", 0.14, 2.4);
+      },
+      /** A crit: the kunai splits, and the pieces fly on from enemy `o` at whatever is closest. */
+      split(w, g, o, dmg, gen) {
+        const near = [];
+        g.enemies.forRadius(o.x, o.z, KUNAI_HOP, (e, d) => {
+          if (e !== o) near.push({ e, d });
+        });
+        near.sort((a, b) => a.d - b.d);
+        const n = Math.min(near.length, w.evo ? 3 : KUNAI_SPLIT);
+        for (let i = 0; i < n; i++) this.throw(w, g, o.x, o.y + o.h * 0.6, o.z, near[i].e, dmg * KUNAI_KEEP, gen);
+        g.fx.burst(o.x, o.y + o.h * 0.6, o.z, 11832063, 6, 4, 0.25);
+      }
+    },
+    // ------------------------------------------------------------------ Shadow Mire
+    // Megumi's other shadow. A pool opens under the nearest crowd and for a while thorns of shadow
+    // stab up out of it, cutting and slowing whatever stands in it. Each pool is kept on the weapon
+    // (`w.mires`, one list per stage) as { x, y, z, r, t, life, tick, thorns: [{ x, y, z, ph, yaw }] }.
+    // Abyssal Mire: wider, and what is in it is dragged toward the middle and all but stopped.
+    {
+      id: "mire",
+      name: "Shadow Mire",
+      icon: "\u25CD",
+      desc: "A pool of shadow opens under the nearest crowd. For 2.5 s thorns of shadow stab up out of it, cutting whatever stands in it and slowing it by 30%. Extra projectiles open another pool at the next enemy.",
+      base: { damage: 2.9, cooldown: 3.2, count: 1, size: 1, knock: 0, duration: 2.5 },
+      ups: [U.dmg(0.7), U.cd(), U.size(0.12), U.count(0.35), { stat: "duration", add: 0.6, label: "Pool time" }],
+      reach: (w, g) => MIRE_REACH * Math.sqrt(sizeOf(w, g)),
+      /** The pools open on this stage. A new stage starts with none. */
+      pools(w, g) {
+        if (w.world !== g.world || !w.mires) {
+          w.world = g.world;
+          w.mires = [];
+        }
+        return w.mires;
+      },
+      update(w, g, dt) {
+        const pools = this.pools(w, g);
+        for (let i = pools.length - 1; i >= 0; i--) if (this.step(pools[i], w, g, dt)) pools.splice(i, 1);
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        const prey = targets(g, n, this.reach(w, g));
+        if (!prey[0]) {
+          w.t = 0.12;
+          return;
+        }
+        w.t = cdOf(w, g);
+        const r = MIRE_R * sizeOf(w, g);
+        for (let i = 0; i < n; i++) {
+          const e = prey[i];
+          const again = prey.indexOf(e) < i;
+          const a = Math.random() * TAU;
+          const x = e.x + (again ? Math.cos(a) * r * 1.4 : 0);
+          const z = e.z + (again ? Math.sin(a) * r * 1.4 : 0);
+          const thorns = [];
+          for (let k = 0; k < MIRE_THORNS; k++) {
+            const ta = Math.random() * TAU;
+            const tr = Math.sqrt(Math.random()) * r * 0.8;
+            const tx = x + Math.cos(ta) * tr;
+            const tz = z + Math.sin(ta) * tr;
+            thorns.push({ x: tx, y: g.world.surfaceAt(tx, tz, e.y + 1), z: tz, ph: Math.random(), yaw: Math.random() * TAU });
+          }
+          pools.push({ x, z, y: g.world.surfaceAt(x, z, e.y + 1), r, t: 0, life: w.s.duration * g.stats.duration, tick: MIRE_TICK * 0.4, thorns });
+        }
+        if (pools.length > 12) pools.splice(0, pools.length - 12);
+        g.audio.play("frost", 0.18, 0.45);
+      },
+      /** One pool's frame. Returns true when it has closed. */
+      step(pl, w, g, dt) {
+        pl.t += dt;
+        if (pl.t >= pl.life + MIRE_CLOSE) return true;
+        if (pl.t > pl.life) return false;
+        if (w.evo) {
+          g.enemies.forRadius(pl.x, pl.z, pl.r, (e, d) => {
+            if (e.remote || e.boss || d < 0.5 || Math.abs(e.y - pl.y) > 3) return;
+            const k = MIRE_DRAG * 7 * dt / (d * e.mass);
+            e.kx += (pl.x - e.x) * k;
+            e.kz += (pl.z - e.z) * k;
+          });
+        }
+        pl.tick -= dt;
+        if (pl.tick > 0) return false;
+        pl.tick += MIRE_TICK;
+        const dmg = dmgOf(w, g);
+        const slow = w.evo ? 0.3 : 0.7;
+        g.enemies.forRadius(pl.x, pl.z, pl.r, (e) => {
+          if (Math.abs(e.y - pl.y) > 3) return;
+          g.hitEnemy(e, dmg, w, 0, 0, 0);
+          e.slowMul = e.slowT > 0 ? Math.min(e.slowMul, slow) : slow;
+          e.slowT = Math.max(e.slowT, MIRE_TICK + 0.15);
+        });
+        return false;
+      },
+      draw(w, g, batch) {
+        if (!w.mires || w.world !== g.world) return;
+        const s2 = (w.evo ? 1.2 : 1) * Math.sqrt(sizeOf(w, g));
+        for (const pl of w.mires) {
+          const open = Math.min(1, pl.t / 0.2) * (1 - clamp2((pl.t - pl.life) / MIRE_CLOSE, 0, 1));
+          if (open <= 0.01) continue;
+          const r = pl.r * open;
+          batch.add("zsoft", pl.x, pl.y + 0.06, pl.z, r, 1, r, 0, 0, 0, 263434);
+          batch.add("zring", pl.x, pl.y + 0.08, pl.z, r, 1, r, 0, pl.t * 0.7, 0, w.evo ? 10466559 : 5926872);
+          for (const th of pl.thorns) {
+            const c2 = (pl.t * MIRE_STAB + th.ph) % 1;
+            const h = Math.max(0, Math.sin(c2 * Math.PI)) * open;
+            if (h < 0.05) continue;
+            batch.add("thorn", th.x, th.y, th.z, s2, s2 * h, s2, 0, th.yaw, 0);
+          }
+        }
+      }
+    },
+    // ------------------------------------------------------------------ Crayon Circle
+    // Scrawl's other doodle. A circle of crayon is scribbled round the nearest enemy, a little more
+    // than once round as a hand would; when it closes it snaps tight, cutting everything inside and
+    // pulling it in. Each circle is kept on the weapon (`w.circles`, one list per stage) as
+    //   { x, y, z, r, t, a0, wob: [radius factor per point], ys: [ground height per point], color, cut, star }
+    // Magic Circle: bigger, and a star is drawn inside as it closes, which cuts again a moment later.
+    {
+      id: "circle",
+      name: "Crayon Circle",
+      icon: "\u25CC",
+      desc: "Scribbles a circle of crayon round the nearest enemy. When it closes it snaps tight, cutting everything inside it and pulling it in. Extra projectiles scribble another circle round the next one.",
+      base: { damage: 26, cooldown: 1.5, count: 1, size: 1, knock: 3 },
+      ups: [U.dmg(5.5), U.cd(), U.size(0.12), U.count(0.4)],
+      reach: (w, g) => CIRCLE_REACH * Math.sqrt(sizeOf(w, g)),
+      /** The circles on this stage. A new stage starts with none. */
+      rings(w, g) {
+        if (w.world !== g.world || !w.circles) {
+          w.world = g.world;
+          w.circles = [];
+        }
+        return w.circles;
+      },
+      update(w, g, dt) {
+        const rings = this.rings(w, g);
+        for (let i = rings.length - 1; i >= 0; i--) if (this.step(rings[i], w, g, dt)) rings.splice(i, 1);
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        const prey = targets(g, n, this.reach(w, g));
+        if (!prey[0]) {
+          w.t = 0.12;
+          return;
+        }
+        w.t = cdOf(w, g);
+        const r = CIRCLE_R * sizeOf(w, g);
+        for (let i = 0; i < n; i++) {
+          const e = prey[i];
+          const again = prey.indexOf(e) < i;
+          const a = Math.random() * TAU;
+          const x = e.x + (again ? Math.cos(a) * r * 1.5 : 0);
+          const z = e.z + (again ? Math.sin(a) * r * 1.5 : 0);
+          const y = g.world.surfaceAt(x, z, e.y + 1);
+          const a0 = Math.random() * TAU;
+          const wob = [];
+          const ys = [];
+          for (let k = 0; k <= CIRCLE_SEG; k++) {
+            const ang = a0 + k / CIRCLE_SEG * CIRCLE_TURN * TAU;
+            const f2 = 0.92 + Math.random() * 0.14 + k / CIRCLE_SEG * 0.06;
+            wob.push(f2);
+            ys.push(g.world.surfaceAt(x + Math.cos(ang) * r * f2, z + Math.sin(ang) * r * f2, y + 2) + 0.25);
+          }
+          rings.push({ x, y, z, r, t: 0, a0, wob, ys, color: CRAYONS[i % CRAYONS.length], cut: false, star: false });
+        }
+        if (rings.length > 10) rings.splice(0, rings.length - 10);
+        g.audio.play("swing", 0.14, 2.6);
+      },
+      /** One circle's frame. Returns true when it has faded. */
+      step(c2, w, g, dt) {
+        c2.t += dt * g.stats.projSpeed;
+        if (!c2.cut && c2.t >= CIRCLE_DRAW) {
+          c2.cut = true;
+          this.snap(w, g, c2, dmgOf(w, g));
+          g.fx.ring(c2.x, c2.y + 0.25, c2.z, c2.r * 0.2, c2.r, 0.2, c2.color);
+          g.audio.play("swing", 0.22, 1.5);
+        }
+        if (w.evo && c2.cut && !c2.star && c2.t >= CIRCLE_DRAW + CIRCLE_STAR) {
+          c2.star = true;
+          this.snap(w, g, c2, dmgOf(w, g) * 0.6);
+          g.fx.burst(c2.x, c2.y + 0.6, c2.z, c2.color, 10, 4, 0.3, 4, 1.5, 0.22);
+        }
+        return c2.t >= CIRCLE_DRAW + (w.evo ? CIRCLE_STAR : 0) + CIRCLE_FADE;
+      },
+      /** The circle snaps tight: everything inside is cut and pulled in toward the middle. */
+      snap(w, g, c2, dmg) {
+        g.enemies.forRadius(c2.x, c2.z, c2.r, (e, d) => {
+          if (Math.abs(e.y - c2.y) > 3) return;
+          const k = d > 0.01 ? 1 / d : 0;
+          g.hitEnemy(e, dmg, w, (c2.x - e.x) * k, (c2.z - e.z) * k, w.s.knock);
+          g.fx.burst(e.x, e.y + e.h * 0.5, e.z, c2.color, 4, 3, 0.25, 6, 1, 0.22);
+        });
+      },
+      draw(w, g, batch) {
+        if (!w.circles || w.world !== g.world) return;
+        const thick = (w.evo ? 0.2 : 0.15) * Math.sqrt(sizeOf(w, g));
+        for (const c2 of w.circles) {
+          const drawn = clamp2(c2.t / CIRCLE_DRAW, 0, 1);
+          const after = Math.max(0, c2.t - CIRCLE_DRAW);
+          const shrink = c2.cut ? 1 - 0.65 * clamp2(after / 0.1, 0, 1) : 1;
+          const fade = clamp2(1 - Math.max(0, after - (w.evo ? CIRCLE_STAR : 0)) / CIRCLE_FADE, 0, 1);
+          const th = thick * clamp2(fade * 1.6, 0, 1);
+          if (th < 5e-3) continue;
+          const pts = Math.ceil(drawn * CIRCLE_SEG);
+          const at = (k) => {
+            const ang = c2.a0 + k / CIRCLE_SEG * CIRCLE_TURN * TAU;
+            const rr = c2.r * c2.wob[k] * shrink;
+            _pt.x = c2.x + Math.cos(ang) * rr;
+            _pt.y = c2.y + 0.25 + (c2.ys[k] - c2.y - 0.25) * shrink;
+            _pt.z = c2.z + Math.sin(ang) * rr;
+            return _pt;
+          };
+          for (let k = 0; k < pts; k++) {
+            const a = at(k);
+            const ax = a.x;
+            const ay = a.y;
+            const az = a.z;
+            const b = at(k + 1);
+            waxStroke(batch, ax, ay, az, b.x, b.y, b.z, th, c2.color);
+          }
+          if (w.evo && c2.cut) {
+            const k = clamp2(after / CIRCLE_STAR, 0, 1) * 5;
+            const R = c2.r * 0.35;
+            for (let i = 0; i < Math.ceil(k); i++) {
+              const a1 = c2.a0 + i * 2 * TAU / 5;
+              const a2 = c2.a0 + (i + 1) * 2 * TAU / 5;
+              const f2 = Math.min(1, k - i);
+              const x1 = c2.x + Math.cos(a1) * R;
+              const z1 = c2.z + Math.sin(a1) * R;
+              waxStroke(batch, x1, c2.y + 0.3, z1, x1 + (c2.x + Math.cos(a2) * R - x1) * f2, c2.y + 0.3, z1 + (c2.z + Math.sin(a2) * R - z1) * f2, th, c2.color);
+            }
+          }
+        }
+      }
+    },
+    // ------------------------------------------------------------------ Whirlpool
+    // Kai's other water. A whirlpool opens under the nearest crowd: it drags everything round it in
+    // toward the middle and round, churning it, and when it closes it slaps down on what is left in
+    // it. The pull is the weapon's knockback (Kai's push is a pull here). Each is kept on the weapon
+    // (`w.eddies`, one list per stage) as { x, y, z, r, t, life, tick, closed }.
+    // Maelstrom: wider and stronger, and it ends in a geyser that throws everything in it away.
+    {
+      id: "whirlpool",
+      name: "Whirlpool",
+      icon: "@",
+      desc: "A whirlpool opens under the nearest crowd and drags everything round it into the middle, churning it, then slaps down on what is left in it. Extra projectiles open another whirlpool at the next enemy.",
+      base: { damage: 2.9, cooldown: 3, count: 1, size: 1, knock: 4, duration: 2.2 },
+      ups: [U.dmg(0.7), U.cd(), U.size(0.12), U.count(0.35), { stat: "knock", add: 1.2, label: "Pull" }, { stat: "duration", add: 0.5, label: "Spin time" }],
+      reach: (w, g) => POOL_REACH * Math.sqrt(sizeOf(w, g)),
+      /** The whirlpools on this stage. A new stage starts with none. */
+      pools(w, g) {
+        if (w.world !== g.world || !w.eddies) {
+          w.world = g.world;
+          w.eddies = [];
+        }
+        return w.eddies;
+      },
+      update(w, g, dt) {
+        const pools = this.pools(w, g);
+        for (let i = pools.length - 1; i >= 0; i--) if (this.step(pools[i], w, g, dt)) pools.splice(i, 1);
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        const prey = targets(g, n, this.reach(w, g));
+        if (!prey[0]) {
+          w.t = 0.12;
+          return;
+        }
+        w.t = cdOf(w, g);
+        const r = POOL_R * sizeOf(w, g);
+        for (let i = 0; i < n; i++) {
+          const e = prey[i];
+          const again = prey.indexOf(e) < i;
+          const a = Math.random() * TAU;
+          const x = e.x + (again ? Math.cos(a) * r * 1.6 : 0);
+          const z = e.z + (again ? Math.sin(a) * r * 1.6 : 0);
+          pools.push({ x, z, y: g.world.surfaceAt(x, z, e.y + 1), r, t: 0, life: w.s.duration * g.stats.duration, tick: POOL_TICK * 0.5 });
+        }
+        if (pools.length > 10) pools.splice(0, pools.length - 10);
+        g.audio.play("swing", 0.2, 0.45);
+        g.audio.play("frost", 0.1, 1.3);
+      },
+      /** One whirlpool's frame. Returns true when it is gone. */
+      step(v, w, g, dt) {
+        v.t += dt;
+        if (v.t >= v.life + POOL_BREAK) return true;
+        if (v.t > v.life) {
+          if (!v.closed) this.close(v, w, g);
+          v.closed = true;
+          return false;
+        }
+        const dmg = dmgOf(w, g);
+        const reach2 = v.r * POOL_PULL;
+        const pull = w.s.knock * g.stats.knockback * 7 * dt;
+        g.enemies.forRadius(v.x, v.z, reach2, (e, d) => {
+          if (e.remote || e.boss || d < 0.35 || Math.abs(e.y - v.y) > 3) return;
+          const k = pull / (d * e.mass);
+          const ix = (v.x - e.x) * k;
+          const iz = (v.z - e.z) * k;
+          e.kx += ix + iz * 0.6;
+          e.kz += iz - ix * 0.6;
+        });
+        if (Math.random() < dt * 20) {
+          const a = Math.random() * TAU;
+          g.fx.puff(v.x + Math.cos(a) * v.r, v.y + 0.3, v.z + Math.sin(a) * v.r, Math.random() < 0.5 ? 15399679 : 9428213, -Math.sin(a) * 4, 1.6, Math.cos(a) * 4, 0.35, 0, 0.3);
+        }
+        v.tick -= dt;
+        if (v.tick <= 0) {
+          v.tick += POOL_TICK;
+          g.enemies.forRadius(v.x, v.z, v.r, (e) => {
+            if (Math.abs(e.y - v.y) < 3) g.hitEnemy(e, dmg, w, 0, 0, 0);
+          });
+        }
+        return false;
+      },
+      /** It closes: a slap of water on everything still in it, or, evolved, a geyser that throws it all away. */
+      close(v, w, g) {
+        const big = !!w.evo;
+        const R = v.r * (big ? 1.2 : 1);
+        const dmg = dmgOf(w, g);
+        g.enemies.forRadius(v.x, v.z, R, (e, d) => {
+          if (Math.abs(e.y - v.y) > 3.5) return;
+          const k = d > 0.01 ? 1 / d : 0;
+          g.hitEnemy(e, dmg * (big ? 4 : 2), w, (e.x - v.x) * k, (e.z - v.z) * k, big ? w.s.knock * 2.4 : 1);
+        });
+        g.fx.burst(v.x, v.y + 0.5, v.z, 14677759, big ? 30 : 14, big ? 9 : 5, 0.5, 8, big ? 9 : 3, 0.35);
+        g.fx.ring(v.x, v.y + 0.2, v.z, 0.4, R, 0.3, 12578815, "zthick");
+        g.audio.play("swing", 0.3, 0.5);
+        if (big) g.audio.play("boom", 0.2, 1.6);
+      },
+      draw(w, g, batch) {
+        if (!w.eddies || w.world !== g.world) return;
+        const tint = w.evo ? 14087423 : 16777215;
+        for (const v of w.eddies) {
+          const open = Math.min(1, v.t / 0.25) * (1 - clamp2((v.t - v.life) / POOL_BREAK, 0, 1));
+          if (open <= 0.01) continue;
+          const r = v.r * open;
+          const spin2 = v.t * POOL_SPIN;
+          batch.add("zsoft", v.x, v.y + 0.06, v.z, r, 1, r, 0, 0, 0, 866926);
+          batch.add("zring", v.x, v.y + 0.08, v.z, r, 1, r, 0, -spin2, 0, 10478847);
+          batch.add("zring", v.x, v.y + 0.09, v.z, r * 0.55, 1, r * 0.55, 0, -spin2 * 1.6, 0, 7325936);
+          for (let j = 0; j < 3; j++) {
+            const a = spin2 + j * TAU / 3;
+            const x = v.x + Math.cos(a) * r * 0.72;
+            const z = v.z + Math.sin(a) * r * 0.72;
+            batch.add("wave", x, v.y, z, r * 0.42, 0.55 * open, 0.55 * open, 0, Math.atan2(-Math.sin(a), Math.cos(a)), 0, tint);
+          }
+        }
+      }
+    },
+    // ------------------------------------------------------------------ Puffball
+    // Snik's other ammunition. A puffball blown from the pipe in a lob; where it lands it bursts in
+    // a cloud of spores that hangs there, and everything in the cloud takes a dose of poison every
+    // tick (venom.js), so the longer it stays the more it carries. Each cloud is kept on the weapon
+    // (`w.puffs`, one list per stage) as { x, y, z, r, t, life, tick, small, seed }.
+    // Rot Bloom: heavier spores, and anything that dies with them in it bursts in a small cloud.
+    {
+      id: "puffball",
+      name: "Puffball",
+      icon: "\u2741",
+      desc: "Blows a puffball over the nearest crowd. It bursts where it lands into a cloud of spores that hangs there for 3.5 s, poisoning everything in it every half second; the longer an enemy stays in it, the more poison it carries. Extra projectiles blow another at the next enemy.",
+      base: { damage: 2.3, cooldown: 2.2, count: 1, size: 1, knock: 0, duration: 3.5 },
+      ups: [U.dmg(0.6), U.cd(), U.size(0.12), U.count(0.4), { stat: "duration", add: 0.6, label: "Cloud time" }],
+      reach: (w, g) => SPORE_REACH * Math.sqrt(sizeOf(w, g)),
+      /** The clouds on this stage. A new stage starts with none. */
+      clouds(w, g) {
+        if (w.world !== g.world || !w.puffs) {
+          w.world = g.world;
+          w.puffs = [];
+        }
+        return w.puffs;
+      },
+      update(w, g, dt) {
+        tickVenom(g, w, w, dt, w.evo ? (e) => this.bloom(w, g, e) : null);
+        const clouds = this.clouds(w, g);
+        for (let i = clouds.length - 1; i >= 0; i--) if (this.step(clouds[i], w, g, dt)) clouds.splice(i, 1);
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        const prey = targets(g, n, this.reach(w, g));
+        if (!prey[0]) {
+          w.t = 0.15;
+          return;
+        }
+        w.t = cdOf(w, g);
+        const p = g.pc.pos;
+        const sy = p.y + MOUTH + perchOf(g);
+        for (let i = 0; i < n; i++) {
+          const e = prey[i];
+          const again = prey.indexOf(e) < i;
+          const a = Math.random() * TAU;
+          const tx = e.x + (again ? Math.cos(a) * 3 : 0);
+          const tz = e.z + (again ? Math.sin(a) * 3 : 0);
+          const dx = tx - p.x;
+          const dz = tz - p.z;
+          const d = Math.hypot(dx, dz) || 1;
+          const T2 = clamp2(d / 15, 0.45, 0.95) / g.stats.projSpeed;
+          const ty = g.world.surfaceAt(tx, tz, e.y + 1);
+          g.proj.spawn({
+            kind: "pod",
+            x: p.x + dx / d * 0.4,
+            y: sy,
+            z: p.z + dz / d * 0.4,
+            vx: dx / T2,
+            vy: (ty - sy + 0.5 * SPORE_GRAV * T2 * T2) / T2,
+            vz: dz / T2,
+            gravity: SPORE_GRAV,
+            r: 0.3,
+            damage: 0,
+            weapon: w,
+            pierce: Infinity,
+            life: T2 + 1,
+            spin: 6,
+            scale: w.evo ? 1.25 : 1,
+            onExpire: (pr) => this.burst(w, g, pr.x, pr.y, pr.z, false)
+          });
+        }
+        g.audio.play("swing", 0.12, 1.6);
+      },
+      /** A puffball bursts at (x, y, z) into a cloud; `small` is Rot Bloom's, out of something that died. */
+      burst(w, g, x, y, z, small) {
+        const clouds = this.clouds(w, g);
+        if (clouds.length >= 16) clouds.shift();
+        const r = SPORE_R * Math.sqrt(sizeOf(w, g)) * (small ? 0.6 : 1);
+        const gy = g.world.surfaceAt(x, z, y + 0.5);
+        clouds.push({ x, y: gy, z, r, t: 0, life: (small ? 1.5 : w.s.duration) * g.stats.duration, tick: 0, small, seed: Math.random() * TAU });
+        g.fx.burst(x, gy + 0.6, z, GREEN, small ? 6 : 12, 3, 0.4, 1, 1.5, 0.3);
+        g.audio.play("frost", 0.1, 0.5);
+      },
+      /** One cloud's frame. Returns true when it has blown away. */
+      step(c2, w, g, dt) {
+        c2.t += dt;
+        if (c2.t >= c2.life + SPORE_FADE) return true;
+        if (c2.t > c2.life) return false;
+        c2.tick -= dt;
+        if (c2.tick > 0) return false;
+        c2.tick += TICK;
+        const dmg = dmgOf(w, g);
+        g.enemies.forRadius(c2.x, c2.z, c2.r, (e) => {
+          if (e.y + e.h < c2.y - 0.5 || e.y > c2.y + 2.6) return;
+          dose(g, w, e, dmg, SPORE_LINGER);
+        });
+        return false;
+      },
+      /** Rot Bloom: something died with spores in it, and bursts in a cloud of its own. */
+      bloom(w, g, e) {
+        this.burst(w, g, e.x, e.y, e.z, true);
+      },
+      draw(w, g, batch) {
+        if (!w.puffs || w.world !== g.world) return;
+        for (const c2 of w.puffs) {
+          const open = Math.min(1, c2.t / 0.3) * (1 - clamp2((c2.t - c2.life) / SPORE_FADE, 0, 1));
+          if (open <= 0.01) continue;
+          batch.add("zsoft", c2.x, c2.y + 0.06, c2.z, c2.r * open, 1, c2.r * open, 0, 0, 0, 2771474);
+          const n = c2.small ? 4 : 7;
+          for (let i = 0; i < n; i++) {
+            const a = c2.seed + i / n * TAU + c2.t * 0.5 * (i % 2 ? 1 : -1);
+            const rr = c2.r * (i ? 0.55 : 0);
+            const s2 = c2.r * (i ? 0.42 : 0.55) * open * (0.9 + 0.1 * Math.sin(c2.t * 3 + i));
+            batch.add("spore", c2.x + Math.cos(a) * rr, c2.y + 0.5 + (i ? 0.15 * Math.sin(c2.t * 2 + i) : 0.4), c2.z + Math.sin(a) * rr, s2, s2 * 0.8, s2, 0, a, 0, i % 3 ? 10276698 : 12902522);
+          }
+        }
+      }
+    },
+    // ------------------------------------------------------------------ Blast Lances
+    // Aaron's other gear. The gear on his hips fires a lance; it sticks in whatever it hits and
+    // blows up LANCE_FUSE seconds later. Like his blades, the faster he is moving when it leaves,
+    // the harder it hits (speedUp, below Twin Blades). Each lance stuck in something waits on the
+    // weapon (`w.stuck`, one list per stage) as { e, id, x, y, z, ox, oy, oz, yaw, pitch, t, dmg },
+    // `e` being the enemy it is in, or null for the ground.
+    // Thunderhead: lances fly through everything in their way, cutting it, and blow up where they
+    // land, in a wider blast.
+    {
+      id: "lances",
+      name: "Blast Lances",
+      icon: "\u27B9",
+      desc: "The gear on your hips fires a lance at the nearest enemy, out to long range. It sticks in whatever it hits and blows up a moment later, hurting everything round it. The faster you are moving, the harder it hits, up to twice as hard at 20 m/s. Extra projectiles fire more lances.",
+      base: { damage: 21, cooldown: 1.7, count: 1, size: 1, knock: 6 },
+      ups: [U.dmg(4.5), U.cd(), U.size(0.13), U.count(0.4), U.knock(1.5)],
+      /** The lances stuck in things on this stage. A new stage starts with none. */
+      planted(w, g) {
+        if (w.world !== g.world || !w.stuck) {
+          w.world = g.world;
+          w.stuck = [];
+        }
+        return w.stuck;
+      },
+      update(w, g, dt) {
+        const stuck = this.planted(w, g);
+        for (let i = stuck.length - 1; i >= 0; i--) {
+          const s2 = stuck[i];
+          if (s2.e) {
+            if (s2.e.alive && s2.e.id === s2.id) {
+              s2.x = s2.e.x + s2.ox;
+              s2.y = s2.e.y + s2.oy;
+              s2.z = s2.e.z + s2.oz;
+            } else s2.e = null;
+          }
+          s2.t -= dt;
+          if (s2.t <= 0) {
+            stuck.splice(i, 1);
+            this.blast(w, g, s2.x, s2.y, s2.z, s2.dmg);
+          }
+        }
+        if (w.queue > 0) {
+          w.qt -= dt;
+          if (w.qt <= 0) {
+            const e = w.tg[w.qi++ % w.tg.length];
+            w.queue--;
+            w.qt = 0.12;
+            if (e && e.alive) this.fire(w, g, e, w.qi & 1 ? 1 : -1);
+          }
+        }
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        w.tg = targets(g, n, LANCE_REACH);
+        if (!w.tg[0]) {
+          w.t = 0.15;
+          return;
+        }
+        w.t = cdOf(w, g);
+        w.queue = n;
+        w.qi = 0;
+        w.qt = 0;
+      },
+      /** A lance from the gear on hip `side` (+1 left, -1 right) at enemy `e`. */
+      fire(w, g, e, side) {
+        const p = g.pc.pos;
+        const fx = e.x - p.x;
+        const fz = e.z - p.z;
+        const fl = Math.hypot(fx, fz) || 1;
+        const sx = p.x - fz / fl * side * 0.3;
+        const sy = p.y + 0.95;
+        const sz = p.z + fx / fl * side * 0.3;
+        const evo = !!w.evo;
+        const tx = e.x + (evo ? fx / fl * LANCE_PAST : 0);
+        const tz = e.z + (evo ? fz / fl * LANCE_PAST : 0);
+        const dx = tx - sx;
+        const dy = (evo ? g.world.surfaceAt(tx, tz, e.y + 1) : e.y + e.h * 0.5) - sy;
+        const dz = tz - sz;
+        const d = Math.hypot(dx, dy, dz) || 1;
+        const sp = LANCE_SPEED * g.stats.projSpeed;
+        const dmg = dmgOf(w, g) * (1 + speedUp(g));
+        const lance = g.proj.spawn({
+          kind: "lance",
+          x: sx,
+          y: sy,
+          z: sz,
+          vx: dx / d * sp,
+          vy: dy / d * sp,
+          vz: dz / d * sp,
+          r: 0.4,
+          damage: dmg * (evo ? 0.5 : 0.25),
+          weapon: w,
+          pierce: evo ? Infinity : 0,
+          knock: 1,
+          life: LANCE_REACH * 1.15 / sp,
+          scale: evo ? 1.2 : 1,
+          color: evo ? 12580330 : 16777215,
+          // it bites into the first enemy it meets (evolved, it flies on through), or else the ground;
+          // one that reaches as far as it goes without meeting either bursts there in the air
+          onHit: evo ? null : (pr, o) => {
+            pr.planted = true;
+            this.plant(w, g, pr, o, dmg);
+          },
+          onExpire: (pr) => {
+            if (pr.planted) return;
+            if (pr.dead) this.plant(w, g, pr, null, dmg);
+            else this.blast(w, g, pr.x, pr.y, pr.z, dmg);
+          }
+        });
+        lance.planted = false;
+        g.fx.puff(sx, sy, sz, 15265010, -(dx / d) * 2, 0.8, -(dz / d) * 2, 0.4, 0, 0.3);
+        g.audio.play("dashjump", 0.18, 1.8);
+      },
+      /** Lance `pr` sticks in enemy `o`, or in the ground or a wall where it stopped (o null). */
+      plant(w, g, pr, o, dmg) {
+        const stuck = this.planted(w, g);
+        const sp = Math.hypot(pr.vx, pr.vz) || 1;
+        const s2 = { e: o, id: o ? o.id : -1, x: pr.x, y: pr.y, z: pr.z, ox: 0, oy: 0, oz: 0, yaw: Math.atan2(-pr.vx, -pr.vz), pitch: Math.atan2(pr.vy, sp), t: w.evo ? 0.05 : LANCE_FUSE, dmg };
+        if (o) {
+          s2.ox = -(pr.vx / sp) * o.r * 0.6;
+          s2.oz = -(pr.vz / sp) * o.r * 0.6;
+          s2.oy = clamp2(pr.y - o.y, o.h * 0.3, o.h * 0.8);
+        } else s2.y = Math.max(pr.y, g.world.heightAt(pr.x, pr.z) + 0.15);
+        stuck.push(s2);
+        if (stuck.length > 24) this.blast(w, g, stuck[0].x, stuck[0].y, stuck[0].z, stuck.shift().dmg);
+      },
+      blast(w, g, x, y, z, dmg) {
+        const R = LANCE_BLAST * sizeOf(w, g);
+        g.enemies.forRadius(x, z, R, (e, d) => {
+          if (Math.abs(e.y + e.h * 0.5 - y) > R + 1) return;
+          const k = d > 0.01 ? 1 / d : 0;
+          g.hitEnemy(e, dmg, w, (e.x - x) * k, (e.z - z) * k, w.s.knock);
+        });
+        g.fx.ring(x, y - 0.3, z, R * 0.3, R, 0.3, w.evo ? 9434592 : 16756816, "zthick");
+        g.fx.burst(x, y, z, w.evo ? 12580330 : 16760944, 16, 7, 0.4);
+        for (let i = 0; i < 5; i++) g.fx.puff(x, y, z, 10133674, (Math.random() - 0.5) * 4, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 4, 0.6, 0, 0.6);
+        g.audio.play("boom", 0.35, 1.25);
+      },
+      draw(w, g, batch) {
+        if (!w.stuck || w.world !== g.world) return;
+        const s0 = w.evo ? 1.2 : 1;
+        for (const s2 of w.stuck) {
+          const blink = Math.sin((LANCE_FUSE - s2.t) * (12 + (LANCE_FUSE - s2.t) * 30)) > 0 ? 16765088 : 16777215;
+          batch.add("lance", s2.x, s2.y, s2.z, s0, s0, s0, s2.pitch, s2.yaw, 0, blink);
+        }
+      }
+    },
+    // ------------------------------------------------------------------ Dynamite
+    // Dusty's other trick. A lit stick lobbed at the nearest crowd: it skips once where it lands and
+    // goes off when its fuse burns down, DYNA_FUSE seconds after it was thrown, in the air or on the
+    // ground. A stick that has come to rest waits on the weapon (`w.sticks`, one list per stage) as
+    // { x, y, z, yaw, t, dmg, small }.
+    // Nitro: every blast scatters four smaller sticks that go off a moment later.
+    {
+      id: "dynamite",
+      name: "Dynamite",
+      icon: "\u26B9",
+      desc: "Lights a stick of dynamite and lobs it at the nearest crowd. It skips once where it lands and goes off when the fuse burns down, hurting everything round it. Extra projectiles throw more sticks.",
+      base: { damage: 54, cooldown: 2.3, count: 1, size: 1, knock: 8 },
+      ups: [U.dmg(11.5), U.cd(), U.size(0.12), U.count(0.4), U.knock(1.5)],
+      /** The sticks lying lit on this stage. A new stage starts with none. */
+      lying(w, g) {
+        if (w.world !== g.world || !w.sticks) {
+          w.world = g.world;
+          w.sticks = [];
+        }
+        return w.sticks;
+      },
+      update(w, g, dt) {
+        const sticks = this.lying(w, g);
+        for (let i = sticks.length - 1; i >= 0; i--) {
+          const s2 = sticks[i];
+          s2.t -= dt;
+          if (Math.random() < dt * 30) g.fx.puff(s2.x - Math.sin(s2.yaw) * 0.28, s2.y + 0.12, s2.z - Math.cos(s2.yaw) * 0.28, Math.random() < 0.5 ? 16769162 : 16747066, (Math.random() - 0.5) * 2, 1.8, (Math.random() - 0.5) * 2, 0.18, 4, 0.1);
+          if (s2.t <= 0) {
+            sticks.splice(i, 1);
+            this.blast(w, g, s2.x, s2.y, s2.z, s2.dmg, s2.small);
+          }
+        }
+        if (w.queue > 0) {
+          w.qt -= dt;
+          if (w.qt <= 0) {
+            const i = w.qi++;
+            const e = w.tg[i % w.tg.length];
+            w.queue--;
+            w.qt = 0.14;
+            if (e && e.alive) this.toss(w, g, e, i >= w.tg.length || w.tg.indexOf(e) < i);
+          }
+        }
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        w.tg = targets(g, n, DYNA_REACH * Math.sqrt(sizeOf(w, g)));
+        if (!w.tg[0]) {
+          w.t = 0.15;
+          return;
+        }
+        w.t = cdOf(w, g);
+        w.queue = n;
+        w.qi = 0;
+        w.qt = 0;
+      },
+      /** A stick lobbed at enemy `e`; `wide` sends it a little to one side (a second stick at the same one). */
+      toss(w, g, e, wide) {
+        const p = g.pc.pos;
+        const ex = p.x - e.x;
+        const ez = p.z - e.z;
+        const el = Math.hypot(ex, ez) || 1;
+        const lead = Math.min(el * 0.5, (e.speed || 4) * DYNA_FUSE * 0.7);
+        const a = Math.random() * TAU;
+        const tx = e.x + ex / el * lead + (wide ? Math.cos(a) * 2.5 : 0);
+        const tz = e.z + ez / el * lead + (wide ? Math.sin(a) * 2.5 : 0);
+        const dx = tx - p.x;
+        const dz = tz - p.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const T2 = clamp2(d / 16, 0.5, 0.85) / g.stats.projSpeed;
+        const sy = p.y + 1.4;
+        const ty = g.world.surfaceAt(tx, tz, e.y + 1);
+        const lit2 = { born: g.time, hopped: false, dmg: dmgOf(w, g) };
+        this.fly(w, g, lit2, p.x + dx / d * 0.5, sy, p.z + dz / d * 0.5, dx / T2, (ty - sy + 0.5 * DYNA_GRAV * T2 * T2) / T2, dz / T2);
+        g.audio.play("swing", 0.18, 1.1);
+      },
+      /** One flight of a lit stick: thrown, or skipping on from where it landed. */
+      fly(w, g, lit2, x, y, z, vx, vy, vz) {
+        const left = DYNA_FUSE - (g.time - lit2.born);
+        g.proj.spawn({
+          kind: "dynamite",
+          x,
+          y,
+          z,
+          vx,
+          vy,
+          vz,
+          gravity: DYNA_GRAV,
+          r: 0.3,
+          damage: 0,
+          weapon: w,
+          pierce: Infinity,
+          life: Math.max(0.02, left),
+          spin: lit2.hopped ? 8 : 13,
+          scale: w.evo ? 1.2 : 1,
+          trail: 16760928,
+          onExpire: (pr) => this.land(w, g, lit2, pr)
+        });
+      },
+      /** A flight is over: it skips on, comes to rest, or (the fuse is out) goes off where it is. */
+      land(w, g, lit2, pr) {
+        const left = DYNA_FUSE - (g.time - lit2.born);
+        if (left <= 0.03) return this.blast(w, g, pr.x, pr.y, pr.z, lit2.dmg, false);
+        const y = Math.max(pr.y, g.world.surfaceAt(pr.x, pr.z, pr.y + 0.5));
+        if (!lit2.hopped) {
+          lit2.hopped = true;
+          this.fly(w, g, lit2, pr.x, y + 0.1, pr.z, pr.vx * 0.2, 4, pr.vz * 0.2);
+          return;
+        }
+        this.lying(w, g).push({ x: pr.x, y, z: pr.z, yaw: Math.atan2(-pr.vx, -pr.vz), t: left, dmg: lit2.dmg, small: false });
+      },
+      blast(w, g, x, y, z, dmg, small) {
+        const R = DYNA_BLAST * sizeOf(w, g) * (small ? 0.55 : 1);
+        g.enemies.forRadius(x, z, R, (e, d) => {
+          if (Math.abs(e.y + e.h * 0.5 - y) > R + 1.5) return;
+          const k = d > 0.01 ? 1 / d : 0;
+          g.hitEnemy(e, dmg, w, (e.x - x) * k, (e.z - z) * k, w.s.knock * (small ? 0.5 : 1));
+        });
+        g.fx.ring(x, y + 0.1, z, R * 0.3, R, 0.32, 16747068, "zthick");
+        g.fx.burst(x, y + 0.4, z, 16757581, small ? 10 : 24, small ? 6 : 9, 0.45);
+        for (let i = 0; i < (small ? 2 : 6); i++) g.fx.puff(x, y + 0.5, z, 6971994, (Math.random() - 0.5) * 5, 2 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.8, 0, small ? 0.5 : 0.8);
+        g.audio.play("boom", small ? 0.3 : 0.55, small ? 1.4 : 1);
+        if (!small && Math.hypot(g.pc.pos.x - x, g.pc.pos.z - z) < 14) g.camShake(0.12);
+        if (w.evo && !small) {
+          const sticks = this.lying(w, g);
+          for (let i = 0; i < 4; i++) {
+            const a = Math.random() * TAU;
+            const rr = R * (0.6 + Math.random() * 0.4);
+            const bx = x + Math.cos(a) * rr;
+            const bz = z + Math.sin(a) * rr;
+            sticks.push({ x: bx, y: g.world.surfaceAt(bx, bz, y + 1.5), z: bz, yaw: a, t: 0.3 + i * 0.12, dmg: dmg * 0.5, small: true });
+          }
+        }
+      },
+      draw(w, g, batch) {
+        if (!w.sticks || w.world !== g.world) return;
+        const s0 = w.evo ? 1.2 : 1;
+        for (const s2 of w.sticks) {
+          const k = s2.small ? s0 * 0.6 : s0;
+          batch.add("dynamite", s2.x, s2.y + 0.09 * k, s2.z, k, k, k, 0, s2.yaw, 0);
+        }
+      }
     }
   ];
   var RIP_RANGE = 14;
@@ -44559,6 +45724,66 @@ void main() {
   var WOLF_RISE = 0.12;
   var WOLF_LEAP = 0.22;
   var WOLF_SINK = 0.24;
+  var WIRE_RUN = 10;
+  var WIRE_IDLE = 2;
+  var WIRE_REACH = 12;
+  var WIRE_HOP = 6.5;
+  var WIRE_FADE = 0.8;
+  var WIRE_NOVA = 3.5;
+  var SLUG_REACH = 30;
+  var SLUG_SPEED = 85;
+  var SLUG_GAIN = 1.15;
+  var SLUG_MAX = 3;
+  var SLUG_BURST = 3;
+  var KUNAI_REACH = 18;
+  var KUNAI_SPEED = 42;
+  var KUNAI_SPLIT = 2;
+  var KUNAI_HOP = 9;
+  var KUNAI_KEEP = 0.75;
+  var KUNAI_GENS = 2;
+  var MIRE_REACH = 15;
+  var MIRE_R = 3;
+  var MIRE_TICK = 0.4;
+  var MIRE_THORNS = 7;
+  var MIRE_STAB = 1.6;
+  var MIRE_CLOSE = 0.3;
+  var MIRE_DRAG = 3.5;
+  var CIRCLE_REACH = 14;
+  var CIRCLE_R = 2.8;
+  var CIRCLE_DRAW = 0.4;
+  var CIRCLE_SEG = 18;
+  var CIRCLE_TURN = 1.12;
+  var CIRCLE_STAR = 0.25;
+  var CIRCLE_FADE = 0.35;
+  var POOL_REACH = 16;
+  var POOL_R = 3.3;
+  var POOL_PULL = 1.4;
+  var POOL_TICK = 0.35;
+  var POOL_SPIN = 4.5;
+  var POOL_BREAK = 0.3;
+  var SPORE_REACH = 17;
+  var SPORE_GRAV = 18;
+  var SPORE_R = 3;
+  var SPORE_LINGER = 1.5;
+  var SPORE_FADE = 0.4;
+  var LANCE_REACH = 28;
+  var LANCE_SPEED = 60;
+  var LANCE_FUSE = 0.45;
+  var LANCE_BLAST = 3;
+  var LANCE_PAST = 2;
+  var DYNA_REACH = 22;
+  var DYNA_GRAV = 20;
+  var DYNA_FUSE = 0.95;
+  var DYNA_BLAST = 3.8;
+  var _pt = { x: 0, y: 0, z: 0 };
+  function waxStroke(batch, ax, ay, az, bx, by, bz, th, color) {
+    const vx = bx - ax;
+    const vy = by - ay;
+    const vz = bz - az;
+    const len = Math.hypot(vx, vy, vz);
+    if (len < 1e-3) return;
+    batch.add("wax", ax + vx / 2, ay + vy / 2, az + vz / 2, th, th * 0.6, len + th * 0.8, -Math.asin(clamp2(vy / len, -1, 1)), Math.atan2(vx, vz), 0, color);
+  }
   var WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
   var EVO_LEVEL = 7;
   var EVOLUTIONS = {
@@ -44580,7 +45805,17 @@ void main() {
     crayon: { tome: "insight", name: "Masterstroke", desc: "Bolder, heavier lines, and each one ends in a tangle of scribble that cuts everything round it.", mul: { damage: 1.25, size: 1.15 } },
     blowpipe: { tome: "curse", name: "Blightspitter", desc: "Heavier darts and heavier doses, and anything that dies poisoned bursts in a green cloud that poisons everything round it.", mul: { damage: 1.3 } },
     blades: { tome: "ward", name: "Whirlwind", desc: "Heavier, wider cuts, and moving faster than 12 m/s every cut is a full turn that hits everything round you.", mul: { damage: 1.25, size: 1.1 } },
-    riptide: { tome: "vigor", name: "Rogue Wave", desc: "A taller, wider wave of ice-cold water that rolls 60% farther and slows everything it hits by half for 2 s.", mul: { damage: 1.2, size: 1.15 } }
+    riptide: { tome: "vigor", name: "Rogue Wave", desc: "A taller, wider wave of ice-cold water that rolls 60% farther and slows everything it hits by half for 2 s.", mul: { damage: 1.2, size: 1.15 } },
+    // the loadout weapons, each with its hero's own weapon's tome
+    livewire: { tome: "momentum", name: "Tesla Stride", desc: "+2 chains that lose no power as they jump, and every discharge also crackles round you, shocking everything within 3.5 m.", mul: { damage: 1.2 }, add: { bounces: 2 } },
+    slug: { tome: "plating", name: "Breaching Round", desc: "The slug goes through everything in its way, and bursts at the last enemy it goes through, hurting everything round it.", mul: { damage: 1.2 } },
+    kunai: { tome: "shadow", name: "Night Rain", desc: "Heavier kunai that go through the first enemy they hit, and a crit splits one into three.", mul: { damage: 1.25 } },
+    mire: { tome: "barbs", name: "Abyssal Mire", desc: "Wider pools that drag everything in them toward the middle and slow it by 70%.", mul: { damage: 1.25, size: 1.15 } },
+    circle: { tome: "insight", name: "Magic Circle", desc: "Bigger, bolder circles, and a star drawn inside as each one closes that cuts everything again.", mul: { damage: 1.25, size: 1.15 } },
+    whirlpool: { tome: "vigor", name: "Maelstrom", desc: "A wider whirlpool that ends in a geyser, throwing everything in it far away for four times the damage of a churn.", mul: { damage: 1.25, size: 1.2 } },
+    puffball: { tome: "curse", name: "Rot Bloom", desc: "Heavier spores, and anything that dies with them in it bursts in a little cloud of its own.", mul: { damage: 1.3 } },
+    lances: { tome: "ward", name: "Thunderhead", desc: "Lances fly through everything in their way, cutting it, and blow up at once where they land, in a 30% wider blast.", mul: { damage: 1.2, size: 1.3 } },
+    dynamite: { tome: "focus", name: "Nitro", desc: "Every blast scatters four smaller sticks that go off a moment later, each half as hard.", mul: { damage: 1.2 } }
   };
   function makeWeapon(def) {
     return { def, level: 1, s: { ...def.base }, t: 0.3, queue: 0, qt: 0, qi: 0, dealt: 0, kills: 0, evo: null };
@@ -45171,7 +46406,7 @@ void main() {
       id: "coldsnap",
       name: "Cold Snap",
       cd: 16,
-      desc: "A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow. Slide on it above 17.5 m/s and it keeps freezing under you, a frozen wave riding the nose of your board and throwing aside what it reaches.",
+      desc: "A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow. Slide on it above 17.5 m/s and it keeps freezing under you, a frozen wave riding the nose of your board and throwing what it reaches out of your way, too dazed to hit back.",
       use(g, ab) {
         const st = rink(g, ab);
         const p = g.pc.pos;
@@ -45667,6 +46902,10 @@ void main() {
   var BOW_AHEAD = 1.4;
   var BOW_TALL = 0.75;
   var BOW_LONG = 0.8;
+  var BOW_DAZE = 0.5;
+  var BOW_AGAIN = 0.6;
+  var BOW_CLEAR = 0.5;
+  var BOW_ON = 0.4;
   function rink(g, ab) {
     if (ab.world !== g.world || !ab.trails) {
       ab.world = g.world;
@@ -45741,7 +46980,7 @@ void main() {
     const p = g.pc.pos;
     const v = g.pc.vel;
     const hs = Math.hypot(v.x, v.z);
-    if (!b) b = st.bow = { x: 0, y: 0, z: 0, dx: 0, dz: 0, dy: 0, half: tr.half, t: 0, hit: /* @__PURE__ */ new Set() };
+    if (!b) b = st.bow = { x: 0, y: 0, z: 0, dx: 0, dz: 0, dy: 0, half: tr.half, t: 0, hit: /* @__PURE__ */ new Map() };
     b.t += dt;
     b.dx = v.x / hs;
     b.dz = v.z / hs;
@@ -45752,15 +46991,25 @@ void main() {
     b.z = p.z + b.dz * BOW_AHEAD;
     const dmg = power(g, 18, 3);
     g.enemies.forRadius(b.x, b.z, b.half + BOW_AHEAD + 1, (e) => {
-      if (b.hit.has(e.id) || Math.abs(e.y - b.y) > 3) return;
+      const last = b.hit.get(e.id);
+      if (last !== void 0 && b.t - last < BOW_AGAIN || Math.abs(e.y - b.y) > 3) return;
       const ex = e.x - b.x;
       const ez = e.z - b.z;
       const along3 = ex * b.dx + ez * b.dz;
       const across = ex * b.dz - ez * b.dx;
       if (along3 > BOW_LONG + e.r || along3 < -(BOW_AHEAD + e.r) || Math.abs(across) > b.half + e.r * 0.6) return;
-      b.hit.add(e.id);
-      const s2 = across < 0 ? -0.8 : 0.8;
-      g.hitEnemy(e, dmg, ab.stat, b.dx * 0.6 + b.dz * s2, b.dz * 0.6 - b.dx * s2, 6);
+      b.hit.set(e.id, b.t);
+      const s2 = across < 0 ? -1 : 1;
+      if (e.boss) {
+        g.hitEnemy(e, dmg, ab.stat, b.dx * 0.6 + b.dz * s2 * 0.8, b.dz * 0.6 - b.dx * s2 * 0.8, 6);
+      } else {
+        e.atkCd = Math.max(e.atkCd || 0, BOW_DAZE);
+        const out = Math.max(BOW_CLEAR, e.r + MELEE.REACH + BOW_CLEAR - Math.abs(across));
+        const kx = (b.dx * BOW_ON + b.dz * s2) * out;
+        const kz = (b.dz * BOW_ON - b.dx * s2) * out;
+        const k = Math.hypot(kx, kz);
+        g.hitEnemy(e, dmg, ab.stat, kx / k, kz / k, k * MELEE.KNOCK_FADE * e.mass / g.stats.knockback);
+      }
       chill(e, 1.5);
       g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 15137791, 5, 4, 0.25, 4, 1, 0.2);
     });
@@ -46330,6 +47579,50 @@ void main() {
         out[0].trail = { at: [0.105, -0.09, 0.02], color: 9429066, rate: 2.5, size: 0.07, rise: -0.6 };
       }
       return out;
+    },
+    // The loadout weapons (data.js: LOADOUTS). Six of the nine are in their hero's hands already
+    // (look.holds); these are the other three, each worn only by the hero whose loadout it is.
+    // Live Wire (Zip): copper wire wound round the left upper arm, a cell strapped to the outside of
+    // it and a spark jumping off its tip; evolved, the wire is gold and the spark white-hot
+    livewire({ evo }) {
+      const wire = evo ? GOLD : 9062946;
+      const spark = evo ? 16773792 : 10483455;
+      const p = [];
+      for (let i = 0; i < 3; i++) p.push(P(GEO.torus, wire, 0, -i * 0.05, 0, 0.2, 0.2, 0.42, evo ? { glow: 0.6 } : null, Math.PI / 2));
+      p.push(
+        P(GEO.box, GUNMETAL, 0.1, -0.05, 0, 0.045, 0.12, 0.07),
+        P(GEO.box, spark, 0.124, -0.05, 0, 6e-3, 0.075, 0.045, { glow: 2.2 }),
+        P(GEO.box, BRASS, 0.1, 0.025, 0, 0.026, 0.03, 0.026),
+        P(GEO.cone4, spark, 0.1, 0.07, 0, 0.03, 0.06, 0.03, { glow: 2.6 })
+      );
+      return [{ bone: "armL", at: [0, -0.1, 0], parts: p, trail: { at: [0.1, 0.09, 0], color: spark, rate: evo ? 3 : 1.8, size: 0.06, rise: 0.6 } }];
+    },
+    // Whirlpool (Kai): a spiral shell on a cord round the neck, hanging on the chest, seawater
+    // swirling out of its mouth; evolved, a ring of foam turns round it
+    whirlpool({ evo }) {
+      const shell = 15785152;
+      const sea = evo ? 7329535 : 3119832;
+      const p = [
+        rod(GEO.box, 3811870, [0.11, 0.2, -0.05], [0.025, 0.02, 0], 0.016, 0.016),
+        rod(GEO.box, 3811870, [-0.11, 0.2, -0.05], [-0.025, 0.02, 0], 0.016, 0.016),
+        P(GEO.cone8, shell, 0, -0.04, 0.01, 0.09, 0.14, 0.07, null, 0, 0, 0.3),
+        P(GEO.ico, 14727312, 0.025, -0.075, 0.02, 0.07, 0.06, 0.05),
+        P(GEO.cone4, sea, -0.035, -0.11, 0.03, 0.05, 0.08, 0.035, { glow: 1.2 }, 0, 0, 2.4)
+      ];
+      if (evo) p.push(P(GEO.torus, 15137791, 0, -0.05, 0.02, 0.2, 0.2, 0.5, { glow: 1.4 }, 0.2, 0, 0));
+      return [{ bone: "chest", at: [0, 0.34, 0.19], parts: p, trail: { at: [-0.04, -0.12, 0.03], color: evo ? 14087935 : 10477816, rate: evo ? 2.5 : 1.2, size: 0.07, rise: -0.3 } }];
+    },
+    // Dynamite (Dusty): three sticks bound together, tucked into the front of the belt on the right,
+    // fuses up; evolved, a fourth and the fuses lit
+    dynamite({ evo }) {
+      const p = [];
+      const sticks = evo ? [[-0.035, 0], [0.035, 0], [0, 0.045], [0, -0.04]] : [[-0.035, 0], [0.035, 0], [0, 0.045]];
+      for (const [x, z] of sticks) {
+        p.push(P(GEO.cyl, 13120046, x, 0, z, 0.06, 0.24, 0.06), P(GEO.box, 2763306, x, 0.15, z, 0.012, 0.06, 0.012, null, 0, 0, x * 6));
+        if (evo) p.push(P(GEO.ico, 16769162, x * 1.5, 0.19, z, 0.03, 0.03, 0.03, { glow: 3 }));
+      }
+      p.push(P(GEO.box, LEATHER_DK, 0, 0.02, 0.01, 0.14, 0.035, evo ? 0.16 : 0.13), P(GEO.box, 15326400, 0, -0.06, 0.035, 0.11, 0.05, 0.02));
+      return [{ bone: "chest", at: [-0.14, 0.1, 0.19], rot: [0.12, 0, 0.18], parts: p, trail: evo ? { at: [0, 0.2, 0], color: 16760928, rate: 3, size: 0.06, rise: 0.8 } : void 0 }];
     }
   };
   var bob = (amp, rate) => (o, t, pc) => {
@@ -49452,6 +50745,7 @@ void main() {
   var DAGGER = f("M12 1.5l1.9 3.8V14h-3.8V5.3z") + f("M8.2 14h7.6v1.9H8.2z") + f("M11 15.9h2v3.9h-2z") + c(12, 20.8, 1.4);
   var SHANK = f("M12 2.2l1.9 4.3V13h-3.8V6.5z") + f("M10.8 13.9h2.4v4.8h-2.4z");
   var LONGBLADE = f("M12 .8l1.3 2.4V15.4h-2.6V3.2z") + f("M8.6 15.4h6.8v1.7H8.6z") + f("M11.1 17.1h1.8v4.4h-1.8z") + cut("M12 3.6v11", 0.8);
+  var KUNAI = f("M12 1.5l2.3 6.3L12 13.5 9.7 7.8z") + f("M11 13.5h2v5h-2z") + ring(12, 20.3, 1.5, 1.3);
   var ICONS = {
     // ---------------------------------------------------------------- weapons
     cleaver: f("M8 3h12a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-8.5L8 9.5z") + cutc(17.8, 6.2, 1.1) + s("M9.5 11L4 20.5", 3),
@@ -49474,6 +50768,25 @@ void main() {
     // a long blade from each hand, crossed
     blades: rot(34, LONGBLADE) + rot(-34, LONGBLADE),
     blowpipe: s("M2.5 20.5L14 12", 3.2) + cut("M6.4 18.2l-1.2-1.7M10.2 15.5L9 13.8", 1.2) + c(15.4, 9.7, 1.7, 0.85) + f("M22 3.5l-6 3.4 1.4 1.9z") + s("M18.4 13.6c1.2.5 2.3.2 3-.7M17.6 16.4c1 .4 1.9.1 2.4-.6", 1.2, 0.55),
+    // the loadout weapons (data.js: LOADOUTS)
+    // a bolt of lightning with the rush of air behind it
+    livewire: f("M15 1.5L7.5 12.5H12L10.5 22.5 19.5 9.8h-5z") + s("M1.5 9.5h4.5M3 13.5h3.5M1.5 17.5h5", 2, 0.7),
+    // a heavy slug punching through, the streak of its flight behind it
+    slug: f("M9 8.6h7.2a3.4 3.4 0 0 1 0 6.8H9z") + cut("M11.4 8.6v6.8", 1.3) + s("M1.5 10h5M3 14h3.5", 2, 0.7) + s("M21.5 6.5l-1.5 2M21.5 17.5l-1.5-2", 1.6, 0.6),
+    // a kunai, and the two it split into
+    kunai: rot(40, KUNAI) + rot(-62, f("M12 3.5l1.4 3.8L12 10.8l-1.4-3.5z"), 0.6) + rot(118, f("M12 3.5l1.4 3.8L12 10.8l-1.4-3.5z"), 0.6),
+    // a pool of shadow, thorns standing up out of it
+    mire: f("M2 19c0-1.9 4.5-3.4 10-3.4s10 1.5 10 3.4-4.5 3.4-10 3.4S2 20.9 2 19z", 0.55) + f("M12 2.5l2.2 15h-4.4zM6.2 8l1.8 9.5H4.6zM17.8 8l1.6 9.5h-3.4z"),
+    // a circle scribbled a little more than once round
+    circle: s("M12.5 4.2c4.4.2 7.8 3.4 7.6 7.8-.2 4.3-3.8 7.6-8.3 7.4-4.4-.2-7.8-3.6-7.6-7.9.2-4.4 4.2-7.6 8.8-7 1.9.2 3.4 1 4.4 2", 2.2) + c(12, 12, 1.8, 0.7),
+    // a whirlpool turning in on itself
+    whirlpool: s("M12.3 12.1c.3-.9 1.6-1 2.1-.1.7 1.3-.4 2.9-1.8 3.1-2 .3-3.6-1.5-3.4-3.5.3-2.9 3.4-4.6 6-3.6 3.4 1.2 4.6 5.3 2.8 8.3-2.1 3.6-7 4.5-10.4 2.2C3.9 15.8 3.2 10.4 6.1 6.9 8.4 4 12.2 3 15.6 4", 2),
+    // a cloud of spores, specks drifting off it
+    puffball: c(8, 12.5, 4.2) + c(14.5, 9.5, 5.2) + c(16.8, 15, 3.8) + c(10.5, 16.5, 3.6) + c(4, 6, 1.2, 0.6) + c(20.5, 4, 1, 0.6) + c(21.5, 20, 1.1, 0.6),
+    // a lance with the charge strapped to it, about to blow
+    lances: rot(45, f("M12 1l2.1 4.6H9.9z") + f("M11.3 5.6h1.4v10.2h-1.4z") + f("M9.7 15.8h4.6v4.8H9.7z") + cut("M9.7 18.2h4.6", 1.1)),
+    // a stick of dynamite, its fuse lit
+    dynamite: rot(-28, f("M9.4 7h5.2v14H9.4z") + cut("M9.4 11.6h5.2M9.4 16.4h5.2", 1.2)) + s("M14.6 6.1c.6-1.8 1.9-2.6 3.5-2.2", 1.5) + f("M19.5 1.5l.6 1.6 1.7.2-1.3 1.1.4 1.7-1.4-.9-1.5.9.4-1.7-1.3-1.1 1.7-.2z"),
     crayon: rot(40, f("M9.6 6.5h4.8v12.5H9.6z") + f("M9.6 6.5L11.2 2h1.6l1.6 4.5z") + cut("M9.6 9.2h4.8M9.6 16.3h4.8", 1.3)) + s("M2.5 21.5c1.4-2.6 2.6.4 4-2s2.6.4 4-2", 1.7, 0.75),
     // ---------------------------------------------------------------- tomes
     might: f("M12 2l2.3 3.2V14H9.7V5.2z") + f("M7 14h10v2.2H7z") + f("M11 16.2h2V20h-2z") + c(12, 21, 1.5),
@@ -49586,6 +50899,12 @@ void main() {
     // once, for the third boss
   };
   var heroById = (id) => CHARACTERS.find((c2) => c2.id === id);
+  var loadoutIn = (hero, id) => loadoutOf(hero, id) ? id : "";
+  function pickHero(p) {
+    const hero = heroById(p && p.hero) || CHARACTERS[0];
+    const lo = loadoutOf(hero.id, p && p.loadout);
+    return lo ? `${hero.name} (${lo.title})` : hero.name;
+  }
   var whole = (v) => Number.isFinite(+v) && +v > 0 ? Math.floor(+v) : 0;
   function cleanSeed(text) {
     return String(text == null ? "" : text).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, SEED_MAX);
@@ -49604,7 +50923,7 @@ void main() {
   function makeSeedRun(cfg) {
     const seed = cleanSeed(cfg && cfg.seed) || randomSeed();
     const hero = cfg && heroById(cfg.hero) ? cfg.hero : CHARACTERS[0].id;
-    return { seed, n: seedNumber(seed), hero, threat: threatIndex(cfg ? cfg.threat : void 0), draws: {}, bonus: 0, counted: false, ladder: [] };
+    return { seed, n: seedNumber(seed), hero, loadout: loadoutIn(hero, cfg && cfg.loadout), threat: threatIndex(cfg ? cfg.threat : void 0), draws: {}, bonus: 0, counted: false, ladder: [] };
   }
   function seedDice(sr, kind) {
     const n = sr.draws[kind] = (sr.draws[kind] || 0) + 1;
@@ -49626,9 +50945,10 @@ void main() {
   }
   var b36 = (v) => whole(v).toString(36).toUpperCase();
   var checkOf = (body) => (mixSeed(5065777, body) % 60466176).toString(36).toUpperCase().padStart(5, "0");
-  var CODE_RE = /ML1-([A-Z0-9]{1,10})-([A-Z]{1,12})-([0-9])-([A-Z0-9]{1,9})-([A-Z0-9]{1,6})-([A-Z0-9]{1,7})-([A-Z0-9]{1,4})-([A-Z0-9]{1,6})-([A-Z0-9]{1,10})-([A-Z0-9]{5})/;
+  var CODE_RE = /ML1-([A-Z0-9]{1,10})-([A-Z]{1,12}(?:\.[A-Z]{1,12})?)-([0-9])-([A-Z0-9]{1,9})-([A-Z0-9]{1,6})-([A-Z0-9]{1,7})-([A-Z0-9]{1,4})-([A-Z0-9]{1,6})-([A-Z0-9]{1,10})-([A-Z0-9]{5})/;
   function encodeChallenge(c2) {
-    const body = [PREFIX, cleanSeed(c2.seed), String(c2.hero).toUpperCase(), threatIndex(c2.threat), b36(c2.score), b36(c2.level), b36(c2.kills), b36(c2.bosses), b36(c2.secs), cleanName(c2.name) || NO_NAME].join("-");
+    const lo = loadoutIn(c2.hero, c2.loadout);
+    const body = [PREFIX, cleanSeed(c2.seed), String(c2.hero).toUpperCase() + (lo ? "." + lo.toUpperCase() : ""), threatIndex(c2.threat), b36(c2.score), b36(c2.level), b36(c2.kills), b36(c2.bosses), b36(c2.secs), cleanName(c2.name) || NO_NAME].join("-");
     return `${body}-${checkOf(body)}`;
   }
   function decodeChallenge(text) {
@@ -49639,11 +50959,13 @@ void main() {
       if (!m) continue;
       found = true;
       if (checkOf(m[0].slice(0, -6)) !== m[10]) continue;
-      const hero = heroById(m[2].toLowerCase());
-      if (!hero) throw new Error(`That code is for a hero this version of the game does not have (${m[2]}).`);
+      const [who, how = ""] = m[2].toLowerCase().split(".");
+      const hero = heroById(who);
+      if (!hero) throw new Error(`That code is for a hero this version of the game does not have (${who.toUpperCase()}).`);
+      if (how && !loadoutOf(hero.id, how)) throw new Error(`That code is for a loadout of ${hero.name} this version of the game does not have (${how.toUpperCase()}).`);
       if (+m[3] >= THREAT.length) throw new Error("That code names a threat level this version of the game does not have.");
       const num5 = (i) => parseInt(m[i], 36);
-      return { seed: m[1], hero: hero.id, threat: +m[3], score: num5(4), level: num5(5), kills: num5(6), bosses: num5(7), secs: num5(8), name: m[9] };
+      return { seed: m[1], hero: hero.id, loadout: how, threat: +m[3], score: num5(4), level: num5(5), kills: num5(6), bosses: num5(7), secs: num5(8), name: m[9] };
     }
     if (found) throw new Error("That code has a mistake in it: at least one character is wrong or missing. Check it against the one you were sent.");
     throw new Error(`That is not a challenge code. One starts with ${PREFIX}- and has eleven parts.`);
@@ -49652,9 +50974,8 @@ void main() {
     return `level ${r.level} \xB7 ${r.kills.toLocaleString("en-US")} kill${r.kills === 1 ? "" : "s"} \xB7 ${r.bosses} boss${r.bosses === 1 ? "" : "es"} \xB7 ${fmtTime(r.secs)}`;
   }
   function challengeFile(c2) {
-    const hero = heroById(c2.hero) || CHARACTERS[0];
     const name = cleanName(c2.name) || NO_NAME;
-    const what = `seed ${cleanSeed(c2.seed)} as ${hero.name}, threat ${THREAT[threatIndex(c2.threat)].name}`;
+    const what = `seed ${cleanSeed(c2.seed)} as ${pickHero(c2)}, threat ${THREAT[threatIndex(c2.threat)].name}`;
     return [
       "MegaLock challenge",
       "",
@@ -49670,7 +50991,7 @@ void main() {
   function challengeFileName(c2) {
     return `megalock-${cleanSeed(c2.seed)}-${cleanName(c2.name) || NO_NAME}${c2.score > 0 ? "-" + whole(c2.score) : ""}.txt`.toLowerCase();
   }
-  var boardKey = (seed, hero, threat) => `${seed}.${hero}.${threat}`;
+  var boardKey = (seed, hero, threat, loadout = "") => `${seed}.${hero}${loadout ? "@" + loadout : ""}.${threat}`;
   function defaultSeeded() {
     return { name: "", last: null, boards: {} };
   }
@@ -49679,7 +51000,7 @@ void main() {
     if (!p || typeof p !== "object") return null;
     const seed = cleanSeed(p.seed);
     if (!seed || !heroById(p.hero)) return null;
-    return { seed, hero: p.hero, threat: threatIndex(p.threat) };
+    return { seed, hero: p.hero, loadout: loadoutIn(p.hero, p.loadout), threat: threatIndex(p.threat) };
   }
   function normalizeSeeded(saved) {
     const out = defaultSeeded();
@@ -49689,19 +51010,20 @@ void main() {
     if (saved.boards && typeof saved.boards === "object") {
       for (const b of Object.values(saved.boards)) {
         const pick = cleanPick(b);
-        if (!pick) continue;
+        if (!pick || b.loadout && pick.loadout !== b.loadout) continue;
         const rivals = (Array.isArray(b.rivals) ? b.rivals : []).map((r) => ({ name: cleanName(r && r.name), ...cleanResult(r) })).filter((r) => r.name && r.score !== void 0);
         rivals.sort((x, y) => y.score - x.score);
-        out.boards[boardKey(pick.seed, pick.hero, pick.threat)] = { ...pick, at: whole(b.at), runs: whole(b.runs), mine: cleanResult(b.mine), rivals: rivals.slice(0, RIVALS_KEPT) };
+        out.boards[boardKey(pick.seed, pick.hero, pick.threat, pick.loadout)] = { ...pick, at: whole(b.at), runs: whole(b.runs), mine: cleanResult(b.mine), rivals: rivals.slice(0, RIVALS_KEPT) };
       }
     }
     prune(out);
     return out;
   }
   function boardFor(store, pick, make = false) {
-    const key = boardKey(pick.seed, pick.hero, pick.threat);
+    const loadout = loadoutIn(pick.hero, pick.loadout);
+    const key = boardKey(pick.seed, pick.hero, pick.threat, loadout);
     let b = store.boards[key];
-    if (!b && make) b = store.boards[key] = { seed: pick.seed, hero: pick.hero, threat: pick.threat, at: 0, runs: 0, mine: null, rivals: [] };
+    if (!b && make) b = store.boards[key] = { seed: pick.seed, hero: pick.hero, loadout, threat: pick.threat, at: 0, runs: 0, mine: null, rivals: [] };
     return b || null;
   }
   function prune(store) {
@@ -49720,7 +51042,7 @@ void main() {
     if (sr.before === void 0) sr.before = b.mine ? b.mine.score : null;
     const best = !b.mine || result.score > b.mine.score;
     if (best) b.mine = cleanResult(result);
-    store.last = { seed: sr.seed, hero: sr.hero, threat: sr.threat };
+    store.last = { seed: sr.seed, hero: sr.hero, loadout: sr.loadout || "", threat: sr.threat };
     prune(store);
     return { best: sr.before === null || result.score > sr.before, before: sr.before };
   }
@@ -50114,7 +51436,7 @@ void main() {
   };
 
   // src/versus.js
-  var PROTO = 5;
+  var PROTO = 6;
   var MODES = {
     coop: {
       id: "coop",
@@ -50207,6 +51529,7 @@ void main() {
   var r23 = (v) => Math.round(v * 100) / 100;
   var heroOk = (id) => CHARACTERS.some((c2) => c2.id === id);
   var skinOk = (id) => typeof id === "string" && /^[a-z0-9]{1,24}$/.test(id);
+  var loadoutOk = skinOk;
   var Versus = class {
     constructor(game) {
       this.g = game;
@@ -50216,8 +51539,8 @@ void main() {
       this.mode = "coop";
       this.threat = THREAT_DEFAULT;
       this.halo = false;
-      this.me = { hero: CHARACTERS[0].id, skin: "", ready: false };
-      this.them = { hero: CHARACTERS[0].id, skin: "", ready: false, here: false };
+      this.me = { hero: CHARACTERS[0].id, skin: "", loadout: "", ready: false };
+      this.them = { hero: CHARACTERS[0].id, skin: "", loadout: "", ready: false, here: false };
       this.seed = 0;
       this.round = 0;
       this.results = [];
@@ -50308,7 +51631,8 @@ void main() {
       this.halo = false;
       this.me.hero = heroOk(this.g.save && this.g.save.character) ? this.g.save.character : this.me.hero;
       this.me.skin = this.savedSkin(this.me.hero);
-      this.them = { hero: CHARACTERS[0].id, skin: "", ready: false, here: false };
+      this.me.loadout = this.savedLoadout(this.me.hero);
+      this.them = { hero: CHARACTERS[0].id, skin: "", loadout: "", ready: false, here: false };
       this.threat = host ? threatIndex(this.g.settings ? this.g.settings.threat : void 0) : THREAT_DEFAULT;
       this.silent = 0;
       this.sendT = 0;
@@ -50323,11 +51647,15 @@ void main() {
     }
     /** `ask` wants the other side's lobby state back: for a player who has just come in from the result screen. */
     sendLobby(ask = false) {
-      this.send({ t: "lobby", hero: this.me.hero, skin: this.me.skin, ready: this.me.ready, mode: this.mode, threat: this.threat, halo: this.halo ? 1 : 0, ask });
+      this.send({ t: "lobby", hero: this.me.hero, skin: this.me.skin, loadout: this.me.loadout, ready: this.me.ready, mode: this.mode, threat: this.threat, halo: this.halo ? 1 : 0, ask });
     }
     /** The skin this player has picked for hero `id` (main.js: skinFor). */
     savedSkin(id) {
       return this.g.skinFor ? this.g.skinFor(id) : "";
+    }
+    /** The loadout this player has picked for hero `id` (main.js: loadoutFor). */
+    savedLoadout(id) {
+      return this.g.loadoutFor ? this.g.loadoutFor(id) : "";
     }
     /** The lobby screen redraws itself from this object whenever something in it moves. */
     changed() {
@@ -50337,6 +51665,7 @@ void main() {
       if (this.phase !== "lobby" || !heroOk(id) || this.me.ready) return;
       this.me.hero = id;
       this.me.skin = this.savedSkin(id);
+      this.me.loadout = this.savedLoadout(id);
       this.sendLobby();
       this.changed();
     }
@@ -50344,6 +51673,13 @@ void main() {
     skinChanged() {
       if (this.phase !== "lobby" || this.me.ready) return;
       this.me.skin = this.savedSkin(this.me.hero);
+      this.sendLobby();
+      this.changed();
+    }
+    /** The same for another loadout. */
+    loadoutChanged() {
+      if (this.phase !== "lobby" || this.me.ready) return;
+      this.me.loadout = this.savedLoadout(this.me.hero);
       this.sendLobby();
       this.changed();
     }
@@ -50456,6 +51792,7 @@ void main() {
           if (heroOk(m.hero)) {
             this.them.hero = m.hero;
             this.them.skin = skinOk(m.skin) ? m.skin : "";
+            this.them.loadout = loadoutOk(m.loadout) ? m.loadout : "";
           }
           this.them.ready = !!m.ready;
           if (this.phase !== "lobby") break;
@@ -51469,6 +52806,18 @@ void main() {
     const pill = (id, name, title) => `<button class="skin${id === cur ? " sel" : ""}" ${attr}="${id}" style="--sk:${skinHex(ch, id)}" title="${esc(title)}"${off ? " disabled" : ""}><i></i>${esc(name)}</button>`;
     return `<div class="skins">${pill("", "Classic", `${ch.name} as ever`)}${list.map((s2) => pill(s2.id, s2.name, s2.blurb)).join("")}</div>`;
   }
+  function loadoutsHtml(ch, cur, attr, off = false) {
+    const base = ch.classic || ch;
+    const list = LOADOUTS[base.id] || [];
+    if (!list.length) return "";
+    const pill = (id) => {
+      const h = heroAs(base, id);
+      const w = WEAPON_BY_ID[h.weapon];
+      return `<button class="lo${id === cur ? " sel" : ""}" ${attr}="${id}" title="${esc(`${h.title}: ${w.name}. ${h.blurb}`)}"${off ? " disabled" : ""}>${icon(w.id, w.icon)}${esc(w.name)}</button>`;
+    };
+    return `<div class="loadouts">${pill("")}${list.map((l) => pill(l.id)).join("")}</div>`;
+  }
+  var heroName = (ch) => ch.loadout ? `${ch.name} (${ch.title})` : ch.name;
   var num4 = (v) => Math.round(v).toLocaleString("en-US");
   var BIND_HELP = "Click a key to change it, + to add another, \xD7 to remove it. Esc always pauses and cannot be changed.";
   var MAP_SIZE = 184;
@@ -51622,12 +52971,13 @@ void main() {
               <h4>The run</h4>
               <div class="sd-field"><label for="sd-seed">Seed</label><input class="sd-in" id="sd-seed" type="text" maxlength="${SEED_MAX}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="ANY WORD"><button class="btn ghost small" id="sd-new" title="A seed nobody has played">${icon("die")}New</button></div>
               <div class="chars" id="sd-heroes"></div>
+              <div id="sd-loadouts"></div>
               <div id="sd-threat" style="margin-top:12px"></div>
               <div class="row"><button class="btn big" id="sd-start">${icon("play")}Start</button><button class="btn ghost" id="sd-back">Back</button></div>
             </div>
             <div class="panel" style="margin-top:16px">
               <h4>A code from a friend</h4>
-              <p>Paste a challenge code here. It sets the seed, hero and threat above and puts their score on the board.</p>
+              <p>Paste a challenge code here. It sets the seed, hero, loadout and threat above and puts their score on the board.</p>
               <input class="sd-in" id="sd-code" type="text" spellcheck="false" autocomplete="off" placeholder="ML1-\u2026">
               <div class="row"><button class="btn small" id="sd-load">Load code</button><button class="btn ghost small" id="sd-open">Open a file</button><input type="file" id="sd-file" accept=".txt,text/plain" hidden></div>
               <div class="note" id="sd-msg" hidden></div>
@@ -51657,7 +53007,7 @@ void main() {
       </div></div>
       <div class="screen" id="pause"><div class="wrap">
         <h2 class="bigtitle" id="pause-title">PAUSED</h2>
-        <div class="note" id="pause-note" hidden>The match is still running behind this menu. Your hero stands still until you go back.</div>
+        <div class="note" id="pause-note" hidden>The match is still running behind this menu.</div>
         <div class="row" style="margin-top:0">
           <button class="btn" id="resumebtn">${icon("play")}Resume</button>
           <button class="btn ghost" id="restartbtn">Restart run</button>
@@ -51763,8 +53113,9 @@ void main() {
       const meta = g.save.meta;
       const box = $("chars");
       box.innerHTML = "";
-      for (const ch2 of CHARACTERS) {
-        const open2 = heroUnlocked(meta, ch2);
+      for (const hero of CHARACTERS) {
+        const open2 = heroUnlocked(meta, hero);
+        const ch2 = g.heroFor(hero);
         const b = document.createElement("button");
         b.className = "char" + (ch2.id === this.selected ? " sel" : "") + (open2 ? "" : " locked");
         b.dataset.id = ch2.id;
@@ -51785,16 +53136,26 @@ void main() {
         if (open2) b.ondblclick = () => g.startRun(ch2.id);
         box.appendChild(b);
       }
-      const ch = CHARACTERS.find((c2) => c2.id === this.selected) || CHARACTERS[0];
+      const ch = g.heroFor(CHARACTERS.find((c2) => c2.id === this.selected) || CHARACTERS[0]);
       const open = heroUnlocked(meta, ch);
       const w = WEAPON_BY_ID[ch.weapon];
       const ab = ABILITIES[ch.ability];
-      $("nameplate").innerHTML = `<div class="role">${esc(ch.title)}</div><h2>${esc(ch.name.toUpperCase())}</h2>${skinsHtml(ch, g.skinFor(ch.id), "data-skin")}<span class="wp">${icon(w.id, w.icon)}${esc(w.name)}</span><p>${esc(ch.blurb)}</p>` + (ab ? `<p class="abil">${icon(ab.id)}<span><b>${esc(ab.name)}</b> \xB7 ${esc(g.input.label("ability"))} \xB7 ${ab.cd} s<br>${esc(ab.desc)}</span></p>` : "");
+      const ways = loadoutsHtml(ch, g.loadoutFor(ch.id), "data-loadout") || `<span class="wp">${icon(w.id, w.icon)}${esc(w.name)}</span>`;
+      $("nameplate").innerHTML = `<div class="role">${esc(ch.title)}</div><h2>${esc(ch.name.toUpperCase())}</h2>${skinsHtml(ch, g.skinFor(ch.id), "data-skin")}${ways}<p>${esc(ch.blurb)}</p>` + (ab ? `<p class="abil">${icon(ab.id)}<span><b>${esc(ab.name)}</b> \xB7 ${esc(g.input.label("ability"))} \xB7 ${ab.cd} s<br>${esc(ab.desc)}</span></p>` : "");
       for (const b of $("nameplate").querySelectorAll("[data-skin]")) {
         b.onclick = () => {
           if (b.dataset.skin === g.skinFor(ch.id) || !g.setSkin(ch.id, b.dataset.skin)) return;
           this.buildTitle();
           g.previewCharacter(ch.id, true);
+        };
+      }
+      for (const b of $("nameplate").querySelectorAll("[data-loadout]")) {
+        b.onclick = () => {
+          if (b.dataset.loadout === g.loadoutFor(ch.id) || !g.setLoadout(ch.id, b.dataset.loadout)) return;
+          g.audio.unlock();
+          g.audio.play("ui", 0.5);
+          this.buildTitle();
+          g.previewCharacter(ch.id);
         };
       }
       const lock = $("lockbox");
@@ -52641,7 +54002,7 @@ void main() {
       const coop = this.g.coop;
       $("pause-title").textContent = coop ? "RUN MENU" : vs ? "MATCH MENU" : "PAUSED";
       $("pause-note").hidden = !vs;
-      $("pause-note").textContent = `The ${coop ? "run is still going" : "match is still running"} behind this menu. Your hero stands still until you go back.`;
+      $("pause-note").textContent = `The ${coop ? "run is still going" : "match is still running"} behind this menu.`;
       $("restartbtn").style.display = vs ? "none" : "";
       $("quitbtn").textContent = coop ? "Leave to lobby" : vs ? "Forfeit match" : "Quit to title";
       this.syncThreat();
@@ -52663,7 +54024,7 @@ void main() {
       t.className = win ? "win" : "lose";
       $("end-sub").textContent = sub;
       const rows = [
-        ["Character", g.run.character.name],
+        ["Character", heroName(g.run.character)],
         ...g.seeded ? [["Seed", g.seeded.seed], ...g.run.dev ? [] : [["Score", num4(g.seedScore())]]] : [],
         ["Stage reached", g.stage + 1 + (g.loop ? ` (loop ${g.loop + 1})` : "")],
         ["Threat", `${threatOf(g).name} \xB7 shards \xD7${Math.round(g.threatPay() * 100) / 100}`],
@@ -52705,13 +54066,12 @@ void main() {
       const g = this.g;
       const store = g.save.seeded;
       const c2 = sd.challenge;
-      const hero = CHARACTERS.find((h) => h.id === c2.hero) || CHARACTERS[0];
       const sc = sd.result.score;
       const lines = [];
       for (const r of sd.beaten.slice().reverse()) lines.push(`<div class="ok">Beat ${esc(r.name)} (${num4(r.score)}) by ${num4(sc - r.score)}.</div>`);
       if (sd.ahead) lines.push(`<div>${sd.ahead.score === sc ? "Level with" : num4(sd.ahead.score - sc) + " short of"} ${esc(sd.ahead.name)} (${num4(sd.ahead.score)}).</div>`);
       if (sd.before !== null) lines.push(sd.best ? `<div>Your best here was ${num4(sd.before)}.</div>` : `<div>Your best here is still ${num4(c2.score)}.</div>`);
-      box.innerHTML = `<div class="panel scorebox"><h4>Seed ${esc(c2.seed)} \xB7 ${esc(hero.name)} \xB7 ${esc(THREAT[threatIndex(c2.threat)].name)}</h4><div class="sc-top"><b>${num4(sc)}</b>${sd.best ? `<span>${sd.before === null ? "First score on this seed" : "New best"}</span>` : ""}</div><div class="sc-lines">${lines.join("")}</div><div class="sd-field"><label for="end-name">Your name</label><input class="sd-in" id="end-name" type="text" maxlength="${NAME_MAX}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="PLAYER" value="${esc(store.name)}"></div><div class="sd-code" id="end-code"></div><div class="row"><button class="btn small" id="end-copy">Copy challenge code</button><button class="btn ghost small" id="end-save">Save as file</button></div><div class="note">${sd.best ? "The code carries this score." : `The code carries your best on this seed, ${num4(c2.score)}.`} Send it to a friend: they paste it under Seeded run on the title screen and get the same seed, hero and threat, with your score to beat.</div></div>`;
+      box.innerHTML = `<div class="panel scorebox"><h4>Seed ${esc(c2.seed)} \xB7 ${esc(pickHero(c2))} \xB7 ${esc(THREAT[threatIndex(c2.threat)].name)}</h4><div class="sc-top"><b>${num4(sc)}</b>${sd.best ? `<span>${sd.before === null ? "First score on this seed" : "New best"}</span>` : ""}</div><div class="sc-lines">${lines.join("")}</div><div class="sd-field"><label for="end-name">Your name</label><input class="sd-in" id="end-name" type="text" maxlength="${NAME_MAX}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="PLAYER" value="${esc(store.name)}"></div><div class="sd-code" id="end-code"></div><div class="row"><button class="btn small" id="end-copy">Copy challenge code</button><button class="btn ghost small" id="end-save">Save as file</button></div><div class="note">${sd.best ? "The code carries this score." : `The code carries your best on this seed, ${num4(c2.score)}.`} Send it to a friend: they paste it under Seeded run on the title screen and get the same seed, hero, loadout and threat, with your score to beat.</div></div>`;
       const show = () => $("end-code").textContent = encodeChallenge({ ...c2, name: store.name });
       show();
       this.nameField($("end-name"), show);
@@ -52764,7 +54124,10 @@ void main() {
     openSeeded() {
       const g = this.g;
       const store = g.save.seeded;
-      if (!this.seedPick) this.seedPick = store.last ? { ...store.last } : { seed: randomSeed(), hero: CHARACTERS.some((c2) => c2.id === this.selected) ? this.selected : CHARACTERS[0].id, threat: threatIndex(g.settings.threat) };
+      if (!this.seedPick) {
+        const hero = CHARACTERS.some((c2) => c2.id === this.selected) ? this.selected : CHARACTERS[0].id;
+        this.seedPick = store.last ? { loadout: "", ...store.last } : { seed: randomSeed(), hero, loadout: g.loadoutFor(hero), threat: threatIndex(g.settings.threat) };
+      }
       $("sd-code").value = "";
       this.seedMsg("");
       this.renderSeeded();
@@ -52790,9 +54153,8 @@ void main() {
       }
       addRival(g.save.seeded, c2, Date.now());
       g.persist();
-      this.seedPick = { seed: c2.seed, hero: c2.hero, threat: c2.threat };
-      const hero = CHARACTERS.find((h) => h.id === c2.hero);
-      const what = `seed ${c2.seed} as ${hero.name}, threat ${THREAT[c2.threat].name}`;
+      this.seedPick = { seed: c2.seed, hero: c2.hero, loadout: c2.loadout, threat: c2.threat };
+      const what = `seed ${c2.seed} as ${pickHero(c2)}, threat ${THREAT[c2.threat].name}`;
       this.seedMsg(c2.score > 0 ? `Loaded. ${c2.name} scored ${num4(c2.score)} on ${what} (${resultText(c2)}). Press Start to take it on.` : `Loaded. ${c2.name} sends ${what}, with no score yet. Press Start to set one.`);
       $("sd-code").value = "";
       g.audio.play("shrine", 0.6);
@@ -52817,7 +54179,7 @@ void main() {
       };
       const start = () => {
         g.startSeeded(this.seedPick);
-        this.seedPick = { seed: g.seeded.seed, hero: g.seeded.hero, threat: g.seeded.threat };
+        this.seedPick = { seed: g.seeded.seed, hero: g.seeded.hero, loadout: g.seeded.loadout, threat: g.seeded.threat };
       };
       seed.onkeydown = (e) => {
         if (e.key === "Enter") start();
@@ -52830,7 +54192,11 @@ void main() {
       };
       $("sd-heroes").addEventListener("click", (e) => {
         const b = e.target.closest("button[data-hero]");
-        if (b) pick({ hero: b.dataset.hero });
+        if (b) pick({ hero: b.dataset.hero, loadout: g.loadoutFor(b.dataset.hero) });
+      });
+      $("sd-loadouts").addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-sloadout]");
+        if (b) pick({ loadout: b.dataset.sloadout });
       });
       $("sd-threat").addEventListener("click", (e) => {
         const b = e.target.closest("button[data-sthreat]");
@@ -52838,7 +54204,7 @@ void main() {
       });
       $("sd-list").addEventListener("click", (e) => {
         const b = e.target.closest("button[data-seed]");
-        if (b) pick({ seed: b.dataset.seed, hero: b.dataset.hero, threat: +b.dataset.threat });
+        if (b) pick({ seed: b.dataset.seed, hero: b.dataset.hero, loadout: b.dataset.loadout, threat: +b.dataset.threat });
       });
       const code = $("sd-code");
       const load = () => code.value.trim() ? this.seedLoad(code.value) : this.seedMsg("Paste a code into the box first.", true);
@@ -52870,32 +54236,33 @@ void main() {
     renderSeeded() {
       const store = this.g.save.seeded;
       const p = this.seedPick;
-      const hero = CHARACTERS.find((c3) => c3.id === p.hero) || CHARACTERS[0];
+      const hero = heroAs(CHARACTERS.find((c3) => c3.id === p.hero) || CHARACTERS[0], p.loadout);
       const seed = $("sd-seed");
       if (seed.value !== p.seed) seed.value = p.seed;
       const name = $("sd-name");
       if (name.value !== store.name) name.value = store.name;
-      $("sd-heroes").innerHTML = CHARACTERS.map((ch) => {
+      $("sd-heroes").innerHTML = CHARACTERS.map((c3) => {
+        const ch = c3.id === p.hero ? hero : this.g.heroFor(c3);
         const w = WEAPON_BY_ID[ch.weapon];
         return `<button class="char${ch.id === p.hero ? " sel" : ""}" data-hero="${ch.id}" style="--cc:${cardHex(ch)}" title="${esc(ch.name)}: ${esc(w.name)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
       }).join("");
+      $("sd-loadouts").innerHTML = loadoutsHtml(hero, p.loadout || "", "data-sloadout");
       $("sd-threat").innerHTML = threatHtml(p.threat, false, "data-sthreat", "It cannot be changed during a seeded run.");
-      const where = p.seed ? `${p.seed} \xB7 ${hero.name} \xB7 ${THREAT[p.threat].name}` : "";
+      const where = p.seed ? `${p.seed} \xB7 ${heroName(hero)} \xB7 ${THREAT[p.threat].name}` : "";
       $("sd-boardname").textContent = p.seed ? `Scores on ${where}` : "Scores";
       const board = p.seed ? boardFor(store, p) : null;
       const rows = boardRows(board, store.name);
-      $("sd-board").innerHTML = rows.length ? '<table class="board">' + rows.map((r, i) => `<tr${r.me ? ' class="me"' : ""}><td>${i + 1}</td><td>${esc(r.name)}${r.me && r.name !== "YOU" ? " <small>you</small>" : ""}</td><td>${num4(r.score)}</td><td>${esc(resultText(r))}</td></tr>`).join("") + "</table>" : `<div class="note" style="margin:0">${p.seed ? "Nobody has a score here yet. A score counts for the seed, the hero and the threat together: change one and it is another board." : "Type a seed, or leave it empty to be given one when the run starts."}</div>`;
+      $("sd-board").innerHTML = rows.length ? '<table class="board">' + rows.map((r, i) => `<tr${r.me ? ' class="me"' : ""}><td>${i + 1}</td><td>${esc(r.name)}${r.me && r.name !== "YOU" ? " <small>you</small>" : ""}</td><td>${num4(r.score)}</td><td>${esc(resultText(r))}</td></tr>`).join("") + "</table>" : `<div class="note" style="margin:0">${p.seed ? "Nobody has a score here yet. A score counts for the seed, the hero, its loadout and the threat together: change one and it is another board." : "Type a seed, or leave it empty to be given one when the run starts."}</div>`;
       const mine = board && board.mine;
       const c2 = this.seedChallenge();
       $("sd-mycode").textContent = p.seed ? encodeChallenge(c2) : "";
       $("sd-copy").disabled = $("sd-save").disabled = !p.seed;
-      $("sd-codenote").textContent = !p.seed ? "Type a seed first." : mine ? `This code carries your best on this board, ${num4(mine.score)}. A friend pastes it into the box on this screen in their game and plays the same seed, hero and threat with your score to beat.` : "You have no score on this board yet, so this code passes on the seed, hero and threat alone. Play it first to send a score to beat.";
+      $("sd-codenote").textContent = !p.seed ? "Type a seed first." : mine ? `This code carries your best on this board, ${num4(mine.score)}. A friend pastes it into the box on this screen in their game and plays the same seed, hero, loadout and threat with your score to beat.` : "You have no score on this board yet, so this code passes on the seed, hero, loadout and threat alone. Play it first to send a score to beat.";
       const list = recentBoards(store);
       $("sd-list").innerHTML = list.length ? list.map((b) => {
-        const h = CHARACTERS.find((ch) => ch.id === b.hero) || CHARACTERS[0];
-        const on = b.seed === p.seed && b.hero === p.hero && b.threat === p.threat;
+        const on = b.seed === p.seed && b.hero === p.hero && (b.loadout || "") === (p.loadout || "") && b.threat === p.threat;
         const top = b.rivals[0];
-        return `<button class="sd-row${on ? " sel" : ""}" data-seed="${b.seed}" data-hero="${b.hero}" data-threat="${b.threat}"><b>${esc(b.seed)}</b><span>${esc(h.name)} \xB7 ${esc(THREAT[b.threat].name)}</span><em>${b.mine ? "best " + num4(b.mine.score) : "not played"}${top ? ` \xB7 ${esc(top.name)} ${num4(top.score)}` : ""}</em></button>`;
+        return `<button class="sd-row${on ? " sel" : ""}" data-seed="${b.seed}" data-hero="${b.hero}" data-loadout="${b.loadout || ""}" data-threat="${b.threat}"><b>${esc(b.seed)}</b><span>${esc(pickHero(b))} \xB7 ${esc(THREAT[b.threat].name)}</span><em>${b.mine ? "best " + num4(b.mine.score) : "not played"}${top ? ` \xB7 ${esc(top.name)} ${num4(top.score)}` : ""}</em></button>`;
       }).join("") : '<div class="note" style="margin:0">None yet.</div>';
     }
     // ---------------------------------------------------------------- versus: in the match
@@ -53190,8 +54557,8 @@ void main() {
     renderLobby(box) {
       const g = this.g;
       const vs = g.versus;
-      const me = CHARACTERS.find((c2) => c2.id === vs.me.hero) || CHARACTERS[0];
-      const foe = CHARACTERS.find((c2) => c2.id === vs.them.hero) || CHARACTERS[0];
+      const me = heroAs(CHARACTERS.find((c2) => c2.id === vs.me.hero) || CHARACTERS[0], vs.me.loadout);
+      const foe = heroAs(CHARACTERS.find((c2) => c2.id === vs.them.hero) || CHARACTERS[0], vs.them.loadout);
       const about = (ch, skin) => {
         const w = WEAPON_BY_ID[ch.weapon];
         const ab = ABILITIES[ch.ability];
@@ -53202,10 +54569,11 @@ void main() {
       const status = !vs.them.here ? `Waiting for your ${who}\u2019s game\u2026` : vs.me.ready && vs.them.ready ? "Starting\u2026" : vs.me.ready ? `Waiting for your ${who} to ready up.` : vs.them.ready ? `Your ${who} is ready.` : "Pick a hero, then ready up.";
       const rules = vs.mode === "coop" ? "Every hero is open. Your Workshop upgrades count, and the run is recorded and pays shards like a run of your own." : "Every hero is open in a match, Workshop upgrades are off for both players, and a match is not recorded and pays no shards.";
       const threatPanel = vs.mode === "coop" ? `<div class="panel"><h4>Threat</h4>${threatHtml(threatIndex(vs.threat), !vs.host, "data-vthreat", vs.host ? "You pick it, and can change it during the run from the run menu." : "The host picks it, and can change it during the run.")}</div>` : "";
-      box.innerHTML = `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? " sel" : ""}" data-mode="${m.id}"${vs.host ? "" : " disabled"}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join("")}</div><div class="note" style="margin-top:6px">${vs.host ? "You are the host: you pick the mode." : "The host picks the mode."} ${rules}${vs.mode === "score" ? " " + esc("The score, as in a seeded run: " + scoreText()) : ""}</div><div class="vopts">${threatPanel}<div class="panel"><h4>World</h4>${worldHtml(vs)}</div></div><div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` + CHARACTERS.map((ch) => {
+      box.innerHTML = `<div class="vmodes">${Object.values(MODES).map((m) => `<button class="vmode${vs.mode === m.id ? " sel" : ""}" data-mode="${m.id}"${vs.host ? "" : " disabled"}><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`).join("")}</div><div class="note" style="margin-top:6px">${vs.host ? "You are the host: you pick the mode." : "The host picks the mode."} ${rules}${vs.mode === "score" ? " " + esc("The score, as in a seeded run: " + scoreText()) : ""}</div><div class="vopts">${threatPanel}<div class="panel"><h4>World</h4>${worldHtml(vs)}</div></div><div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` + CHARACTERS.map((c2) => {
+        const ch = c2.id === me.id ? me : g.heroFor(c2);
         const w = WEAPON_BY_ID[ch.weapon];
         return `<button class="char${ch.id === me.id ? " sel" : ""}" data-hero="${ch.id}" style="--cc:${cardHex(ch)}"${vs.me.ready ? " disabled" : ""}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
-      }).join("") + `</div>${skinsHtml(me, vs.me.skin, "data-vskin", vs.me.ready)}<div class="note">${esc(me.blurb)}</div></div><div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? " ok" : ""}">${vs.them.ready ? "Ready" : vs.them.here ? "Choosing" : "Linking"}</span></h4>${about(foe, vs.them.skin)}</div></div><div class="row"><button class="btn big${vs.me.ready ? " ghost" : ""}" id="vs-ready">${vs.me.ready ? "Not ready" : "Ready"}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
+      }).join("") + `</div>${skinsHtml(me, vs.me.skin, "data-vskin", vs.me.ready)}${loadoutsHtml(me, vs.me.loadout, "data-vloadout", vs.me.ready)}<div class="note">${esc(me.blurb)}</div></div><div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? " ok" : ""}">${vs.them.ready ? "Ready" : vs.them.here ? "Choosing" : "Linking"}</span></h4>${about(foe, vs.them.skin)}</div></div><div class="row"><button class="btn big${vs.me.ready ? " ghost" : ""}" id="vs-ready">${vs.me.ready ? "Not ready" : "Ready"}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
       for (const b of box.querySelectorAll("[data-mode]")) b.onclick = () => vs.setMode(b.dataset.mode);
       for (const b of box.querySelectorAll("[data-vthreat]")) b.onclick = () => vs.setThreat(+b.dataset.vthreat);
       for (const b of box.querySelectorAll("[data-vworld]")) b.onclick = () => vs.setHalo(b.dataset.vworld === "halo");
@@ -53219,6 +54587,13 @@ void main() {
         b.onclick = () => {
           if (vs.me.ready || b.dataset.vskin === vs.me.skin || !g.setSkin(me.id, b.dataset.vskin)) return;
           vs.skinChanged();
+          g.previewCharacter(vs.me.hero);
+        };
+      }
+      for (const b of box.querySelectorAll("[data-vloadout]")) {
+        b.onclick = () => {
+          if (vs.me.ready || b.dataset.vloadout === vs.me.loadout || !g.setLoadout(me.id, b.dataset.vloadout)) return;
+          vs.loadoutChanged();
           g.previewCharacter(vs.me.hero);
         };
       }
@@ -54468,7 +55843,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     // ---------------------------------------------------------------- save / settings
     loadSave() {
-      this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: CHARACTERS[0].id, skins: {}, binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
+      this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: CHARACTERS[0].id, skins: {}, loadouts: {}, binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
       try {
         const raw = localStorage.getItem(SAVE_KEY);
         if (raw) {
@@ -54479,6 +55854,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
           Object.assign(this.save.records, d.records || {});
           if (d.character) this.save.character = d.character;
           this.save.skins = normalizeSkins(d.skins);
+          this.save.loadouts = normalizeLoadouts(d.loadouts);
           this.save.binds = normalizeBinds(d.binds);
           this.save.meta = normalizeMeta(d.meta);
           this.save.seeded = normalizeSeeded(d.seeded);
@@ -54530,6 +55906,24 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       else delete s2[heroId];
       this.persist();
       return true;
+    }
+    /** The loadout hero `id` is played in (data.js: LOADOUTS): its id, or '' for the hero's own way. */
+    loadoutFor(id) {
+      const s2 = this.save.loadouts;
+      return s2 && loadoutOf(id, s2[id]) ? s2[id] : "";
+    }
+    /** Play hero `heroId` in loadout `id` ('' is its own way) from now on. False for a loadout it does not have. */
+    setLoadout(heroId, id) {
+      if (id && !loadoutOf(heroId, id)) return false;
+      const s2 = this.save.loadouts || (this.save.loadouts = {});
+      if (id) s2[heroId] = id;
+      else delete s2[heroId];
+      this.persist();
+      return true;
+    }
+    /** Hero `ch` as this player plays it: in the loadout picked for it (data.js: heroAs). */
+    heroFor(ch) {
+      return heroAs(ch, this.loadoutFor(ch.id));
     }
     /** Called by the menus after any key binding change. */
     bindsChanged() {
@@ -54696,7 +56090,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     /** Stand hero `id` on the title screen; with `intro` (it has just been picked) it plays its flourish, if it has one. */
     previewCharacter(id, intro = false) {
-      const ch = CHARACTERS.find((c2) => c2.id === id) || CHARACTERS[0];
+      const ch = this.heroFor(CHARACTERS.find((c2) => c2.id === id) || CHARACTERS[0]);
       this.model.setCharacter(ch, this.skinFor(ch.id));
       this.pc.reset();
       const spot = this.titleSpot || (this.titleSpot = this.findTitleSpot());
@@ -54711,6 +56105,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     startRun(charId) {
       let ch = CHARACTERS.find((c2) => c2.id === charId) || CHARACTERS[0];
       if (!heroUnlocked(this.save.meta, ch)) ch = CHARACTERS[0];
+      ch = this.heroFor(ch);
       this.audio.unlock();
       this.bankRun();
       this.resetRun(ch);
@@ -54731,6 +56126,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     startHalo(charId) {
       let ch = CHARACTERS.find((c2) => c2.id === charId) || CHARACTERS[0];
       if (!heroUnlocked(this.save.meta, ch)) ch = CHARACTERS[0];
+      ch = this.heroFor(ch);
       this.audio.unlock();
       this.bankRun();
       this.resetRun(ch);
@@ -54791,13 +56187,13 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.audio.unlock();
       this.bankRun();
       const sr = makeSeedRun(cfg);
-      const ch = CHARACTERS.find((c2) => c2.id === sr.hero) || CHARACTERS[0];
+      const ch = heroAs(CHARACTERS.find((c2) => c2.id === sr.hero) || CHARACTERS[0], sr.loadout);
       this.resetRun(ch, true);
       this.seeded = sr;
       this.threat = sr.threat;
       const store = this.save.seeded;
       sr.ladder = ladderOf(boardFor(store, sr));
-      store.last = { seed: sr.seed, hero: sr.hero, threat: sr.threat };
+      store.last = { seed: sr.seed, hero: sr.hero, loadout: sr.loadout, threat: sr.threat };
       this.persist();
       this.model.setCharacter(ch, this.skinFor(ch.id));
       this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
@@ -54843,13 +56239,14 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         before,
         beaten: rivals.filter((r) => result.score > r.score),
         ahead: rivals.find((r) => result.score <= r.score) || null,
-        challenge: { seed: sr.seed, hero: sr.hero, threat: sr.threat, ...boardFor(store, sr).mine, name: store.name }
+        challenge: { seed: sr.seed, hero: sr.hero, loadout: sr.loadout, threat: sr.threat, ...boardFor(store, sr).mine, name: store.name }
       };
     }
     /** The movement practice course: no timer, no horde, no rewards. Training dummies stand in the yard. */
     startPractice(charId) {
       let ch = CHARACTERS.find((c2) => c2.id === charId) || CHARACTERS[0];
       if (!heroUnlocked(this.save.meta, ch)) ch = CHARACTERS[0];
+      ch = this.heroFor(ch);
       this.audio.unlock();
       this.bankRun();
       this.resetRun(ch);
@@ -54886,7 +56283,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
      * stage is loaded by vsStage, round by round.
      */
     startVersus(charId, mode) {
-      const ch = CHARACTERS.find((c2) => c2.id === charId) || CHARACTERS[0];
+      const ch = this.heroFor(CHARACTERS.find((c2) => c2.id === charId) || CHARACTERS[0]);
       this.audio.unlock();
       this.bankRun();
       this.resetRun(ch, mode !== "coop");
@@ -54977,10 +56374,10 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         m.mat.needsUpdate = true;
         this.ghostHero = null;
       }
-      const { hero, skin } = this.versus.them;
-      if (this.ghostHero !== hero + "/" + skin) {
-        this.ghostHero = hero + "/" + skin;
-        m.setCharacter(CHARACTERS.find((c2) => c2.id === hero) || CHARACTERS[0], skin);
+      const { hero, skin, loadout } = this.versus.them;
+      if (this.ghostHero !== hero + "/" + skin + "/" + loadout) {
+        this.ghostHero = hero + "/" + skin + "/" + loadout;
+        m.setCharacter(heroAs(CHARACTERS.find((c2) => c2.id === hero) || CHARACTERS[0], loadout), skin);
         m.group.traverse((o) => {
           o.castShadow = solid;
           o.receiveShadow = solid;
@@ -55344,8 +56741,9 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       return s2.attackSpeed * (1 + s2.overclock * this.speedOver()) * (this.frenzyT > 0 ? 1.7 : 1);
     }
     // ---------------------------------------------------------------- combat
+    /** Returns how many times the blow crit (0 for none, or for no blow at all). */
     hitEnemy(e, dmg, w, kx, kz, knock) {
-      if (!e.alive || dmg <= 0) return;
+      if (!e.alive || dmg <= 0) return 0;
       const s2 = this.stats;
       if (e.slowT > 0 && this.run.flags.shatter) dmg *= 1.25;
       if (e.wardT > 0) dmg *= 0.4;
@@ -55368,6 +56766,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       if (s2.lifesteal > 0 && Math.random() < s2.lifesteal) this.heal(1);
       if (e.hp <= 0) this.killEnemy(e, w);
       else this.audio.play(crits ? "crit" : "hit", 0.5);
+      return crits;
     }
     /** `partner`: a co-op partner's weapons did it, so the kill is theirs to count. */
     killEnemy(e, w, partner = false) {
@@ -55680,7 +57079,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       const wanted = new Set(run.weapons.filter((w) => !w.evo).map((w) => EVOLUTIONS[w.def.id].tome));
       const evoHint = (def) => `<span class="hint">Evolves into ${EVOLUTIONS[def.id].name} at level ${EVO_LEVEL} with the ${TOME_BY_ID[EVOLUTIONS[def.id].tome].name}</span>`;
       if (run.weapons.length < GAME.WEAPON_SLOTS) {
-        for (const def of WEAPONS) if (!ownW.has(def.id) && !ban.has("w:" + def.id)) pool.push({ kind: "newW", def, w: 1 });
+        for (const def of WEAPONS) if (!ownW.has(def.id) && !ban.has("w:" + def.id) && !LOADOUT_WEAPONS.has(def.id)) pool.push({ kind: "newW", def, w: 1 });
       }
       for (const w of run.weapons) {
         if (canEvolve(w, ownT)) pool.push({ kind: "evo", weapon: w, w: 60 });

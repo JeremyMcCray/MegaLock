@@ -25,6 +25,8 @@ const DAGGER = f('M12 1.5l1.9 3.8V14h-3.8V5.3z') + f('M8.2 14h7.6v1.9H8.2z') + f
 const SHANK = f('M12 2.2l1.9 4.3V13h-3.8V6.5z') + f('M10.8 13.9h2.4v4.8h-2.4z');
 // a long, narrow blade with a square guard and a short grip
 const LONGBLADE = f('M12 .8l1.3 2.4V15.4h-2.6V3.2z') + f('M8.6 15.4h6.8v1.7H8.6z') + f('M11.1 17.1h1.8v4.4h-1.8z') + cut('M12 3.6v11', 0.8);
+// a kunai: a leaf of a blade, a short wrapped grip and a ring at the end
+const KUNAI = f('M12 1.5l2.3 6.3L12 13.5 9.7 7.8z') + f('M11 13.5h2v5h-2z') + ring(12, 20.3, 1.5, 1.3);
 
 const ICONS = {
   // ---------------------------------------------------------------- weapons
@@ -50,6 +52,25 @@ const ICONS = {
   // a long blade from each hand, crossed
   blades: rot(34, LONGBLADE) + rot(-34, LONGBLADE),
   blowpipe: s('M2.5 20.5L14 12', 3.2) + cut('M6.4 18.2l-1.2-1.7M10.2 15.5L9 13.8', 1.2) + c(15.4, 9.7, 1.7, 0.85) + f('M22 3.5l-6 3.4 1.4 1.9z') + s('M18.4 13.6c1.2.5 2.3.2 3-.7M17.6 16.4c1 .4 1.9.1 2.4-.6', 1.2, 0.55),
+  // the loadout weapons (data.js: LOADOUTS)
+  // a bolt of lightning with the rush of air behind it
+  livewire: f('M15 1.5L7.5 12.5H12L10.5 22.5 19.5 9.8h-5z') + s('M1.5 9.5h4.5M3 13.5h3.5M1.5 17.5h5', 2, 0.7),
+  // a heavy slug punching through, the streak of its flight behind it
+  slug: f('M9 8.6h7.2a3.4 3.4 0 0 1 0 6.8H9z') + cut('M11.4 8.6v6.8', 1.3) + s('M1.5 10h5M3 14h3.5', 2, 0.7) + s('M21.5 6.5l-1.5 2M21.5 17.5l-1.5-2', 1.6, 0.6),
+  // a kunai, and the two it split into
+  kunai: rot(40, KUNAI) + rot(-62, f('M12 3.5l1.4 3.8L12 10.8l-1.4-3.5z'), 0.6) + rot(118, f('M12 3.5l1.4 3.8L12 10.8l-1.4-3.5z'), 0.6),
+  // a pool of shadow, thorns standing up out of it
+  mire: f('M2 19c0-1.9 4.5-3.4 10-3.4s10 1.5 10 3.4-4.5 3.4-10 3.4S2 20.9 2 19z', 0.55) + f('M12 2.5l2.2 15h-4.4zM6.2 8l1.8 9.5H4.6zM17.8 8l1.6 9.5h-3.4z'),
+  // a circle scribbled a little more than once round
+  circle: s('M12.5 4.2c4.4.2 7.8 3.4 7.6 7.8-.2 4.3-3.8 7.6-8.3 7.4-4.4-.2-7.8-3.6-7.6-7.9.2-4.4 4.2-7.6 8.8-7 1.9.2 3.4 1 4.4 2', 2.2) + c(12, 12, 1.8, 0.7),
+  // a whirlpool turning in on itself
+  whirlpool: s('M12.3 12.1c.3-.9 1.6-1 2.1-.1.7 1.3-.4 2.9-1.8 3.1-2 .3-3.6-1.5-3.4-3.5.3-2.9 3.4-4.6 6-3.6 3.4 1.2 4.6 5.3 2.8 8.3-2.1 3.6-7 4.5-10.4 2.2C3.9 15.8 3.2 10.4 6.1 6.9 8.4 4 12.2 3 15.6 4', 2),
+  // a cloud of spores, specks drifting off it
+  puffball: c(8, 12.5, 4.2) + c(14.5, 9.5, 5.2) + c(16.8, 15, 3.8) + c(10.5, 16.5, 3.6) + c(4, 6, 1.2, 0.6) + c(20.5, 4, 1, 0.6) + c(21.5, 20, 1.1, 0.6),
+  // a lance with the charge strapped to it, about to blow
+  lances: rot(45, f('M12 1l2.1 4.6H9.9z') + f('M11.3 5.6h1.4v10.2h-1.4z') + f('M9.7 15.8h4.6v4.8H9.7z') + cut('M9.7 18.2h4.6', 1.1)),
+  // a stick of dynamite, its fuse lit
+  dynamite: rot(-28, f('M9.4 7h5.2v14H9.4z') + cut('M9.4 11.6h5.2M9.4 16.4h5.2', 1.2)) + s('M14.6 6.1c.6-1.8 1.9-2.6 3.5-2.2', 1.5) + f('M19.5 1.5l.6 1.6 1.7.2-1.3 1.1.4 1.7-1.4-.9-1.5.9.4-1.7-1.3-1.1 1.7-.2z'),
   crayon: rot(40, f('M9.6 6.5h4.8v12.5H9.6z') + f('M9.6 6.5L11.2 2h1.6l1.6 4.5z') + cut('M9.6 9.2h4.8M9.6 16.3h4.8', 1.3)) + s('M2.5 21.5c1.4-2.6 2.6.4 4-2s2.6.4 4-2', 1.7, 0.75),
 
   // ---------------------------------------------------------------- tomes

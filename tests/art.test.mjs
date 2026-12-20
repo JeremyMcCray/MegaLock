@@ -29,7 +29,7 @@ const { goring } = await import('../src/gore.js');
 const { GEAR_IDS } = await import('../src/gear.js');
 const { WEAPONS, WEAPON_BY_ID, makeWeapon, evolveWeapon } = await import('../src/weapons.js');
 const { geoFor } = await import('../src/objects.js');
-const { CHARACTERS } = await import('../src/data.js');
+const { CHARACTERS, CHARACTER_BY_ID, LOADOUTS, heroAs } = await import('../src/data.js');
 const { SKINS } = await import('../src/skins.js');
 const { LOOKS } = await import('../src/look.js');
 const { mulberry32 } = await import('../src/util.js');
@@ -539,8 +539,19 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
     pm.group.traverse((o) => o.isMesh && (n += trisOf(o.geometry)));
     return n;
   };
-  const missing = WEAPONS.filter((w) => !GEAR_IDS.includes(w.id)).map((w) => w.id);
-  check('every weapon has something to wear', !missing.length, missing.join(', '));
+  // a loadout's weapon is carried only by its own hero (data.js: LOADOUTS): one already in that
+  // hero's hands needs nothing to wear
+  const ownerOf = Object.fromEntries(Object.entries(LOADOUTS).flatMap(([hero, list]) => list.map((l) => [l.weapon, CHARACTER_BY_ID[hero]])));
+  const inHand = (id) => ownerOf[id] && (ownerOf[id].look.holds || []).includes(id);
+  const missing = WEAPONS.filter((w) => !GEAR_IDS.includes(w.id) && !inHand(w.id)).map((w) => w.id);
+  check('every weapon has something to wear, but a loadout’s weapon already in its hero’s hands', !missing.length, missing.join(', '));
+  check('a loadout’s weapon is not worn by its own hero if it is in hand, and is if not', Object.values(LOADOUTS).flat().every((l) => inHand(l.weapon) !== GEAR_IDS.includes(l.weapon)));
+  // dressed for the loadout: the figure on the title screen wears the weapon its loadout starts with
+  const wired = new PlayerModel(new THREE.Group());
+  wired.setCharacter(heroAs(CHARACTER_BY_ID.zip, 'wired'));
+  const slugger = new PlayerModel(new THREE.Group());
+  slugger.setCharacter(heroAs(CHARACTER_BY_ID.shank, 'slugger'));
+  check('a hero is built wearing the weapon its loadout starts with, unless it is in hand', wired.gear.length && wired.gear.every((p) => p.id === 'livewire') && slugger.gear.length === 0);
 
   const bad = [];
   let worst = 0;

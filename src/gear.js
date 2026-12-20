@@ -429,6 +429,54 @@ const BUILD = {
     }
     return out;
   },
+
+  // The loadout weapons (data.js: LOADOUTS). Six of the nine are in their hero's hands already
+  // (look.holds); these are the other three, each worn only by the hero whose loadout it is.
+
+  // Live Wire (Zip): copper wire wound round the left upper arm, a cell strapped to the outside of
+  // it and a spark jumping off its tip; evolved, the wire is gold and the spark white-hot
+  livewire({ evo }) {
+    const wire = evo ? GOLD : 0x8a4a22;
+    const spark = evo ? 0xfff2a0 : 0x9ff6ff;
+    const p = [];
+    for (let i = 0; i < 3; i++) p.push(P(GEO.torus, wire, 0, -i * 0.05, 0, 0.2, 0.2, 0.42, evo ? { glow: 0.6 } : null, Math.PI / 2));
+    p.push(
+      P(GEO.box, GUNMETAL, 0.1, -0.05, 0, 0.045, 0.12, 0.07),
+      P(GEO.box, spark, 0.124, -0.05, 0, 0.006, 0.075, 0.045, { glow: 2.2 }),
+      P(GEO.box, BRASS, 0.1, 0.025, 0, 0.026, 0.03, 0.026),
+      P(GEO.cone4, spark, 0.1, 0.07, 0, 0.03, 0.06, 0.03, { glow: 2.6 }),
+    );
+    return [{ bone: 'armL', at: [0, -0.1, 0], parts: p, trail: { at: [0.1, 0.09, 0], color: spark, rate: evo ? 3 : 1.8, size: 0.06, rise: 0.6 } }];
+  },
+
+  // Whirlpool (Kai): a spiral shell on a cord round the neck, hanging on the chest, seawater
+  // swirling out of its mouth; evolved, a ring of foam turns round it
+  whirlpool({ evo }) {
+    const shell = 0xf0dcc0;
+    const sea = evo ? 0x6fd6ff : 0x2f9ad8;
+    const p = [
+      rod(GEO.box, 0x3a2a1e, [0.11, 0.2, -0.05], [0.025, 0.02, 0], 0.016, 0.016),
+      rod(GEO.box, 0x3a2a1e, [-0.11, 0.2, -0.05], [-0.025, 0.02, 0], 0.016, 0.016),
+      P(GEO.cone8, shell, 0, -0.04, 0.01, 0.09, 0.14, 0.07, null, 0, 0, 0.3),
+      P(GEO.ico, 0xe0b890, 0.025, -0.075, 0.02, 0.07, 0.06, 0.05),
+      P(GEO.cone4, sea, -0.035, -0.11, 0.03, 0.05, 0.08, 0.035, { glow: 1.2 }, 0, 0, 2.4),
+    ];
+    if (evo) p.push(P(GEO.torus, 0xe6fbff, 0, -0.05, 0.02, 0.2, 0.2, 0.5, { glow: 1.4 }, 0.2, 0, 0));
+    return [{ bone: 'chest', at: [0, 0.34, 0.19], parts: p, trail: { at: [-0.04, -0.12, 0.03], color: evo ? 0xd6f6ff : 0x9fe0f8, rate: evo ? 2.5 : 1.2, size: 0.07, rise: -0.3 } }];
+  },
+
+  // Dynamite (Dusty): three sticks bound together, tucked into the front of the belt on the right,
+  // fuses up; evolved, a fourth and the fuses lit
+  dynamite({ evo }) {
+    const p = [];
+    const sticks = evo ? [[-0.035, 0], [0.035, 0], [0, 0.045], [0, -0.04]] : [[-0.035, 0], [0.035, 0], [0, 0.045]];
+    for (const [x, z] of sticks) {
+      p.push(P(GEO.cyl, 0xc8322e, x, 0, z, 0.06, 0.24, 0.06), P(GEO.box, 0x2a2a2a, x, 0.15, z, 0.012, 0.06, 0.012, null, 0, 0, x * 6));
+      if (evo) p.push(P(GEO.ico, 0xffe08a, x * 1.5, 0.19, z, 0.03, 0.03, 0.03, { glow: 3 }));
+    }
+    p.push(P(GEO.box, LEATHER_DK, 0, 0.02, 0.01, 0.14, 0.035, evo ? 0.16 : 0.13), P(GEO.box, 0xe9dcc0, 0, -0.06, 0.035, 0.11, 0.05, 0.02));
+    return [{ bone: 'chest', at: [-0.14, 0.1, 0.19], rot: [0.12, 0, 0.18], parts: p, trail: evo ? { at: [0, 0.2, 0], color: 0xffc060, rate: 3, size: 0.06, rise: 0.8 } : undefined }];
+  },
 };
 
 const bob = (amp, rate) => (o, t, pc) => {

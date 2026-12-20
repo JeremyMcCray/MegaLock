@@ -1,9 +1,9 @@
 // Headless checks of Tusk's charge (gore.js) in the whole game: Snik & Tusk going faster than
-// 14 m/s gore whatever is in front of them, throw it aside and come through unhurt; slower, or as
-// another hero, a charge does nothing. The game is the real thing (Game's own methods, the enemies,
-// their touch, the movement controller) on stand-ins for the page, the renderer and the sound: see
-// tools/lib/headless.mjs. The rules on their own, and the glow on the tusks, are checked in
-// systems.test.mjs and art.test.mjs.
+// 14 m/s gore whatever is in front of them, throw it aside and come through unhurt; as another
+// hero, a charge does nothing. The game is the real thing (Game's own methods, the enemies, their
+// touch, the movement controller) on stand-ins for the page, the renderer and the sound: see
+// tools/lib/headless.mjs. The rules on their own (slower than 14 m/s the tusks do nothing), and the
+// glow on the tusks, are checked in systems.test.mjs and art.test.mjs.
 // Run with: npm test   (or on its own: node tests/gore.test.mjs)
 
 import { suite, makeGame } from '../tools/lib/headless.mjs';
@@ -50,8 +50,6 @@ async function charge(hero, speed, type) {
   check('what the tusks did shows in the damage table at the end of the run', grubs.g.goreStat.kills === 8 && /Tusks <span[^>]*>passive<\/span><\/td><td>\d+ dmg · 100%/.test(table), table.replace(/<[^>]+>/g, ' ').trim());
   const brutes = await charge('snik', 18, 'brute');
   check('a brute is too tough to kill in one, but each is gored once, thrown aside and too dazed to hit him', brutes.past && brutes.dead === 0 && brutes.gores.every((n) => n === 1) && brutes.hurt === 0, `gored ${brutes.gores.join(' ')}, ${brutes.hurt.toFixed(1)} hurt`);
-  const slow = await charge('snik', 12, 'grub');
-  check('at 12 m/s the tusks do nothing, and the grubs get their bites in', slow.dead === 0 && slow.gores.every((n) => n === 0) && slow.hurt > 0, `${slow.dead} dead, ${slow.hurt.toFixed(1)} hurt`);
   const other = await charge('shank', 18, 'grub');
   check('Shank at 18 m/s gores nothing', other.dead === 0 && other.gores.every((n) => n === 0) && other.g.goreStat.dealt === 0, `${other.dead} dead`);
 }

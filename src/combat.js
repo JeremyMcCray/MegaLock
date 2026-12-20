@@ -23,7 +23,8 @@ export class Projectiles {
    *       pierce (extra enemies it may pass through; Infinity ok), bounces, gravity, knock,
    *       explode (radius), returning (distance before it turns back), spin, scale, color, onExpire,
    *       ramp (damage multiplier applied at each ricochet), leech (HP healed per hit),
-   *       onHit (called with the projectile and each enemy it hits, after the hit: a dart's poison)
+   *       onHit (called with the projectile, each enemy it hits and how many times that blow crit,
+   *       after the hit: a dart's poison, a kunai that splits on a crit)
    */
   spawn(o) {
     const p = this.pool.pop() || {};
@@ -125,9 +126,9 @@ export class Projectiles {
           if (p.hits.indexOf(e.id) >= 0) return;
           p.hits.push(e.id);
           const sp = Math.hypot(p.vx, p.vz) || 1;
-          g.hitEnemy(e, p.damage, p.weapon, p.vx / sp, p.vz / sp, p.knock);
+          const crits = g.hitEnemy(e, p.damage, p.weapon, p.vx / sp, p.vz / sp, p.knock);
           if (p.leech) g.heal(p.leech);
-          if (p.onHit) p.onHit(p, e);
+          if (p.onHit) p.onHit(p, e, crits);
           if (p.explode) {
             self.explodeAt(p);
             p.dead = true;
@@ -198,8 +199,9 @@ export class Projectiles {
       const p = this.list[i];
       const yaw = Math.atan2(-p.vx, -p.vz);
       const sp = Math.hypot(p.vx, p.vz);
-      const pitch = p.kind === 'arrow' || p.kind === 'bullet' || p.kind === 'shank' || p.kind === 'dart' ? Math.atan2(p.vy, sp) : 0;
-      if (p.kind === 'axe') batch.add('axe', p.x, p.y, p.z, p.scale, p.scale, p.scale, p.rot, yaw, 0, p.color);
+      const pitch = p.kind === 'arrow' || p.kind === 'bullet' || p.kind === 'shank' || p.kind === 'dart' || p.kind === 'lance' ? Math.atan2(p.vy, sp) : 0;
+      // an axe and a stick of dynamite tumble end over end
+      if (p.kind === 'axe' || p.kind === 'dynamite') batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, p.rot, yaw, 0, p.color);
       else if (p.kind === 'disc') batch.add('disc', p.x, p.y, p.z, p.scale, p.scale, p.scale, 0, p.rot, 0, p.color);
       else batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, pitch, yaw, p.rot, p.color);
     }

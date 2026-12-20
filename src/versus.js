@@ -40,8 +40,8 @@ import { RingWorld } from './ring.js';
 import { scoreOf, clockBonus } from './seeded.js';
 import { Coop } from './coop.js';
 
-/** Both sides must speak the same version of the messages below. */
-export const PROTO = 5;
+/** Both sides must speak the same version of the messages below. 6: the lobby says which loadout each plays. */
+export const PROTO = 6;
 
 export const MODES = {
   coop: {
@@ -172,6 +172,8 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const heroOk = (id) => CHARACTERS.some((c) => c.id === id);
 // a skin is only a name here: the model draws one it does not know as the hero's own look (skins.js)
 const skinOk = (id) => typeof id === 'string' && /^[a-z0-9]{1,24}$/.test(id);
+// and so is a loadout: one this game does not know is shown as the hero's own way (data.js: heroAs)
+const loadoutOk = skinOk;
 
 export class Versus {
   constructor(game) {
@@ -185,9 +187,10 @@ export class Versus {
     this.mode = 'coop'; // a lobby opens on co-op; the host can switch to a 1v1 mode
     this.threat = THREAT_DEFAULT; // the threat level of a co-op run (config.js: THREAT). The host picks it; the 1v1 modes do not use it.
     this.halo = false; // the match is played on Halo World's rings, not on craters. The host picks it, for any mode.
-    // each player's hero, and the skin they wear it in ('' for its own look)
-    this.me = { hero: CHARACTERS[0].id, skin: '', ready: false };
-    this.them = { hero: CHARACTERS[0].id, skin: '', ready: false, here: false };
+    // each player's hero, the skin they wear it in ('' for its own look) and the loadout they play
+    // it in ('' for its own way)
+    this.me = { hero: CHARACTERS[0].id, skin: '', loadout: '', ready: false };
+    this.them = { hero: CHARACTERS[0].id, skin: '', loadout: '', ready: false, here: false };
     this.seed = 0;
     this.round = 0;
     this.results = []; // per round: 'me' or 'them'; a High Score Challenge can also end in a 'draw'
@@ -298,7 +301,8 @@ export class Versus {
     this.halo = false; // and on craters
     this.me.hero = heroOk(this.g.save && this.g.save.character) ? this.g.save.character : this.me.hero;
     this.me.skin = this.savedSkin(this.me.hero);
-    this.them = { hero: CHARACTERS[0].id, skin: '', ready: false, here: false };
+    this.me.loadout = this.savedLoadout(this.me.hero);
+    this.them = { hero: CHARACTERS[0].id, skin: '', loadout: '', ready: false, here: false };
     // the host's own pick from the title screen is where the lobby starts
     this.threat = host ? threatIndex(this.g.settings ? this.g.settings.threat : undefined) : THREAT_DEFAULT;
     this.silent = 0;
@@ -316,12 +320,17 @@ export class Versus {
 
   /** `ask` wants the other side's lobby state back: for a player who has just come in from the result screen. */
   sendLobby(ask = false) {
-    this.send({ t: 'lobby', hero: this.me.hero, skin: this.me.skin, ready: this.me.ready, mode: this.mode, threat: this.threat, halo: this.halo ? 1 : 0, ask });
+    this.send({ t: 'lobby', hero: this.me.hero, skin: this.me.skin, loadout: this.me.loadout, ready: this.me.ready, mode: this.mode, threat: this.threat, halo: this.halo ? 1 : 0, ask });
   }
 
   /** The skin this player has picked for hero `id` (main.js: skinFor). */
   savedSkin(id) {
     return this.g.skinFor ? this.g.skinFor(id) : '';
+  }
+
+  /** The loadout this player has picked for hero `id` (main.js: loadoutFor). */
+  savedLoadout(id) {
+    return this.g.loadoutFor ? this.g.loadoutFor(id) : '';
   }
 
   /** The lobby screen redraws itself from this object whenever something in it moves. */
@@ -333,6 +342,7 @@ export class Versus {
     if (this.phase !== 'lobby' || !heroOk(id) || this.me.ready) return;
     this.me.hero = id;
     this.me.skin = this.savedSkin(id);
+    this.me.loadout = this.savedLoadout(id);
     this.sendLobby();
     this.changed();
   }
@@ -341,6 +351,14 @@ export class Versus {
   skinChanged() {
     if (this.phase !== 'lobby' || this.me.ready) return;
     this.me.skin = this.savedSkin(this.me.hero);
+    this.sendLobby();
+    this.changed();
+  }
+
+  /** The same for another loadout. */
+  loadoutChanged() {
+    if (this.phase !== 'lobby' || this.me.ready) return;
+    this.me.loadout = this.savedLoadout(this.me.hero);
     this.sendLobby();
     this.changed();
   }
@@ -464,6 +482,7 @@ export class Versus {
         if (heroOk(m.hero)) {
           this.them.hero = m.hero;
           this.them.skin = skinOk(m.skin) ? m.skin : '';
+          this.them.loadout = loadoutOk(m.loadout) ? m.loadout : '';
         }
         this.them.ready = !!m.ready;
         if (this.phase !== 'lobby') break;

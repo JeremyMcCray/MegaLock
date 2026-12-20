@@ -8,22 +8,24 @@
 // chests and shop stock. The horde is not fixed: what spawns where follows the hero.
 //
 // A seeded run is played level. The Workshop is left out, every hero is open and the threat
-// cannot be changed once the run has started. A board is named by seed, hero and threat, so
-// every score on one board came from the same start.
+// cannot be changed once the run has started. A board is named by seed, hero, loadout and threat,
+// so every score on one board came from the same start.
 //
 // The saved shape is `save.seeded`:
-//   { name, last: { seed, hero, threat } | null, boards: { key: board } }
-//   board:  { seed, hero, threat, at, runs, mine: result | null, rivals: [result + name] }
+//   { name, last: { seed, hero, loadout, threat } | null, boards: { key: board } }
+//   board:  { seed, hero, loadout, threat, at, runs, mine: result | null, rivals: [result + name] }
 //   result: { score, level, kills, bosses, secs }
+// `loadout` is '' for the hero's own way (data.js: LOADOUTS), and a save from before loadouts has none.
 //
 // A challenge code is eleven parts joined by hyphens, every number in base 36:
 //   ML1-<seed>-<hero>-<threat>-<score>-<level>-<kills>-<bosses>-<seconds>-<name>-<check>
+// <hero> is the hero's id, and for a loadout a dot and the loadout's id after it (KAI.UNDERTOW).
 // The check is a hash of everything before it. It catches a mistyped or half-copied code. It
 // does not stop anybody who reads this file from writing a code for a score they never made.
 
 import { mulberry32, mixSeed, fmtTime } from './util.js';
 import { World, THEMES } from './world.js';
-import { CHARACTERS } from './data.js';
+import { CHARACTERS, loadoutOf } from './data.js';
 import { GAME, THREAT, threatIndex } from './config.js';
 
 export const SEED_MAX = 10; // letters and digits in a seed
@@ -44,6 +46,14 @@ export const SCORE = {
 };
 
 const heroById = (id) => CHARACTERS.find((c) => c.id === id);
+/** The loadout a pick names, if hero `hero` has it, or '' (its own way). */
+const loadoutIn = (hero, id) => (loadoutOf(hero, id) ? id : '');
+/** Who a pick plays, for the screen: "Kai Frost", or "Kai Frost (Tide Caller)" in a loadout. */
+export function pickHero(p) {
+  const hero = heroById(p && p.hero) || CHARACTERS[0];
+  const lo = loadoutOf(hero.id, p && p.loadout);
+  return lo ? `${hero.name} (${lo.title})` : hero.name;
+}
 const whole = (v) => (Number.isFinite(+v) && +v > 0 ? Math.floor(+v) : 0);
 
 // ---------------------------------------------------------------- seeds
@@ -78,7 +88,7 @@ export function seedNumber(seed) {
 export function makeSeedRun(cfg) {
   const seed = cleanSeed(cfg && cfg.seed) || randomSeed();
   const hero = cfg && heroById(cfg.hero) ? cfg.hero : CHARACTERS[0].id;
-  return { seed, n: seedNumber(seed), hero, threat: threatIndex(cfg ? cfg.threat : undefined), draws: {}, bonus: 0, counted: false, ladder: [] };
+  return { seed, n: seedNumber(seed), hero, loadout: loadoutIn(hero, cfg && cfg.loadout), threat: threatIndex(cfg ? cfg.threat : undefined), draws: {}, bonus: 0, counted: false, ladder: [] };
 }
 
 /** Dice for the n-th card offer of a kind. The same seed rolls the same ones. */
@@ -115,11 +125,12 @@ export function scoreText() {
 
 const b36 = (v) => whole(v).toString(36).toUpperCase();
 const checkOf = (body) => (mixSeed(0x4d4c31, body) % 60466176).toString(36).toUpperCase().padStart(5, '0'); // 36^5
-const CODE_RE = /ML1-([A-Z0-9]{1,10})-([A-Z]{1,12})-([0-9])-([A-Z0-9]{1,9})-([A-Z0-9]{1,6})-([A-Z0-9]{1,7})-([A-Z0-9]{1,4})-([A-Z0-9]{1,6})-([A-Z0-9]{1,10})-([A-Z0-9]{5})/;
+const CODE_RE = /ML1-([A-Z0-9]{1,10})-([A-Z]{1,12}(?:\.[A-Z]{1,12})?)-([0-9])-([A-Z0-9]{1,9})-([A-Z0-9]{1,6})-([A-Z0-9]{1,7})-([A-Z0-9]{1,4})-([A-Z0-9]{1,6})-([A-Z0-9]{1,10})-([A-Z0-9]{5})/;
 
-/** `c`: { seed, hero, threat, score, level, kills, bosses, secs, name }. A score of 0 passes on the seed alone. */
+/** `c`: { seed, hero, loadout, threat, score, level, kills, bosses, secs, name }. A score of 0 passes on the seed alone. */
 export function encodeChallenge(c) {
-  const body = [PREFIX, cleanSeed(c.seed), String(c.hero).toUpperCase(), threatIndex(c.threat), b36(c.score), b36(c.level), b36(c.kills), b36(c.bosses), b36(c.secs), cleanName(c.name) || NO_NAME].join('-');
+  const lo = loadoutIn(c.hero, c.loadout);
+  const body = [PREFIX, cleanSeed(c.seed), String(c.hero).toUpperCase() + (lo ? '.' + lo.toUpperCase() : ''), threatIndex(c.threat), b36(c.score), b36(c.level), b36(c.kills), b36(c.bosses), b36(c.secs), cleanName(c.name) || NO_NAME].join('-');
   return `${body}-${checkOf(body)}`;
 }
 
@@ -137,11 +148,13 @@ export function decodeChallenge(text) {
     if (!m) continue;
     found = true;
     if (checkOf(m[0].slice(0, -6)) !== m[10]) continue;
-    const hero = heroById(m[2].toLowerCase());
-    if (!hero) throw new Error(`That code is for a hero this version of the game does not have (${m[2]}).`);
+    const [who, how = ''] = m[2].toLowerCase().split('.');
+    const hero = heroById(who);
+    if (!hero) throw new Error(`That code is for a hero this version of the game does not have (${who.toUpperCase()}).`);
+    if (how && !loadoutOf(hero.id, how)) throw new Error(`That code is for a loadout of ${hero.name} this version of the game does not have (${how.toUpperCase()}).`);
     if (+m[3] >= THREAT.length) throw new Error('That code names a threat level this version of the game does not have.');
     const num = (i) => parseInt(m[i], 36);
-    return { seed: m[1], hero: hero.id, threat: +m[3], score: num(4), level: num(5), kills: num(6), bosses: num(7), secs: num(8), name: m[9] };
+    return { seed: m[1], hero: hero.id, loadout: how, threat: +m[3], score: num(4), level: num(5), kills: num(6), bosses: num(7), secs: num(8), name: m[9] };
   }
   if (found) throw new Error('That code has a mistake in it: at least one character is wrong or missing. Check it against the one you were sent.');
   throw new Error(`That is not a challenge code. One starts with ${PREFIX}- and has eleven parts.`);
@@ -154,9 +167,8 @@ export function resultText(r) {
 
 /** What a saved challenge file holds: the code, and around it what it is and what to do with it. */
 export function challengeFile(c) {
-  const hero = heroById(c.hero) || CHARACTERS[0];
   const name = cleanName(c.name) || NO_NAME;
-  const what = `seed ${cleanSeed(c.seed)} as ${hero.name}, threat ${THREAT[threatIndex(c.threat)].name}`;
+  const what = `seed ${cleanSeed(c.seed)} as ${pickHero(c)}, threat ${THREAT[threatIndex(c.threat)].name}`;
   return [
     'MegaLock challenge',
     '',
@@ -177,7 +189,8 @@ export function challengeFileName(c) {
 
 // ---------------------------------------------------------------- boards
 
-export const boardKey = (seed, hero, threat) => `${seed}.${hero}.${threat}`;
+/** A board's key in the save. A loadout's board is apart from the hero's own; the hero's own keeps the key it had before loadouts. */
+export const boardKey = (seed, hero, threat, loadout = '') => `${seed}.${hero}${loadout ? '@' + loadout : ''}.${threat}`;
 
 export function defaultSeeded() {
   return { name: '', last: null, boards: {} };
@@ -185,15 +198,15 @@ export function defaultSeeded() {
 
 const cleanResult = (r) => (r && typeof r === 'object' ? { score: whole(r.score), level: Math.max(1, whole(r.level)), kills: whole(r.kills), bosses: whole(r.bosses), secs: whole(r.secs) } : null);
 
-/** A pick of seed, hero and threat made safe to use, or null. */
+/** A pick of seed, hero, loadout and threat made safe to use, or null. */
 function cleanPick(p) {
   if (!p || typeof p !== 'object') return null;
   const seed = cleanSeed(p.seed);
   if (!seed || !heroById(p.hero)) return null;
-  return { seed, hero: p.hero, threat: threatIndex(p.threat) };
+  return { seed, hero: p.hero, loadout: loadoutIn(p.hero, p.loadout), threat: threatIndex(p.threat) };
 }
 
-/** A saved seeded block made safe to use: anything damaged or from a hero that is gone is dropped. */
+/** A saved seeded block made safe to use: anything damaged, or from a hero or a loadout that is gone, is dropped. */
 export function normalizeSeeded(saved) {
   const out = defaultSeeded();
   if (!saved || typeof saved !== 'object') return out;
@@ -202,21 +215,22 @@ export function normalizeSeeded(saved) {
   if (saved.boards && typeof saved.boards === 'object') {
     for (const b of Object.values(saved.boards)) {
       const pick = cleanPick(b);
-      if (!pick) continue;
+      if (!pick || (b.loadout && pick.loadout !== b.loadout)) continue;
       const rivals = (Array.isArray(b.rivals) ? b.rivals : []).map((r) => ({ name: cleanName(r && r.name), ...cleanResult(r) })).filter((r) => r.name && r.score !== undefined);
       rivals.sort((x, y) => y.score - x.score);
-      out.boards[boardKey(pick.seed, pick.hero, pick.threat)] = { ...pick, at: whole(b.at), runs: whole(b.runs), mine: cleanResult(b.mine), rivals: rivals.slice(0, RIVALS_KEPT) };
+      out.boards[boardKey(pick.seed, pick.hero, pick.threat, pick.loadout)] = { ...pick, at: whole(b.at), runs: whole(b.runs), mine: cleanResult(b.mine), rivals: rivals.slice(0, RIVALS_KEPT) };
     }
   }
   prune(out);
   return out;
 }
 
-/** The board for a seed, hero and threat (anything that carries those three). `make` adds it when it is not there. */
+/** The board for a seed, hero, loadout and threat (anything that carries those). `make` adds it when it is not there. */
 export function boardFor(store, pick, make = false) {
-  const key = boardKey(pick.seed, pick.hero, pick.threat);
+  const loadout = loadoutIn(pick.hero, pick.loadout);
+  const key = boardKey(pick.seed, pick.hero, pick.threat, loadout);
   let b = store.boards[key];
-  if (!b && make) b = store.boards[key] = { seed: pick.seed, hero: pick.hero, threat: pick.threat, at: 0, runs: 0, mine: null, rivals: [] };
+  if (!b && make) b = store.boards[key] = { seed: pick.seed, hero: pick.hero, loadout, threat: pick.threat, at: 0, runs: 0, mine: null, rivals: [] };
   return b || null;
 }
 
@@ -243,7 +257,7 @@ export function recordResult(store, sr, result, now = 0) {
   if (sr.before === undefined) sr.before = b.mine ? b.mine.score : null; // the best when this run first reported
   const best = !b.mine || result.score > b.mine.score;
   if (best) b.mine = cleanResult(result);
-  store.last = { seed: sr.seed, hero: sr.hero, threat: sr.threat };
+  store.last = { seed: sr.seed, hero: sr.hero, loadout: sr.loadout || '', threat: sr.threat };
   prune(store);
   return { best: sr.before === null || result.score > sr.before, before: sr.before };
 }

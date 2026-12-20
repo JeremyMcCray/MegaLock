@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { groundShade, sculpt, ell, cap, rbox, torus, tube, both } from './geo.js';
 import { lit, glow, ink, outline, hooks, GLOW_ATTR, RIM, SEE_THROUGH } from './gfx.js';
 import { SpatialHash, clamp, TAU, weightedPick } from './util.js';
-import { GAME, COOP, SCALING, threatOf } from './config.js';
+import { GAME, COOP, SCALING, MELEE, threatOf } from './config.js';
 
 // Models face +Z. Feet at y = 0. Parts tagged `anim` are moved by the vertex shader (legs
 // swing, tails sway, heads bob), so a few hundred creatures animate with no per-frame CPU work.
@@ -513,7 +513,7 @@ export class Enemies {
       const e = this.list[i];
       if (e.alive) hash.insert(e.x, e.z, e);
     }
-    const knockDecay = Math.exp(-7 * dt);
+    const knockDecay = Math.exp(-MELEE.KNOCK_FADE * dt);
 
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i];
@@ -715,7 +715,7 @@ export class Enemies {
   touch(e, d) {
     const g = this.g;
     const pl = g.pc.pos;
-    if (e.atkCd > 0 || e.type.bomb || d >= e.r + 0.55 || pl.y >= e.y + e.h + 0.3 || pl.y + g.pc.height <= e.y - 0.2) return;
+    if (e.atkCd > 0 || e.type.bomb || d >= e.r + MELEE.REACH || pl.y >= e.y + e.h + 0.3 || pl.y + g.pc.height <= e.y - 0.2) return;
     e.atkCd = 1.0;
     if (e.cs === 2) {
       // run down by a charge: it hits harder, throws you, and ends the charge

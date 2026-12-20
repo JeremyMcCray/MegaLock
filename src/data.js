@@ -213,7 +213,7 @@ export const CHARACTERS = [
     blurb: 'Does his best work at arm’s length. Sturdy, and hits 0.8% harder every level.',
     base: { maxHp: 120 },
     perLevel: { damage: 0.008 },
-    look: { body: 0x6b4428, trim: 0x1c1c22, skin: 0xe0a882, head: 'pomp', legs: 0xc8322e, boots: 0x1c1c22, accent: 0xe9dcc0, hair: 0x16161c, metal: 0x8e99ad, shirt: 0xf2efe6, card: 0xc8322e, slung: true, holds: ['shotgun'], intro: 'comb' },
+    look: { body: 0x6b4428, trim: 0x1c1c22, skin: 0xe0a882, head: 'pomp', legs: 0xc8322e, boots: 0x1c1c22, accent: 0xe9dcc0, hair: 0x16161c, metal: 0x8e99ad, shirt: 0xf2efe6, card: 0xc8322e, slung: true, holds: ['shotgun', 'slug'], intro: 'comb' },
   },
   {
     id: 'jinwoo',
@@ -224,7 +224,7 @@ export const CHARACTERS = [
     blurb: 'Fast, sharp and thin-skinned. Starts with 10% crit chance; +2% crit damage every level.',
     base: { maxHp: 85, crit: 0.1 },
     perLevel: { critDmg: 0.02 },
-    look: { body: 0x24222f, trim: 0x4a4266, skin: 0xe6cdb8, head: 'fringe', legs: 0x17161d, boots: 0x0f0f14, accent: 0x9a5cff, hair: 0x0d0d12, metal: 0xc9cfe0, card: 0x3b2c78, wisp: 0x6a3fd0, holds: ['daggers'] },
+    look: { body: 0x24222f, trim: 0x4a4266, skin: 0xe6cdb8, head: 'fringe', legs: 0x17161d, boots: 0x0f0f14, accent: 0x9a5cff, hair: 0x0d0d12, metal: 0xc9cfe0, card: 0x3b2c78, wisp: 0x6a3fd0, holds: ['daggers', 'kunai'] },
   },
   // `sign` keeps both hands locked together in front of the chest (playermodel.js: SIGN), with
   // shadow dripping from them in the `wisp` colour; `slouch` tips the chest forward (radians).
@@ -237,7 +237,7 @@ export const CHARACTERS = [
     blurb: 'Lets his shadows do the fighting. Ability recharge starts 10% faster; 0.8% faster every level.',
     base: { maxHp: 95, abilityCd: 0.9 },
     perLevel: { abilityCd: -0.008 },
-    look: { body: 0x1d2130, trim: 0xc9a54e, skin: 0xead3c2, head: 'spiky', legs: 0x191c27, boots: 0x111318, accent: 0x7f9cff, hair: 0x0e1016, card: 0x2b3f7a, wisp: 0x3550c0, sign: true, slouch: 0.26, holds: ['dogs'] },
+    look: { body: 0x1d2130, trim: 0xc9a54e, skin: 0xead3c2, head: 'spiky', legs: 0x191c27, boots: 0x111318, accent: 0x7f9cff, hair: 0x0e1016, card: 0x2b3f7a, wisp: 0x3550c0, sign: true, slouch: 0.26, holds: ['dogs', 'mire'] },
   },
   // Scrawl is a sketch come off the page: `body` is the paper of the chest and `skin` of the head
   // and hands, `trim` the ballpoint ink of the stick-thin arms and of every line drawn on him,
@@ -252,7 +252,7 @@ export const CHARACTERS = [
     blurb: 'Scribbled in a hurry and never finished. Learns 15% faster; 1% luckier every level.',
     base: { maxHp: 90, xp: 1.15 },
     perLevel: { luck: 0.01 },
-    look: { body: 0xf3eddb, trim: 0x2a46a8, skin: 0xf7f2e4, head: 'scribble', legs: 0x2a46a8, boots: 0xf7f2e4, accent: 0xd8453a, hair: 0x1d2d78, rule: 0x8fb0e6, crayon: 0xf08a24, card: 0x2a46a8, holds: ['crayon'] },
+    look: { body: 0xf3eddb, trim: 0x2a46a8, skin: 0xf7f2e4, head: 'scribble', legs: 0x2a46a8, boots: 0xf7f2e4, accent: 0xd8453a, hair: 0x1d2d78, rule: 0x8fb0e6, crayon: 0xf08a24, card: 0x2a46a8, holds: ['crayon', 'circle'] },
   },
   // Kai is a surfer: `body` is his open jacket and `shirt` what shows under it (his bare chest),
   // `legs` his board shorts with an `accent` stripe, and he goes barefoot (`boots` is his skin).
@@ -310,7 +310,7 @@ export const CHARACTERS = [
       saddle: 0x6a4028,
       venom: 0x8fe04a,
       card: 0x5a7a2a,
-      holds: ['blowpipe'],
+      holds: ['blowpipe', 'puffball'],
     },
   },
   // Aaron is a soldier in a cropped military jacket (`body`) over a white shirt (`shirt`), white
@@ -344,7 +344,7 @@ export const CHARACTERS = [
       iris: 0x22b89c,
       card: 0x8a6440,
       tall: 1.05,
-      holds: ['blades'],
+      holds: ['blades', 'lances'],
     },
   },
   // The hero below starts locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
@@ -363,6 +363,152 @@ export const CHARACTERS = [
   },
 ];
 export const CHARACTER_BY_ID = Object.fromEntries(CHARACTERS.map((c) => [c.id, c]));
+
+// Loadouts: another way to play a hero, picked on the title screen beside the skins (the hero's own
+// way is its "Classic" loadout, id ''). A loadout starts the hero with a weapon of its own, and its
+// stats lean another way. The ability, the look and the figure stay the hero's.
+//   id        kept in the save and sent to a co-op partner or rival, so never change one
+//   title     in place of the hero's title on its card and nameplate
+//   weapon    the weapon it starts with (weapons.js). A loadout's weapon is the hero's alone: it is
+//             never dealt at a level-up, and it evolves with the same tome as the hero's own weapon.
+//   blurb     in place of the hero's blurb: what the stats below do
+//   base, perLevel   laid over the hero's own, stat by stat. A stat put back to its base value (or
+//             to 0 in perLevel) takes away what the hero has there.
+// A weapon the figure already holds in its hands (Shank's shotgun fires the slugs) is listed in the
+// hero's `look.holds`, so it is not worn as well.
+export const LOADOUTS = {
+  zip: [
+    {
+      id: 'wired',
+      title: 'Spark Runner',
+      weapon: 'livewire',
+      blurb: 'Lives on speed, and runs hot. Four stamina bars, +0.8% attack speed per m/s over 8.',
+      base: { momentum: 0, overclock: 0.008 },
+    },
+  ],
+  shank: [
+    {
+      id: 'slugger',
+      title: 'Slugger',
+      weapon: 'slug',
+      blurb: 'Steps back and lines them up. Less sturdy, but starts with 10% crit chance, and hits 0.8% harder every level.',
+      base: { maxHp: 105, crit: 0.1 },
+    },
+  ],
+  jinwoo: [
+    {
+      id: 'hunter',
+      title: 'Shadow Hunter',
+      weapon: 'kunai',
+      blurb: 'Strikes from the edge of the fight. Starts with 15% crit chance; +0.4% crit chance every level.',
+      base: { crit: 0.15 },
+      perLevel: { critDmg: 0, crit: 0.004 },
+    },
+  ],
+  megumi: [
+    {
+      id: 'binder',
+      title: 'Shadow Binder',
+      weapon: 'mire',
+      blurb: 'Lets his shadow spread. Everything he casts is 10% bigger, and 0.8% bigger again every level.',
+      base: { abilityCd: 1, size: 1.1 },
+      perLevel: { abilityCd: 0, size: 0.008 },
+    },
+  ],
+  scrawl: [
+    {
+      id: 'marker',
+      title: 'Magic Marker',
+      weapon: 'circle',
+      blurb: 'Scribbled in a hurry and never finished. Starts 15% luckier; learns 1% faster every level.',
+      base: { xp: 1, luck: 0.15 },
+      perLevel: { luck: 0, xp: 0.01 },
+    },
+  ],
+  kai: [
+    {
+      id: 'undertow',
+      title: 'Tide Caller',
+      weapon: 'whirlpool',
+      blurb: 'Goes with the flow. His currents run 20% longer; slides slow 1% less a level, and not at all above 17.5 m/s.',
+      base: { knockback: 1, duration: 1.2 },
+    },
+  ],
+  snik: [
+    {
+      id: 'bog',
+      title: 'Bog Raider',
+      weapon: 'puffball',
+      blurb: 'A goblin with a grudge on a boar with a temper. Tougher but not prickly; above 14 m/s Tusk gores whatever is in front of him, and spores spread 1% wider every level.',
+      base: { maxHp: 130, thorns: 0 },
+      perLevel: { duration: 0, size: 0.01 },
+    },
+  ],
+  aaron: [
+    {
+      id: 'siege',
+      title: 'Siege Scout',
+      weapon: 'lances',
+      blurb: 'Never on the ground for long. Steers 20% better in the air, and every level his anchor line recharges 0.6% faster.',
+      perLevel: { momentum: 0, abilityCd: -0.006 },
+    },
+  ],
+  dusty: [
+    {
+      id: 'prospector',
+      title: 'Prospector',
+      weapon: 'dynamite',
+      blurb: 'Short fuse. Hits 1% harder every level, and gold comes easier.',
+      perLevel: { attackSpeed: 0, damage: 0.01 },
+    },
+  ],
+};
+
+/** Loadout `id` of hero `heroId`, or null (the hero's own way, or one it does not have). */
+export const loadoutOf = (heroId, id) => (id && (LOADOUTS[heroId] || []).find((l) => l.id === id)) || null;
+
+/** A saved { heroId: loadoutId } made safe to use: anything a hero does not have is left out. */
+export function normalizeLoadouts(saved) {
+  const out = {};
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return out;
+  for (const hero of Object.keys(LOADOUTS)) {
+    const id = Object.prototype.hasOwnProperty.call(saved, hero) ? saved[hero] : null;
+    if (loadoutOf(hero, id)) out[hero] = id;
+  }
+  return out;
+}
+
+/** Every weapon a loadout starts with: none of them is dealt at a level-up. */
+export const LOADOUT_WEAPONS = new Set(Object.values(LOADOUTS).flatMap((list) => list.map((l) => l.weapon)));
+
+const _dressed = new Map();
+/**
+ * Hero `ch` played its loadout `id` way: the same hero (id, look, ability) with the loadout's
+ * title, weapon, blurb and stats in place of its own. `loadout` names the loadout and `classic` is
+ * the hero as written. The hero itself for '' or a loadout it does not have. The same object
+ * comes back every time, so it can be compared and kept.
+ */
+export function heroAs(ch, id) {
+  const lo = ch && loadoutOf(ch.id, id);
+  if (!lo) return ch;
+  const key = `${ch.id}/${lo.id}`;
+  let out = _dressed.get(key);
+  if (!out) {
+    out = Object.freeze({
+      ...ch,
+      title: lo.title || ch.title,
+      weapon: lo.weapon,
+      ability: lo.ability || ch.ability,
+      blurb: lo.blurb,
+      base: { ...ch.base, ...lo.base },
+      perLevel: { ...ch.perLevel, ...lo.perLevel },
+      loadout: lo.id,
+      classic: ch,
+    });
+    _dressed.set(key, out);
+  }
+  return out;
+}
 
 /** Recompute every stat from scratch. Cheap enough to run whenever the build changes. */
 export function computeStats(run) {

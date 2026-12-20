@@ -170,6 +170,14 @@ export const HURT = {
   FLOOR: 0.3,
 };
 
+// Enemies up close. One hits the hero by touch when he is within REACH metres of its edge. A knock
+// fades as it carries an enemy (to e^(-KNOCK_FADE t) of itself after t seconds), so a knock of v m/s
+// carries it v / KNOCK_FADE metres in all.
+export const MELEE = {
+  REACH: 0.55,
+  KNOCK_FADE: 7,
+};
+
 // Threat: the difficulty level a player picks (title screen, pause menu, co-op lobby). Each is a
 // set of multipliers on the horde: health, damage, speed, numbers (spawn rate and how many at
 // once), how often elites come, and `ramp`, how fast the director's clock runs (so everything

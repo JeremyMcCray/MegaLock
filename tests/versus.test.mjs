@@ -539,6 +539,20 @@ function table() {
   const unclear = a.them.skin;
   a.receive({ t: 'lobby', hero: 'zip', skin: 'disco', ready: false });
   check('a skin that could not be one is dropped', unclear === '' && a.them.skin === 'disco');
+  // and so does the loadout each plays their hero in (main.js: loadoutFor)
+  check('a player with no loadout picked plays their hero its own way', a.me.loadout === '' && b.them.loadout === '');
+  A.loadoutFor = (id) => (id === 'dusty' ? 'prospector' : '');
+  a.loadoutChanged();
+  la.pump();
+  check('each sees the loadout the other plays their hero in', a.me.loadout === 'prospector' && b.them.loadout === 'prospector' && a.them.loadout === '');
+  for (const bad of ['<b>', { id: 'wired' }, 'x'.repeat(40), 7]) b.receive({ t: 'lobby', hero: 'dusty', loadout: bad, ready: false });
+  check('a loadout that could not be one is dropped', b.them.loadout === '');
+  b.receive({ t: 'lobby', hero: 'dusty', loadout: 'prospector', ready: false });
+  a.setHero('shank');
+  la.pump();
+  check('a hero picked with none is played its own way', b.them.hero === 'shank' && b.them.loadout === '');
+  a.setHero('dusty');
+  la.pump();
   b.setMode('war');
   la.pump();
   check('only the host picks the mode', a.mode === 'coop' && b.mode === 'coop');
@@ -555,6 +569,10 @@ function table() {
   b.skinChanged();
   la.pump();
   check('nor skin', b.me.skin === 'disco' && a.them.skin === 'disco');
+  B.loadoutFor = (id) => (id === 'zip' ? 'wired' : '');
+  b.loadoutChanged();
+  la.pump();
+  check('nor loadout', b.me.loadout === '' && a.them.loadout === '');
   a.setReady(true);
   la.pump();
   check('both ready starts the same match on both sides', a.phase === 'count' && b.phase === 'count' && a.seed === b.seed && a.seed > 0 && a.mode === 'war' && b.mode === 'war' && A.log[0] === 'start:dusty:war' && B.log[0] === 'start:zip:war');

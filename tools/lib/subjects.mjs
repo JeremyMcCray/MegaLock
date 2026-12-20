@@ -2,6 +2,7 @@
 // can be put in. A subject is named `kind:id`:
 //
 //   hero:zip           a hero in its own look          hero:kai/aloha   in a skin (skins.js)
+//   hero:zip@wired     dressed for one of its loadouts (data.js: LOADOUTS), skin and all: hero:zip@wired/disco
 //   gear:sixgun        a weapon's gear on its own      gear:sixgun+     evolved
 //   enemy:brute        boss:mossback                   prop:chest       fx:gem
 //
@@ -99,7 +100,7 @@ export const listSubjects = listOf;
 
 const PROPS = ['chest', 'charge', 'magnet', 'greed', 'challenge', 'idol', 'peddler', 'gate', 'pot', 'statue'];
 // the batch's models (fx.js) worth a picture: the flat ground decals (zring, zdisc...) are left out
-const FX = ['gem', 'coin', 'power', 'bullet', 'fire', 'pointer', 'axe', 'arrow', 'shank', 'shade', 'wolf', 'wolfpale', 'ox', 'nue', 'wax', 'scuff', 'wave', 'icicle', 'dart', 'anchor', 'cable', 'disc', 'mine', 'stone', 'orb', 'boulder'];
+const FX = ['gem', 'coin', 'power', 'bullet', 'fire', 'pointer', 'axe', 'arrow', 'shank', 'shade', 'wolf', 'wolfpale', 'ox', 'nue', 'wax', 'scuff', 'wave', 'icicle', 'dart', 'anchor', 'cable', 'disc', 'mine', 'stone', 'orb', 'boulder', 'thorn', 'spore', 'pod', 'lance', 'dynamite'];
 
 /** Expand a spec that names a group ('heroes', 'skins', 'enemies'...) or 'all:<kind>' into single subjects. */
 export async function expand(spec) {
@@ -125,16 +126,18 @@ export async function build(spec, opts = {}) {
 
   if (kind === 'hero') {
     const { PlayerModel } = await import('../../src/playermodel.js');
-    const { CHARACTERS } = await import('../../src/data.js');
-    const [hid, skin = ''] = id.split('/');
+    const { CHARACTERS, LOADOUTS, loadoutOf, heroAs } = await import('../../src/data.js');
+    const [who, skin = ''] = id.split('/');
+    const [hid, lo] = who.split('@');
     known('hero', hid);
-    if (skin) known('skin', id);
-    const ch = CHARACTERS.find((c) => c.id === hid);
+    if (skin) known('skin', `${hid}/${skin}`);
+    if (lo !== undefined && !loadoutOf(hid, lo)) throw new Error(`no loadout "${lo}" for ${hid}. There are: ${(LOADOUTS[hid] || []).map((l) => `${hid}@${l.id}`).join(', ') || 'none'}`);
+    const ch = heroAs(CHARACTERS.find((c) => c.id === hid), lo);
     const pm = new PlayerModel(new THREE.Group());
     pm.setCharacter(ch, skin);
     if (opts.gear && opts.gear.length) pm.wear(await gearList(opts.gear));
     posePlayer(pm, opts.pose || 'idle', opts.t === undefined ? 1.5 : opts.t, opts.set);
-    return { name: `${id}${opts.pose && opts.pose !== 'idle' ? ' ' + opts.pose : ''}`, root: pm.group, ground: true, model: pm };
+    return { name: `${id.replace('@', ' as ')}${opts.pose && opts.pose !== 'idle' ? ' ' + opts.pose : ''}`, root: pm.group, ground: true, model: pm };
   }
   if (kind === 'gear') {
     // the pieces alone, where they hang on Zip (or opts.on), with the figure taken away: parts made to

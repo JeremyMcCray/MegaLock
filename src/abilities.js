@@ -12,7 +12,7 @@
 
 import { TAU, clamp } from './util.js';
 import { dose, dosed, tickVenom, TICK, GREEN, MOUTH } from './venom.js';
-import { MOVE, TETHER as T, GAME } from './config.js';
+import { MOVE, TETHER as T, GAME, MELEE } from './config.js';
 
 /** Damage of an ability hit: a base that grows with the hero's level, times the run's damage bonuses. */
 const power = (g, base, perLevel) => (base + perLevel * g.level) * g.damageMul();
@@ -477,7 +477,7 @@ export const ABILITIES = {
     id: 'coldsnap',
     name: 'Cold Snap',
     cd: 16,
-    desc: 'A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow. Slide on it above 17.5 m/s and it keeps freezing under you, a frozen wave riding the nose of your board and throwing aside what it reaches.',
+    desc: 'A frozen wave rushes out ahead of you, and for 6 s every wave you send freezes into a trail of ice behind it. Enemies on the ice are chilled and hurt; on it you move 35% faster and your slides barely slow. Slide on it above 17.5 m/s and it keeps freezing under you, a frozen wave riding the nose of your board and throwing what it reaches out of your way, too dazed to hit back.',
     use(g, ab) {
       const st = rink(g, ab);
       const p = g.pc.pos;
@@ -1032,6 +1032,15 @@ const WAKE_HOLD = 1;
 const BOW_AHEAD = 1.4;
 const BOW_TALL = 0.75;
 const BOW_LONG = 0.8;
+// What it does to an enemy it reaches, as Tusk's charge does (gore.js): the enemy cannot hit back
+// for this long (s; the boss is never dazed), and the wave can hit it again after this long (s). It
+// is thrown out of his way to its own side, so that it ends up this far (m) out of reach of his
+// line however much it weighs (or this far further out, if it was out of reach already), and on a
+// little the way he is going: this much of the throw for every metre out to the side.
+const BOW_DAZE = 0.5;
+const BOW_AGAIN = 0.6;
+const BOW_CLEAR = 0.5;
+const BOW_ON = 0.4;
 
 /** Cold Snap's ice on the stage being played. A new stage starts with none. */
 function rink(g, ab) {
@@ -1120,9 +1129,10 @@ function surf(g, st) {
 /**
  * The frozen wave at the nose of Kai's board (`st.bow`), there for as long as he surfs his ice and
  * it keeps freezing under him (`st.wake`). It rises as he starts, points the way he is going and
- * leans down the slope of the ice he is laying. It hits and chills each enemy it reaches once,
- * throwing it forward and out to the side it was on, and it breaks when he slows below 17.5 m/s or
- * jumps higher than a hop. `dy` is the slope (m of rise a metre on).
+ * leans down the slope of the ice he is laying. It hits, chills and dazes each enemy it reaches,
+ * and throws it out of his way to the side it was on (BOW_DAZE and the numbers after it say how
+ * much), and it breaks when he slows below 17.5 m/s or jumps higher than a hop. `dy` is the slope
+ * (m of rise a metre on). `hit` holds when (by `t`) it last hit each enemy.
  */
 function bow(g, st, ab, dt) {
   const tr = st.wake;
@@ -1137,7 +1147,7 @@ function bow(g, st, ab, dt) {
   const p = g.pc.pos;
   const v = g.pc.vel;
   const hs = Math.hypot(v.x, v.z);
-  if (!b) b = st.bow = { x: 0, y: 0, z: 0, dx: 0, dz: 0, dy: 0, half: tr.half, t: 0, hit: new Set() };
+  if (!b) b = st.bow = { x: 0, y: 0, z: 0, dx: 0, dz: 0, dy: 0, half: tr.half, t: 0, hit: new Map() };
   b.t += dt;
   b.dx = v.x / hs;
   b.dz = v.z / hs;
@@ -1149,15 +1159,28 @@ function bow(g, st, ab, dt) {
   // what it reaches: anything from Kai himself out to its crest, across the width of it
   const dmg = power(g, 18, 3);
   g.enemies.forRadius(b.x, b.z, b.half + BOW_AHEAD + 1, (e) => {
-    if (b.hit.has(e.id) || Math.abs(e.y - b.y) > 3) return;
+    const last = b.hit.get(e.id);
+    if ((last !== undefined && b.t - last < BOW_AGAIN) || Math.abs(e.y - b.y) > 3) return;
     const ex = e.x - b.x;
     const ez = e.z - b.z;
     const along = ex * b.dx + ez * b.dz;
     const across = ex * b.dz - ez * b.dx;
     if (along > BOW_LONG + e.r || along < -(BOW_AHEAD + e.r) || Math.abs(across) > b.half + e.r * 0.6) return;
-    b.hit.add(e.id);
-    const s = across < 0 ? -0.8 : 0.8;
-    g.hitEnemy(e, dmg, ab.stat, b.dx * 0.6 + b.dz * s, b.dz * 0.6 - b.dx * s, 6);
+    b.hit.set(e.id, b.t);
+    // out to the side it was on: (b.dz, -b.dx) is the way `across` measures
+    const s = across < 0 ? -1 : 1;
+    if (e.boss) {
+      g.hitEnemy(e, dmg, ab.stat, b.dx * 0.6 + b.dz * s * 0.8, b.dz * 0.6 - b.dx * s * 0.8, 6);
+    } else {
+      e.atkCd = Math.max(e.atkCd || 0, BOW_DAZE);
+      // the throw is in metres: hitEnemy scales a knock by the hero's knockback and the enemy's
+      // weight, so that is taken back out of it here
+      const out = Math.max(BOW_CLEAR, e.r + MELEE.REACH + BOW_CLEAR - Math.abs(across));
+      const kx = (b.dx * BOW_ON + b.dz * s) * out;
+      const kz = (b.dz * BOW_ON - b.dx * s) * out;
+      const k = Math.hypot(kx, kz);
+      g.hitEnemy(e, dmg, ab.stat, kx / k, kz / k, (k * MELEE.KNOCK_FADE * e.mass) / g.stats.knockback);
+    }
     chill(e, 1.5);
     g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 0xe6fbff, 5, 4, 0.25, 4, 1, 0.2);
   });

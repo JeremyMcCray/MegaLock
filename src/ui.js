@@ -1,7 +1,7 @@
 // DOM user interface: HUD, minimap, card tray, title screen, shop cards, pause and end screens.
 // The stylesheet lives in index.html; icons come from icons.js.
 
-import { CHARACTERS, RARITIES, TOME_BY_ID } from './data.js';
+import { CHARACTERS, RARITIES, TOME_BY_ID, LOADOUTS, heroAs } from './data.js';
 import { WEAPON_BY_ID, EVOLUTIONS, EVO_LEVEL, weaponName } from './weapons.js';
 import { ABILITIES } from './abilities.js';
 import { GORE } from './gore.js';
@@ -12,7 +12,7 @@ import { ACTIONS, ACTION_BY_ID, keyName } from './input.js';
 import { icon } from './icons.js';
 import { MODES, ATTACKS, WAR, SCORE_STAGES, styleMul } from './versus.js';
 import { RtcLink, LocalLink, rtcSupported, localSupported, readCode, CODE_LENGTH } from './net.js';
-import { SEED_MAX, NAME_MAX, cleanSeed, cleanName, randomSeed, scoreText, encodeChallenge, decodeChallenge, challengeFile, challengeFileName, resultText, boardFor, addRival, boardRows, nextRung, recentBoards } from './seeded.js';
+import { SEED_MAX, NAME_MAX, cleanSeed, cleanName, randomSeed, scoreText, encodeChallenge, decodeChallenge, challengeFile, challengeFileName, resultText, boardFor, addRival, boardRows, nextRung, recentBoards, pickHero } from './seeded.js';
 import { SKINS, skinOf } from './skins.js';
 
 const $ = (id) => document.getElementById(id);
@@ -36,6 +36,25 @@ function skinsHtml(ch, cur, attr, off = false) {
   const pill = (id, name, title) => `<button class="skin${id === cur ? ' sel' : ''}" ${attr}="${id}" style="--sk:${skinHex(ch, id)}" title="${esc(title)}"${off ? ' disabled' : ''}><i></i>${esc(name)}</button>`;
   return `<div class="skins">${pill('', 'Classic', `${ch.name} as ever`)}${list.map((s) => pill(s.id, s.name, s.blurb)).join('')}</div>`;
 }
+
+/**
+ * The ways hero `ch` can be played (data.js: LOADOUTS) as a row of buttons, its own way first, each
+ * showing the weapon it starts with: `cur` is the one picked and `attr` the attribute each button
+ * carries the loadout's id in ('' for the hero's own way).
+ */
+function loadoutsHtml(ch, cur, attr, off = false) {
+  const base = ch.classic || ch;
+  const list = LOADOUTS[base.id] || [];
+  if (!list.length) return '';
+  const pill = (id) => {
+    const h = heroAs(base, id);
+    const w = WEAPON_BY_ID[h.weapon];
+    return `<button class="lo${id === cur ? ' sel' : ''}" ${attr}="${id}" title="${esc(`${h.title}: ${w.name}. ${h.blurb}`)}"${off ? ' disabled' : ''}>${icon(w.id, w.icon)}${esc(w.name)}</button>`;
+  };
+  return `<div class="loadouts">${pill('')}${list.map((l) => pill(l.id)).join('')}</div>`;
+}
+/** A hero's name, and the loadout it is played in if that is not its own way: "Kai Frost (Tide Caller)". */
+const heroName = (ch) => (ch.loadout ? `${ch.name} (${ch.title})` : ch.name);
 const num = (v) => Math.round(v).toLocaleString('en-US');
 
 const BIND_HELP = 'Click a key to change it, + to add another, × to remove it. Esc always pauses and cannot be changed.';
@@ -152,7 +171,6 @@ export class UI {
         <div class="hero">
           <div class="hero-left">
             <h1 class="logo">MEGA<span>LOCK</span></h1>
-            <p class="tag">A horde-survival roguelike you play at speed. Weapons fire on their own. Your job is movement: dash, slide, wall jump, mantle and air strafe through the swarm, find the gate, kill the boss before the clock runs out.</p>
             <div class="chars" id="chars"></div>
             <div class="lockbox" id="lockbox" hidden></div>
             <div class="threatbox"><h4>Threat</h4><div id="threat-title"></div></div>
@@ -205,12 +223,13 @@ export class UI {
               <h4>The run</h4>
               <div class="sd-field"><label for="sd-seed">Seed</label><input class="sd-in" id="sd-seed" type="text" maxlength="${SEED_MAX}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="ANY WORD"><button class="btn ghost small" id="sd-new" title="A seed nobody has played">${icon('die')}New</button></div>
               <div class="chars" id="sd-heroes"></div>
+              <div id="sd-loadouts"></div>
               <div id="sd-threat" style="margin-top:12px"></div>
               <div class="row"><button class="btn big" id="sd-start">${icon('play')}Start</button><button class="btn ghost" id="sd-back">Back</button></div>
             </div>
             <div class="panel" style="margin-top:16px">
               <h4>A code from a friend</h4>
-              <p>Paste a challenge code here. It sets the seed, hero and threat above and puts their score on the board.</p>
+              <p>Paste a challenge code here. It sets the seed, hero, loadout and threat above and puts their score on the board.</p>
               <input class="sd-in" id="sd-code" type="text" spellcheck="false" autocomplete="off" placeholder="ML1-…">
               <div class="row"><button class="btn small" id="sd-load">Load code</button><button class="btn ghost small" id="sd-open">Open a file</button><input type="file" id="sd-file" accept=".txt,text/plain" hidden></div>
               <div class="note" id="sd-msg" hidden></div>
@@ -240,7 +259,7 @@ export class UI {
       </div></div>
       <div class="screen" id="pause"><div class="wrap">
         <h2 class="bigtitle" id="pause-title">PAUSED</h2>
-        <div class="note" id="pause-note" hidden>The match is still running behind this menu. Your hero stands still until you go back.</div>
+        <div class="note" id="pause-note" hidden>The match is still running behind this menu.</div>
         <div class="row" style="margin-top:0">
           <button class="btn" id="resumebtn">${icon('play')}Resume</button>
           <button class="btn ghost" id="restartbtn">Restart run</button>
@@ -349,8 +368,9 @@ export class UI {
     const meta = g.save.meta;
     const box = $('chars');
     box.innerHTML = '';
-    for (const ch of CHARACTERS) {
-      const open = heroUnlocked(meta, ch);
+    for (const hero of CHARACTERS) {
+      const open = heroUnlocked(meta, hero);
+      const ch = g.heroFor(hero); // in the loadout picked for it
       const b = document.createElement('button');
       b.className = 'char' + (ch.id === this.selected ? ' sel' : '') + (open ? '' : ' locked');
       b.dataset.id = ch.id;
@@ -372,12 +392,14 @@ export class UI {
       if (open) b.ondblclick = () => g.startRun(ch.id);
       box.appendChild(b);
     }
-    const ch = CHARACTERS.find((c) => c.id === this.selected) || CHARACTERS[0];
+    const ch = g.heroFor(CHARACTERS.find((c) => c.id === this.selected) || CHARACTERS[0]);
     const open = heroUnlocked(meta, ch);
     const w = WEAPON_BY_ID[ch.weapon];
     const ab = ABILITIES[ch.ability];
+    // the weapon it starts with, or, for a hero with another loadout, a button for each way to play it
+    const ways = loadoutsHtml(ch, g.loadoutFor(ch.id), 'data-loadout') || `<span class="wp">${icon(w.id, w.icon)}${esc(w.name)}</span>`;
     $('nameplate').innerHTML =
-      `<div class="role">${esc(ch.title)}</div><h2>${esc(ch.name.toUpperCase())}</h2>${skinsHtml(ch, g.skinFor(ch.id), 'data-skin')}<span class="wp">${icon(w.id, w.icon)}${esc(w.name)}</span><p>${esc(ch.blurb)}</p>` +
+      `<div class="role">${esc(ch.title)}</div><h2>${esc(ch.name.toUpperCase())}</h2>${skinsHtml(ch, g.skinFor(ch.id), 'data-skin')}${ways}<p>${esc(ch.blurb)}</p>` +
       (ab ? `<p class="abil">${icon(ab.id)}<span><b>${esc(ab.name)}</b> · ${esc(g.input.label('ability'))} · ${ab.cd} s<br>${esc(ab.desc)}</span></p>` : '');
     // a skin is picked for the hero on show (a locked one too, to be worn once it is open), and the
     // hero shows it off with its flourish, as when it is picked
@@ -386,6 +408,16 @@ export class UI {
         if (b.dataset.skin === g.skinFor(ch.id) || !g.setSkin(ch.id, b.dataset.skin)) return;
         this.buildTitle();
         g.previewCharacter(ch.id, true);
+      };
+    }
+    // a loadout is picked the same way, and the hero on show is dressed for the weapon it starts with
+    for (const b of $('nameplate').querySelectorAll('[data-loadout]')) {
+      b.onclick = () => {
+        if (b.dataset.loadout === g.loadoutFor(ch.id) || !g.setLoadout(ch.id, b.dataset.loadout)) return;
+        g.audio.unlock();
+        g.audio.play('ui', 0.5);
+        this.buildTitle();
+        g.previewCharacter(ch.id);
       };
     }
     // a locked hero can be looked at, and opened here by deed or by shards
@@ -1326,7 +1358,7 @@ export class UI {
     const coop = this.g.coop;
     $('pause-title').textContent = coop ? 'RUN MENU' : vs ? 'MATCH MENU' : 'PAUSED';
     $('pause-note').hidden = !vs;
-    $('pause-note').textContent = `The ${coop ? 'run is still going' : 'match is still running'} behind this menu. Your hero stands still until you go back.`;
+    $('pause-note').textContent = `The ${coop ? 'run is still going' : 'match is still running'} behind this menu.`;
     $('restartbtn').style.display = vs ? 'none' : '';
     $('quitbtn').textContent = coop ? 'Leave to lobby' : vs ? 'Forfeit match' : 'Quit to title';
     this.syncThreat();
@@ -1351,7 +1383,7 @@ export class UI {
     t.className = win ? 'win' : 'lose';
     $('end-sub').textContent = sub;
     const rows = [
-      ['Character', g.run.character.name],
+      ['Character', heroName(g.run.character)],
       ...(g.seeded ? [['Seed', g.seeded.seed], ...(g.run.dev ? [] : [['Score', num(g.seedScore())]])] : []),
       ['Stage reached', g.stage + 1 + (g.loop ? ` (loop ${g.loop + 1})` : '')],
       ['Threat', `${threatOf(g).name} · shards ×${Math.round(g.threatPay() * 100) / 100}`],
@@ -1395,20 +1427,19 @@ export class UI {
     const g = this.g;
     const store = g.save.seeded;
     const c = sd.challenge;
-    const hero = CHARACTERS.find((h) => h.id === c.hero) || CHARACTERS[0];
     const sc = sd.result.score;
     const lines = [];
     for (const r of sd.beaten.slice().reverse()) lines.push(`<div class="ok">Beat ${esc(r.name)} (${num(r.score)}) by ${num(sc - r.score)}.</div>`);
     if (sd.ahead) lines.push(`<div>${sd.ahead.score === sc ? 'Level with' : num(sd.ahead.score - sc) + ' short of'} ${esc(sd.ahead.name)} (${num(sd.ahead.score)}).</div>`);
     if (sd.before !== null) lines.push(sd.best ? `<div>Your best here was ${num(sd.before)}.</div>` : `<div>Your best here is still ${num(c.score)}.</div>`);
     box.innerHTML =
-      `<div class="panel scorebox"><h4>Seed ${esc(c.seed)} · ${esc(hero.name)} · ${esc(THREAT[threatIndex(c.threat)].name)}</h4>` +
+      `<div class="panel scorebox"><h4>Seed ${esc(c.seed)} · ${esc(pickHero(c))} · ${esc(THREAT[threatIndex(c.threat)].name)}</h4>` +
       `<div class="sc-top"><b>${num(sc)}</b>${sd.best ? `<span>${sd.before === null ? 'First score on this seed' : 'New best'}</span>` : ''}</div>` +
       `<div class="sc-lines">${lines.join('')}</div>` +
       `<div class="sd-field"><label for="end-name">Your name</label><input class="sd-in" id="end-name" type="text" maxlength="${NAME_MAX}" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="PLAYER" value="${esc(store.name)}"></div>` +
       `<div class="sd-code" id="end-code"></div>` +
       `<div class="row"><button class="btn small" id="end-copy">Copy challenge code</button><button class="btn ghost small" id="end-save">Save as file</button></div>` +
-      `<div class="note">${sd.best ? 'The code carries this score.' : `The code carries your best on this seed, ${num(c.score)}.`} Send it to a friend: they paste it under Seeded run on the title screen and get the same seed, hero and threat, with your score to beat.</div></div>`;
+      `<div class="note">${sd.best ? 'The code carries this score.' : `The code carries your best on this seed, ${num(c.score)}.`} Send it to a friend: they paste it under Seeded run on the title screen and get the same seed, hero, loadout and threat, with your score to beat.</div></div>`;
     const show = () => ($('end-code').textContent = encodeChallenge({ ...c, name: store.name }));
     show();
     this.nameField($('end-name'), show);
@@ -1466,7 +1497,10 @@ export class UI {
   openSeeded() {
     const g = this.g;
     const store = g.save.seeded;
-    if (!this.seedPick) this.seedPick = store.last ? { ...store.last } : { seed: randomSeed(), hero: CHARACTERS.some((c) => c.id === this.selected) ? this.selected : CHARACTERS[0].id, threat: threatIndex(g.settings.threat) };
+    if (!this.seedPick) {
+      const hero = CHARACTERS.some((c) => c.id === this.selected) ? this.selected : CHARACTERS[0].id;
+      this.seedPick = store.last ? { loadout: '', ...store.last } : { seed: randomSeed(), hero, loadout: g.loadoutFor(hero), threat: threatIndex(g.settings.threat) };
+    }
     $('sd-code').value = '';
     this.seedMsg('');
     this.renderSeeded();
@@ -1494,9 +1528,8 @@ export class UI {
     }
     addRival(g.save.seeded, c, Date.now());
     g.persist();
-    this.seedPick = { seed: c.seed, hero: c.hero, threat: c.threat };
-    const hero = CHARACTERS.find((h) => h.id === c.hero);
-    const what = `seed ${c.seed} as ${hero.name}, threat ${THREAT[c.threat].name}`;
+    this.seedPick = { seed: c.seed, hero: c.hero, loadout: c.loadout, threat: c.threat };
+    const what = `seed ${c.seed} as ${pickHero(c)}, threat ${THREAT[c.threat].name}`;
     this.seedMsg(c.score > 0 ? `Loaded. ${c.name} scored ${num(c.score)} on ${what} (${resultText(c)}). Press Start to take it on.` : `Loaded. ${c.name} sends ${what}, with no score yet. Press Start to set one.`);
     $('sd-code').value = '';
     g.audio.play('shrine', 0.6);
@@ -1522,7 +1555,7 @@ export class UI {
     };
     const start = () => {
       g.startSeeded(this.seedPick);
-      this.seedPick = { seed: g.seeded.seed, hero: g.seeded.hero, threat: g.seeded.threat }; // an empty box was given a seed
+      this.seedPick = { seed: g.seeded.seed, hero: g.seeded.hero, loadout: g.seeded.loadout, threat: g.seeded.threat }; // an empty box was given a seed
     };
     seed.onkeydown = (e) => {
       if (e.key === 'Enter') start();
@@ -1533,9 +1566,14 @@ export class UI {
       this.buildTitle();
       this.show('title');
     };
+    // a hero is picked in the loadout picked for it on the title screen; the row under the heroes changes it for this seed only
     $('sd-heroes').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-hero]');
-      if (b) pick({ hero: b.dataset.hero });
+      if (b) pick({ hero: b.dataset.hero, loadout: g.loadoutFor(b.dataset.hero) });
+    });
+    $('sd-loadouts').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-sloadout]');
+      if (b) pick({ loadout: b.dataset.sloadout });
     });
     $('sd-threat').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-sthreat]');
@@ -1543,7 +1581,7 @@ export class UI {
     });
     $('sd-list').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-seed]');
-      if (b) pick({ seed: b.dataset.seed, hero: b.dataset.hero, threat: +b.dataset.threat });
+      if (b) pick({ seed: b.dataset.seed, hero: b.dataset.hero, loadout: b.dataset.loadout, threat: +b.dataset.threat });
     });
     const code = $('sd-code');
     const load = () => (code.value.trim() ? this.seedLoad(code.value) : this.seedMsg('Paste a code into the box first.', true));
@@ -1577,24 +1615,26 @@ export class UI {
   renderSeeded() {
     const store = this.g.save.seeded;
     const p = this.seedPick;
-    const hero = CHARACTERS.find((c) => c.id === p.hero) || CHARACTERS[0];
+    const hero = heroAs(CHARACTERS.find((c) => c.id === p.hero) || CHARACTERS[0], p.loadout);
     const seed = $('sd-seed');
     if (seed.value !== p.seed) seed.value = p.seed;
     const name = $('sd-name');
     if (name.value !== store.name) name.value = store.name;
-    $('sd-heroes').innerHTML = CHARACTERS.map((ch) => {
+    $('sd-heroes').innerHTML = CHARACTERS.map((c) => {
+      const ch = c.id === p.hero ? hero : this.g.heroFor(c);
       const w = WEAPON_BY_ID[ch.weapon];
       return `<button class="char${ch.id === p.hero ? ' sel' : ''}" data-hero="${ch.id}" style="--cc:${cardHex(ch)}" title="${esc(ch.name)}: ${esc(w.name)}"><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
     }).join('');
+    $('sd-loadouts').innerHTML = loadoutsHtml(hero, p.loadout || '', 'data-sloadout');
     $('sd-threat').innerHTML = threatHtml(p.threat, false, 'data-sthreat', 'It cannot be changed during a seeded run.');
 
-    const where = p.seed ? `${p.seed} · ${hero.name} · ${THREAT[p.threat].name}` : '';
+    const where = p.seed ? `${p.seed} · ${heroName(hero)} · ${THREAT[p.threat].name}` : '';
     $('sd-boardname').textContent = p.seed ? `Scores on ${where}` : 'Scores';
     const board = p.seed ? boardFor(store, p) : null;
     const rows = boardRows(board, store.name);
     $('sd-board').innerHTML = rows.length
       ? '<table class="board">' + rows.map((r, i) => `<tr${r.me ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(r.name)}${r.me && r.name !== 'YOU' ? ' <small>you</small>' : ''}</td><td>${num(r.score)}</td><td>${esc(resultText(r))}</td></tr>`).join('') + '</table>'
-      : `<div class="note" style="margin:0">${p.seed ? 'Nobody has a score here yet. A score counts for the seed, the hero and the threat together: change one and it is another board.' : 'Type a seed, or leave it empty to be given one when the run starts.'}</div>`;
+      : `<div class="note" style="margin:0">${p.seed ? 'Nobody has a score here yet. A score counts for the seed, the hero, its loadout and the threat together: change one and it is another board.' : 'Type a seed, or leave it empty to be given one when the run starts.'}</div>`;
 
     const mine = board && board.mine;
     const c = this.seedChallenge();
@@ -1603,17 +1643,16 @@ export class UI {
     $('sd-codenote').textContent = !p.seed
       ? 'Type a seed first.'
       : mine
-        ? `This code carries your best on this board, ${num(mine.score)}. A friend pastes it into the box on this screen in their game and plays the same seed, hero and threat with your score to beat.`
-        : 'You have no score on this board yet, so this code passes on the seed, hero and threat alone. Play it first to send a score to beat.';
+        ? `This code carries your best on this board, ${num(mine.score)}. A friend pastes it into the box on this screen in their game and plays the same seed, hero, loadout and threat with your score to beat.`
+        : 'You have no score on this board yet, so this code passes on the seed, hero, loadout and threat alone. Play it first to send a score to beat.';
 
     const list = recentBoards(store);
     $('sd-list').innerHTML = list.length
       ? list
           .map((b) => {
-            const h = CHARACTERS.find((ch) => ch.id === b.hero) || CHARACTERS[0];
-            const on = b.seed === p.seed && b.hero === p.hero && b.threat === p.threat;
+            const on = b.seed === p.seed && b.hero === p.hero && (b.loadout || '') === (p.loadout || '') && b.threat === p.threat;
             const top = b.rivals[0];
-            return `<button class="sd-row${on ? ' sel' : ''}" data-seed="${b.seed}" data-hero="${b.hero}" data-threat="${b.threat}"><b>${esc(b.seed)}</b><span>${esc(h.name)} · ${esc(THREAT[b.threat].name)}</span><em>${b.mine ? 'best ' + num(b.mine.score) : 'not played'}${top ? ` · ${esc(top.name)} ${num(top.score)}` : ''}</em></button>`;
+            return `<button class="sd-row${on ? ' sel' : ''}" data-seed="${b.seed}" data-hero="${b.hero}" data-loadout="${b.loadout || ''}" data-threat="${b.threat}"><b>${esc(b.seed)}</b><span>${esc(pickHero(b))} · ${esc(THREAT[b.threat].name)}</span><em>${b.mine ? 'best ' + num(b.mine.score) : 'not played'}${top ? ` · ${esc(top.name)} ${num(top.score)}` : ''}</em></button>`;
           })
           .join('')
       : '<div class="note" style="margin:0">None yet.</div>';
@@ -1944,8 +1983,8 @@ export class UI {
   renderLobby(box) {
     const g = this.g;
     const vs = g.versus;
-    const me = CHARACTERS.find((c) => c.id === vs.me.hero) || CHARACTERS[0];
-    const foe = CHARACTERS.find((c) => c.id === vs.them.hero) || CHARACTERS[0];
+    const me = heroAs(CHARACTERS.find((c) => c.id === vs.me.hero) || CHARACTERS[0], vs.me.loadout);
+    const foe = heroAs(CHARACTERS.find((c) => c.id === vs.them.hero) || CHARACTERS[0], vs.them.loadout);
     const about = (ch, skin) => {
       const w = WEAPON_BY_ID[ch.weapon];
       const ab = ABILITIES[ch.ability];
@@ -1961,11 +2000,12 @@ export class UI {
       `<div class="note" style="margin-top:6px">${vs.host ? 'You are the host: you pick the mode.' : 'The host picks the mode.'} ${rules}${vs.mode === 'score' ? ' ' + esc('The score, as in a seeded run: ' + scoreText()) : ''}</div>` +
       `<div class="vopts">${threatPanel}<div class="panel"><h4>World</h4>${worldHtml(vs)}</div></div>` +
       `<div class="cols"><div class="panel"><h4>Your hero</h4><div class="chars">` +
-      CHARACTERS.map((ch) => {
+      CHARACTERS.map((c) => {
+        const ch = c.id === me.id ? me : g.heroFor(c);
         const w = WEAPON_BY_ID[ch.weapon];
         return `<button class="char${ch.id === me.id ? ' sel' : ''}" data-hero="${ch.id}" style="--cc:${cardHex(ch)}"${vs.me.ready ? ' disabled' : ''}><div class="badge">${icon(w.id, w.icon)}</div><div><div class="role">${esc(ch.title)}</div><h3>${esc(ch.name)}</h3></div></button>`;
       }).join('') +
-      `</div>${skinsHtml(me, vs.me.skin, 'data-vskin', vs.me.ready)}<div class="note">${esc(me.blurb)}</div></div>` +
+      `</div>${skinsHtml(me, vs.me.skin, 'data-vskin', vs.me.ready)}${loadoutsHtml(me, vs.me.loadout, 'data-vloadout', vs.me.ready)}<div class="note">${esc(me.blurb)}</div></div>` +
       `<div class="panel"><h4>Your ${who} <span class="vchip${vs.them.ready ? ' ok' : ''}">${vs.them.ready ? 'Ready' : vs.them.here ? 'Choosing' : 'Linking'}</span></h4>${about(foe, vs.them.skin)}</div></div>` +
       `<div class="row"><button class="btn big${vs.me.ready ? ' ghost' : ''}" id="vs-ready">${vs.me.ready ? 'Not ready' : 'Ready'}</button><button class="btn ghost" id="vs-leave">Leave</button><span class="vstatus">${esc(status)}</span></div>`;
     for (const b of box.querySelectorAll('[data-mode]')) b.onclick = () => vs.setMode(b.dataset.mode);
@@ -1982,6 +2022,14 @@ export class UI {
       b.onclick = () => {
         if (vs.me.ready || b.dataset.vskin === vs.me.skin || !g.setSkin(me.id, b.dataset.vskin)) return;
         vs.skinChanged();
+        g.previewCharacter(vs.me.hero);
+      };
+    }
+    // and so is the loadout
+    for (const b of box.querySelectorAll('[data-vloadout]')) {
+      b.onclick = () => {
+        if (vs.me.ready || b.dataset.vloadout === vs.me.loadout || !g.setLoadout(me.id, b.dataset.vloadout)) return;
+        vs.loadoutChanged();
         g.previewCharacter(vs.me.hero);
       };
     }

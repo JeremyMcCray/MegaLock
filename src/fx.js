@@ -527,6 +527,83 @@ export class Batch {
       solid,
       400,
     );
+    // Shadow Mire's thorns: three spikes of shadow standing up out of the pool, lit at the tips,
+    // base at the origin and about a metre tall. Faceted, like the shadow beasts
+    this.def(
+      'thorn',
+      merge(
+        [
+          part(GEO.cone4, 0x161a28, 0, 0.5, 0, 0.2, 1, 0.2, 0, 0, 0, { shade: [0.7, 1.1] }),
+          part(GEO.cone4, 0x252c40, 0.16, 0.3, 0.05, 0.14, 0.62, 0.14, 0, 0, -0.45),
+          part(GEO.cone4, 0x252c40, -0.12, 0.26, -0.1, 0.12, 0.52, 0.12, 0.35, 0, 0.5),
+          part(GEO.cone4, 0x8fb0ff, 0, 0.93, 0, 0.06, 0.15, 0.06, 0, 0, 0, { glow: 2.4 }),
+          part(GEO.cone4, 0x8fb0ff, 0.29, 0.53, 0.05, 0.05, 0.1, 0.05, 0, 0, -0.45, { glow: 2 }),
+        ],
+        { raw: true },
+      ),
+      solid,
+      220,
+    );
+    // a puff of Puffball's spore cloud: a lumpy ball with an ink line round it, tinted per puff
+    this.def('spore', lump(0xffffff, 0.46, 9, [0.82, 1.08]), solid, 120, false, line);
+    // the puffball itself, blown in a lob: a pale, round fungus speckled brown, with a tuft on top
+    this.def(
+      'pod',
+      sculpt(
+        [
+          ell(0xe8dcb4, 0, 0, 0, 0.26, 0.22, 0.26, { detail: true, shade: [0.8, 1.1] }),
+          ell(0x8a6a3a, 0.12, 0.1, 0.12, 0.05, 0.04, 0.05, { detail: true, level: 0 }),
+          ell(0x8a6a3a, -0.14, 0.06, 0.08, 0.04, 0.035, 0.04, { detail: true, level: 0 }),
+          ell(0x8a6a3a, 0.02, 0.12, -0.16, 0.045, 0.04, 0.045, { detail: true, level: 0 }),
+          ell(0x9ccf5a, 0, 0.2, 0, 0.07, 0.06, 0.07, { detail: true, glow: 0.8 }),
+        ],
+        { detailLevel: 1 },
+      ),
+      solid,
+      24,
+      true,
+      line,
+    );
+    // Blast Lances: a steel lance point first along -z, its blasting charge in a can at the back;
+    // faceted, like the hero who fires it. Tinted per lance (the charge blinks before it goes)
+    {
+      const steel = 0xc9d2dc;
+      const dark = 0x4d5560;
+      this.def(
+        'lance',
+        merge(
+          [
+            part(GEO.cone4, steel, 0, 0, -0.62, 0.1, 0.36, 0.1, -Math.PI / 2, Math.PI / 4, 0, { glow: 0.3 }),
+            part(GEO.box, dark, 0, 0, -0.38, 0.07, 0.07, 0.14),
+            part(GEO.box, steel, 0, 0, -0.06, 0.04, 0.04, 0.52),
+            part(GEO.cyl, 0x7a5a3a, 0, 0, 0.26, 0.15, 0.24, 0.15, Math.PI / 2, 0, 0),
+            part(GEO.cyl, 0xffb050, 0, 0, 0.26, 0.16, 0.05, 0.16, Math.PI / 2, 0, 0, { glow: 1.6 }),
+            part(GEO.cone4, dark, 0, 0, 0.42, 0.1, 0.1, 0.1, Math.PI / 2, Math.PI / 4, 0),
+          ],
+          { raw: true },
+        ),
+        solid,
+        48,
+        true,
+      );
+    }
+    // Dynamite: a red stick along z, a paper band round its middle and the fuse out of its back
+    // end (+z), lit; a little over half a metre long
+    this.def(
+      'dynamite',
+      merge(
+        [
+          part(GEO.cyl, 0xc8322e, 0, 0, 0, 0.13, 0.5, 0.13, Math.PI / 2, 0, 0, { shade: [0.8, 1.1] }),
+          part(GEO.cyl, 0xe9dcc0, 0, 0, 0, 0.135, 0.16, 0.135, Math.PI / 2, 0, 0),
+          part(GEO.box, 0x2a2a2a, 0, 0.02, 0.29, 0.02, 0.02, 0.1, -0.5, 0, 0),
+          part(GEO.ico, 0xffe08a, 0, 0.06, 0.34, 0.06, 0.06, 0.06, 0, 0, 0, { glow: 3 }),
+        ],
+        { raw: true },
+      ),
+      solid,
+      48,
+      true,
+    );
     // rings are additive (bright lines); filled discs blend normally, because additive fills wash
     // out to white on sunlit ground
     this.def('zdisc', ringed(0), decal('zdisc', false, 0.62), 300);

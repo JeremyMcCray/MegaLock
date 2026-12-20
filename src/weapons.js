@@ -3,7 +3,7 @@
 // in through the helpers at the top, so a tome upgrade affects every weapon at once.
 
 import { TAU, clamp } from './util.js';
-import { dose, tickVenom, GREEN, MOUTH, perchOf } from './venom.js';
+import { dose, tickVenom, TICK, GREEN, MOUTH, perchOf } from './venom.js';
 
 const dmgOf = (w, g) => w.s.damage * g.damageMul();
 const cdOf = (w, g) => Math.max(0.06, w.s.cooldown / g.attackSpeedMul()); // floor keeps endless runs from firing every frame
@@ -1190,6 +1190,1010 @@ export const WEAPONS = [
       g.audio.play('swing', 0.24, 1.35 + k * 0.3);
     },
   },
+
+  // ================================================================== loadout weapons
+  // Each of these is what one hero starts with in its other loadout (data.js: LOADOUTS). None is
+  // dealt at a level-up, and each evolves with the same tome as its hero's own weapon.
+
+  // ------------------------------------------------------------------ Live Wire
+  // Zip's. The ground he covers charges him up: at a cooldown of 1 s he has to cover WIRE_RUN
+  // metres (attack speed shortens it, so Overclock does too), and then the charge jumps to the
+  // nearest enemy as an arc of lightning and on from it. Standing still he charges slowly
+  // (WIRE_IDLE, as if walking). Full and with nothing in reach, he holds it until something comes.
+  {
+    id: 'livewire',
+    name: 'Live Wire',
+    icon: '⌁',
+    desc: 'Running charges you up. Every few metres the charge jumps to the nearest enemy as an arc of lightning, and on to two more. The faster you go, the more often it fires. Extra projectiles add arcs to each discharge.',
+    base: { damage: 9, cooldown: 0.6, count: 1, size: 1, knock: 0, bounces: 2 },
+    ups: [U.dmg(2), U.cd(), U.size(0.12), U.count(0.4), { stat: 'bounces', add: 1, label: 'Chains', int: true, w: 0.7 }],
+    update(w, g, dt) {
+      const p = g.pc.pos;
+      if (w.world !== g.world || w.lx === undefined) {
+        w.world = g.world;
+        w.lx = p.x;
+        w.ly = p.y;
+        w.lz = p.z;
+        w.charge = 0;
+      }
+      // a teleport or a respawn is not a run
+      const moved = Math.min(3, Math.hypot(p.x - w.lx, p.y - w.ly, p.z - w.lz));
+      w.lx = p.x;
+      w.ly = p.y;
+      w.lz = p.z;
+      const need = cdOf(w, g) * WIRE_RUN;
+      w.charge = Math.min(need, w.charge + moved + WIRE_IDLE * dt);
+      // crackling off him as the charge builds
+      if (Math.random() < dt * 9 * (w.charge / need)) g.fx.puff(p.x + (Math.random() - 0.5) * 0.8, p.y + 0.6 + Math.random(), p.z + (Math.random() - 0.5) * 0.8, w.evo ? 0xfff2a0 : 0x9ff6ff, 0, 1.5, 0, 0.18, 0, 0.12);
+      if (w.charge < need) return;
+      const prey = targets(g, countOf(w, g), WIRE_REACH * Math.sqrt(sizeOf(w, g)));
+      if (!prey[0]) return;
+      w.charge = 0;
+      const dmg = dmgOf(w, g);
+      const color = w.evo ? 0xfff2a0 : 0x9ff6ff;
+      const seen = new Set();
+      for (let i = 0; i < prey.length; i++) {
+        let e = prey[i];
+        if (prey.indexOf(e) < i) continue; // fewer enemies than arcs: no second arc at the same one
+        g.fx.bolt(p.x, p.y + 1.1, p.z, e.x, e.y + e.h * 0.5, e.z, 0.6, color, 0.3);
+        seen.add(e.id);
+        let d = dmg;
+        g.hitEnemy(e, d, w, 0, 0, 0);
+        g.fx.burst(e.x, e.y + e.h * 0.5, e.z, color, 5, 4, 0.2);
+        for (let b = 0; b < w.s.bounces; b++) {
+          const next = g.enemies.nearest(e.x, e.z, WIRE_HOP, (o) => !seen.has(o.id));
+          if (!next) break;
+          g.fx.bolt(e.x, e.y + e.h * 0.5, e.z, next.x, next.y + next.h * 0.5, next.z, 0.45, color, 0.22);
+          if (!w.evo) d *= WIRE_FADE;
+          g.hitEnemy(next, d, w, 0, 0, 0);
+          seen.add(next.id);
+          e = next;
+        }
+      }
+      // Tesla Stride: every discharge also crackles round him
+      if (w.evo) {
+        const R = WIRE_NOVA * Math.sqrt(sizeOf(w, g));
+        g.enemies.forRadius(p.x, p.z, R, (e) => {
+          if (Math.abs(e.y - p.y) < 3) g.hitEnemy(e, dmg * 0.5, w, 0, 0, 0);
+        });
+        g.fx.ring(p.x, p.y + 0.3, p.z, 0.3, R, 0.22, color);
+      }
+      g.audio.play('zap', 0.3, 1.25);
+    },
+  },
+  // ------------------------------------------------------------------ Slug Shot
+  // Shank's other shell. One heavy slug, fired level through the nearest enemy and on through
+  // whatever stands behind it; each enemy it passes through makes it hit SLUG_GAIN times harder, up
+  // to SLUG_MAX times what it left the barrel with.
+  // Breaching Round: it goes through everything, and bursts at the last enemy it went through (where
+  // it stopped, if it went through none).
+  {
+    id: 'slug',
+    name: 'Slug Shot',
+    icon: '➸',
+    desc: 'Fires a heavy slug straight through the nearest enemy and everything behind it, out to long range. Each enemy it passes through makes it hit 15% harder, up to three times as hard. Extra projectiles fire another slug at the next enemy.',
+    base: { damage: 34, cooldown: 1.2, count: 1, size: 1, knock: 6, pierce: 5 },
+    ups: [U.dmg(7.5), U.cd(), U.count(0.35), { stat: 'pierce', add: 2, label: 'Pierce', int: true, w: 0.8 }, U.knock(1.5)],
+    update(w, g, dt) {
+      if (w.queue > 0) {
+        w.qt -= dt;
+        if (w.qt <= 0) {
+          const e = w.tg[w.qi++ % w.tg.length];
+          w.queue--;
+          w.qt = 0.16;
+          if (e && e.alive) this.fire(w, g, e);
+        }
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      w.tg = targets(g, n, SLUG_REACH);
+      if (!w.tg[0]) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      w.queue = n;
+      w.qi = 0;
+      w.qt = 0;
+    },
+    fire(w, g, e) {
+      const p = g.pc.pos;
+      // level, at the height of the enemy's middle, so it carries on through the line behind it
+      // instead of diving into the ground; up or down at one well above or below him
+      const mid = e.y + e.h * 0.5;
+      const sy = Math.abs(mid - (p.y + 1.15)) < 1.2 ? mid : p.y + 1.15;
+      const dx = e.x - p.x;
+      const dy = mid - sy;
+      const dz = e.z - p.z;
+      const d = Math.hypot(dx, dy, dz) || 1;
+      const sp = SLUG_SPEED * g.stats.projSpeed;
+      const evo = !!w.evo;
+      const sx = p.x + (dx / d) * 0.7;
+      const sz = p.z + (dz / d) * 0.7;
+      const dmg = dmgOf(w, g);
+      const slug = g.proj.spawn({
+        kind: 'bullet',
+        x: sx,
+        y: sy,
+        z: sz,
+        vx: (dx / d) * sp,
+        vy: (dy / d) * sp,
+        vz: (dz / d) * sp,
+        r: 0.55,
+        damage: dmg,
+        weapon: w,
+        pierce: evo ? Infinity : w.s.pierce,
+        knock: w.s.knock,
+        life: (SLUG_REACH * 1.25) / sp,
+        scale: evo ? 2.6 : 2.1,
+        color: evo ? 0xffb070 : 0xffe2a8,
+        onHit: (pr, o) => {
+          pr.damage = Math.min(pr.damage * SLUG_GAIN, dmg * SLUG_MAX);
+          pr.past = { x: o.x, y: o.y + o.h * 0.5, z: o.z };
+        },
+        onExpire: evo ? (pr) => this.breach(w, g, pr.past || pr, pr.damage) : null,
+      });
+      slug.past = null; // projectiles are pooled: this one may have been a slug before
+      // the tracer down the line it takes, and the muzzle
+      const len = Math.min(SLUG_REACH, d + 6);
+      g.fx.bolt(sx, sy, sz, sx + (dx / d) * len, sy + (dy / d) * len, sz + (dz / d) * len, 0, evo ? 0xff9a5a : 0xffd890, 0.12);
+      for (let i = 0; i < 6; i++) g.fx.puff(sx, sy, sz, i % 2 ? 0xffb060 : 0xfff0c0, (dx / d) * (6 + i * 2) + (Math.random() - 0.5) * 3, Math.random() * 2, (dz / d) * (6 + i * 2) + (Math.random() - 0.5) * 3, 0.15, 0, 0.35);
+      g.audio.play('shot', 0.45, 0.6);
+      g.audio.play('boom', 0.15, 2);
+    },
+    /** Breaching Round: the slug bursts at `at` ({ x, y, z }), at 60% of `dmg`, what it hit last for. */
+    breach(w, g, at, dmg) {
+      const R = SLUG_BURST * sizeOf(w, g);
+      g.enemies.forRadius(at.x, at.z, R, (e, d) => {
+        if (Math.abs(e.y + e.h * 0.5 - at.y) > R + 1) return;
+        const k = d > 0.01 ? 1 / d : 0;
+        g.hitEnemy(e, dmg * 0.6, w, (e.x - at.x) * k, (e.z - at.z) * k, w.s.knock);
+      });
+      g.fx.ring(at.x, at.y, at.z, 0.3, R, 0.25, 0xff9a5a, 'zthick');
+      g.fx.burst(at.x, at.y, at.z, 0xffc070, 12, 6, 0.35);
+      g.audio.play('boom', 0.3, 1.3);
+    },
+  },
+  // ------------------------------------------------------------------ Shadow Kunai
+  // Jinwoo's other blades: thrown, not swung. A kunai that crits splits into KUNAI_SPLIT more
+  // (three once evolved) that fly on from where it struck at whatever is closest, and those can
+  // split again, KUNAI_GENS deep in all.
+  {
+    id: 'kunai',
+    name: 'Shadow Kunai',
+    icon: '⟡',
+    desc: 'Throws a kunai of shadow at each of the nearest enemies in mid range. One that lands a critical hit splits into two more, which fly on at whatever is closest. Extra projectiles throw more kunai.',
+    base: { damage: 5, cooldown: 0.85, count: 2, size: 1, knock: 1 },
+    ups: [U.dmg(1.15), U.cd(0.93), U.count(0.45), U.size(0.12)],
+    update(w, g, dt) {
+      if (w.queue > 0) {
+        w.qt -= dt;
+        while (w.queue > 0 && w.qt <= 0) {
+          const e = w.tg[w.qi++];
+          w.queue--;
+          w.qt += 0.06;
+          const p = g.pc.pos;
+          if (e && e.alive) this.throw(w, g, p.x, p.y + 1.2, p.z, e, dmgOf(w, g), 0, w.qi & 1 ? 1 : -1);
+        }
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const tg = targets(g, n, KUNAI_REACH * Math.sqrt(sizeOf(w, g)));
+      if (!tg[0]) {
+        w.t = 0.12;
+        return;
+      }
+      w.t = cdOf(w, g);
+      w.tg = tg;
+      w.queue = n;
+      w.qi = 0;
+      w.qt = 0;
+    },
+    /** A kunai from (x, y, z) at enemy `e`, `gen` splits deep; `hand` leans it off to one side. */
+    throw(w, g, x, y, z, e, dmg, gen, hand = 0) {
+      const dx = e.x - x;
+      const dy = e.y + e.h * 0.5 - y;
+      const dz = e.z - z;
+      const d = Math.hypot(dx, dz) || 1;
+      const a = Math.atan2(dz, dx) + hand * 0.06;
+      const sp = KUNAI_SPEED * g.stats.projSpeed;
+      const size = Math.sqrt(sizeOf(w, g));
+      g.proj.spawn({
+        kind: 'shank',
+        x: x + Math.cos(a) * 0.5,
+        y,
+        z: z + Math.sin(a) * 0.5,
+        vx: Math.cos(a) * sp,
+        vy: (dy / d) * sp,
+        vz: Math.sin(a) * sp,
+        r: 0.45 * size,
+        damage: dmg,
+        weapon: w,
+        pierce: w.evo ? 1 : 0,
+        knock: w.s.knock,
+        life: d / sp + 0.35,
+        scale: (gen ? 1.05 : 1.3) * size,
+        color: w.evo ? 0xd9b8ff : 0xb48aff,
+        onHit: gen < KUNAI_GENS ? (pr, o, crits) => crits && this.split(w, g, o, dmg, gen + 1) : null,
+      });
+      if (!gen) g.audio.play('swing', 0.14, 2.4);
+    },
+    /** A crit: the kunai splits, and the pieces fly on from enemy `o` at whatever is closest. */
+    split(w, g, o, dmg, gen) {
+      const near = [];
+      g.enemies.forRadius(o.x, o.z, KUNAI_HOP, (e, d) => {
+        if (e !== o) near.push({ e, d });
+      });
+      near.sort((a, b) => a.d - b.d);
+      const n = Math.min(near.length, w.evo ? 3 : KUNAI_SPLIT);
+      for (let i = 0; i < n; i++) this.throw(w, g, o.x, o.y + o.h * 0.6, o.z, near[i].e, dmg * KUNAI_KEEP, gen);
+      g.fx.burst(o.x, o.y + o.h * 0.6, o.z, 0xb48aff, 6, 4, 0.25);
+    },
+  },
+  // ------------------------------------------------------------------ Shadow Mire
+  // Megumi's other shadow. A pool opens under the nearest crowd and for a while thorns of shadow
+  // stab up out of it, cutting and slowing whatever stands in it. Each pool is kept on the weapon
+  // (`w.mires`, one list per stage) as { x, y, z, r, t, life, tick, thorns: [{ x, y, z, ph, yaw }] }.
+  // Abyssal Mire: wider, and what is in it is dragged toward the middle and all but stopped.
+  {
+    id: 'mire',
+    name: 'Shadow Mire',
+    icon: '◍',
+    desc: 'A pool of shadow opens under the nearest crowd. For 2.5 s thorns of shadow stab up out of it, cutting whatever stands in it and slowing it by 30%. Extra projectiles open another pool at the next enemy.',
+    base: { damage: 2.9, cooldown: 3.2, count: 1, size: 1, knock: 0, duration: 2.5 },
+    ups: [U.dmg(0.7), U.cd(), U.size(0.12), U.count(0.35), { stat: 'duration', add: 0.6, label: 'Pool time' }],
+    reach: (w, g) => MIRE_REACH * Math.sqrt(sizeOf(w, g)),
+    /** The pools open on this stage. A new stage starts with none. */
+    pools(w, g) {
+      if (w.world !== g.world || !w.mires) {
+        w.world = g.world;
+        w.mires = [];
+      }
+      return w.mires;
+    },
+    update(w, g, dt) {
+      const pools = this.pools(w, g);
+      for (let i = pools.length - 1; i >= 0; i--) if (this.step(pools[i], w, g, dt)) pools.splice(i, 1);
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const prey = targets(g, n, this.reach(w, g));
+      if (!prey[0]) {
+        w.t = 0.12;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const r = MIRE_R * sizeOf(w, g);
+      for (let i = 0; i < n; i++) {
+        const e = prey[i];
+        // once there are more pools than enemies, the rest open beside the first
+        const again = prey.indexOf(e) < i;
+        const a = Math.random() * TAU;
+        const x = e.x + (again ? Math.cos(a) * r * 1.4 : 0);
+        const z = e.z + (again ? Math.sin(a) * r * 1.4 : 0);
+        const thorns = [];
+        for (let k = 0; k < MIRE_THORNS; k++) {
+          const ta = Math.random() * TAU;
+          const tr = Math.sqrt(Math.random()) * r * 0.8;
+          const tx = x + Math.cos(ta) * tr;
+          const tz = z + Math.sin(ta) * tr;
+          thorns.push({ x: tx, y: g.world.surfaceAt(tx, tz, e.y + 1), z: tz, ph: Math.random(), yaw: Math.random() * TAU });
+        }
+        pools.push({ x, z, y: g.world.surfaceAt(x, z, e.y + 1), r, t: 0, life: w.s.duration * g.stats.duration, tick: MIRE_TICK * 0.4, thorns });
+      }
+      if (pools.length > 12) pools.splice(0, pools.length - 12);
+      g.audio.play('frost', 0.18, 0.45);
+    },
+    /** One pool's frame. Returns true when it has closed. */
+    step(pl, w, g, dt) {
+      pl.t += dt;
+      if (pl.t >= pl.life + MIRE_CLOSE) return true;
+      if (pl.t > pl.life) return false; // closing over
+      if (w.evo) {
+        // Abyssal Mire: what stands in it is dragged toward the middle
+        g.enemies.forRadius(pl.x, pl.z, pl.r, (e, d) => {
+          if (e.remote || e.boss || d < 0.5 || Math.abs(e.y - pl.y) > 3) return;
+          const k = (MIRE_DRAG * 7 * dt) / (d * e.mass);
+          e.kx += (pl.x - e.x) * k;
+          e.kz += (pl.z - e.z) * k;
+        });
+      }
+      pl.tick -= dt;
+      if (pl.tick > 0) return false;
+      pl.tick += MIRE_TICK;
+      const dmg = dmgOf(w, g);
+      const slow = w.evo ? 0.3 : 0.7;
+      g.enemies.forRadius(pl.x, pl.z, pl.r, (e) => {
+        if (Math.abs(e.y - pl.y) > 3) return;
+        g.hitEnemy(e, dmg, w, 0, 0, 0);
+        e.slowMul = e.slowT > 0 ? Math.min(e.slowMul, slow) : slow;
+        e.slowT = Math.max(e.slowT, MIRE_TICK + 0.15);
+      });
+      return false;
+    },
+    draw(w, g, batch) {
+      if (!w.mires || w.world !== g.world) return;
+      const s = (w.evo ? 1.2 : 1) * Math.sqrt(sizeOf(w, g));
+      for (const pl of w.mires) {
+        // it spreads open, and at the end draws back in
+        const open = Math.min(1, pl.t / 0.2) * (1 - clamp((pl.t - pl.life) / MIRE_CLOSE, 0, 1));
+        if (open <= 0.01) continue;
+        const r = pl.r * open;
+        batch.add('zsoft', pl.x, pl.y + 0.06, pl.z, r, 1, r, 0, 0, 0, 0x04050a);
+        batch.add('zring', pl.x, pl.y + 0.08, pl.z, r, 1, r, 0, pl.t * 0.7, 0, w.evo ? 0x9fb4ff : 0x5a6fd8);
+        // each thorn stabs up and sinks back, over and over, out of step with the rest
+        for (const th of pl.thorns) {
+          const c = (pl.t * MIRE_STAB + th.ph) % 1;
+          const h = Math.max(0, Math.sin(c * Math.PI)) * open;
+          if (h < 0.05) continue;
+          batch.add('thorn', th.x, th.y, th.z, s, s * h, s, 0, th.yaw, 0);
+        }
+      }
+    },
+  },
+  // ------------------------------------------------------------------ Crayon Circle
+  // Scrawl's other doodle. A circle of crayon is scribbled round the nearest enemy, a little more
+  // than once round as a hand would; when it closes it snaps tight, cutting everything inside and
+  // pulling it in. Each circle is kept on the weapon (`w.circles`, one list per stage) as
+  //   { x, y, z, r, t, a0, wob: [radius factor per point], ys: [ground height per point], color, cut, star }
+  // Magic Circle: bigger, and a star is drawn inside as it closes, which cuts again a moment later.
+  {
+    id: 'circle',
+    name: 'Crayon Circle',
+    icon: '◌',
+    desc: 'Scribbles a circle of crayon round the nearest enemy. When it closes it snaps tight, cutting everything inside it and pulling it in. Extra projectiles scribble another circle round the next one.',
+    base: { damage: 26, cooldown: 1.5, count: 1, size: 1, knock: 3 },
+    ups: [U.dmg(5.5), U.cd(), U.size(0.12), U.count(0.4)],
+    reach: (w, g) => CIRCLE_REACH * Math.sqrt(sizeOf(w, g)),
+    /** The circles on this stage. A new stage starts with none. */
+    rings(w, g) {
+      if (w.world !== g.world || !w.circles) {
+        w.world = g.world;
+        w.circles = [];
+      }
+      return w.circles;
+    },
+    update(w, g, dt) {
+      const rings = this.rings(w, g);
+      for (let i = rings.length - 1; i >= 0; i--) if (this.step(rings[i], w, g, dt)) rings.splice(i, 1);
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const prey = targets(g, n, this.reach(w, g));
+      if (!prey[0]) {
+        w.t = 0.12;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const r = CIRCLE_R * sizeOf(w, g);
+      for (let i = 0; i < n; i++) {
+        const e = prey[i];
+        const again = prey.indexOf(e) < i;
+        const a = Math.random() * TAU;
+        const x = e.x + (again ? Math.cos(a) * r * 1.5 : 0);
+        const z = e.z + (again ? Math.sin(a) * r * 1.5 : 0);
+        const y = g.world.surfaceAt(x, z, e.y + 1);
+        const a0 = Math.random() * TAU;
+        const wob = [];
+        const ys = [];
+        for (let k = 0; k <= CIRCLE_SEG; k++) {
+          const ang = a0 + (k / CIRCLE_SEG) * CIRCLE_TURN * TAU;
+          // a hand-drawn circle: never quite round, and the end overshoots the start a little outside it
+          const f = 0.92 + Math.random() * 0.14 + (k / CIRCLE_SEG) * 0.06;
+          wob.push(f);
+          ys.push(g.world.surfaceAt(x + Math.cos(ang) * r * f, z + Math.sin(ang) * r * f, y + 2) + 0.25);
+        }
+        rings.push({ x, y, z, r, t: 0, a0, wob, ys, color: CRAYONS[i % CRAYONS.length], cut: false, star: false });
+      }
+      if (rings.length > 10) rings.splice(0, rings.length - 10);
+      g.audio.play('swing', 0.14, 2.6);
+    },
+    /** One circle's frame. Returns true when it has faded. */
+    step(c, w, g, dt) {
+      c.t += dt * g.stats.projSpeed;
+      if (!c.cut && c.t >= CIRCLE_DRAW) {
+        c.cut = true;
+        this.snap(w, g, c, dmgOf(w, g));
+        g.fx.ring(c.x, c.y + 0.25, c.z, c.r * 0.2, c.r, 0.2, c.color);
+        g.audio.play('swing', 0.22, 1.5);
+      }
+      // Magic Circle: the star drawn inside cuts again a moment after the snap
+      if (w.evo && c.cut && !c.star && c.t >= CIRCLE_DRAW + CIRCLE_STAR) {
+        c.star = true;
+        this.snap(w, g, c, dmgOf(w, g) * 0.6);
+        g.fx.burst(c.x, c.y + 0.6, c.z, c.color, 10, 4, 0.3, 4, 1.5, 0.22);
+      }
+      return c.t >= CIRCLE_DRAW + (w.evo ? CIRCLE_STAR : 0) + CIRCLE_FADE;
+    },
+    /** The circle snaps tight: everything inside is cut and pulled in toward the middle. */
+    snap(w, g, c, dmg) {
+      g.enemies.forRadius(c.x, c.z, c.r, (e, d) => {
+        if (Math.abs(e.y - c.y) > 3) return;
+        const k = d > 0.01 ? 1 / d : 0;
+        g.hitEnemy(e, dmg, w, (c.x - e.x) * k, (c.z - e.z) * k, w.s.knock);
+        g.fx.burst(e.x, e.y + e.h * 0.5, e.z, c.color, 4, 3, 0.25, 6, 1, 0.22);
+      });
+    },
+    draw(w, g, batch) {
+      if (!w.circles || w.world !== g.world) return;
+      const thick = (w.evo ? 0.2 : 0.15) * Math.sqrt(sizeOf(w, g));
+      for (const c of w.circles) {
+        // drawn round, then snapped to a third of its size; the line thins away as it fades
+        const drawn = clamp(c.t / CIRCLE_DRAW, 0, 1);
+        const after = Math.max(0, c.t - CIRCLE_DRAW);
+        const shrink = c.cut ? 1 - 0.65 * clamp(after / 0.1, 0, 1) : 1;
+        const fade = clamp(1 - Math.max(0, after - (w.evo ? CIRCLE_STAR : 0)) / CIRCLE_FADE, 0, 1);
+        const th = thick * clamp(fade * 1.6, 0, 1);
+        if (th < 0.005) continue;
+        const pts = Math.ceil(drawn * CIRCLE_SEG);
+        const at = (k) => {
+          const ang = c.a0 + (k / CIRCLE_SEG) * CIRCLE_TURN * TAU;
+          const rr = c.r * c.wob[k] * shrink;
+          _pt.x = c.x + Math.cos(ang) * rr;
+          _pt.y = c.y + 0.25 + (c.ys[k] - c.y - 0.25) * shrink;
+          _pt.z = c.z + Math.sin(ang) * rr;
+          return _pt;
+        };
+        for (let k = 0; k < pts; k++) {
+          const a = at(k);
+          const ax = a.x;
+          const ay = a.y;
+          const az = a.z;
+          const b = at(k + 1);
+          waxStroke(batch, ax, ay, az, b.x, b.y, b.z, th, c.color);
+        }
+        // Magic Circle: a five-pointed star, drawn point to point inside the snapped circle
+        if (w.evo && c.cut) {
+          const k = clamp(after / CIRCLE_STAR, 0, 1) * 5;
+          const R = c.r * 0.35;
+          for (let i = 0; i < Math.ceil(k); i++) {
+            const a1 = c.a0 + (i * 2 * TAU) / 5;
+            const a2 = c.a0 + ((i + 1) * 2 * TAU) / 5;
+            const f = Math.min(1, k - i);
+            const x1 = c.x + Math.cos(a1) * R;
+            const z1 = c.z + Math.sin(a1) * R;
+            waxStroke(batch, x1, c.y + 0.3, z1, x1 + (c.x + Math.cos(a2) * R - x1) * f, c.y + 0.3, z1 + (c.z + Math.sin(a2) * R - z1) * f, th, c.color);
+          }
+        }
+      }
+    },
+  },
+  // ------------------------------------------------------------------ Whirlpool
+  // Kai's other water. A whirlpool opens under the nearest crowd: it drags everything round it in
+  // toward the middle and round, churning it, and when it closes it slaps down on what is left in
+  // it. The pull is the weapon's knockback (Kai's push is a pull here). Each is kept on the weapon
+  // (`w.eddies`, one list per stage) as { x, y, z, r, t, life, tick, closed }.
+  // Maelstrom: wider and stronger, and it ends in a geyser that throws everything in it away.
+  {
+    id: 'whirlpool',
+    name: 'Whirlpool',
+    icon: '@',
+    desc: 'A whirlpool opens under the nearest crowd and drags everything round it into the middle, churning it, then slaps down on what is left in it. Extra projectiles open another whirlpool at the next enemy.',
+    base: { damage: 2.9, cooldown: 3, count: 1, size: 1, knock: 4, duration: 2.2 },
+    ups: [U.dmg(0.7), U.cd(), U.size(0.12), U.count(0.35), { stat: 'knock', add: 1.2, label: 'Pull' }, { stat: 'duration', add: 0.5, label: 'Spin time' }],
+    reach: (w, g) => POOL_REACH * Math.sqrt(sizeOf(w, g)),
+    /** The whirlpools on this stage. A new stage starts with none. */
+    pools(w, g) {
+      if (w.world !== g.world || !w.eddies) {
+        w.world = g.world;
+        w.eddies = [];
+      }
+      return w.eddies;
+    },
+    update(w, g, dt) {
+      const pools = this.pools(w, g);
+      for (let i = pools.length - 1; i >= 0; i--) if (this.step(pools[i], w, g, dt)) pools.splice(i, 1);
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const prey = targets(g, n, this.reach(w, g));
+      if (!prey[0]) {
+        w.t = 0.12;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const r = POOL_R * sizeOf(w, g);
+      for (let i = 0; i < n; i++) {
+        const e = prey[i];
+        const again = prey.indexOf(e) < i;
+        const a = Math.random() * TAU;
+        const x = e.x + (again ? Math.cos(a) * r * 1.6 : 0);
+        const z = e.z + (again ? Math.sin(a) * r * 1.6 : 0);
+        pools.push({ x, z, y: g.world.surfaceAt(x, z, e.y + 1), r, t: 0, life: w.s.duration * g.stats.duration, tick: POOL_TICK * 0.5 });
+      }
+      if (pools.length > 10) pools.splice(0, pools.length - 10);
+      g.audio.play('swing', 0.2, 0.45);
+      g.audio.play('frost', 0.1, 1.3);
+    },
+    /** One whirlpool's frame. Returns true when it is gone. */
+    step(v, w, g, dt) {
+      v.t += dt;
+      if (v.t >= v.life + POOL_BREAK) return true;
+      if (v.t > v.life) {
+        // breaking
+        if (!v.closed) this.close(v, w, g);
+        v.closed = true;
+        return false;
+      }
+      const dmg = dmgOf(w, g);
+      const reach = v.r * POOL_PULL;
+      // knockback holds an enemy's drift: fed this much every frame, it settles at w.s.knock m/s
+      const pull = w.s.knock * g.stats.knockback * 7 * dt;
+      // in toward the middle, and round the way it turns
+      g.enemies.forRadius(v.x, v.z, reach, (e, d) => {
+        if (e.remote || e.boss || d < 0.35 || Math.abs(e.y - v.y) > 3) return;
+        const k = pull / (d * e.mass);
+        const ix = (v.x - e.x) * k;
+        const iz = (v.z - e.z) * k;
+        e.kx += ix + iz * 0.6;
+        e.kz += iz - ix * 0.6;
+      });
+      // spray thrown off its rim
+      if (Math.random() < dt * 20) {
+        const a = Math.random() * TAU;
+        g.fx.puff(v.x + Math.cos(a) * v.r, v.y + 0.3, v.z + Math.sin(a) * v.r, Math.random() < 0.5 ? 0xeafaff : 0x8fdcf5, -Math.sin(a) * 4, 1.6, Math.cos(a) * 4, 0.35, 0, 0.3);
+      }
+      v.tick -= dt;
+      if (v.tick <= 0) {
+        v.tick += POOL_TICK;
+        g.enemies.forRadius(v.x, v.z, v.r, (e) => {
+          if (Math.abs(e.y - v.y) < 3) g.hitEnemy(e, dmg, w, 0, 0, 0);
+        });
+      }
+      return false;
+    },
+    /** It closes: a slap of water on everything still in it, or, evolved, a geyser that throws it all away. */
+    close(v, w, g) {
+      const big = !!w.evo;
+      const R = v.r * (big ? 1.2 : 1);
+      const dmg = dmgOf(w, g);
+      g.enemies.forRadius(v.x, v.z, R, (e, d) => {
+        if (Math.abs(e.y - v.y) > 3.5) return;
+        const k = d > 0.01 ? 1 / d : 0;
+        g.hitEnemy(e, dmg * (big ? 4 : 2), w, (e.x - v.x) * k, (e.z - v.z) * k, big ? w.s.knock * 2.4 : 1);
+      });
+      g.fx.burst(v.x, v.y + 0.5, v.z, 0xdff6ff, big ? 30 : 14, big ? 9 : 5, 0.5, 8, big ? 9 : 3, 0.35);
+      g.fx.ring(v.x, v.y + 0.2, v.z, 0.4, R, 0.3, 0xbfefff, 'zthick');
+      g.audio.play('swing', 0.3, 0.5);
+      if (big) g.audio.play('boom', 0.2, 1.6);
+    },
+    draw(w, g, batch) {
+      if (!w.eddies || w.world !== g.world) return;
+      const tint = w.evo ? 0xd6f4ff : 0xffffff;
+      for (const v of w.eddies) {
+        const open = Math.min(1, v.t / 0.25) * (1 - clamp((v.t - v.life) / POOL_BREAK, 0, 1));
+        if (open <= 0.01) continue;
+        const r = v.r * open;
+        const spin = v.t * POOL_SPIN;
+        batch.add('zsoft', v.x, v.y + 0.06, v.z, r, 1, r, 0, 0, 0, 0x0d3a6e);
+        batch.add('zring', v.x, v.y + 0.08, v.z, r, 1, r, 0, -spin, 0, 0x9fe4ff);
+        batch.add('zring', v.x, v.y + 0.09, v.z, r * 0.55, 1, r * 0.55, 0, -spin * 1.6, 0, 0x6fc8f0);
+        // curls of water chasing each other round the rim
+        for (let j = 0; j < 3; j++) {
+          const a = spin + (j * TAU) / 3;
+          const x = v.x + Math.cos(a) * r * 0.72;
+          const z = v.z + Math.sin(a) * r * 0.72;
+          batch.add('wave', x, v.y, z, r * 0.42, 0.55 * open, 0.55 * open, 0, Math.atan2(-Math.sin(a), Math.cos(a)), 0, tint);
+        }
+      }
+    },
+  },
+  // ------------------------------------------------------------------ Puffball
+  // Snik's other ammunition. A puffball blown from the pipe in a lob; where it lands it bursts in
+  // a cloud of spores that hangs there, and everything in the cloud takes a dose of poison every
+  // tick (venom.js), so the longer it stays the more it carries. Each cloud is kept on the weapon
+  // (`w.puffs`, one list per stage) as { x, y, z, r, t, life, tick, small, seed }.
+  // Rot Bloom: heavier spores, and anything that dies with them in it bursts in a small cloud.
+  {
+    id: 'puffball',
+    name: 'Puffball',
+    icon: '❁',
+    desc: 'Blows a puffball over the nearest crowd. It bursts where it lands into a cloud of spores that hangs there for 3.5 s, poisoning everything in it every half second; the longer an enemy stays in it, the more poison it carries. Extra projectiles blow another at the next enemy.',
+    base: { damage: 2.3, cooldown: 2.2, count: 1, size: 1, knock: 0, duration: 3.5 },
+    ups: [U.dmg(0.6), U.cd(), U.size(0.12), U.count(0.4), { stat: 'duration', add: 0.6, label: 'Cloud time' }],
+    reach: (w, g) => SPORE_REACH * Math.sqrt(sizeOf(w, g)),
+    /** The clouds on this stage. A new stage starts with none. */
+    clouds(w, g) {
+      if (w.world !== g.world || !w.puffs) {
+        w.world = g.world;
+        w.puffs = [];
+      }
+      return w.puffs;
+    },
+    update(w, g, dt) {
+      tickVenom(g, w, w, dt, w.evo ? (e) => this.bloom(w, g, e) : null);
+      const clouds = this.clouds(w, g);
+      for (let i = clouds.length - 1; i >= 0; i--) if (this.step(clouds[i], w, g, dt)) clouds.splice(i, 1);
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const prey = targets(g, n, this.reach(w, g));
+      if (!prey[0]) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const p = g.pc.pos;
+      const sy = p.y + MOUTH + perchOf(g);
+      for (let i = 0; i < n; i++) {
+        const e = prey[i];
+        const again = prey.indexOf(e) < i;
+        const a = Math.random() * TAU;
+        const tx = e.x + (again ? Math.cos(a) * 3 : 0);
+        const tz = e.z + (again ? Math.sin(a) * 3 : 0);
+        // a lob that comes down where it is aimed
+        const dx = tx - p.x;
+        const dz = tz - p.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const T = clamp(d / 15, 0.45, 0.95) / g.stats.projSpeed;
+        const ty = g.world.surfaceAt(tx, tz, e.y + 1);
+        g.proj.spawn({
+          kind: 'pod',
+          x: p.x + (dx / d) * 0.4,
+          y: sy,
+          z: p.z + (dz / d) * 0.4,
+          vx: dx / T,
+          vy: (ty - sy + 0.5 * SPORE_GRAV * T * T) / T,
+          vz: dz / T,
+          gravity: SPORE_GRAV,
+          r: 0.3,
+          damage: 0,
+          weapon: w,
+          pierce: Infinity,
+          life: T + 1,
+          spin: 6,
+          scale: w.evo ? 1.25 : 1,
+          onExpire: (pr) => this.burst(w, g, pr.x, pr.y, pr.z, false),
+        });
+      }
+      g.audio.play('swing', 0.12, 1.6);
+    },
+    /** A puffball bursts at (x, y, z) into a cloud; `small` is Rot Bloom's, out of something that died. */
+    burst(w, g, x, y, z, small) {
+      const clouds = this.clouds(w, g);
+      if (clouds.length >= 16) clouds.shift();
+      const r = SPORE_R * Math.sqrt(sizeOf(w, g)) * (small ? 0.6 : 1);
+      const gy = g.world.surfaceAt(x, z, y + 0.5);
+      clouds.push({ x, y: gy, z, r, t: 0, life: (small ? 1.5 : w.s.duration) * g.stats.duration, tick: 0, small, seed: Math.random() * TAU });
+      g.fx.burst(x, gy + 0.6, z, GREEN, small ? 6 : 12, 3, 0.4, 1, 1.5, 0.3);
+      g.audio.play('frost', 0.1, 0.5);
+    },
+    /** One cloud's frame. Returns true when it has blown away. */
+    step(c, w, g, dt) {
+      c.t += dt;
+      if (c.t >= c.life + SPORE_FADE) return true;
+      if (c.t > c.life) return false;
+      c.tick -= dt;
+      if (c.tick > 0) return false;
+      c.tick += TICK;
+      const dmg = dmgOf(w, g);
+      g.enemies.forRadius(c.x, c.z, c.r, (e) => {
+        if (e.y + e.h < c.y - 0.5 || e.y > c.y + 2.6) return;
+        dose(g, w, e, dmg, SPORE_LINGER);
+      });
+      return false;
+    },
+    /** Rot Bloom: something died with spores in it, and bursts in a cloud of its own. */
+    bloom(w, g, e) {
+      this.burst(w, g, e.x, e.y, e.z, true);
+    },
+    draw(w, g, batch) {
+      if (!w.puffs || w.world !== g.world) return;
+      for (const c of w.puffs) {
+        // it billows out, churns, and at the end thins away
+        const open = Math.min(1, c.t / 0.3) * (1 - clamp((c.t - c.life) / SPORE_FADE, 0, 1));
+        if (open <= 0.01) continue;
+        batch.add('zsoft', c.x, c.y + 0.06, c.z, c.r * open, 1, c.r * open, 0, 0, 0, 0x2a4a12);
+        const n = c.small ? 4 : 7;
+        for (let i = 0; i < n; i++) {
+          const a = c.seed + (i / n) * TAU + c.t * 0.5 * (i % 2 ? 1 : -1);
+          const rr = c.r * (i ? 0.55 : 0);
+          const s = c.r * (i ? 0.42 : 0.55) * open * (0.9 + 0.1 * Math.sin(c.t * 3 + i));
+          batch.add('spore', c.x + Math.cos(a) * rr, c.y + 0.5 + (i ? 0.15 * Math.sin(c.t * 2 + i) : 0.4), c.z + Math.sin(a) * rr, s, s * 0.8, s, 0, a, 0, i % 3 ? 0x9ccf5a : 0xc4e07a);
+        }
+      }
+    },
+  },
+  // ------------------------------------------------------------------ Blast Lances
+  // Aaron's other gear. The gear on his hips fires a lance; it sticks in whatever it hits and
+  // blows up LANCE_FUSE seconds later. Like his blades, the faster he is moving when it leaves,
+  // the harder it hits (speedUp, below Twin Blades). Each lance stuck in something waits on the
+  // weapon (`w.stuck`, one list per stage) as { e, id, x, y, z, ox, oy, oz, yaw, pitch, t, dmg },
+  // `e` being the enemy it is in, or null for the ground.
+  // Thunderhead: lances fly through everything in their way, cutting it, and blow up where they
+  // land, in a wider blast.
+  {
+    id: 'lances',
+    name: 'Blast Lances',
+    icon: '➹',
+    desc: 'The gear on your hips fires a lance at the nearest enemy, out to long range. It sticks in whatever it hits and blows up a moment later, hurting everything round it. The faster you are moving, the harder it hits, up to twice as hard at 20 m/s. Extra projectiles fire more lances.',
+    base: { damage: 21, cooldown: 1.7, count: 1, size: 1, knock: 6 },
+    ups: [U.dmg(4.5), U.cd(), U.size(0.13), U.count(0.4), U.knock(1.5)],
+    /** The lances stuck in things on this stage. A new stage starts with none. */
+    planted(w, g) {
+      if (w.world !== g.world || !w.stuck) {
+        w.world = g.world;
+        w.stuck = [];
+      }
+      return w.stuck;
+    },
+    update(w, g, dt) {
+      const stuck = this.planted(w, g);
+      for (let i = stuck.length - 1; i >= 0; i--) {
+        const s = stuck[i];
+        if (s.e) {
+          if (s.e.alive && s.e.id === s.id) {
+            s.x = s.e.x + s.ox;
+            s.y = s.e.y + s.oy;
+            s.z = s.e.z + s.oz;
+          } else s.e = null; // what it was in is gone: it drops where it was
+        }
+        s.t -= dt;
+        if (s.t <= 0) {
+          stuck.splice(i, 1);
+          this.blast(w, g, s.x, s.y, s.z, s.dmg);
+        }
+      }
+      if (w.queue > 0) {
+        w.qt -= dt;
+        if (w.qt <= 0) {
+          const e = w.tg[w.qi++ % w.tg.length];
+          w.queue--;
+          w.qt = 0.12;
+          if (e && e.alive) this.fire(w, g, e, w.qi & 1 ? 1 : -1);
+        }
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      w.tg = targets(g, n, LANCE_REACH);
+      if (!w.tg[0]) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      w.queue = n;
+      w.qi = 0;
+      w.qt = 0;
+    },
+    /** A lance from the gear on hip `side` (+1 left, -1 right) at enemy `e`. */
+    fire(w, g, e, side) {
+      const p = g.pc.pos;
+      const fx = e.x - p.x;
+      const fz = e.z - p.z;
+      const fl = Math.hypot(fx, fz) || 1;
+      // from the hip, out to the side the gear is on
+      const sx = p.x - (fz / fl) * side * 0.3;
+      const sy = p.y + 0.95;
+      const sz = p.z + (fx / fl) * side * 0.3;
+      const evo = !!w.evo;
+      // at the enemy's middle; evolved, at the ground just past it, so it cuts through and lands there
+      const tx = e.x + (evo ? (fx / fl) * LANCE_PAST : 0);
+      const tz = e.z + (evo ? (fz / fl) * LANCE_PAST : 0);
+      const dx = tx - sx;
+      const dy = (evo ? g.world.surfaceAt(tx, tz, e.y + 1) : e.y + e.h * 0.5) - sy;
+      const dz = tz - sz;
+      const d = Math.hypot(dx, dy, dz) || 1;
+      const sp = LANCE_SPEED * g.stats.projSpeed;
+      const dmg = dmgOf(w, g) * (1 + speedUp(g));
+      const lance = g.proj.spawn({
+        kind: 'lance',
+        x: sx,
+        y: sy,
+        z: sz,
+        vx: (dx / d) * sp,
+        vy: (dy / d) * sp,
+        vz: (dz / d) * sp,
+        r: 0.4,
+        damage: dmg * (evo ? 0.5 : 0.25),
+        weapon: w,
+        pierce: evo ? Infinity : 0,
+        knock: 1,
+        life: (LANCE_REACH * 1.15) / sp,
+        scale: evo ? 1.2 : 1,
+        color: evo ? 0xbff5ea : 0xffffff,
+        // it bites into the first enemy it meets (evolved, it flies on through), or else the ground;
+        // one that reaches as far as it goes without meeting either bursts there in the air
+        onHit: evo
+          ? null
+          : (pr, o) => {
+              pr.planted = true;
+              this.plant(w, g, pr, o, dmg);
+            },
+        onExpire: (pr) => {
+          if (pr.planted) return;
+          if (pr.dead) this.plant(w, g, pr, null, dmg);
+          else this.blast(w, g, pr.x, pr.y, pr.z, dmg);
+        },
+      });
+      lance.planted = false; // projectiles are pooled: this one may have been a lance before
+      g.fx.puff(sx, sy, sz, 0xe8ecf2, -(dx / d) * 2, 0.8, -(dz / d) * 2, 0.4, 0, 0.3);
+      g.audio.play('dashjump', 0.18, 1.8);
+    },
+    /** Lance `pr` sticks in enemy `o`, or in the ground or a wall where it stopped (o null). */
+    plant(w, g, pr, o, dmg) {
+      const stuck = this.planted(w, g);
+      const sp = Math.hypot(pr.vx, pr.vz) || 1;
+      const s = { e: o, id: o ? o.id : -1, x: pr.x, y: pr.y, z: pr.z, ox: 0, oy: 0, oz: 0, yaw: Math.atan2(-pr.vx, -pr.vz), pitch: Math.atan2(pr.vy, sp), t: w.evo ? 0.05 : LANCE_FUSE, dmg };
+      if (o) {
+        // in its side, the way it was flying, at the height it struck
+        s.ox = -(pr.vx / sp) * o.r * 0.6;
+        s.oz = -(pr.vz / sp) * o.r * 0.6;
+        s.oy = clamp(pr.y - o.y, o.h * 0.3, o.h * 0.8);
+      } else s.y = Math.max(pr.y, g.world.heightAt(pr.x, pr.z) + 0.15);
+      stuck.push(s);
+      if (stuck.length > 24) this.blast(w, g, stuck[0].x, stuck[0].y, stuck[0].z, stuck.shift().dmg);
+    },
+    blast(w, g, x, y, z, dmg) {
+      const R = LANCE_BLAST * sizeOf(w, g);
+      g.enemies.forRadius(x, z, R, (e, d) => {
+        if (Math.abs(e.y + e.h * 0.5 - y) > R + 1) return;
+        const k = d > 0.01 ? 1 / d : 0;
+        g.hitEnemy(e, dmg, w, (e.x - x) * k, (e.z - z) * k, w.s.knock);
+      });
+      g.fx.ring(x, y - 0.3, z, R * 0.3, R, 0.3, w.evo ? 0x8ff5e0 : 0xffb050, 'zthick');
+      g.fx.burst(x, y, z, w.evo ? 0xbff5ea : 0xffc070, 16, 7, 0.4);
+      for (let i = 0; i < 5; i++) g.fx.puff(x, y, z, 0x9aa0aa, (Math.random() - 0.5) * 4, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 4, 0.6, 0, 0.6);
+      g.audio.play('boom', 0.35, 1.25);
+    },
+    draw(w, g, batch) {
+      if (!w.stuck || w.world !== g.world) return;
+      const s0 = w.evo ? 1.2 : 1;
+      for (const s of w.stuck) {
+        // the charge in its back blinks faster as it is about to go
+        const blink = Math.sin((LANCE_FUSE - s.t) * (12 + (LANCE_FUSE - s.t) * 30)) > 0 ? 0xffd0a0 : 0xffffff;
+        batch.add('lance', s.x, s.y, s.z, s0, s0, s0, s.pitch, s.yaw, 0, blink);
+      }
+    },
+  },
+  // ------------------------------------------------------------------ Dynamite
+  // Dusty's other trick. A lit stick lobbed at the nearest crowd: it skips once where it lands and
+  // goes off when its fuse burns down, DYNA_FUSE seconds after it was thrown, in the air or on the
+  // ground. A stick that has come to rest waits on the weapon (`w.sticks`, one list per stage) as
+  // { x, y, z, yaw, t, dmg, small }.
+  // Nitro: every blast scatters four smaller sticks that go off a moment later.
+  {
+    id: 'dynamite',
+    name: 'Dynamite',
+    icon: '⚹',
+    desc: 'Lights a stick of dynamite and lobs it at the nearest crowd. It skips once where it lands and goes off when the fuse burns down, hurting everything round it. Extra projectiles throw more sticks.',
+    base: { damage: 54, cooldown: 2.3, count: 1, size: 1, knock: 8 },
+    ups: [U.dmg(11.5), U.cd(), U.size(0.12), U.count(0.4), U.knock(1.5)],
+    /** The sticks lying lit on this stage. A new stage starts with none. */
+    lying(w, g) {
+      if (w.world !== g.world || !w.sticks) {
+        w.world = g.world;
+        w.sticks = [];
+      }
+      return w.sticks;
+    },
+    update(w, g, dt) {
+      const sticks = this.lying(w, g);
+      for (let i = sticks.length - 1; i >= 0; i--) {
+        const s = sticks[i];
+        s.t -= dt;
+        // the fuse fizzing
+        if (Math.random() < dt * 30) g.fx.puff(s.x - Math.sin(s.yaw) * 0.28, s.y + 0.12, s.z - Math.cos(s.yaw) * 0.28, Math.random() < 0.5 ? 0xffe08a : 0xff8a3a, (Math.random() - 0.5) * 2, 1.8, (Math.random() - 0.5) * 2, 0.18, 4, 0.1);
+        if (s.t <= 0) {
+          sticks.splice(i, 1);
+          this.blast(w, g, s.x, s.y, s.z, s.dmg, s.small);
+        }
+      }
+      if (w.queue > 0) {
+        w.qt -= dt;
+        if (w.qt <= 0) {
+          const i = w.qi++;
+          const e = w.tg[i % w.tg.length];
+          w.queue--;
+          w.qt = 0.14;
+          // a second stick at an enemy already thrown at goes a little wide of it
+          if (e && e.alive) this.toss(w, g, e, i >= w.tg.length || w.tg.indexOf(e) < i);
+        }
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      w.tg = targets(g, n, DYNA_REACH * Math.sqrt(sizeOf(w, g)));
+      if (!w.tg[0]) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      w.queue = n;
+      w.qi = 0;
+      w.qt = 0;
+    },
+    /** A stick lobbed at enemy `e`; `wide` sends it a little to one side (a second stick at the same one). */
+    toss(w, g, e, wide) {
+      const p = g.pc.pos;
+      // where the enemy will be when the fuse is out, coming at him: not where it is now
+      const ex = p.x - e.x;
+      const ez = p.z - e.z;
+      const el = Math.hypot(ex, ez) || 1;
+      const lead = Math.min(el * 0.5, (e.speed || 4) * DYNA_FUSE * 0.7);
+      const a = Math.random() * TAU;
+      const tx = e.x + (ex / el) * lead + (wide ? Math.cos(a) * 2.5 : 0);
+      const tz = e.z + (ez / el) * lead + (wide ? Math.sin(a) * 2.5 : 0);
+      const dx = tx - p.x;
+      const dz = tz - p.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const T = clamp(d / 16, 0.5, 0.85) / g.stats.projSpeed;
+      const sy = p.y + 1.4;
+      const ty = g.world.surfaceAt(tx, tz, e.y + 1);
+      const lit = { born: g.time, hopped: false, dmg: dmgOf(w, g) };
+      this.fly(w, g, lit, p.x + (dx / d) * 0.5, sy, p.z + (dz / d) * 0.5, dx / T, (ty - sy + 0.5 * DYNA_GRAV * T * T) / T, dz / T);
+      g.audio.play('swing', 0.18, 1.1);
+    },
+    /** One flight of a lit stick: thrown, or skipping on from where it landed. */
+    fly(w, g, lit, x, y, z, vx, vy, vz) {
+      const left = DYNA_FUSE - (g.time - lit.born);
+      g.proj.spawn({
+        kind: 'dynamite',
+        x,
+        y,
+        z,
+        vx,
+        vy,
+        vz,
+        gravity: DYNA_GRAV,
+        r: 0.3,
+        damage: 0,
+        weapon: w,
+        pierce: Infinity,
+        life: Math.max(0.02, left),
+        spin: lit.hopped ? 8 : 13,
+        scale: w.evo ? 1.2 : 1,
+        trail: 0xffc060,
+        onExpire: (pr) => this.land(w, g, lit, pr),
+      });
+    },
+    /** A flight is over: it skips on, comes to rest, or (the fuse is out) goes off where it is. */
+    land(w, g, lit, pr) {
+      const left = DYNA_FUSE - (g.time - lit.born);
+      if (left <= 0.03) return this.blast(w, g, pr.x, pr.y, pr.z, lit.dmg, false);
+      const y = Math.max(pr.y, g.world.surfaceAt(pr.x, pr.z, pr.y + 0.5));
+      if (!lit.hopped) {
+        lit.hopped = true;
+        this.fly(w, g, lit, pr.x, y + 0.1, pr.z, pr.vx * 0.2, 4, pr.vz * 0.2);
+        return;
+      }
+      this.lying(w, g).push({ x: pr.x, y, z: pr.z, yaw: Math.atan2(-pr.vx, -pr.vz), t: left, dmg: lit.dmg, small: false });
+    },
+    blast(w, g, x, y, z, dmg, small) {
+      const R = DYNA_BLAST * sizeOf(w, g) * (small ? 0.55 : 1);
+      g.enemies.forRadius(x, z, R, (e, d) => {
+        if (Math.abs(e.y + e.h * 0.5 - y) > R + 1.5) return;
+        const k = d > 0.01 ? 1 / d : 0;
+        g.hitEnemy(e, dmg, w, (e.x - x) * k, (e.z - z) * k, w.s.knock * (small ? 0.5 : 1));
+      });
+      g.fx.ring(x, y + 0.1, z, R * 0.3, R, 0.32, 0xff8a3c, 'zthick');
+      g.fx.burst(x, y + 0.4, z, 0xffb34d, small ? 10 : 24, small ? 6 : 9, 0.45);
+      for (let i = 0; i < (small ? 2 : 6); i++) g.fx.puff(x, y + 0.5, z, 0x6a625a, (Math.random() - 0.5) * 5, 2 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.8, 0, small ? 0.5 : 0.8);
+      g.audio.play('boom', small ? 0.3 : 0.55, small ? 1.4 : 1);
+      if (!small && Math.hypot(g.pc.pos.x - x, g.pc.pos.z - z) < 14) g.camShake(0.12);
+      // Nitro: four smaller sticks scattered round the blast, each a beat apart
+      if (w.evo && !small) {
+        const sticks = this.lying(w, g);
+        for (let i = 0; i < 4; i++) {
+          const a = Math.random() * TAU;
+          const rr = R * (0.6 + Math.random() * 0.4);
+          const bx = x + Math.cos(a) * rr;
+          const bz = z + Math.sin(a) * rr;
+          sticks.push({ x: bx, y: g.world.surfaceAt(bx, bz, y + 1.5), z: bz, yaw: a, t: 0.3 + i * 0.12, dmg: dmg * 0.5, small: true });
+        }
+      }
+    },
+    draw(w, g, batch) {
+      if (!w.sticks || w.world !== g.world) return;
+      const s0 = w.evo ? 1.2 : 1;
+      for (const s of w.sticks) {
+        const k = s.small ? s0 * 0.6 : s0;
+        batch.add('dynamite', s.x, s.y + 0.09 * k, s.z, k, k, k, 0, s.yaw, 0);
+      }
+    },
+  },
 ];
 
 // Riptide: how far a wave rolls (m, at size 1), how fast (m/s), half its width (m, at size 1), and
@@ -1244,11 +2248,110 @@ const WOLF_RISE = 0.12;
 const WOLF_LEAP = 0.22;
 const WOLF_SINK = 0.24;
 
+// Live Wire: metres to cover for a discharge at a cooldown of 1 s, the metres a second he charges
+// standing still, how far the first arc reaches (m, at size 1), how far it hops on from there, what
+// each hop keeps of the one before, and how far Tesla Stride's crackle reaches
+const WIRE_RUN = 10;
+const WIRE_IDLE = 2;
+const WIRE_REACH = 12;
+const WIRE_HOP = 6.5;
+const WIRE_FADE = 0.8;
+const WIRE_NOVA = 3.5;
+
+// Slug Shot: how far it reaches (m), how fast a slug flies (m/s), what each enemy passed through
+// multiplies its damage by and the most that can come to, and how far Breaching Round's burst
+// reaches (m, at size 1)
+const SLUG_REACH = 30;
+const SLUG_SPEED = 85;
+const SLUG_GAIN = 1.15;
+const SLUG_MAX = 3;
+const SLUG_BURST = 3;
+
+// Shadow Kunai: how far it is thrown (m, at size 1), how fast (m/s), how many pieces a crit splits
+// it into, how far they look for what to fly at (m), what of the damage they keep, and how many
+// times over a kunai can split
+const KUNAI_REACH = 18;
+const KUNAI_SPEED = 42;
+const KUNAI_SPLIT = 2;
+const KUNAI_HOP = 9;
+const KUNAI_KEEP = 0.75;
+const KUNAI_GENS = 2;
+
+// Shadow Mire: how far away it opens (m, at size 1), the pool's radius (m, at size 1), how often it
+// cuts (s), how many thorns stab out of it and how many times a second each does, how long it takes
+// to close (s), and how fast Abyssal Mire drags what is in it to the middle (m/s, for a mass of 1)
+const MIRE_REACH = 15;
+const MIRE_R = 3;
+const MIRE_TICK = 0.4;
+const MIRE_THORNS = 7;
+const MIRE_STAB = 1.6;
+const MIRE_CLOSE = 0.3;
+const MIRE_DRAG = 3.5;
+
+// Crayon Circle: how far away it is drawn (m, at size 1), its radius (m, at size 1), how long it
+// takes to draw (s), how many straight strokes make it and how many times round they go, how long
+// after the snap Magic Circle's star cuts, and how long the line takes to fade
+const CIRCLE_REACH = 14;
+const CIRCLE_R = 2.8;
+const CIRCLE_DRAW = 0.4;
+const CIRCLE_SEG = 18;
+const CIRCLE_TURN = 1.12;
+const CIRCLE_STAR = 0.25;
+const CIRCLE_FADE = 0.35;
+
+// Whirlpool: how far away it opens (m, at size 1), its radius (m, at size 1), how far out past
+// that it pulls (times the radius), how often it churns what is in it (s), how fast it turns
+// (radians a second), and how long it takes to break when it closes (s)
+const POOL_REACH = 16;
+const POOL_R = 3.3;
+const POOL_PULL = 1.4;
+const POOL_TICK = 0.35;
+const POOL_SPIN = 4.5;
+const POOL_BREAK = 0.3;
+
+// Puffball: how far Snik blows one (m, at size 1), how hard it falls (m/s²), the cloud's radius (m,
+// at size 1), how long a dose of its spores lasts once taken (s; venom.js ticks it every 0.5 s),
+// and how long the cloud takes to thin away
+const SPORE_REACH = 17;
+const SPORE_GRAV = 18;
+const SPORE_R = 3;
+const SPORE_LINGER = 1.5;
+const SPORE_FADE = 0.4;
+
+// Blast Lances: how far they reach (m), how fast a lance flies (m/s), the seconds between biting
+// and blowing up, how far the blast reaches (m, at size 1), and how far past its enemy Thunderhead
+// aims a lance to come down (m)
+const LANCE_REACH = 28;
+const LANCE_SPEED = 60;
+const LANCE_FUSE = 0.45;
+const LANCE_BLAST = 3;
+const LANCE_PAST = 2;
+
+// Dynamite: how far Dusty throws (m, at size 1), how hard a stick falls (m/s²), the seconds from
+// the throw to the bang, and how far the blast reaches (m, at size 1)
+const DYNA_REACH = 22;
+const DYNA_GRAV = 20;
+const DYNA_FUSE = 0.95;
+const DYNA_BLAST = 3.8;
+
+const _pt = { x: 0, y: 0, z: 0 };
+/** One straight stretch of a waxy crayon line from a to b, `th` thick (Crayon Circle). */
+function waxStroke(batch, ax, ay, az, bx, by, bz, th, color) {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const vz = bz - az;
+  const len = Math.hypot(vx, vy, vz);
+  if (len < 1e-3) return;
+  batch.add('wax', ax + vx / 2, ay + vy / 2, az + vz / 2, th, th * 0.6, len + th * 0.8, -Math.asin(clamp(vy / len, -1, 1)), Math.atan2(vx, vz), 0, color);
+}
+
 export const WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 
 // Evolutions. A weapon at EVO_LEVEL whose run also holds the paired tome is offered its evolved
 // form at the next level-up. `mul` and `add` change its stats once; what else changes is in each
 // weapon's update(), behind `w.evo`. `flag` is set on run.flags for effects outside the weapon.
+// No two weapons dealt at level-ups want the same tome. A loadout's weapon (the last nine) wants
+// the tome of the hero's own weapon: the two are one hero's two ways with the same thing.
 export const EVO_LEVEL = 7;
 export const EVOLUTIONS = {
   cleaver: { tome: 'force', name: 'Guillotine', desc: 'Every sweep is a full circle, wider and heavier.', mul: { damage: 1.35, size: 1.2 } },
@@ -1270,6 +2373,16 @@ export const EVOLUTIONS = {
   blowpipe: { tome: 'curse', name: 'Blightspitter', desc: 'Heavier darts and heavier doses, and anything that dies poisoned bursts in a green cloud that poisons everything round it.', mul: { damage: 1.3 } },
   blades: { tome: 'ward', name: 'Whirlwind', desc: 'Heavier, wider cuts, and moving faster than 12 m/s every cut is a full turn that hits everything round you.', mul: { damage: 1.25, size: 1.1 } },
   riptide: { tome: 'vigor', name: 'Rogue Wave', desc: 'A taller, wider wave of ice-cold water that rolls 60% farther and slows everything it hits by half for 2 s.', mul: { damage: 1.2, size: 1.15 } },
+  // the loadout weapons, each with its hero's own weapon's tome
+  livewire: { tome: 'momentum', name: 'Tesla Stride', desc: '+2 chains that lose no power as they jump, and every discharge also crackles round you, shocking everything within 3.5 m.', mul: { damage: 1.2 }, add: { bounces: 2 } },
+  slug: { tome: 'plating', name: 'Breaching Round', desc: 'The slug goes through everything in its way, and bursts at the last enemy it goes through, hurting everything round it.', mul: { damage: 1.2 } },
+  kunai: { tome: 'shadow', name: 'Night Rain', desc: 'Heavier kunai that go through the first enemy they hit, and a crit splits one into three.', mul: { damage: 1.25 } },
+  mire: { tome: 'barbs', name: 'Abyssal Mire', desc: 'Wider pools that drag everything in them toward the middle and slow it by 70%.', mul: { damage: 1.25, size: 1.15 } },
+  circle: { tome: 'insight', name: 'Magic Circle', desc: 'Bigger, bolder circles, and a star drawn inside as each one closes that cuts everything again.', mul: { damage: 1.25, size: 1.15 } },
+  whirlpool: { tome: 'vigor', name: 'Maelstrom', desc: 'A wider whirlpool that ends in a geyser, throwing everything in it far away for four times the damage of a churn.', mul: { damage: 1.25, size: 1.2 } },
+  puffball: { tome: 'curse', name: 'Rot Bloom', desc: 'Heavier spores, and anything that dies with them in it bursts in a little cloud of its own.', mul: { damage: 1.3 } },
+  lances: { tome: 'ward', name: 'Thunderhead', desc: 'Lances fly through everything in their way, cutting it, and blow up at once where they land, in a 30% wider blast.', mul: { damage: 1.2, size: 1.3 } },
+  dynamite: { tome: 'focus', name: 'Nitro', desc: 'Every blast scatters four smaller sticks that go off a moment later, each half as hard.', mul: { damage: 1.2 } },
 };
 
 export function makeWeapon(def) {

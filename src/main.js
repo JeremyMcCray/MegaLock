@@ -15,7 +15,7 @@ import { Projectiles, Zones } from './combat.js';
 import { Enemies, Director, BOSSES } from './enemies.js';
 import { Pickups, Interactables, rollBoons, POWER_NAMES, POWER_COLORS } from './objects.js';
 import { WEAPONS, WEAPON_BY_ID, makeWeapon, rollWeaponUpgrade, EVOLUTIONS, EVO_LEVEL, canEvolve, evolveWeapon, weaponName } from './weapons.js';
-import { CHARACTERS, TOMES, TOME_BY_ID, PROJECTILE_CARD, RARITIES, rollRarity, rollItem, computeStats, xpForLevel, baseStats } from './data.js';
+import { CHARACTERS, TOMES, TOME_BY_ID, PROJECTILE_CARD, RARITIES, rollRarity, rollItem, computeStats, xpForLevel, baseStats, heroAs, loadoutOf, normalizeLoadouts, LOADOUT_WEAPONS } from './data.js';
 import { defaultMeta, normalizeMeta, metaStats, metaPerks, shardsFor, heroUnlocked, unlockByFeats, buyUpgrade, refundAll, buyHero } from './meta.js';
 import { makeAbility } from './abilities.js';
 import { gore, goreRecord } from './gore.js';
@@ -171,7 +171,7 @@ class Game {
   // ---------------------------------------------------------------- save / settings
 
   loadSave() {
-    this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: CHARACTERS[0].id, skins: {}, binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
+    this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: CHARACTERS[0].id, skins: {}, loadouts: {}, binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (raw) {
@@ -182,6 +182,7 @@ class Game {
         Object.assign(this.save.records, d.records || {});
         if (d.character) this.save.character = d.character;
         this.save.skins = normalizeSkins(d.skins);
+        this.save.loadouts = normalizeLoadouts(d.loadouts);
         this.save.binds = normalizeBinds(d.binds);
         this.save.meta = normalizeMeta(d.meta);
         this.save.seeded = normalizeSeeded(d.seeded);
@@ -243,6 +244,27 @@ class Game {
     else delete s[heroId];
     this.persist();
     return true;
+  }
+
+  /** The loadout hero `id` is played in (data.js: LOADOUTS): its id, or '' for the hero's own way. */
+  loadoutFor(id) {
+    const s = this.save.loadouts;
+    return s && loadoutOf(id, s[id]) ? s[id] : '';
+  }
+
+  /** Play hero `heroId` in loadout `id` ('' is its own way) from now on. False for a loadout it does not have. */
+  setLoadout(heroId, id) {
+    if (id && !loadoutOf(heroId, id)) return false;
+    const s = this.save.loadouts || (this.save.loadouts = {});
+    if (id) s[heroId] = id;
+    else delete s[heroId];
+    this.persist();
+    return true;
+  }
+
+  /** Hero `ch` as this player plays it: in the loadout picked for it (data.js: heroAs). */
+  heroFor(ch) {
+    return heroAs(ch, this.loadoutFor(ch.id));
   }
 
   /** Called by the menus after any key binding change. */
@@ -417,7 +439,7 @@ class Game {
 
   /** Stand hero `id` on the title screen; with `intro` (it has just been picked) it plays its flourish, if it has one. */
   previewCharacter(id, intro = false) {
-    const ch = CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
+    const ch = this.heroFor(CHARACTERS.find((c) => c.id === id) || CHARACTERS[0]);
     this.model.setCharacter(ch, this.skinFor(ch.id));
     this.pc.reset();
     const spot = this.titleSpot || (this.titleSpot = this.findTitleSpot());
@@ -434,6 +456,7 @@ class Game {
   startRun(charId) {
     let ch = CHARACTERS.find((c) => c.id === charId) || CHARACTERS[0];
     if (!heroUnlocked(this.save.meta, ch)) ch = CHARACTERS[0];
+    ch = this.heroFor(ch);
     this.audio.unlock();
     this.bankRun();
     this.resetRun(ch);
@@ -455,6 +478,7 @@ class Game {
   startHalo(charId) {
     let ch = CHARACTERS.find((c) => c.id === charId) || CHARACTERS[0];
     if (!heroUnlocked(this.save.meta, ch)) ch = CHARACTERS[0];
+    ch = this.heroFor(ch);
     this.audio.unlock();
     this.bankRun();
     this.resetRun(ch);
@@ -521,13 +545,13 @@ class Game {
     this.audio.unlock();
     this.bankRun();
     const sr = makeSeedRun(cfg);
-    const ch = CHARACTERS.find((c) => c.id === sr.hero) || CHARACTERS[0];
+    const ch = heroAs(CHARACTERS.find((c) => c.id === sr.hero) || CHARACTERS[0], sr.loadout);
     this.resetRun(ch, true);
     this.seeded = sr;
     this.threat = sr.threat;
     const store = this.save.seeded;
     sr.ladder = ladderOf(boardFor(store, sr));
-    store.last = { seed: sr.seed, hero: sr.hero, threat: sr.threat };
+    store.last = { seed: sr.seed, hero: sr.hero, loadout: sr.loadout, threat: sr.threat };
     this.persist();
     this.model.setCharacter(ch, this.skinFor(ch.id));
     this.run.weapons.push(makeWeapon(WEAPON_BY_ID[ch.weapon]));
@@ -576,7 +600,7 @@ class Game {
       before,
       beaten: rivals.filter((r) => result.score > r.score),
       ahead: rivals.find((r) => result.score <= r.score) || null,
-      challenge: { seed: sr.seed, hero: sr.hero, threat: sr.threat, ...boardFor(store, sr).mine, name: store.name },
+      challenge: { seed: sr.seed, hero: sr.hero, loadout: sr.loadout, threat: sr.threat, ...boardFor(store, sr).mine, name: store.name },
     };
   }
 
@@ -584,6 +608,7 @@ class Game {
   startPractice(charId) {
     let ch = CHARACTERS.find((c) => c.id === charId) || CHARACTERS[0];
     if (!heroUnlocked(this.save.meta, ch)) ch = CHARACTERS[0];
+    ch = this.heroFor(ch);
     this.audio.unlock();
     this.bankRun();
     this.resetRun(ch);
@@ -625,7 +650,7 @@ class Game {
    * stage is loaded by vsStage, round by round.
    */
   startVersus(charId, mode) {
-    const ch = CHARACTERS.find((c) => c.id === charId) || CHARACTERS[0];
+    const ch = this.heroFor(CHARACTERS.find((c) => c.id === charId) || CHARACTERS[0]);
     this.audio.unlock();
     this.bankRun();
     this.resetRun(ch, mode !== 'coop');
@@ -724,11 +749,12 @@ class Game {
       m.mat.needsUpdate = true;
       this.ghostHero = null; // the shadows are set again below
     }
-    // in the skin the other player wears (one this game does not know is drawn as the hero's own look)
-    const { hero, skin } = this.versus.them;
-    if (this.ghostHero !== hero + '/' + skin) {
-      this.ghostHero = hero + '/' + skin;
-      m.setCharacter(CHARACTERS.find((c) => c.id === hero) || CHARACTERS[0], skin);
+    // in the skin the other player wears (one this game does not know is drawn as the hero's own
+    // look), and dressed for the loadout they play it in until they say what they hold
+    const { hero, skin, loadout } = this.versus.them;
+    if (this.ghostHero !== hero + '/' + skin + '/' + loadout) {
+      this.ghostHero = hero + '/' + skin + '/' + loadout;
+      m.setCharacter(heroAs(CHARACTERS.find((c) => c.id === hero) || CHARACTERS[0], loadout), skin);
       m.group.traverse((o) => {
         o.castShadow = solid;
         o.receiveShadow = solid;
@@ -1144,8 +1170,9 @@ class Game {
 
   // ---------------------------------------------------------------- combat
 
+  /** Returns how many times the blow crit (0 for none, or for no blow at all). */
   hitEnemy(e, dmg, w, kx, kz, knock) {
-    if (!e.alive || dmg <= 0) return;
+    if (!e.alive || dmg <= 0) return 0;
     const s = this.stats;
     if (e.slowT > 0 && this.run.flags.shatter) dmg *= 1.25; // Absolute Zero
     if (e.wardT > 0) dmg *= 0.4; // a warded elite shrugs most of it off
@@ -1169,6 +1196,7 @@ class Game {
     if (s.lifesteal > 0 && Math.random() < s.lifesteal) this.heal(1);
     if (e.hp <= 0) this.killEnemy(e, w);
     else this.audio.play(crits ? 'crit' : 'hit', 0.5);
+    return crits;
   }
 
   /** `partner`: a co-op partner's weapons did it, so the kill is theirs to count. */
@@ -1512,7 +1540,8 @@ class Game {
     // tomes that would let a weapon the run holds evolve come up more often
     const wanted = new Set(run.weapons.filter((w) => !w.evo).map((w) => EVOLUTIONS[w.def.id].tome));
     const evoHint = (def) => `<span class="hint">Evolves into ${EVOLUTIONS[def.id].name} at level ${EVO_LEVEL} with the ${TOME_BY_ID[EVOLUTIONS[def.id].tome].name}</span>`;
-    if (run.weapons.length < GAME.WEAPON_SLOTS) for (const def of WEAPONS) if (!ownW.has(def.id) && !ban.has('w:' + def.id)) pool.push({ kind: 'newW', def, w: 1 });
+    // a loadout's weapon is its hero's alone (data.js: LOADOUTS), and is never dealt
+    if (run.weapons.length < GAME.WEAPON_SLOTS) for (const def of WEAPONS) if (!ownW.has(def.id) && !ban.has('w:' + def.id) && !LOADOUT_WEAPONS.has(def.id)) pool.push({ kind: 'newW', def, w: 1 });
     for (const w of run.weapons) {
       // an evolution that is ready is all but certain to be on the table
       if (canEvolve(w, ownT)) pool.push({ kind: 'evo', weapon: w, w: 60 });

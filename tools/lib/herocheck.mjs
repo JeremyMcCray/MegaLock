@@ -1,6 +1,7 @@
 // The hero audit behind `node tools/hero.mjs check` and tests/heroes.test.mjs: is a hero wired in
-// everywhere it has to be (data, weapon, ability, icons, model, gear, skins), does its figure
-// stand on the ground and stay whole in every pose, and does it play (a short bot run)?
+// everywhere it has to be (data, weapon, ability, icons, model, gear, skins, loadouts), does its
+// figure stand on the ground and stay whole in every pose, and does it play (a short bot run, and
+// one in each of its other loadouts)?
 //
 //   import { checkHero } from './lib/herocheck.mjs';
 //   const results = await checkHero(CHARACTER_BY_ID.kai);   // [{ area, level: 'pass'|'warn'|'fail', what, fix? }]
@@ -16,7 +17,7 @@ import { makeGame, Bot } from './headless.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const src = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
 
-const { CHARACTERS, TOME_BY_ID, baseStats } = await import('../../src/data.js');
+const { CHARACTERS, TOME_BY_ID, LOADOUTS, heroAs, baseStats } = await import('../../src/data.js');
 const { WEAPON_BY_ID, EVOLUTIONS } = await import('../../src/weapons.js');
 const { ABILITIES } = await import('../../src/abilities.js');
 const { hasIcon } = await import('../../src/icons.js');
@@ -186,6 +187,34 @@ export async function checkHero(ch, opts = {}) {
   const sk = SKINS[ch.id] || [];
   ok('skins', new Set(sk.map((s) => s.id)).size === sk.length && sk.every((s) => s.id && s.name), sk.length ? `${sk.length} skins, each with an id and a name` : 'no skins (that is fine)', 'src/skins.js');
 
+  // --- loadouts (src/data.js: LOADOUTS): the data, the weapon each starts with, the figure dressed for it
+  const los = LOADOUTS[ch.id] || [];
+  ok('loadout', los.length > 0, los.length ? `${los.length} other loadout${los.length > 1 ? 's' : ''}: ${los.map((l) => l.id).join(', ')}` : 'no other loadout', 'src/data.js: LOADOUTS (every hero has one; see Kai\'s)', 'warn');
+  for (const lo of los) {
+    const who = `${ch.id}@${lo.id}`;
+    ok('loadout', /^[a-z]{1,12}$/.test(lo.id) && los.filter((l) => l.id === lo.id).length === 1, `${who}: the id is a few small letters, used once`, 'src/data.js: LOADOUTS (it rides in challenge codes: letters only, at most 12)');
+    ok('loadout', lo.title && lo.blurb && !/TODO/.test(lo.blurb), `${who}: has a title and a blurb`, 'src/data.js: LOADOUTS');
+    const bad = [...Object.keys(lo.base || {}), ...Object.keys(lo.perLevel || {})].filter((k) => !(k in base));
+    ok('loadout', !bad.length, `${who}: base and perLevel name real stats`, `src/data.js: no such stat ${bad.join(', ')}`);
+    const lw = WEAPON_BY_ID[lo.weapon];
+    ok('loadout', !!lw && lo.weapon !== ch.weapon, `${who}: starts with a weapon of its own ("${lo.weapon}")`, 'src/weapons.js: WEAPONS, after the loadout weapons header');
+    if (!lw) continue;
+    ok('loadout', typeof lw.update === 'function' && lw.base && lw.base.damage > 0 && lw.base.cooldown > 0 && lw.ups && lw.ups.length && hasIcon(lw.id), `${who}: the weapon has update(), damage, cooldown, upgrades and an icon`, 'src/weapons.js and src/icons.js');
+    const evo = EVOLUTIONS[lw.id];
+    const tome = (EVOLUTIONS[ch.weapon] || {}).tome;
+    ok('loadout', !!evo && evo.tome === tome, `${who}: evolves with the ${tome} tome, as ${ch.weapon} does`, `src/weapons.js: EVOLUTIONS.${lw.id} (tome: '${tome}')`);
+    const inHand = (L.holds || []).includes(lw.id);
+    ok('loadout', inHand || GEAR_IDS.includes(lw.id), inHand ? `${who}: the weapon is in the hands (look.holds)` : `${who}: the weapon has gear to wear`, 'src/gear.js: BUILD, or list it in look.holds if the figure already carries it');
+    try {
+      const pm = new PlayerModel(new THREE.Group());
+      pm.setCharacter(heroAs(ch, lo.id));
+      const worn = pm.gear.map((p) => p.id);
+      ok('loadout', inHand ? !worn.length : worn.length && worn.every((id) => id === lw.id), `${who}: the figure is dressed for it (${worn.length ? worn[0] : 'nothing worn'})`, 'playermodel.js setCharacter dresses the hero in its weapon (kit)');
+    } catch (e) {
+      ok('loadout', false, `${who}: the figure builds`, e.message);
+    }
+  }
+
   // --- play: the ability on its own, then a bot run
   try {
     const g = await makeGame({ seed: 5, hero: ch.id });
@@ -207,5 +236,17 @@ export async function checkHero(ch, opts = {}) {
   ok('play', own && own.dealt > 0, `its weapon hits (${own ? own.dealt : 0} damage, ${own ? own.kills : 0} kills)`, 'the starting weapon dealt nothing: see sim for the numbers');
   const abl = r.damage.find((d) => d.id === 'ability');
   ok('play', r.abilityUses > 0, `its ability was used ${r.abilityUses} times (${abl.dealt} damage)`, 'the bot never used it', 'warn');
+  // and in each other loadout
+  for (const lo of los) {
+    if (!WEAPON_BY_ID[lo.weapon]) continue;
+    const gl = await makeGame({ seed: 11, hero: ch.id });
+    gl.setLoadout(ch.id, lo.id);
+    gl.startRun(ch.id);
+    const started = gl.run.weapons[0].def.id;
+    const rl = new Bot(gl, { immortal: true }).play(+opts.secs || 40).report();
+    const mine = rl.damage.find((d) => d.id === lo.weapon);
+    ok('play', started === lo.weapon && !rl.errors.length && !rl.drawFaults.length, `${ch.id}@${lo.id}: starts with ${lo.weapon}, and a ${rl.seconds} s bot run throws nothing and draws nothing broken`, [started !== lo.weapon ? `started with ${started}` : '', ...rl.errors.map((e) => `${e.t}s ${e.message}\n${e.stack}`), ...rl.drawFaults].filter(Boolean).join('\n'));
+    ok('play', mine && mine.dealt > 0, `${ch.id}@${lo.id}: its weapon hits (${mine ? mine.dealt : 0} damage, ${mine ? mine.kills : 0} kills)`, 'the loadout\'s weapon dealt nothing: see sim for the numbers');
+  }
   return out;
 }

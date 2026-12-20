@@ -75,8 +75,11 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
   curling off it, Spit Darts as a bracer of poison darts round the right forearm and Twin Blades as
   a sheathed blade down the back of each thigh. An evolved weapon is worn in a grander form. Shank's
   shotgun, Jinwoo's daggers, Scrawl's crayon, Snik's blowpipe and Aaron's blades are already in
-  their hands, and Megumi's wolves already in his shadow, so those six are not worn twice. A co-op
-  partner or a rival is drawn wearing theirs.
+  their hands, and Megumi's wolves already in his shadow, so those six are not worn twice. Of the
+  loadout weapons (below), Zip wears Live Wire as copper wire wound round his left upper arm, Kai
+  wears Whirlpool as a spiral shell on a cord round his neck, and Dusty wears Dynamite as three
+  sticks tucked into the front of his belt; the other six come out of what their hero already
+  holds. A co-op partner or a rival is drawn wearing theirs.
 - **Banish.** With level-up cards in the tray, press B and then the number of a new weapon or tome:
   it is never offered again this run and you get three fresh cards. B again cancels. One banish and
   three rerolls per run to start with.
@@ -174,7 +177,8 @@ Three things about the horde hold at every level:
   moves 35% faster and his slides barely slow. When the time is up the ice melts. A slide on the ice
   faster than 17.5 m/s keeps it freezing under him wherever he goes, and none of it melts, until he
   drops below that speed; all that time a frozen wave rides at the nose of his board, hitting and
-  chilling whatever it reaches and throwing it aside. Faster than 17.5 m/s his slides lose nothing
+  chilling whatever it reaches and throwing it out of his way, however heavy, too dazed for a
+  moment to hit back (as Tusk's charge does). Faster than 17.5 m/s his slides lose nothing
   to friction, and his soft speed cap starts at 17.6 m/s rather than everyone else's 14, so on the
   flat a slide that fast never ends. A hill pulls his slides back half as hard as anyone's going up
   it and just as hard down it, so he rides hills like waves. There, on the ice and down any slope he
@@ -207,6 +211,29 @@ Three things about the horde hold at every level:
   swing with no key held. The steam bar under the stamina bars pays for each shot and every burst.
   It refills while he is off the line, and with every kill. Flying fast past enemies on the line
   cuts them, and on it he goes no faster than 28 m/s.
+- **Loadouts.** Every hero has a second way to play, as in Risk of Rain 2. Pick it from the row of
+  weapon buttons under the hero's name on the title screen, under the skins (the first button is
+  the hero's own weapon, **Classic**), or under Your hero in the multiplayer lobby. A loadout
+  starts the hero with a weapon of its own, and its stats lean another way; the ability and the
+  look stay the hero's. The pick is kept for each hero in the save, and a co-op partner or rival
+  sees which you play. A loadout's weapon is its hero's alone: no level-up ever offers it, to
+  anyone, and it evolves with the same tome as the hero's own weapon.
+
+  | Hero | Loadout | Starts with | How it plays |
+  |---|---|---|---|
+  | Zip | Spark Runner | Live Wire | Running charges him up: every few metres the charge jumps to the nearest enemy as an arc of lightning and on to two more, so the faster he goes the more often it fires. Instead of +0.8% damage he gets +0.8% attack speed per m/s over 8, which shortens the run between arcs too. Evolves into Tesla Stride. |
+  | Shank | Slugger | Slug Shot | One heavy slug straight through the nearest enemy and the whole line behind it, out to 30 m, hitting 15% harder for each enemy it goes through. 105 HP instead of 120, and 10% crit chance. Evolves into Breaching Round. |
+  | Jinwoo | Shadow Hunter | Shadow Kunai | Kunai thrown at the nearest enemies in mid range; one that crits splits into two that fly on at whatever is closest, and those can split again. 15% crit chance, and +0.4% crit chance a level instead of crit damage. Evolves into Night Rain. |
+  | Megumi | Shadow Binder | Shadow Mire | Pools of shadow open under the crowd, and thorns stab up out of them, cutting and slowing whatever stands in them. Everything he casts is 10% bigger, 0.8% bigger again every level, instead of his ability recharging faster. Evolves into Abyssal Mire. |
+  | Scrawl | Magic Marker | Crayon Circle | A circle of crayon scribbled round the nearest enemy snaps tight, cutting everything inside it and pulling it in. Starts 15% luckier and learns 1% faster a level, the other way round from his own. Evolves into Magic Circle. |
+  | Kai Frost | Tide Caller | Whirlpool | Whirlpools drag the crowd into their middle and churn it, then slap down on what is left: he gathers them where Riptide scatters them. His currents last 20% longer instead of his hits pushing harder; his slides are his own. Evolves into Maelstrom. |
+  | Snik & Tusk | Bog Raider | Puffball | Puffballs lobbed over the crowd burst in clouds of spores, and the longer an enemy stays in one the more poison it carries. 130 HP and no thorns; spores spread 1% wider a level. Tusk still gores. Evolves into Rot Bloom. |
+  | Aaron Hunter | Siege Scout | Blast Lances | The gear on his hips fires lances that stick in the nearest enemy and blow up a moment later, harder the faster he is moving, as his blades are. His anchor line recharges 0.6% faster every level instead of his speed adding to his damage. Evolves into Thunderhead. |
+  | Dusty | Prospector | Dynamite | Lit sticks lobbed into the path of the crowd, skipping once and going off when the fuse burns down. +1% damage a level instead of attack speed. Evolves into Nitro. |
+
+  The loadout weapons trade with the heroes' own: the pools and clouds clear a crowd better but
+  hit one big enemy (a boss) far less hard; the slug, kunai and lances reach farther.
+
 - **Skins.** Every hero has a second look to wear. Pick it from the row of buttons under the
   hero's name on the title screen (Classic is the hero's own), or under Your hero in the
   multiplayer lobby. A skin is only a look: the weapon, the ability, the stats and what the hero
@@ -263,8 +290,9 @@ file on a stick). Press **Seeded run** on the title screen.
   boons either way, but how rare they are depends on your rally chain.) The horde is not fixed: what
   spawns where follows your hero.
 - **Everybody starts level.** Every hero is open, Workshop upgrades are left out, and the threat
-  a run starts on stays for the whole run. A board is a seed, a hero and a threat together:
-  change one and it is another board with its own scores.
+  a run starts on stays for the whole run. A board is a seed, a hero, its loadout and a threat
+  together: change one and it is another board with its own scores. Picking a hero picks the
+  loadout it has on the title screen; the row under the heroes changes it for the seed alone.
 - **The score** is 10 a kill, 250 a level, 5,000 a boss plus 20 for every second left on the
   stage timer when it falls, and 10,000 for the third boss. It counts up in the panel at the top
   left, with the next score on the board to get past under it. It never goes down, and it keeps
@@ -273,9 +301,10 @@ file on a stick). Press **Seeded run** on the title screen.
   `ML1-PIZZA-DUSTY-2-1176-N-1F4-2-KY-KEEMS-J3D2K`. **Copy challenge code** puts it on the
   clipboard; **Save as file** writes a small text file with the code in it. The code always
   carries your best on that board. The Seeded run screen shows the same code for any board you
-  have played, and for one you have not it passes on the seed, hero and threat with no score.
+  have played, and for one you have not it passes on the seed, hero and threat with no score. A
+  hero in its other loadout has it after a dot (`KAI.UNDERTOW`).
 - **Taking one on.** On the Seeded run screen, paste the code into the box (the whole message it
-  came in will do) or open the file. That sets the seed, hero and threat and puts the sender's
+  came in will do) or open the file. That sets the seed, hero, loadout and threat and puts the sender's
   score on the board; **Start** plays it. The end screen says who you got past and who is still
   ahead. Send your own code back.
 - Type a name on either screen and your codes carry it. Small letters, spaces and line breaks in
@@ -315,7 +344,8 @@ There the game says so after about twenty seconds, and there is no fallback.
 To try it alone, open the game in two windows of the same browser, open the Multiplayer screen in
 both and press **Link windows** in both.
 
-**The lobby.** Each player picks a hero (all nine are open here) and presses Ready. The host, who
+**The lobby.** Each player picks a hero (all nine are open here), its loadout and its skin, and
+presses Ready. The host, who
 opened the match, picks the mode and the world: **Craters**, the usual stages, or **Halo World**,
 the same stages on the inside of a giant ring (see Halo World above). A new lobby starts on
 craters. A match starts when both are ready, after a three second count.
@@ -445,17 +475,18 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | File | What it checks |
 |---|---|
 | `tests/movement.test.mjs` | The movement controller, scripted on a small hand-built world |
-| `tests/systems.test.mjs` | Upgrades, unlocks, evolutions, stats, key bindings, held keys, the practice course, the card tray's queue, the shrine circuit, golden statues, the skins kept in the save, and the heroes' weapons and abilities |
+| `tests/systems.test.mjs` | Upgrades, unlocks, evolutions, stats, key bindings, held keys, the practice course, the card tray's queue, the shrine circuit, golden statues, the skins and loadouts kept in the save, the loadouts themselves (their weapons never dealt, their stats laid over the hero's), and the heroes' weapons and abilities |
 | `tests/dev.test.mjs` | The dev toolkit's commands |
-| `tests/versus.test.mjs` | Versus: two stand-in games linked in memory play a full Seed Race and a full Horde War; who wins a round, shared cards and maps, match codes, the skin each wears, a rival who leaves or goes quiet, the host's pick of craters or Halo World's rings |
-| `tests/art.test.mjs` | The art: every model sculpts into sound geometry within its triangle budget, the hero wears what it holds, every hero in every skin stays in budget and stands on the ground, a skin changes only the look, every material finds its patch points in the three.js shaders |
+| `tests/versus.test.mjs` | Versus: two stand-in games linked in memory play a full Seed Race and a full Horde War; who wins a round, shared cards and maps, match codes, the skin each wears and the loadout each plays, a rival who leaves or goes quiet, the host's pick of craters or Halo World's rings |
+| `tests/art.test.mjs` | The art: every model sculpts into sound geometry within its triangle budget, the hero wears what it holds (and what its loadout starts with), every hero in every skin stays in budget and stands on the ground, a skin changes only the look, every material finds its patch points in the three.js shaders |
 | `tests/coop.test.mjs` | Co-op: two stand-in games share a horde and a boss, go down and get each other up, take the portal together, wipe, and carry on alone when one leaves; then co-op, a Seed Race and a Horde War on Halo World's rings (a partner a lap away by the count stands beside you, and one lap raises one shrine for both) |
 | `tests/threat.test.mjs` | How the horde scales: the threat levels, the director's clock and curves, a crowd wearing down the grace after a blow, what a level pays |
-| `tests/seeded.test.mjs` | Seeded runs: the dice and maps a seed fixes, the score, challenge codes made and read, the boards in the save, and two stand-in games playing one seed and passing a code from one to the other |
+| `tests/seeded.test.mjs` | Seeded runs: the dice and maps a seed fixes, the score, challenge codes made and read (a loadout in them too), the boards in the save (a loadout's apart from the hero's own), and two stand-in games playing one seed and passing a code from one to the other |
 | `tests/halo.test.mjs` | Halo World: the ring meets itself at the start line, collision and movement carry on across it lap after lap, a lap raises the boss shrine, and the bend puts the far side of the ring overhead |
 | `tests/heroes.test.mjs` | A 30-point audit of every hero, and the toolkit below |
 | `tests/anchor.test.mjs` | Aaron's anchor line: the rope, the slack it takes in, the steam Dash vents on it, the anchor aimed down the crosshair and let go of, the steam tank, the ray it is aimed with on a crater and a ring, and Twin Blades at speed |
 | `tests/gore.test.mjs` | Tusk's charge in the whole game: Snik through a line of grubs and one of brutes at 18 m/s, and nothing at 12 m/s or as another hero |
+| `tests/loadouts.test.mjs` | The nine loadout weapons, each doing what its card says, plain and evolved (an arc that jumps, a slug through a line, a kunai that splits on a crit, pools and circles and whirlpools and clouds, a lance that sticks, a fuse that burns); every kind of run started in a loadout; and every loadout weapon, plain and evolved, in a bot run |
 
 ### Toolkit for agents
 
@@ -470,6 +501,7 @@ a picture. The last line printed is the path of the PNG.
 ```
 node tools/photo.mjs hero:dusty                         # one picture, three-quarter view, on white
 node tools/photo.mjs hero:kai/aloha --view turn:8       # a skin, eight views round, in one sheet
+node tools/photo.mjs hero:zip@wired                     # dressed for a loadout (its weapon worn)
 node tools/photo.mjs hero:snik --pose run,slide,ride    # one picture a pose (--list names them all)
 node tools/photo.mjs hero:shank --pose run --frames 8 --every 0.05    # an animation strip
 node tools/photo.mjs heroes --view front --same-scale   # every hero side by side, at one scale
@@ -477,7 +509,7 @@ node tools/photo.mjs hero:zip --gear sixgun,halo+ --bg transparent --size 1024 -
 node tools/photo.mjs enemy:brute boss:cinder prop:chest gear:riptide+ fx:gem
 ```
 
-Subjects are `hero:<id>[/<skin>]`, `gear:<weapon>[+]`, `enemy:`, `boss:`, `prop:` and `fx:`, or a
+Subjects are `hero:<id>[@<loadout>][/<skin>]`, `gear:<weapon>[+]`, `enemy:`, `boss:`, `prop:` and `fx:`, or a
 whole group (`heroes skins gear enemies bosses props fx`). Views are `front back left right 3q top`,
 `all`, `turn:N` or degrees. A floor disc under the model shows whether its feet meet the ground
 (`--no-ground` leaves it out). Pictures go to `<temp dir>/megalock_photos` unless `--out` says
@@ -487,16 +519,19 @@ the same rasteriser.
 **Heroes** (`tools/hero.mjs`).
 
 ```
-node tools/hero.mjs list                    # every hero: weapon, ability, head, health, triangles, skins
-node tools/hero.mjs check [id ...]          # the audit: about 30 checks a hero, each failure with where to fix it
+node tools/hero.mjs list                    # every hero: weapon, ability, head, health, triangles, skins, loadouts
+node tools/hero.mjs check [id ...]          # the audit: about 40 checks a hero, each failure with where to fix it
 node tools/hero.mjs stats kai snik          # the stat sheet at levels 1 and 30, beside the field's average
 node tools/hero.mjs sim [id ...] --secs 180 # a bot plays each hero: damage by weapon and ability, kills, hits taken
+node tools/hero.mjs sim kai kai@undertow    # a hero beside itself in its other loadout (stats takes id@loadout too)
 node tools/hero.mjs new bramble --name Bramble --like dusty --weapon chakram         # print the code for a new hero
 node tools/hero.mjs new bramble --name Bramble --like dusty --weapon chakram --write # and put it in place
 ```
 
 `check` covers the data (stats that exist, the look's colours), the weapon (icon, evolution, gear
-or held), the ability (shape, icon, not shared), the figure in every skin (triangle budget from
+or held), the ability (shape, icon, not shared), each loadout (its data, a weapon of its own with an
+icon, worn or held, evolving with the hero's tome, and a bot run in it whose weapon must hit), the
+figure in every skin (triangle budget from
 `tests/art.test.mjs`, standing on the ground, whole in all 18 poses, wearing every weapon at once),
 the head's entries in the per-head tables of `playermodel.js` and `gear.js`, and play (the ability
 used with no enemies about, then a bot run that must throw nothing and draw nothing broken).
@@ -550,14 +585,14 @@ done();
 | `src/post.js` | Frame pipeline: HDR multisampled scene target, bloom, tone mapping, grade, vignette, speed streaks, hurt edge. |
 | `src/icons.js` | Inline SVG icons for weapons, tomes, items and the HUD. |
 | `src/enemies.js` | Enemy types, pooled instances, instanced rendering, spawn director, the three bosses, the lancer's charge and the elite modifiers (`AFFIXES`). The director (`Director`, at the bottom) is where the threat level and the curves in `config.js` are applied: `minutes()` is its clock, `scale()` the health and damage multipliers, `update()` the spawn rate, the cap and the elites. |
-| `src/weapons.js` | The 19 auto-firing weapons, the weapon level-up roller and the evolutions (`EVOLUTIONS`: which tome, what changes; the behaviour sits in each weapon's `update` behind `w.evo`). |
+| `src/weapons.js` | The 28 auto-firing weapons, the weapon level-up roller and the evolutions (`EVOLUTIONS`: which tome, what changes; the behaviour sits in each weapon's `update` behind `w.evo`). The last nine are the loadout weapons, under a header of their own. |
 | `src/abilities.js` | The hero abilities, one per character: what each does when used and while it runs. Arise also keeps its shadow soldiers here (`tick` moves them, `draw` shows them, `onKill` notes where enemies fell). An ability that holds on to something until pressed again (Anchor Line) has `release`, which gets the press first whatever the cooldown; `upkeep` runs every frame of a run, and `gauge` puts a bar under the stamina bars (Aaron's steam). The header lists the hooks. |
 | `src/meta.js` | What outlives a run: shards, the Workshop upgrades (`META_UPGRADES`), hero unlocks. Pure logic. |
 | `src/seeded.js` | Seeded runs. Pure logic: seeds, the dice and maps a seed fixes (`seedDice`, `seedWorld`), the score (`SCORE`, `scoreOf`), challenge codes (`encodeChallenge`, `decodeChallenge`; the format is at the top) and the boards kept in the save. The game calls into it from `main.js` (search for `seeded`); the screen is in `ui.js` (`openSeeded`, `endSeeded`). |
 | `src/combat.js` | Projectiles (yours and theirs) and ground zones (flames, mines, bomblets, boss shockwaves and blast circles). |
 | `src/venom.js` | Poison, for Snik's Spit Darts and Hog Launch. Pure logic: a dart leaves a dose that does its damage a little at a time; doses stack, up to `MAX` on one enemy, and each weapon or ability keeps its own, so the damage table credits the right one. |
 | `src/objects.js` | Gems, gold, power-ups, chests, shrines, idol, peddler, pots, golden statues, the boss gate. |
-| `src/data.js` | Rarities, characters (with their ability and how they unlock), tomes, items, shrine boons, golden statue buffs (`STATUE_BUFFS`), stat math, XP curve. |
+| `src/data.js` | Rarities, characters (with their ability and how they unlock), their loadouts (`LOADOUTS`: the other way to play each hero, and `heroAs`, the hero played that way; which each hero is played in is kept in the save, `main.js`: `loadoutFor`, `setLoadout`), tomes, items, shrine boons, golden statue buffs (`STATUE_BUFFS`), stat math, XP curve. Start here to add a loadout. |
 | `src/fx.js` | Immediate-mode instancing batch (and the models it draws: gems, coins, shots, the axe, arrows), particles, lightning, rings, damage numbers. |
 | `src/playermodel.js` | Procedural hero rig and its pose logic. |
 | `src/tusk.js` | Tusk, the boar Snik rides: body and saddle, head, tail and legs, each piece built round the joint it turns on, and the glow over his tusks while he gores. `playermodel.js` puts them together and moves them. |
