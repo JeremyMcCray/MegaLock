@@ -12,14 +12,14 @@
 //             (c, base, s) => parts for that piece of the figure (playermodel.js builds them the same
 //             way). `c` is the palette, `base()` builds the hero's own parts and `s` is the side of a
 //             limb (+1 left, -1 right). Leave one out and the hero's own is used. `without()` takes
-//             off the parts playermodel.js names: a crest, a satchel, the shadow on a shoulder...
+//             off the parts playermodel.js names: a satchel, a bandana, a row of buttons...
 //   tailAt    where the tail hangs from (chest space), when it is not where the hero's cape hangs
 //   pieces    (c) => things that move on their own, hung from the figure's joints as gear is
 //             (gear.js): { bone, at, rot, parts, anim(obj, time), trail }
 // Which skin each hero wears is kept in the save (main.js: skinFor); '' is the hero's own look.
 
 import * as THREE from 'three';
-import { GEO, P, T, lathe } from './geo.js';
+import { GEO, P, T } from './geo.js';
 
 const _c = new THREE.Color();
 const _v = new THREE.Vector3();
@@ -30,7 +30,6 @@ const _e = new THREE.Euler();
 const _m = new THREE.Matrix4();
 const UP = new THREE.Vector3(0, 1, 0);
 const tone = (hex, k) => _c.set(hex).multiplyScalar(k).getHex();
-const lerp = (a, b, k) => a + (b - a) * k;
 
 /** A part stretched from point a to point b: its height along the line, `w` wide and `d` deep. */
 function along(geo, color, a, b, w, d, opt = null) {
@@ -40,7 +39,6 @@ function along(geo, color, a, b, w, d, opt = null) {
   return P(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, opt, _e.x, _e.y, _e.z);
 }
 const bar = (color, a, b, w, d, opt) => along(GEO.box, color, a, b, w, d, opt);
-const blob = (color, a, b, w, d, opt) => along(GEO.ico, color, a, b, w, d, opt);
 
 /** A point (a four-sided cone) from its root `at`, `len` long the way `dir` points, `w` wide and `d` deep at the root. */
 function cone(color, at, dir, len, w, d = w * 0.8, opt = null) {
@@ -55,27 +53,6 @@ function place(parts, x, y, z, rx = 0, ry = 0, rz = 0, k = 1) {
   return parts;
 }
 
-/**
- * A flat shape cut out of a board: `pts` are [x, y] corners going anticlockwise round a convex
- * outline (seen from the front), and the board runs from z0 at the back to z1 at the front.
- */
-function prism(color, pts, z0, z1, opt = null) {
-  const v = [];
-  const n = pts.length;
-  for (let i = 1; i < n - 1; i++) v.push(...pts[0], z1, ...pts[i], z1, ...pts[i + 1], z1, ...pts[0], z0, ...pts[i + 1], z0, ...pts[i], z0);
-  for (let i = 0; i < n; i++) {
-    const a = pts[i];
-    const b = pts[(i + 1) % n];
-    v.push(...a, z0, ...b, z0, ...b, z1, ...a, z0, ...b, z1, ...a, z1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
-  g.computeVertexNormals();
-  return P(g, color, 0, 0, 0, 1, 1, 1, opt);
-}
-/** The same outline the other side of x = 0 (still anticlockwise). */
-const flipX = (pts) => pts.map(([x, y]) => [-x, y]).reverse();
-
 /** The parts without those playermodel.js named. */
 const without = (parts, ...names) => parts.filter((p) => !names.includes(p.userData.part));
 
@@ -86,45 +63,6 @@ const chestFront = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * (
 // ---------------------------------------------------------------------------------------- the skins
 
 export const SKINS = {
-  rook: [
-    {
-      id: 'checkmate',
-      name: 'Checkmate',
-      blurb: 'The white rook off a tournament board: ivory plate over ebony cloth, a castle turret for a helm and a checkered cape.',
-      look: { body: 0x2c2c34, trim: 0x17171c, metal: 0xefe6d0, accent: 0x2c2c34, legs: 0x26262d, boots: 0xe2d8bf, card: 0xd6ccb2 },
-      // the crest comes off; in its place a turret flares out of the top of the helm, with
-      // battlements round its rim: a merlon on each corner and one in the middle of each side
-      head(c, base) {
-        const p = without(base(), 'crest');
-        const lit = tone(c.metal, 1.1);
-        p.push(
-          P(GEO.box, c.trim, 0, 0.432, -0.005, 0.372, 0.02, 0.372),
-          T(c.metal, 0, 0.48, -0.005, 0.36, 0.48, 0.09, 0.36, 0.48, { top: lit }),
-          P(GEO.box, c.trim, 0, 0.528, -0.005, 0.49, 0.018, 0.49),
-        );
-        for (const x of [-1, 0, 1]) {
-          for (const z of [-1, 0, 1]) {
-            if (x || z) p.push(P(GEO.box, c.metal, x * 0.19, 0.585, -0.005 + z * 0.19, x ? 0.1 : 0.12, 0.1, z ? 0.1 : 0.12, { top: lit }));
-          }
-        }
-        return p;
-      },
-      // his cape in ebony, ivory squares laid over the back of it
-      tail(c) {
-        const p = [T(c.accent, 0, -0.31, -0.02, 0.54, 0.4, 0.62, 0.03, 0.04, { shade: [0.72, 1.05] }), P(GEO.box, c.trim, 0, -0.6, -0.02, 0.546, 0.04, 0.036)];
-        const rows = 4;
-        const h = 0.56 / rows;
-        for (let r = 0; r < rows; r++) {
-          const y = -0.015 - h * (r + 0.5);
-          const w = lerp(0.4, 0.54, -y / 0.62) / 3;
-          const k = lerp(1.05, 0.72, -y / 0.62);
-          for (let col = 0; col < 3; col++) if ((r + col) % 2 === 0) p.push(P(GEO.box, c.metal, (col - 1) * w, y, -0.046, w * 0.96, h * 0.96, 0.008, { shade: [k, k] }));
-        }
-        return p;
-      },
-    },
-  ],
-
   zip: [
     {
       id: 'disco',
@@ -175,109 +113,6 @@ export const SKINS = {
         p.push(P(GEO.box, 0xa3abb8, 0, -0.455, 0.05, 0.09, 0.02, 0.28), P(GEO.cyl6, c.body, 0, -0.47, 0.215, 0.065, 0.045, 0.065), P(GEO.box, c.trim, 0, -0.045, 0.085, 0.15, 0.13, 0.045, { top: tone(c.trim, 1.7) }));
         for (const z of [-0.045, 0.145]) for (const s of [1, -1]) p.push(P(GEO.cyl6, c.accent, s * 0.062, -0.478, z, 0.066, 0.04, 0.066, { glow: 0.9 }, Math.PI / 6, 0, Math.PI / 2));
         return p;
-      },
-    },
-  ],
-
-  volt: [
-    {
-      id: 'windup',
-      name: 'Wind-Up',
-      blurb: 'A tin toy from the back of the cupboard: pressed-tin plates, a dial on his chest, lamps for eyes and a key in his back that never stops turning.',
-      look: { body: 0xc3c9d2, trim: 0xffcf3a, skin: 0xb6bdc8, legs: 0xb0b8c4, boots: 0xd23c2c, metal: 0x8e99ad, card: 0xd23c2c },
-      // a grille for a mouth, and rivets at the corners of the face
-      head(c, base) {
-        const p = base();
-        for (const y of [0.05, 0.08, 0.11]) p.push(P(GEO.box, 0x2a2d3a, 0, y, 0.162, 0.16, 0.014, 0.02));
-        for (const [x, y] of [[0.14, 0.33], [-0.14, 0.33], [0.14, 0.035], [-0.14, 0.035]]) p.push(P(GEO.box, tone(c.skin, 1.2), x, y, 0.163, 0.026, 0.026, 0.02));
-        return p;
-      },
-      // the gauges and the battery pack come off: a dial in a red rim on his chest, and the key
-      // (a piece of its own, so it can turn) goes in his back
-      torso(c, base) {
-        const p = without(base(), 'gauges', 'pack');
-        const red = 0xd23c2c;
-        const z = chestFront(0.35);
-        p.push(
-          P(GEO.cyl, red, 0, 0.35, z + 0.008, 0.25, 0.03, 0.25, null, Math.PI / 2),
-          P(GEO.cyl, 0xf4efe0, 0, 0.35, z + 0.02, 0.2, 0.012, 0.2, null, Math.PI / 2),
-          bar(0x1b1e26, [0, 0.35, z + 0.029], [0.06, 0.392, z + 0.029], 0.014, 0.006),
-          P(GEO.box, red, 0, 0.35, z + 0.03, 0.026, 0.026, 0.008),
-        );
-        for (const [x, y] of [[0.15, 0.46], [-0.15, 0.46], [0.15, 0.24], [-0.15, 0.24]]) p.push(P(GEO.box, tone(c.body, 1.18), x, y, chestFront(y) + 0.006, 0.026, 0.026, 0.014));
-        return p;
-      },
-      pieces() {
-        const brass = 0xe0b04a;
-        const lobe = (s) => P(GEO.cyl, brass, s * 0.095, 0, -0.17, 0.15, 0.03, 0.15, { shade: [0.85, 1.12] }, Math.PI / 2);
-        return [
-          {
-            bone: 'chest',
-            at: [0, 0.3, -0.15],
-            parts: [P(GEO.cyl, tone(brass, 0.75), 0, 0, -0.08, 0.05, 0.16, 0.05, null, Math.PI / 2), P(GEO.cyl, brass, 0, 0, -0.02, 0.1, 0.03, 0.1, null, Math.PI / 2), P(GEO.box, brass, 0, 0, -0.17, 0.08, 0.06, 0.04), lobe(1), lobe(-1)],
-            // it turns while he goes, and keeps on turning when he stops
-            anim: (o, t) => (o.rotation.z = t * 2.2),
-          },
-        ];
-      },
-    },
-  ],
-
-  juno: [
-    {
-      id: 'redfox',
-      name: 'Red Fox',
-      blurb: 'Sly as they come: a russet hood with the ears left on, a white ruff, black paws, and a brush of a tail that streams out behind her at a run.',
-      look: { body: 0xd9692b, trim: 0x5a3220, accent: 0xf8f1e4, legs: 0x3a2b26, boots: 0x231a17, hair: 0xb8501f, card: 0xd9692b },
-      // the tail hangs from the small of the back, not the shoulders, and swings as a cape does
-      tailAt: [0, 0.06, -0.13],
-      // the point of the hood comes off; the ears stand up from its crown, white inside, black at the tips
-      head(c, base) {
-        const p = without(base(), 'peak');
-        for (const s of [1, -1]) {
-          const root = [s * 0.1, 0.45, -0.01];
-          const dir = [s * 0.3, 1, -0.05];
-          _v.fromArray(dir).normalize();
-          const tip = [root[0] + _v.x * 0.15, root[1] + _v.y * 0.15, root[2] + _v.z * 0.15];
-          p.push(cone(c.body, root, dir, 0.22, 0.15, 0.08), cone(c.accent, [root[0], root[1] + 0.005, root[2] + 0.028], dir, 0.16, 0.085, 0.03), cone(c.boots, tip, dir, 0.07, 0.055, 0.03));
-        }
-        return p;
-      },
-      // the brush: from a narrow root it fills out and ends in a white tip, held out behind her
-      tail(c) {
-        return [blob(c.body, [0, 0.03, 0.03], [0, -0.13, -0.2], 0.14, 0.13), blob(c.body, [0, -0.07, -0.12], [0, -0.33, -0.44], 0.3, 0.27, { shade: [0.85, 1.05] }), blob(c.accent, [0, -0.28, -0.38], [0, -0.42, -0.6], 0.2, 0.19)];
-      },
-    },
-  ],
-
-  moss: [
-    {
-      id: 'toadstool',
-      name: 'Toadstool',
-      blurb: 'Grew where he sat too long: a spotted red cap for a hat, a robe the colour of its stalk, a glowing mushroom on his belt and spores on the air round him.',
-      look: { body: 0xdcc8a0, trim: 0xa8372b, legs: 0x7a5a3e, boots: 0x5a3e2a, hair: 0xf2eee2, cap: 0xd23b2e, card: 0xd23b2e },
-      // the straw hat comes off and a toadstool's cap goes on: a dome turned on a lathe (cut in
-      // twelve, so it is faceted like the rest of him), cream gills underneath and white warts on top
-      head(c, base) {
-        const p = without(base(), 'hat');
-        const dome = lathe([[0.47, 0, 0], [0.465, 0.06, 0], [0.42, 0.14, 0], [0.33, 0.21, 0], [0.19, 0.26, 0], [0, 0.28, 0]], 12);
-        const gills = lathe([[0, 0, 0], [0.47, 0, 0]], 12);
-        p.push(P(dome, c.cap, 0, 0.36, 0, 1, 1, 1, { shade: [0.82, 1.08] }), P(gills, 0xf1e6cf, 0, 0.36, 0, 1, 1, 1));
-        for (const [r, y, deg, size] of TOADSTOOL_SPOTS) {
-          const a = (deg * Math.PI) / 180;
-          p.push(P(GEO.ico, 0xfbf6ea, Math.cos(a) * r, 0.36 + y, Math.sin(a) * r, size, size * 0.8, size));
-        }
-        return p;
-      },
-      // the gourd comes off the belt; a mushroom that glows hangs there on a cord instead
-      torso(c, base) {
-        const p = without(base(), 'gourd');
-        p.push(P(GEO.box, 0x5a4636, 0.27, 0.05, 0.07, 0.018, 0.07, 0.018), P(GEO.cyl6, 0xf1e6cf, 0.27, -0.06, 0.07, 0.07, 0.11, 0.07), P(GEO.ico, 0x8ff0c8, 0.27, 0.0, 0.07, 0.19, 0.1, 0.19, { glow: 1.6 }));
-        return p;
-      },
-      // spores drifting up off the cap
-      pieces() {
-        return [{ bone: 'head', at: [0, 0.6, 0], parts: [], trail: { at: [0, 0, 0], color: 0xf4eeb0, rate: 3, rise: 0.35, life: 1.2, size: 0.09 } }];
       },
     },
   ],
@@ -544,57 +379,6 @@ export const SKINS = {
     },
   ],
 
-  kiln: [
-    {
-      id: 'lantern',
-      name: 'Jack-o’-Lantern',
-      blurb: 'The furnace burned down to a candle in a pumpkin: a carved grin lit from inside, a stalk for a crown, a patched coat and embers drifting up off him.',
-      look: { body: 0x3e2f4f, trim: 0xffa23a, legs: 0x2b2432, boots: 0x1f1a24, accent: 0x6fae3a, metal: 0x5b5366, pumpkin: 0xf08a24, card: 0xf08a24 },
-      // a pumpkin for a head: turned on a lathe in eight, so it has ribs, turned so one rib's face
-      // looks straight ahead; the eyes, nose and grin are cut through it and glow, two teeth left
-      // standing in the grin; a stalk on top with a curl of vine and a leaf
-      head(c) {
-        const pk = c.pumpkin;
-        const fire = 0xffc23a;
-        const lit = { glow: 2.4 };
-        const body = lathe([[0, 0.03, 0], [0.12, 0.035, 0], [0.2, 0.07, 0], [0.235, 0.15, 0], [0.235, 0.24, 0], [0.205, 0.32, 0], [0.13, 0.37, 0], [0.04, 0.378, 0], [0, 0.362, 0]], 8);
-        const eye = [[0.02, 0.24], [0.085, 0.24], [0.055, 0.302]];
-        const end = [[-0.09, 0.075], [-0.03, 0.105], [-0.02, 0.16], [-0.09, 0.13]];
-        return [
-          P(body, pk, 0, 0, 0, 1, 1, 1, { shade: [0.72, 1.06] }, 0, Math.PI / 8, 0),
-          prism(fire, eye, 0.17, 0.212, lit),
-          prism(fire, flipX(eye), 0.17, 0.212, lit),
-          prism(fire, [[-0.022, 0.18], [0.022, 0.18], [0, 0.214]], 0.18, 0.226, lit),
-          prism(fire, [[-0.082, 0.075], [0.082, 0.075], [0.082, 0.13], [-0.082, 0.13]], 0.16, 0.206, lit),
-          ...place([prism(fire, end, 0.16, 0.206, lit)], 0, 0, 0, 0, Math.PI / 4, 0),
-          ...place([prism(fire, flipX(end), 0.16, 0.206, lit)], 0, 0, 0, 0, -Math.PI / 4, 0),
-          P(GEO.box, pk, 0.032, 0.117, 0.2, 0.028, 0.03, 0.03),
-          P(GEO.box, pk, -0.032, 0.088, 0.2, 0.028, 0.03, 0.03),
-          P(GEO.cyl6, 0x6a7a2e, 0.005, 0.415, 0, 0.065, 0.12, 0.065, null, 0.12, 0, -0.18),
-          bar(c.accent, [0.02, 0.44, 0.005], [0.085, 0.465, 0.04], 0.018, 0.018),
-          bar(c.accent, [0.085, 0.465, 0.04], [0.115, 0.435, 0.08], 0.018, 0.018),
-          P(GEO.cone4, c.accent, -0.075, 0.385, 0.04, 0.1, 0.03, 0.065, null, 0, 0.5, 0),
-        ];
-      },
-      // the gauges come off his chest: a kerchief at the neck and two patches sewn on in their place
-      torso(c, base) {
-        const p = without(base(), 'gauges');
-        const z = chestFront(0.32);
-        p.push(
-          P(GEO.box, c.accent, 0, 0.5, 0, 0.38, 0.075, 0.33),
-          P(GEO.cone4, c.accent, 0.02, 0.43, chestFront(0.43) + 0.01, 0.13, 0.12, 0.025, null, Math.PI, 0, 0.15),
-          P(GEO.box, 0x7a6a3a, 0.09, 0.32, z + 0.004, 0.1, 0.1, 0.012, null, 0, 0, 0.12),
-          P(GEO.box, 0x4f6a7a, -0.1, 0.22, chestFront(0.22) + 0.004, 0.09, 0.085, 0.012, null, 0, 0, -0.1),
-        );
-        for (const [x, y] of [[0.09, 0.37], [0.09, 0.27], [0.04, 0.32], [0.14, 0.32]]) p.push(P(GEO.box, 0x1b1820, x, y, z + 0.012, x === 0.09 ? 0.04 : 0.012, x === 0.09 ? 0.012 : 0.04, 0.006));
-        return p;
-      },
-      // embers drifting up out of the top of the pumpkin
-      pieces() {
-        return [{ bone: 'head', at: [0, 0.4, 0], parts: [], trail: { at: [0, 0, 0], color: 0xffa23a, rate: 2.5, run: 0.25, rise: 0.9, life: 0.7, size: 0.08 } }];
-      },
-    },
-  ],
   aaron: [
     {
       id: 'steamwright',
@@ -619,19 +403,6 @@ export const SKINS = {
     },
   ],
 };
-
-// where the warts sit on the toadstool's cap: how far out from its middle, how high above its rim,
-// round which way (degrees; 90 is straight ahead) and how big
-const TOADSTOOL_SPOTS = [
-  [0.425, 0.105, 55, 0.085],
-  [0.425, 0.105, 125, 0.075],
-  [0.345, 0.195, 90, 0.1],
-  [0.42, 0.11, 205, 0.08],
-  [0.42, 0.11, 335, 0.09],
-  [0.33, 0.2, 265, 0.085],
-  [0.2, 0.255, 20, 0.075],
-  [0.2, 0.255, 160, 0.07],
-];
 
 /** Hero `heroId`'s skin `id`, or null for the hero's own look (an unknown or empty id). */
 export function skinOf(heroId, id) {

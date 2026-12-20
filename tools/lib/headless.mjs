@@ -69,7 +69,7 @@ function checkingBatch(kinds) {
 
 /**
  * A stand-in game, on the title screen, with a map generated from `seed`.
- * opts: { seed = 7, theme = 0, hero = 'rook', threat, world, locked } (world: a World to use instead;
+ * opts: { seed = 7, theme = 0, hero = 'zip', threat, world, locked } (world: a World to use instead;
  * every hero is unlocked unless `locked`).
  */
 export async function makeGame(opts = {}) {
@@ -78,7 +78,7 @@ export async function makeGame(opts = {}) {
   const g = Object.create(Game.prototype);
   const ui = sink({
     tray: null,
-    selected: opts.hero || 'rook',
+    selected: opts.hero || 'zip',
     current: null,
     banners: [],
     toasts: [],
@@ -103,7 +103,7 @@ export async function makeGame(opts = {}) {
   const keys = new Set(); // what the bot (or a test) holds down
   const edges = new Set(); // what it has just pressed
   Object.assign(g, {
-    save: { settings: {}, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: opts.hero || 'rook', meta: defaultMeta(), skins: {} },
+    save: { settings: {}, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: opts.hero || 'zip', meta: defaultMeta(), skins: {} },
     settings: { autoHop: true, invertY: false, sens: 1, threat: opts.threat === undefined ? 1 : opts.threat },
     state: 'title',
     noLock: true,
@@ -189,7 +189,7 @@ export async function makeGame(opts = {}) {
   };
   // every hero is open (startRun swaps a locked one for the first hero); opts.locked keeps the real unlocks
   if (!opts.locked) g.save.meta.heroes = CHARACTERS.map((c) => c.id);
-  g.resetRun(CHARACTERS.find((c) => c.id === (opts.hero || 'rook')) || CHARACTERS[0]);
+  g.resetRun(CHARACTERS.find((c) => c.id === (opts.hero || 'zip')) || CHARACTERS[0]);
   return g;
 }
 

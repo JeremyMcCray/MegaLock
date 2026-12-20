@@ -575,12 +575,25 @@ export function geoFor(type) {
 // in) pays its boon at once and starts a clock to the nearest one still lit. Get there inside par
 // and that shrine's cards roll better; every leg made in a row raises them again. Too slow and
 // the chain starts over, but a shrine always pays. All [TUNED], none of it by play.
+// On a ring the clock runs instead to the next shrine round it, the way the hero is going, so a
+// chain never sends them back the way they came (nextRally).
 export const RALLY = {
   SPEED: 14, // m/s a leg is timed against, over the straight line between the two shrines
   GRACE: 1, // seconds on top of that, for whatever stands in the way
   LUCK: 0.45, // luck added to the boon roll for each leg in the chain
   FLOOR: [0, 0, 1, 1, 2, 3], // the lowest rarity a boon can roll, by legs in the chain
   REACH: 6, // metres above or below the shrine's foot that still count as through it (the hoop tops out at 5.6)
+  SET_OFF: 5, // on a ring: metres past the start line before the chain follows the hero round that way
+  SLACK: 10, // on a ring: a shrine up to this far behind the last one is beside it, so it still comes next
+};
+
+// A perfect rally: the last shrine on the stage, reached with every one of them in the same chain.
+// It earns a fanfare (TUNES.fanfare in audio.js), a banner, and fireworks over the last hoop. [TUNED]
+export const SWEEP = {
+  SHOTS: 5, // fireworks
+  FIRST: 0.38, // seconds before the first goes off: when the fanfare's chord lands
+  GAP: 0.2, // seconds between them
+  COLORS: [0xffd84a, 0x8cf0ff, 0xff7ad9, 0xc8ff3e], // gold, the rally's blue, pink, lime, in turn
 };
 
 /** Golden statues: how close (across the ground) and how far above or below one still runs into it. [TUNED] */
@@ -592,7 +605,10 @@ export const rallyPar = (dist) => dist / RALLY.SPEED + RALLY.GRACE;
 /** The lowest rarity (an index into RARITIES) a shrine reached on a chain of this many legs can roll. */
 export const rallyFloor = (chain) => RALLY.FLOOR[clamp(Math.floor(chain) || 0, 0, RALLY.FLOOR.length - 1)];
 
-const newRally = () => ({ chain: 0, target: null, from: null, t: 0, par: 0 });
+// chain: legs made in a row; target: the shrine the clock is running to, and toX its x on the lap
+// the leg runs to (a ring moves every shrine to the lap nearest the hero, which may be behind);
+// dir: on a ring, the way round the chain runs (+1, -1, or 0 until the hero sets off)
+const newRally = () => ({ chain: 0, target: null, toX: 0, from: null, t: 0, par: 0, dir: 0 });
 
 // What the interact key does at each object; promptFor puts the bound key's name in front.
 const PROMPTS = {
@@ -615,7 +631,8 @@ export class Interactables {
     this.gate = null;
     this.chestsOpened = 0;
     this.focus = null;
-    this.rally = newRally(); // chain: legs made in a row; target: the shrine the clock is running to
+    this.rally = newRally();
+    this.party = null; // a perfect rally's fireworks still to go off (sweep)
   }
 
   clear() {
@@ -627,6 +644,7 @@ export class Interactables {
     this.gate = null;
     this.focus = null;
     this.rally = newRally();
+    this.party = null;
   }
 
   build(world) {
@@ -719,6 +737,10 @@ export class Interactables {
       // hero. Only the numbers move: the ring is drawn the same whichever lap a thing is on.
       for (const o of this.list) o.x = g.world.near(o.x, pl.x);
       for (const p of this.pots) p.x = g.world.near(p.x, pl.x);
+      // the rally chain runs round the ring the way the hero is going: the side of the start line
+      // they are on, counted in laps, so it turns only if they come all the way back past it
+      const run = pl.x - g.world.spawn.x;
+      if (Math.abs(run) > RALLY.SET_OFF) ra.dir = Math.sign(run);
     }
     let best = null;
     let bestD = 1e9;
@@ -758,6 +780,7 @@ export class Interactables {
     this.focus = best;
     // a shrine reached on the frame the clock ran out was still in time, so this comes last
     if (ra.target && ra.t > ra.par) this.breakRally();
+    if (this.party) this.fireworks(dt);
 
     // pots break when you run through them
     for (const p of this.pots) {
@@ -782,31 +805,88 @@ export class Interactables {
     g.offerBoons(ra.chain);
 
     const next = this.nextRally(o);
-    const nd = next ? Math.hypot(next.x - o.x, next.z - o.z) : 0;
+    const dx = next ? this.legDx(o, next) : 0;
+    const nd = next ? Math.hypot(dx, next.z - o.z) : 0;
     ra.from = o;
     ra.target = next;
+    ra.toX = o.x + dx;
     ra.t = 0;
     ra.par = next ? rallyPar(nd) : 0;
 
     const onward = next ? `${ra.par.toFixed(1)} s to the next shrine` : 'That was the last shrine';
     if (made) g.ui.toast(`Chain ×${ra.chain}: better boons`, '#6ee7ff', `${Math.max(0, spare).toFixed(1)} s to spare. ${onward}.`);
     else if (next) g.ui.toast('Rally started', '#6ee7ff', `Beat the clock to the next shrine for better boons: ${ra.par.toFixed(1)} s.`);
+    // none left, and the chain counts every shrine on the stage (each reached once, from the first
+    // in it): they were all taken in one go
+    if (made && !next && ra.chain + 1 === this.list.filter((s) => s.type === 'charge').length) this.sweep(o, ra.chain + 1);
     if (!next) ra.chain = 0;
   }
 
-  /** The shrine a run through `o` starts the clock to: the nearest other one still lit, or null. */
+  /** A perfect rally, ending at shrine `o`, `n` shrines long: the fanfare, the banner, and the first of the show. */
+  sweep(o, n) {
+    const g = this.g;
+    const y = this.hoopAt(o).y;
+    g.audio.play('fanfare', 0.9);
+    g.ui.banner('PERFECT RALLY', `All ${n} shrines in one chain.`, '#ffd84a');
+    g.camShake(0.3);
+    g.fx.burst(o.x, y, o.z, SWEEP.COLORS[0], 50, 10, 1.2, 8, 8, 0.4); // a fountain of gold
+    g.fx.ring(o.x, o.y + 0.2, o.z, 1, 14, 0.9, SWEEP.COLORS[0]);
+    g.fx.ring(o.x, o.y + 0.2, o.z, 0.5, 9, 0.6, SWEEP.COLORS[1]);
+    this.party = { x: o.x, y, z: o.z, t: SWEEP.FIRST, left: SWEEP.SHOTS };
+  }
+
+  /** A perfect rally's fireworks: one bursts high over the last hoop every SWEEP.GAP until they are all gone. */
+  fireworks(dt) {
+    const p = this.party;
+    p.t -= dt;
+    if (p.t > 0) return;
+    p.t += SWEEP.GAP;
+    const a = Math.random() * TAU;
+    const r = 2 + Math.random() * 4;
+    const x = p.x + Math.cos(a) * r;
+    const y = p.y + 6 + Math.random() * 5;
+    const z = p.z + Math.sin(a) * r;
+    const fx = this.g.fx;
+    fx.burst(x, y, z, SWEEP.COLORS[(SWEEP.SHOTS - p.left) % SWEEP.COLORS.length], 36, 9, 0.9, 3, 0, 0.32);
+    fx.burst(x, y, z, 0xffffff, 8, 3, 0.35, 0, 0, 0.5); // the flash at its heart
+    this.g.audio.play('firework', 0.5, 0.8 + Math.random() * 0.5);
+    if (--p.left <= 0) this.party = null;
+  }
+
+  /**
+   * The shrine a run through `o` starts the clock to: the nearest other one still lit, or null.
+   * On a ring, once the hero has set off, it is the next one round the ring the way they are
+   * going, however far across the strip, so the chain takes the shrines in the order they come.
+   */
   nextRally(o) {
+    const dir = this.g.world && this.g.world.ring ? this.rally.dir : 0;
     let next = null;
     let nd = Infinity;
     for (const s of this.list) {
       if (s.type !== 'charge' || s.used || s === o) continue;
-      const sd = Math.hypot(s.x - o.x, s.z - o.z);
+      const dx = this.legDx(o, s);
+      const sd = dir ? dx * dir : Math.hypot(dx, s.z - o.z);
       if (sd < nd) {
         nd = sd;
         next = s;
       }
     }
     return next;
+  }
+
+  /**
+   * How far along x shrine `s` lies from `o` on a leg between them. On a ring going one way, that
+   * is forward round it, however far (a shrine up to RALLY.SLACK behind is beside `o`, so it is a
+   * step back, not a lap on); before the hero sets off, the short way round.
+   */
+  legDx(o, s) {
+    const dx = s.x - o.x;
+    const w = this.g.world;
+    if (!w || !w.ring) return dx;
+    const dir = this.rally.dir;
+    if (!dir) return w.wrapDx(dx);
+    const ahead = ((((dir * dx + RALLY.SLACK) % w.L) + w.L) % w.L) - RALLY.SLACK;
+    return dir * ahead;
   }
 
   /** Where a shrine's hoop is: the height of its centre and the way it faces (yaw, about the world's y). */
@@ -991,7 +1071,7 @@ export class Interactables {
           const lead = o === ra.target;
           const s = lead ? 1.5 : 1.1;
           const ay = top + (lead ? 1.6 : 1.1) + Math.sin(time * 2.4 + o.z) * 0.18;
-          batch.add('pointer', o.x, ay, o.z, s, s, s, 0, Math.atan2(next.x - o.x, next.z - o.z), 0, lead ? ARROW_RALLY : ARROW_CHARGE);
+          batch.add('pointer', o.x, ay, o.z, s, s, s, 0, Math.atan2(this.legDx(o, next), next.z - o.z), 0, lead ? ARROW_RALLY : ARROW_CHARGE);
         }
       } else if (o.type === 'chest') {
         const c = o.cost ? 0x8a6a1a : 0x2f9a4a;

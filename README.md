@@ -56,6 +56,7 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
 ### The run
 
 - Kill things, collect the gems, pick one of three upgrades per level (weapons, tomes, 4 slots each).
+  Once in a while a Legendary +1 Projectile card comes up: it takes no slot.
 - **Cards do not stop the game.** A level-up puts its three cards in a tray at the left edge and the
   fight carries on. Press 1, 2 or 3 when you get to it. Level up again first and the next set waits
   behind it (the tray counts how many), so you can take them one after the other. Shrine boons and
@@ -86,11 +87,13 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
   splitting); the game names it when one arrives. Lancers circle at range, show the lane they are
   about to charge down, then charge: step out of the lane.
 - Blue hoops are rally shrines: run or fly through one for a permanent boon (it turns to face
-  you, and running close past it counts). That starts a clock to the nearest shrine still lit: a
-  tall pillar of light, pinned to the minimap rim, its hoop skinned with light that draws in as
+  you, and running close past it counts). That starts a clock to the nearest shrine still lit (on
+  a Halo World ring, the next one further round the way you are going, so a chain never sends you
+  back): a tall pillar of light, pinned to the minimap rim, its hoop skinned with light that draws in as
   the time runs out (the clock is also under the stage timer). Get there in time and that shrine's boons roll at a better rarity, and better
   again for every leg you make in a row, so the sixth shrine of a clean run is the jackpot. Run
-  out of time and the chain starts over, but every shrine still pays a boon.
+  out of time and the chain starts over, but every shrine still pays a boon. Take every shrine on
+  the stage in one chain and the last one is a perfect rally: a fanfare, a banner and fireworks.
 - Golden statues stand all over every map, sixteen to a stage: on top of the arches, in the
   corners of ruins and out in the open (small pale dots on the minimap). Run into one and it
   shatters for a small buff that lasts the run: +1% damage, attack speed, move speed or max HP
@@ -144,11 +147,11 @@ Three things about the horde hold at every level:
 - **Workshop** (title screen). Spend shards on permanent upgrades that apply to every hero: health,
   damage, speed and so on, plus extra rerolls and banishes, starting gold, more shards per run and
   one revive per run. Refund all gives every shard back, so nothing bought there is a mistake.
-- **Heroes.** Fourteen in all. Twelve are open from the start, Shank (a shotgun up close, a fan of
+- **Heroes.** Nine in all. Eight are open from the start: Zip, Shank (a shotgun up close, a fan of
   ricocheting shanks), Jinwoo (twin daggers, shadow soldiers raised where enemies fell), Megumi
   (a pair of shadow wolves that lunge out of his shadow to bite whatever is close, and Ten Shadows:
-  an ox, a wolf and a great owl that rise from it and charge in straight lines through the crowd)
-  Scrawl, Kai Frost, Snik & Tusk and Aaron Hunter among them. Megumi keeps his hands locked together in a sign in front of him, letting
+  an ox, a wolf and a great owl that rise from it and charge in straight lines through the crowd),
+  Scrawl, Kai Frost, Snik & Tusk and Aaron Hunter. Megumi keeps his hands locked together in a sign in front of him, letting
   go only to slide, climb or ride a slope. Scrawl is a doodle come off a page of a notebook: a
   sheet of ruled paper for a chest, stick-thin ink limbs, a scribble for hair and a wax crayon in
   his fist. He scribbles jagged lines of crayon out through the nearest enemy, cutting everything
@@ -191,8 +194,8 @@ Three things about the horde hold at every level:
   (forward is where the camera looks, up or down with it) or on along his swing with no key held.
   The steam bar under the stamina bars pays for each shot and every burst. It refills while he is
   off the line, and with every kill. Flying fast past enemies on the line cuts them, and on it he
-  goes no faster than 28 m/s. Dusty and Kiln each open by a deed (beat a boss, reach level
-  30) or can be bought with shards from the title screen. Pick Shank there (or click him again) and he tucks the
+  goes no faster than 28 m/s. Dusty opens by a deed (beat a boss) or can be bought with shards
+  from the title screen. Pick Shank there (or click him again) and he tucks the
   shotgun into his belt, runs a comb through his pompadour and draws it again with a spin.
 - **Skins.** Every hero has a second look to wear. Pick it from the row of buttons under the
   hero's name on the title screen (Classic is the hero's own), or under Your hero in the
@@ -202,11 +205,7 @@ Three things about the horde hold at every level:
 
   | Hero | Skin | |
   |---|---|---|
-  | Rook | Checkmate | The white rook off a chessboard: ivory plate over ebony cloth, a castle turret for a helm, a checkered cape |
   | Zip | Roller Disco | Hot pink satin, headphones over the cap, a boombox where the satchel was, roller skates with wheels that light up |
-  | Volt | Wind-Up | A tin toy robot: pressed-tin plates, a dial on his chest, and a brass key in his back that never stops turning |
-  | Juno | Red Fox | A russet hood with fox ears, a white ruff, black paws and a bushy tail that streams out behind her at a run |
-  | Moss | Toadstool | A spotted red mushroom cap for a hat, a glowing mushroom on his belt, spores drifting off him |
   | Shank | Prom King | A powder-blue tux jacket, ruffles, a bow tie and sash, a gold-plated sawn-off and a crown that bounces on his quiff |
   | Jinwoo | Daybreak | His shadow turned inside out: a white coat stitched with gold, golden hair, light rising off his shoulder |
   | Megumi | Summer Festival | An indigo yukata and orange obi, wooden geta, a wolf mask pushed up on the side of his head |
@@ -215,7 +214,6 @@ Three things about the horde hold at every level:
   | Aaron Hunter | Steamwright | An oxblood leather jacket over a linen shirt, canvas trousers, a green sash, copper canisters and brass goggles pushed up on his brow |
   | Snik & Tusk | Royal Swine | A velvet hood sewn with gold, a tin crown and a gilded blowpipe, on a boar scrubbed pink with gold-capped tusks and a crimson saddle |
   | Dusty | Star Ranger | A space cowboy: white duster, moon boots, a visor glowing under the brim, a marshal's star, spurs that spark |
-  | Kiln | Jack-o'-Lantern | A pumpkin head with a carved grin lit from inside, a patched coat, embers drifting up off him |
 - **Practice** (title screen). A course with no timer and no horde: a bunny hop lane, dash-jump
   gaps, mantle steps, a wall-jump chimney, a slide hill with a kicker, a bounce pad, strafe pillars
   and a yard of training dummies. Each station says what it trains when you walk into it. Nothing
@@ -262,7 +260,7 @@ file on a stick). Press **Seeded run** on the title screen.
   left, with the next score on the board to get past under it. It never goes down, and it keeps
   counting if you play on after the win.
 - **Sending it.** The end screen shows the score and a challenge code such as
-  `ML1-PIZZA-KILN-2-1176-N-1F4-2-KY-KEEMS-GNMVM`. **Copy challenge code** puts it on the
+  `ML1-PIZZA-DUSTY-2-1176-N-1F4-2-KY-KEEMS-J3D2K`. **Copy challenge code** puts it on the
   clipboard; **Save as file** writes a small text file with the code in it. The code always
   carries your best on that board. The Seeded run screen shows the same code for any board you
   have played, and for one you have not it passes on the seed, hero and threat with no score.
@@ -414,7 +412,7 @@ npm test           # 52 scripted movement checks, then 290 checks of upgrades, u
                    # the dev toolkit's commands, then 199 checks of versus (two stand-in games
                    # linked in memory play a full Seed Race and a full Horde War; who wins a
                    # round, shared cards and maps, match codes, the skin each wears, a rival who leaves or goes
-                   # quiet, the host's pick of craters or Halo World's rings), then 93 checks of the art: every model sculpts
+                   # quiet, the host's pick of craters or Halo World's rings), then 92 checks of the art: every model sculpts
                    # into sound geometry within its triangle budget, the hero wears what it holds,
                    # every hero in every skin stays in budget and stands on the ground, a skin changes
                    # only the look, every material finds its patch points in the three.js shaders, then 146 checks of co-op (two
@@ -469,7 +467,7 @@ rasteriser with the game's cel bands and ink line (`tools/lib/raster.mjs`), a fr
 a picture. The last line printed is the path of the PNG.
 
 ```
-node tools/photo.mjs hero:rook                          # one picture, three-quarter view, on white
+node tools/photo.mjs hero:dusty                         # one picture, three-quarter view, on white
 node tools/photo.mjs hero:kai/aloha --view turn:8       # a skin, eight views round, in one sheet
 node tools/photo.mjs hero:snik --pose run,slide,ride    # one picture a pose (--list names them all)
 node tools/photo.mjs hero:shank --pose run --frames 8 --every 0.05    # an animation strip
@@ -492,8 +490,8 @@ node tools/hero.mjs list                    # every hero: weapon, ability, head,
 node tools/hero.mjs check [id ...]          # the audit: about 30 checks a hero, each failure with where to fix it
 node tools/hero.mjs stats kai snik          # the stat sheet at levels 1 and 30, beside the field's average
 node tools/hero.mjs sim [id ...] --secs 180 # a bot plays each hero: damage by weapon and ability, kills, hits taken
-node tools/hero.mjs new bramble --name Bramble --like moss --weapon chakram          # print the code for a new hero
-node tools/hero.mjs new bramble --name Bramble --like moss --weapon chakram --write  # and put it in place
+node tools/hero.mjs new bramble --name Bramble --like dusty --weapon chakram         # print the code for a new hero
+node tools/hero.mjs new bramble --name Bramble --like dusty --weapon chakram --write # and put it in place
 ```
 
 `check` covers the data (stats that exist, the look's colours), the weapon (icon, evolution, gear
@@ -504,7 +502,7 @@ used with no enemies about, then a bot run that must throw nothing and draw noth
 `npm test` runs it on every hero (`tests/heroes.test.mjs`).
 
 `new` writes a hero that plays at once: an entry in `CHARACTERS` with the look of the hero named by
-`--like`, an existing weapon, a stand-in ability (a shockwave, like Bulwark's) and a placeholder
+`--like`, an existing weapon, a stand-in ability (a shockwave) and a placeholder
 icon. It then lists what is left: the TODOs (`check` fails until the blurb and the ability's
 description are written), a weapon or head of their own, the open-hero count in
 `tests/systems.test.mjs` and the README. Without `--write` it only prints.
@@ -651,7 +649,7 @@ const d = MEGALOCK.dev;
 d.enable();                                  // switch the toolkit on from the console, and keep it on
 d.cheat('god'); d.cheat('noclip', true);     // flip a cheat, or set it
 d.speed(0.25);                               // game speed
-d.startAs('kiln', 2);                        // new run as Kiln on stage 3
+d.startAs('dusty', 2);                       // new run as Dusty on stage 3
 d.levels(20, true);                          // 20 levels, random cards
 d.weapon('frost'); d.ready('frost');         // add a weapon, bring it to the brink of evolving
 d.tome('might', 5); d.item('twin', 3);       // tome levels, items

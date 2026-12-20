@@ -17,7 +17,7 @@ function check(name, cond, detail) {
   if (!cond) failed++;
 }
 
-function fakeGame(hero = 'rook') {
+function fakeGame(hero = 'zip') {
   const world = makePracticeWorld();
   const pc = new PlayerController(world);
   pc.teleport(world.spawn.x, world.spawn.y, world.spawn.z);

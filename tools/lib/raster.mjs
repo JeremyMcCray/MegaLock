@@ -4,7 +4,7 @@
 //
 //   const img = render(gather(model.group), { size: 512, yaw: 0.5, bg: 'white', ground: true });
 //   writePng('out.png', img);                       // img = { w, h, rgba }
-//   writePng('sheet.png', sheet([{ img, label: 'rook' }, ...], 4));
+//   writePng('sheet.png', sheet([{ img, label: 'zip' }, ...], 4));
 //
 // Coordinates: models are built facing +Z with y up and the feet on y = 0. `yaw` 0 looks at the
 // front, PI at the back, PI/2 at the model's left side, -PI/2 at its right. `pitch` lifts the camera.

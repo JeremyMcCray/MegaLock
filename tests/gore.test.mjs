@@ -52,8 +52,8 @@ async function charge(hero, speed, type) {
   check('a brute is too tough to kill in one, but each is gored once, thrown aside and too dazed to hit him', brutes.past && brutes.dead === 0 && brutes.gores.every((n) => n === 1) && brutes.hurt === 0, `gored ${brutes.gores.join(' ')}, ${brutes.hurt.toFixed(1)} hurt`);
   const slow = await charge('snik', 12, 'grub');
   check('at 12 m/s the tusks do nothing, and the grubs get their bites in', slow.dead === 0 && slow.gores.every((n) => n === 0) && slow.hurt > 0, `${slow.dead} dead, ${slow.hurt.toFixed(1)} hurt`);
-  const rook = await charge('rook', 18, 'grub');
-  check('Rook at 18 m/s gores nothing', rook.dead === 0 && rook.gores.every((n) => n === 0) && rook.g.goreStat.dealt === 0, `${rook.dead} dead`);
+  const other = await charge('shank', 18, 'grub');
+  check('Shank at 18 m/s gores nothing', other.dead === 0 && other.gores.every((n) => n === 0) && other.g.goreStat.dealt === 0, `${other.dead} dead`);
 }
 
 done();

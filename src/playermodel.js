@@ -61,8 +61,6 @@ function named(name, ...parts) {
 
 function pelvisParts(c, kind) {
   const p = [T(c.legs, 0, 0.02, 0, 0.36, 0.42, 0.2, 0.24, 0.27)];
-  // tunics and coats flare out over the hips
-  if (kind === 'helm' || kind === 'hood' || kind === 'hat') p.push(T(kind === 'helm' ? c.accent : c.bodyDk, 0, 0.01, 0, 0.5, 0.44, 0.16, 0.34, 0.29, { shade: [0.8, 1] }));
   // the long coat is closed to the hip in front; the rest of its skirt hangs from the tail
   if (kind === 'fringe') p.push(T(c.body, 0, -0.02, 0.01, 0.5, 0.44, 0.22, 0.33, 0.29, { shade: [0.8, 1] }));
   // the school jacket comes down just over the hips
@@ -111,13 +109,6 @@ function torsoParts(c, kind) {
   // the belt and its buckle, unless a jacket is buttoned down over them or there is no belt to draw
   if (kind !== 'spiky' && kind !== 'scribble' && kind !== 'shaggy' && kind !== 'goblin' && kind !== 'tousled') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
   switch (kind) {
-    case 'helm': // breastplate and crest badge (his cleaver hangs at the hip: gear.js)
-      p.push(
-        T(c.metal, 0, 0.36, 0.035, 0.36, 0.5, 0.26, 0.24, 0.29, { top: tone(c.metal, 1.15) }),
-        P(GEO.oct, c.trim, 0, 0.38, 0.186, 0.13, 0.15, 0.04),
-        P(GEO.box, c.trim, 0, 0.498, 0, 0.4, 0.035, 0.3),
-      );
-      break;
     case 'cap': // zip-up jacket, scarf, satchel on a strap
       p.push(
         P(GEO.box, 0xf2efe6, 0, 0.3, 0.158, 0.03, 0.38, 0.02),
@@ -129,38 +120,6 @@ function torsoParts(c, kind) {
           P(GEO.box, tone(c.leather, 0.8), -0.335, 0.09, -0.1, 0.02, 0.15, 0.31),
           P(GEO.box, 0xf2efe6, -0.25, 0.175, -0.1, 0.08, 0.05, 0.2),
         ),
-      );
-      break;
-    case 'antenna': // gauges on the chest, a battery pack on the back
-      p.push(
-        ...named(
-          'gauges',
-          P(GEO.box, 0x2a2d3a, 0, 0.36, 0.158, 0.27, 0.16, 0.03),
-          P(GEO.box, c.trim, -0.05, 0.36, 0.176, 0.11, 0.05, 0.012, { glow: 1.6 }),
-          P(GEO.box, 0xff5a4a, 0.08, 0.38, 0.176, 0.04, 0.04, 0.012, { glow: 1.2 }),
-        ),
-        P(GEO.box, c.bodyLt, 0, 0.5, -0.02, 0.4, 0.07, 0.3),
-        ...named(
-          'pack',
-          P(GEO.box, c.metal, 0, 0.33, -0.23, 0.36, 0.36, 0.16, { shade: [0.8, 1.1] }),
-          P(GEO.cyl, c.trim, 0.09, 0.35, -0.32, 0.1, 0.28, 0.1, { glow: 1.3 }),
-          P(GEO.cyl, c.trim, -0.09, 0.35, -0.32, 0.1, 0.28, 0.1, { glow: 1.3 }),
-        ),
-        P(GEO.torus, 0xd9843a, 0, 0.54, -0.23, 0.22, 0.22, 0.22, null, Math.PI / 2),
-      );
-      break;
-    case 'hood': // cowl, bandolier, quiver over the right shoulder
-      p.push(
-        T(c.bodyDk, 0, 0.475, 0, 0.64, 0.5, 0.1, 0.38, 0.3),
-        P(GEO.box, c.trim, 0, 0.3, 0, 0.07, 0.6, 0.36, null, 0, 0, -0.72),
-        ...named(
-          'quiver',
-          P(GEO.cyl, tone(c.trim, 0.85), -0.13, 0.36, -0.25, 0.13, 0.5, 0.13, null, 0, 0, 0.35),
-          P(GEO.box, c.accent, -0.25, 0.69, -0.25, 0.03, 0.15, 0.07, null, 0, 0, 0.35),
-          P(GEO.box, c.accent, -0.215, 0.67, -0.29, 0.03, 0.15, 0.07, null, 0, 0.8, 0.35),
-          P(GEO.box, c.accent, -0.275, 0.66, -0.21, 0.03, 0.15, 0.07, null, 0, -0.6, 0.35),
-        ),
-        P(GEO.box, c.trim, 0.2, 0.0, 0.12, 0.12, 0.12, 0.08),
       );
       break;
     case 'pomp': // greaser: broad shoulders under a tight shirt, the jacket hooked over the left one
@@ -356,14 +315,6 @@ function torsoParts(c, kind) {
       );
       break;
     }
-    default: // hermit: wrap-over robe, bedroll, a glowing gourd on the belt
-      p.push(
-        P(GEO.box, c.bodyLt, 0.05, 0.34, 0.158, 0.1, 0.36, 0.02, null, 0, 0, -0.4),
-        P(GEO.cyl, 0xc9b28a, 0, 0.42, -0.25, 0.2, 0.52, 0.2, null, 0, 0, Math.PI / 2),
-        P(GEO.box, 0x5a4636, 0.14, 0.42, -0.25, 0.04, 0.22, 0.22),
-        P(GEO.box, 0x5a4636, -0.14, 0.42, -0.25, 0.04, 0.22, 0.22),
-        ...named('gourd', P(GEO.ico, 0xffe9a0, 0.27, -0.06, 0.07, 0.16, 0.2, 0.16, { glow: 1.5 }), P(GEO.box, 0x5a4636, 0.27, 0.06, 0.07, 0.07, 0.05, 0.07)),
-      );
   }
   return p;
 }
@@ -375,19 +326,8 @@ function headParts(c, kind) {
   };
   const nose = () => p.push(P(GEO.box, tone(c.skin, 0.88), 0, 0.14, 0.172, 0.05, 0.06, 0.035));
   switch (kind) {
-    case 'helm':
-      eyes(c.eye);
-      p.push(
-        T(c.metal, 0, 0.335, -0.005, 0.43, 0.36, 0.19, 0.43, 0.36, { top: tone(c.metal, 1.18) }),
-        P(GEO.box, tone(c.metal, 0.82), 0, 0.13, -0.16, 0.42, 0.26, 0.1),
-        P(GEO.box, tone(c.metal, 0.9), 0.195, 0.14, 0.02, 0.045, 0.22, 0.26),
-        P(GEO.box, tone(c.metal, 0.9), -0.195, 0.14, 0.02, 0.045, 0.22, 0.26),
-        P(GEO.box, c.trim, 0, 0.255, 0, 0.445, 0.045, 0.445),
-        P(GEO.box, c.trim, 0, 0.17, 0.19, 0.05, 0.17, 0.03),
-        ...named('crest', P(GEO.box, c.accent, 0, 0.48, -0.05, 0.07, 0.13, 0.38, { shade: [0.8, 1.1] }), P(GEO.box, c.accent, 0, 0.36, -0.235, 0.07, 0.2, 0.06)),
-      );
-      break;
     case 'cap':
+    default: // a head with no case of its own is Zip's (see BODY)
       eyes(c.eye);
       nose();
       p.push(
@@ -397,31 +337,6 @@ function headParts(c, kind) {
         T(c.body, 0, 0.39, -0.01, 0.41, 0.33, 0.13, 0.41, 0.33, { top: c.bodyLt }),
         P(GEO.box, c.accent, 0, 0.335, 0.27, 0.34, 0.035, 0.2, null, 0.12),
         P(GEO.box, 0xf2efe6, 0, 0.395, 0.196, 0.13, 0.075, 0.02),
-      );
-      break;
-    case 'antenna':
-      eyes(c.trim, 1.9);
-      p.push(
-        P(GEO.box, 0x23263a, 0, 0.205, 0.156, 0.32, 0.13, 0.02),
-        P(GEO.box, c.body, 0, 0.385, 0, 0.4, 0.07, 0.38, { top: c.bodyLt }),
-        P(GEO.cyl, c.metal, 0.19, 0.2, 0, 0.15, 0.05, 0.15, null, 0, 0, Math.PI / 2),
-        P(GEO.cyl, c.metal, -0.19, 0.2, 0, 0.15, 0.05, 0.15, null, 0, 0, Math.PI / 2),
-        P(GEO.cyl, c.metal, 0.11, 0.56, -0.05, 0.028, 0.3, 0.028),
-        P(GEO.ico, c.trim, 0.11, 0.74, -0.05, 0.11, 0.11, 0.11, { glow: 2.2 }),
-        P(GEO.box, tone(c.skin, 0.75), 0, 0.07, 0.156, 0.16, 0.03, 0.02),
-      );
-      break;
-    case 'hood':
-      eyes(c.eye);
-      nose();
-      p.push(
-        P(GEO.box, c.body, 0, 0.21, -0.14, 0.43, 0.44, 0.13),
-        T(c.body, 0, 0.405, -0.02, 0.43, 0.3, 0.11, 0.41, 0.28, { top: c.bodyLt }),
-        P(GEO.box, c.bodyDk, 0.195, 0.2, -0.01, 0.045, 0.4, 0.3),
-        P(GEO.box, c.bodyDk, -0.195, 0.2, -0.01, 0.045, 0.4, 0.3),
-        ...named('peak', P(GEO.cone4, c.body, 0, 0.44, -0.2, 0.24, 0.3, 0.24, null, -0.9)),
-        P(GEO.box, c.hair, 0, 0.335, 0.15, 0.3, 0.06, 0.05),
-        P(GEO.box, c.accent, 0, 0.03, 0.02, 0.35, 0.08, 0.34),
       );
       break;
     case 'brim': // wide-brimmed hat, bandana pulled up over the nose
@@ -442,23 +357,6 @@ function headParts(c, kind) {
         P(GEO.box, c.hair, 0, 0.2, -0.13, 0.37, 0.26, 0.1),
         P(GEO.box, c.hair, 0.085, 0.262, 0.17, 0.1, 0.03, 0.03),
         P(GEO.box, c.hair, -0.085, 0.262, 0.17, 0.1, 0.03, 0.03),
-      );
-      break;
-    case 'mask': // furnace mask: a riveted faceplate with one glowing slit
-      p.push(
-        T(c.metal, 0, 0.2, 0.02, 0.4, 0.4, 0.4, 0.36, 0.38, { top: tone(c.metal, 1.15), shade: [0.75, 1.05] }),
-        P(GEO.box, tone(c.metal, 0.7), 0, 0.21, 0.205, 0.3, 0.31, 0.03),
-        P(GEO.box, 0x1a1210, 0, 0.235, 0.222, 0.25, 0.075, 0.012),
-        P(GEO.box, c.trim, 0, 0.235, 0.226, 0.22, 0.04, 0.012, { glow: 2.4 }),
-        P(GEO.box, tone(c.metal, 0.55), 0.07, 0.1, 0.222, 0.02, 0.1, 0.012),
-        P(GEO.box, tone(c.metal, 0.55), 0, 0.1, 0.222, 0.02, 0.1, 0.012),
-        P(GEO.box, tone(c.metal, 0.55), -0.07, 0.1, 0.222, 0.02, 0.1, 0.012),
-        P(GEO.box, c.accent, 0, 0.385, 0.02, 0.42, 0.05, 0.42),
-        P(GEO.cyl, tone(c.metal, 0.8), 0.215, 0.12, 0.06, 0.12, 0.07, 0.12, null, 0, 0, Math.PI / 2),
-        P(GEO.cyl, tone(c.metal, 0.8), -0.215, 0.12, 0.06, 0.12, 0.07, 0.12, null, 0, 0, Math.PI / 2),
-        P(GEO.cyl, tone(c.metal, 0.65), 0.12, 0.47, -0.1, 0.075, 0.16, 0.075),
-        P(GEO.cyl, tone(c.metal, 0.65), -0.12, 0.44, -0.1, 0.075, 0.1, 0.075),
-        P(GEO.ico, c.trim, 0.12, 0.57, -0.1, 0.07, 0.05, 0.07, { glow: 2 }),
       );
       break;
     case 'pomp': // an oversized pompadour rolled up and forward, and sideburns down to the jaw
@@ -606,23 +504,6 @@ function headParts(c, kind) {
     }
     case 'goblin':
       return goblinHeadParts(c);
-    default:
-      eyes(c.eye);
-      p.push(
-        ...named(
-          'hat',
-          P(GEO.cyl12, tone(c.trim, 0.88), 0, 0.37, 0, 0.98, 0.03, 0.98),
-          P(GEO.cone8, c.trim, 0, 0.5, 0, 0.74, 0.26, 0.74, { top: tone(c.trim, 1.15) }),
-          P(GEO.cyl12, c.bodyDk, 0, 0.395, 0, 0.6, 0.04, 0.6),
-          P(GEO.ico, 0x7fbf4a, 0.2, 0.47, 0.12, 0.16, 0.1, 0.16),
-          P(GEO.ico, 0x5fa03c, -0.16, 0.5, -0.14, 0.2, 0.1, 0.2),
-        ),
-        T(c.hair, 0, 0.03, 0.13, 0.1, 0.28, 0.24, 0.06, 0.1),
-        P(GEO.box, c.hair, 0.085, 0.262, 0.17, 0.1, 0.035, 0.03),
-        P(GEO.box, c.hair, -0.085, 0.262, 0.17, 0.1, 0.035, 0.03),
-        P(GEO.box, c.hair, 0, 0.2, -0.13, 0.37, 0.28, 0.1),
-        P(GEO.box, tone(c.skin, 0.88), 0, 0.15, 0.172, 0.06, 0.07, 0.04),
-      );
   }
   return p;
 }
@@ -880,8 +761,6 @@ function upperArmParts(c, kind, s) {
   // narrow shoulders in a fitted jacket
   if (kind === 'spiky') return [P(GEO.box, c.body, 0, -0.03, 0, 0.16, 0.14, 0.18, { top: c.bodyLt }), T(c.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.15)];
   const p = [P(GEO.box, c.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
-  if (kind === 'helm') p.push(T(c.metal, s * 0.03, 0.01, 0, 0.26, 0.2, 0.13, 0.27, 0.22, { top: tone(c.metal, 1.15) }), P(GEO.box, c.trim, s * 0.03, -0.06, 0, 0.27, 0.03, 0.28));
-  if (kind === 'antenna') p.push(P(GEO.ico, c.metal, s * 0.02, -0.01, 0, 0.24, 0.22, 0.24));
   return p;
 }
 
@@ -942,16 +821,9 @@ function foreArmParts(c, kind) {
         P(GEO.cone4, tone(c.skin, 0.55), 0.035, -0.325, 0.075, 0.02, 0.04, 0.02, null, Math.PI),
         P(GEO.cone4, tone(c.skin, 0.55), -0.035, -0.325, 0.075, 0.02, 0.04, 0.02, null, Math.PI),
       ];
-    case 'helm':
-      return [T(c.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13), T(c.metal, 0, -0.15, 0, 0.135, 0.155, 0.15, 0.135, 0.155), P(GEO.box, 0x5a4636, 0, -0.285, 0.005, 0.12, 0.11, 0.13)];
     case 'cap':
-      return [T(c.skin, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12), P(GEO.box, c.accent, 0, -0.2, 0, 0.125, 0.05, 0.125), P(GEO.box, 0x3a3f4c, 0, -0.285, 0.005, 0.115, 0.11, 0.13)];
-    case 'antenna':
-      return [T(c.skin, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12), P(GEO.box, c.trim, 0, -0.19, 0, 0.135, 0.05, 0.135, { glow: 0.9 }), P(GEO.box, 0x2a2d3a, 0, -0.285, 0.005, 0.125, 0.12, 0.14)];
-    case 'hood':
-      return [T(c.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13), T(c.trim, 0, -0.15, 0, 0.13, 0.15, 0.14, 0.13, 0.15), P(GEO.box, c.skin, 0, -0.285, 0.005, 0.11, 0.11, 0.12)];
     default:
-      return [T(c.body, 0, -0.12, 0, 0.18, 0.13, 0.26, 0.18, 0.13, { top: c.bodyLt }), P(GEO.box, c.skin, 0, -0.29, 0.005, 0.11, 0.11, 0.12)];
+      return [T(c.skin, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12), P(GEO.box, c.accent, 0, -0.2, 0, 0.125, 0.05, 0.125), P(GEO.box, 0x3a3f4c, 0, -0.285, 0.005, 0.115, 0.11, 0.13)];
   }
 }
 
@@ -1094,15 +966,14 @@ function shinParts(c, kind) {
     P(GEO.box, tone(c.boots, 0.55), 0, -0.432, 0.05, 0.172, 0.026, 0.31),
     P(GEO.box, kind === 'cap' ? c.accent : kind === 'pomp' ? tone(c.legs, 1.25) : kind === 'spiky' ? tone(c.legs, 0.7) : c.trim, 0, -0.17, 0, 0.185, 0.045, 0.2),
   ];
-  if (kind === 'helm') p.push(P(GEO.box, c.metal, 0, -0.01, 0.075, 0.14, 0.13, 0.05), P(GEO.box, c.metal, 0, -0.2, 0.088, 0.12, 0.2, 0.03));
-  if (kind === 'antenna') p.push(P(GEO.box, c.trim, 0, -0.3, 0.092, 0.08, 0.05, 0.012, { glow: 1.2 }));
   return p;
 }
 
 // where the cape, scarf or coat-tails hang from (chest space), and what they are
-// the newer heroes wear their own heads over one of the existing outfits
-const BODY = { brim: 'cap', mask: 'antenna' };
-const TAIL_AT = { tousled: [0.185, 0.01, 0.03], helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
+// the newer heroes wear their own heads over one of the existing outfits; a head that has none
+// of its own is dressed as Zip
+const BODY = { brim: 'cap' };
+const TAIL_AT = { tousled: [0.185, 0.01, 0.03], cap: [0, 0.55, -0.15], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
 // how far the tail swings with speed and falls: a short jacket's hem only flips up a little
 const TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8, tousled: 0.75 };
 // how much narrower in the shoulders an outfit is cut (each side, metres)
@@ -1110,17 +981,9 @@ const SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06, tousled: 0.02 };
 
 function tailParts(c, kind) {
   switch (kind) {
-    case 'helm':
-      return [T(c.accent, 0, -0.31, -0.02, 0.54, 0.4, 0.62, 0.03, 0.04, { shade: [0.72, 1.05] }), P(GEO.box, c.trim, 0, -0.6, -0.02, 0.546, 0.04, 0.036)];
     case 'cap':
+    default:
       return [P(GEO.box, c.accent, 0, 0, 0, 0.14, 0.1, 0.1), P(GEO.box, c.accent, 0.06, -0.22, -0.01, 0.1, 0.44, 0.03, { shade: [0.8, 1.05] }), P(GEO.box, tone(c.accent, 0.82), -0.05, -0.17, -0.035, 0.09, 0.34, 0.03)];
-    case 'antenna':
-      return [
-        P(GEO.box, c.bodyDk, 0.11, -0.17, 0, 0.19, 0.34, 0.03),
-        P(GEO.box, c.bodyDk, -0.11, -0.17, 0, 0.19, 0.34, 0.03),
-        P(GEO.box, c.trim, 0.11, -0.33, 0, 0.192, 0.03, 0.034),
-        P(GEO.box, c.trim, -0.11, -0.33, 0, 0.192, 0.03, 0.034),
-      ];
     case 'pomp': // the jacket down his back from the left shoulder: collar, body, a sleeve swinging loose on either side
       return [
         T(c.body, 0, -0.31, -0.04, 0.44, 0.38, 0.58, 0.13, 0.15, { top: c.bodyLt, shade: [0.72, 1.05] }),
@@ -1164,18 +1027,6 @@ function tailParts(c, kind) {
       ];
     case 'shaggy': // the back of the open jacket, flapping loose
       return [T(c.body, 0, -0.075, -0.008, 0.46, 0.47, 0.15, 0.03, 0.035, { shade: [0.75, 1] })];
-    case 'hood':
-      return [
-        T(c.bodyDk, 0, -0.34, -0.02, 0.6, 0.46, 0.68, 0.03, 0.04, { shade: [0.7, 1.05] }),
-        P(GEO.box, tone(c.bodyDk, 0.85), -0.18, -0.7, -0.02, 0.16, 0.08, 0.03),
-        P(GEO.box, tone(c.bodyDk, 0.85), 0.13, -0.69, -0.02, 0.2, 0.06, 0.03),
-      ];
-    default:
-      return [
-        T(c.bodyDk, 0, -0.25, -0.02, 0.56, 0.48, 0.5, 0.03, 0.04, { shade: [0.75, 1.05] }),
-        P(GEO.box, 0x9fbf5a, 0.12, -0.2, -0.042, 0.14, 0.12, 0.02),
-        P(GEO.box, 0x6fae44, -0.1, -0.36, -0.042, 0.18, 0.1, 0.02),
-      ];
   }
 }
 
@@ -1440,7 +1291,7 @@ export class PlayerModel {
     this.buckT = this.crashT = 99;
     this.goreW = 0;
     for (const k of HOG_POSE) this.hogT[k] = this.hogP[k] = 0;
-    const kind = BODY[face] || (TAIL_AT[face] ? face : 'hat');
+    const kind = BODY[face] || (TAIL_AT[face] ? face : 'cap');
     const g = this.group;
     g.scale.setScalar(look.tall || 1); // a tall hero (Aaron) is the same figure, scaled from the feet
     while (g.children.length) {

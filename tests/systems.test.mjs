@@ -4,7 +4,7 @@
 // Run with: npm test
 
 import { META_UPGRADES, metaCost, metaSpent, defaultMeta, normalizeMeta, metaStats, metaPerks, buyUpgrade, refundAll, shardsFor, heroUnlocked, unlockByFeats, buyHero } from '../src/meta.js';
-import { CHARACTERS, CHARACTER_BY_ID, TOMES, TOME_BY_ID, ITEMS, computeStats, baseStats, xpForLevel } from '../src/data.js';
+import { CHARACTERS, CHARACTER_BY_ID, TOMES, TOME_BY_ID, PROJECTILE_CARD, ITEMS, RARITIES, computeStats, baseStats, xpForLevel } from '../src/data.js';
 import { WEAPONS, WEAPON_BY_ID, EVOLUTIONS, EVO_LEVEL, makeWeapon, canEvolve, evolveWeapon, weaponName } from '../src/weapons.js';
 import { ABILITIES, makeAbility } from '../src/abilities.js';
 import { ACTIONS, Input, defaultBinds, normalizeBinds, isCloseChord } from '../src/input.js';
@@ -52,21 +52,21 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('upgrade stops at its cap', bought === hide.max && m.up.hide === hide.max, `bought ${bought}`);
   check('shards spent match the price list', m.shards === 1000 - metaSpent(hide, hide.max), `left ${m.shards}`);
   check('unknown upgrade is refused', !buyUpgrade(m, 'nope'));
-  check('bought stats reach the stat sheet', computeStats(runOf('rook', { meta: metaStats(m) })).maxHp === computeStats(runOf('rook')).maxHp + hide.per * hide.max);
+  check('bought stats reach the stat sheet', computeStats(runOf('shank', { meta: metaStats(m) })).maxHp === computeStats(runOf('shank')).maxHp + hide.per * hide.max);
   buyUpgrade(m, 'reroll');
   check('perks are reported', metaPerks(m).rerolls === 1 && metaPerks(m).revives === 0);
   const before = m.shards;
   const back = refundAll(m);
   check('refund returns every shard', m.shards === 1000 && back === 1000 - before && !Object.keys(m.up).length, `back ${back}`);
 
-  const dirty = normalizeMeta({ shards: -5, earned: 'x', up: { hide: 99, bogus: 3, edge: 2.7 }, heroes: ['kiln', 'nobody', 'rook'] });
-  check('a damaged save is cleaned', dirty.shards === 0 && dirty.up.hide === hide.max && dirty.up.edge === 2 && !('bogus' in dirty.up) && dirty.heroes.includes('kiln') && !dirty.heroes.includes('nobody'), JSON.stringify(dirty));
+  const dirty = normalizeMeta({ shards: -5, earned: 'x', up: { hide: 99, bogus: 3, edge: 2.7 }, heroes: ['dusty', 'nobody', 'zip'] });
+  check('a damaged save is cleaned', dirty.shards === 0 && dirty.up.hide === hide.max && dirty.up.edge === 2 && !('bogus' in dirty.up) && dirty.heroes.includes('dusty') && !dirty.heroes.includes('nobody'), JSON.stringify(dirty));
   check('a missing save gives the defaults', JSON.stringify(normalizeMeta(null)) === JSON.stringify(defaultMeta()));
 
   // the skin each hero wears (skins.js) is kept in the save, one per hero
-  const skins = normalizeSkins(JSON.parse('{"rook":"checkmate","zip":"checkmate","volt":"nonsense","nobody":"disco","juno":5,"__proto__":{"moss":"toadstool"},"kai":"aloha"}'));
-  check('a damaged list of skins keeps only skins their heroes have', JSON.stringify(skins) === '{"rook":"checkmate","kai":"aloha"}', JSON.stringify(skins));
-  check('and a missing or mangled one is an empty list', [null, undefined, 'rook', 3, [], ['checkmate']].every((v) => JSON.stringify(normalizeSkins(v)) === '{}'));
+  const skins = normalizeSkins(JSON.parse('{"zip":"disco","shank":"disco","dusty":"nonsense","nobody":"disco","jinwoo":5,"__proto__":{"megumi":"festival"},"kai":"aloha"}'));
+  check('a damaged list of skins keeps only skins their heroes have', JSON.stringify(skins) === '{"zip":"disco","kai":"aloha"}', JSON.stringify(skins));
+  check('and a missing or mangled one is an empty list', [null, undefined, 'zip', 3, [], ['disco']].every((v) => JSON.stringify(normalizeSkins(v)) === '{}'));
 }
 
 {
@@ -93,13 +93,13 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     pc: { reset() {}, teleport() {} },
     titleSpot: { x: 0, y: 0, z: 0 },
   });
-  check('a skin picked for a hero is kept for that hero', g.setSkin('rook', 'checkmate') === true && g.save.skins.rook === 'checkmate' && saved === 1 && g.skinFor('rook') === 'checkmate' && g.skinFor('zip') === '');
-  check('another hero’s skin, or one there is not, is refused', g.setSkin('rook', 'aloha') === false && g.setSkin('rook', 'nonsense') === false && g.skinFor('rook') === 'checkmate' && saved === 1);
-  g.previewCharacter('rook');
+  check('a skin picked for a hero is kept for that hero', g.setSkin('zip', 'disco') === true && g.save.skins.zip === 'disco' && saved === 1 && g.skinFor('zip') === 'disco' && g.skinFor('kai') === '');
+  check('another hero’s skin, or one there is not, is refused', g.setSkin('zip', 'aloha') === false && g.setSkin('zip', 'nonsense') === false && g.skinFor('zip') === 'disco' && saved === 1);
+  g.previewCharacter('zip');
   const shown = built;
-  g.setSkin('rook', '');
-  g.previewCharacter('rook');
-  check('the hero stands on the title screen in it, and in its own look again once that is picked', shown === 'rook/checkmate' && built === 'rook/' && !('rook' in g.save.skins) && saved === 2, `${shown}, then ${built}`);
+  g.setSkin('zip', '');
+  g.previewCharacter('zip');
+  check('the hero stands on the title screen in it, and in its own look again once that is picked', shown === 'zip/disco' && built === 'zip/' && !('zip' in g.save.skins) && saved === 2, `${shown}, then ${built}`);
   const old = Object.create(Game.prototype);
   old.save = {};
   check('a save from before there were skins wears none', old.skinFor('kai') === '');
@@ -119,17 +119,18 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
 {
   const m = defaultMeta();
   const locked = CHARACTERS.filter((c) => c.unlock);
-  check('two heroes start locked, twelve open', locked.length === 2 && m.heroes.length === 12, `${locked.length} locked, ${m.heroes.length} open`);
-  check('locked heroes are locked', locked.every((c) => !heroUnlocked(m, c)) && heroUnlocked(m, CHARACTER_BY_ID.rook));
+  check('one hero starts locked, eight open', locked.length === 1 && m.heroes.length === 8, `${locked.length} locked, ${m.heroes.length} open`);
+  check('locked heroes are locked', locked.every((c) => !heroUnlocked(m, c)) && heroUnlocked(m, CHARACTER_BY_ID.zip));
   check('a hero costs shards', !buyHero(m, CHARACTER_BY_ID.dusty));
   m.shards = CHARACTER_BY_ID.dusty.unlock.cost;
   check('a hero can be bought once', buyHero(m, CHARACTER_BY_ID.dusty) && m.shards === 0 && heroUnlocked(m, CHARACTER_BY_ID.dusty) && !buyHero(m, CHARACTER_BY_ID.dusty));
-  check('an open hero cannot be bought', !buyHero(m, CHARACTER_BY_ID.rook));
-  const none = unlockByFeats(m, { runs: 3, bestLevel: 12, bestKills: 300, bosses: 0, wins: 0 });
+  check('an open hero cannot be bought', !buyHero(m, CHARACTER_BY_ID.zip));
+  const fresh = defaultMeta();
+  const none = unlockByFeats(fresh, { runs: 3, bestLevel: 12, bestKills: 300, bosses: 0, wins: 0 });
   check('no deed, no unlock', none.length === 0);
-  const got = unlockByFeats(m, { runs: 9, bestLevel: 31, bestKills: 900, bosses: 2, wins: 1 }).map((c) => c.id);
-  check('deeds unlock the rest for free', got.join() === 'kiln' && m.shards === 0, got.join());
-  check('a deed is only announced once', unlockByFeats(m, { bestLevel: 99, bosses: 9, wins: 9 }).length === 0);
+  const got = unlockByFeats(fresh, { runs: 9, bestLevel: 31, bestKills: 900, bosses: 2, wins: 1 }).map((c) => c.id);
+  check('a deed unlocks its hero for free', got.join() === 'dusty' && fresh.shards === 0, got.join());
+  check('a deed is only announced once', unlockByFeats(fresh, { bestLevel: 99, bosses: 9, wins: 9 }).length === 0);
 
   const bad = CHARACTERS.filter((c) => !WEAPON_BY_ID[c.weapon] || !ABILITIES[c.ability]).map((c) => c.id);
   check('every hero has a real weapon and ability', !bad.length, bad.join(','));
@@ -137,8 +138,8 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('no two heroes share an ability', used.size === CHARACTERS.length);
   const noIcon = Object.keys(ABILITIES).filter((id) => !hasIcon(id));
   check('every ability has an icon', !noIcon.length, noIcon.join(','));
-  const ab = makeAbility('eruption');
-  check('a fresh ability is ready', ab.def === ABILITIES.eruption && ab.cd === 0 && ab.stat.dealt === 0);
+  const ab = makeAbility('fanfire');
+  check('a fresh ability is ready', ab.def === ABILITIES.fanfire && ab.cd === 0 && ab.stat.dealt === 0);
   const stats = CHARACTERS.map((c) => computeStats(runOf(c.id, { level: 40 })));
   check('every hero has a finite stat sheet at level 40', stats.every((s) => Object.values(s).every((v) => typeof v !== 'number' || Number.isFinite(v))));
 }
@@ -182,7 +183,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('every item names real stats', !badItem.length, badItem.join(','));
   const noIcon = [...TOMES, ...ITEMS, ...WEAPONS].filter((d) => !hasIcon(d.id)).map((d) => d.id);
   check('every weapon, tome and item has an icon', !noIcon.length, noIcon.join(','));
-  const s = computeStats(runOf('rook', { items: [{ def: ITEMS.find((i) => i.id === 'battery'), count: 9 }] }));
+  const s = computeStats(runOf('shank', { items: [{ def: ITEMS.find((i) => i.id === 'battery'), count: 9 }] }));
   check('ability recharge cannot go below 40%', s.abilityCd === 0.4, `${s.abilityCd}`);
 
   const d = defaultBinds();
@@ -344,7 +345,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   const { Game } = await import('../src/main.js');
   globalThis.window = had;
   const g = Object.create(Game.prototype);
-  const ch = CHARACTER_BY_ID.rook;
+  const ch = CHARACTER_BY_ID.shank;
   Object.assign(g, {
     state: 'play',
     rnd: mulberry32(11),
@@ -357,7 +358,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     hp: 1,
     shield: 0,
     stats: baseStats(),
-    run: runOf('rook', { weapons: [makeWeapon(WEAPON_BY_ID[ch.weapon])], boons: Object.fromEntries(Object.keys(baseStats()).map((k) => [k, 0])), banished: new Set(), rerolls: 1, banishes: 1, flags: {} }),
+    run: runOf('shank', { weapons: [makeWeapon(WEAPON_BY_ID[ch.weapon])], boons: Object.fromEntries(Object.keys(baseStats()).map((k) => [k, 0])), banished: new Set(), rerolls: 1, banishes: 1, flags: {} }),
     pc: { mods: {} },
     audio: { play() {}, xp() {} },
     input: { label: (a) => a },
@@ -411,10 +412,60 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('a chest opened with the tray empty shows its cards at once', ui.tray && ui.tray.title === 'PRIZE CHEST');
 }
 
+// ---------------------------------------------------------------- +1 projectile is a legendary card, not a tome
+{
+  // no tome gives projectiles: a level-up deals +1 projectile only on a legendary roll, as a card of
+  // its own that takes no tome slot
+  const had = globalThis.window;
+  globalThis.window = { addEventListener() {} };
+  const { Game } = await import('../src/main.js');
+  globalThis.window = had;
+  const legendary = RARITIES[RARITIES.length - 1];
+  const full = TOMES.slice(0, GAME.TOME_SLOTS).map((t) => t.id); // every tome slot taken
+  const game = (tomes, luck) => {
+    const g = Object.create(Game.prototype);
+    Object.assign(g, {
+      rnd: mulberry32(5),
+      level: 10,
+      pendingLevels: 0,
+      stats: { ...baseStats(), luck },
+      run: runOf(CHARACTERS[0].id, { weapons: [makeWeapon(WEAPON_BY_ID[CHARACTERS[0].weapon])], tomes: tomes.map((id) => ({ def: TOME_BY_ID[id], level: 1, value: TOME_BY_ID[id].per })), boons: {}, banished: new Set() }),
+    });
+    return g;
+  };
+  const seen = (tomes, luck, n = 6000) => {
+    const g = game(tomes, luck);
+    const cards = { proj: [], might: 0, n };
+    for (let i = 0; i < n; i++)
+      for (const c of g.makeOffers()) {
+        if (c.title === PROJECTILE_CARD.title) cards.proj.push(c);
+        if (c.title === TOME_BY_ID.might.name) cards.might++;
+      }
+    return cards;
+  };
+  check('no tome gives projectiles', !TOMES.some((t) => t.stat === 'count') && !TOME_BY_ID.volley);
+  const plain = seen(['might'], 0);
+  const packed = seen(full, 0);
+  const lucky = seen(['might'], 1);
+  const all = [...plain.proj, ...packed.proj, ...lucky.proj];
+  check('every +1 Projectile card is Legendary', all.length > 0 && all.every((c) => c.rarity === legendary && c.lines[0].startsWith('<b>+1</b>')), `${all.length} cards`);
+  check('it comes up far less often than another level of a tome', plain.proj.length * 40 < plain.might, `${plain.proj.length} +1 Projectile vs ${plain.might} Might in ${plain.n} level-ups`);
+  check('it still comes up with every tome slot taken', packed.proj.length > 0, `${packed.proj.length} in ${packed.n}`);
+  check('luck makes it come up more often', lucky.proj.length > plain.proj.length * 5, `${lucky.proj.length} with luck vs ${plain.proj.length} without`);
+  const g = game(full, 0);
+  const before = computeStats(g.run).count;
+  let card = null;
+  for (let i = 0; i < 20000 && !card; i++) card = g.makeOffers().find((c) => c.title === PROJECTILE_CARD.title) || null;
+  card.apply();
+  card.apply();
+  check('taking it adds a projectile on every weapon and leaves the tomes alone', computeStats(g.run).count === before + 2 && g.run.tomes.length === GAME.TOME_SLOTS && g.run.tomes.every((t) => t.level === 1), `${before} -> ${computeStats(g.run).count}`);
+  check('Stormrod evolves into Tempest with the Tome of Pull', EVOLUTIONS.stormrod.tome === 'pull');
+}
+
 // ---------------------------------------------------------------- the shrine circuit
 {
   const THREE = await import('three');
-  const { Interactables, rollBoons, RALLY, HOOP, rallyPar, rallyFloor } = await import('../src/objects.js');
+  const { Interactables, rollBoons, RALLY, HOOP, SWEEP, rallyPar, rallyFloor } = await import('../src/objects.js');
   const { RARITIES } = await import('../src/data.js');
 
   check('par is the straight line at the rally speed, plus the grace', Math.abs(rallyPar(140) - (140 / RALLY.SPEED + RALLY.GRACE)) < 1e-9 && rallyPar(0) === RALLY.GRACE);
@@ -446,7 +497,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   // a stand-in game around the real Interactables, with shrines put down by hand
   const shrine = (x, z) => ({ type: 'charge', x, y: 0, z, r: 4.2, t: 0, used: false, uses: 0, mesh: { material: null } });
   const make = (spots) => {
-    const g = { pc: { pos: { x: -50, y: 0, z: 0 } }, downed: false, offered: [], toasts: [], audio: { play() {} }, fx: { burst() {} }, input: { label: (a) => a }, ui: { toast: (t) => g.toasts.push(t) }, offerBoons: (c) => g.offered.push(c) };
+    const g = { pc: { pos: { x: -50, y: 0, z: 0 } }, downed: false, offered: [], toasts: [], banners: [], sounds: [], bursts: 0, audio: { play: (n) => g.sounds.push(n) }, fx: { burst: () => g.bursts++, ring() {} }, input: { label: (a) => a }, ui: { toast: (t) => g.toasts.push(t), banner: (t, sub) => g.banners.push(`${t}: ${sub}`) }, camShake() {}, offerBoons: (c) => g.offered.push(c) };
     const it = new Interactables(g, new THREE.Scene());
     g.objects = it;
     for (const [x, z] of spots) it.list.push(shrine(x, z));
@@ -481,6 +532,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     run(T, 210, RALLY.SPEED + 4);
     check('every leg in a row raises it again', s2.used && s3.used && T.g.offered.join() === '0,1,2,3');
     check('the last shrine ends the circuit', !T.ra().target && T.ra().chain === 0 && T.it.list.every((o) => o.used));
+    check('every shrine in one chain is a perfect rally: a banner and a fanfare, once', T.g.banners.join() === 'PERFECT RALLY: All 4 shrines in one chain.' && T.g.sounds.filter((n) => n === 'fanfare').length === 1);
     T.it.update(5);
     check('with no leg running there is no clock to lose', T.g.toasts.filter((t) => /broken|Too slow/.test(t)).length === 0);
   }
@@ -497,6 +549,25 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     check('but the shrine still pays, plain, and starts a new chain', s2.used && T.g.offered.join() === '0,1,0' && T.ra().chain === 0 && !!T.ra().target && s1.used);
     run(T, 210, RALLY.SPEED + 4);
     check('which builds again from there', T.g.offered.join() === '0,1,0,1');
+    check('every shrine taken, but not in one chain, is no perfect rally', T.it.list.every((o) => o.used) && T.g.banners.length === 0 && !T.g.sounds.includes('fanfare') && !T.it.party);
+  }
+  {
+    // the hero put straight through each of two shrines: the fireworks after a perfect rally
+    const T = make([[0, 0], [30, 0]]);
+    T.at(0);
+    T.it.update(1 / 60);
+    T.at(30);
+    T.it.update(1 / 60);
+    check('(a perfect rally of two)', T.g.banners.length === 1 && !!T.it.party);
+    const before = T.g.bursts;
+    T.it.update(SWEEP.FIRST - 0.05);
+    check('its fireworks wait for the fanfare\'s chord to land', T.g.bursts === before && !T.g.sounds.includes('firework'));
+    for (let i = 0; i < 120; i++) T.it.update(1 / 60);
+    check('then go off one by one over the last hoop, and stop', T.g.sounds.filter((n) => n === 'firework').length === SWEEP.SHOTS && T.g.bursts > before && !T.it.party);
+    const one = make([[0, 0]]);
+    one.at(0);
+    one.it.update(1 / 60);
+    check('a stage with one shrine has no chain to make, so no perfect rally', one.it.list[0].used && one.g.banners.length === 0);
   }
   {
     // the clock runs to the nearest shrine; reaching another one first is a new start
@@ -736,7 +807,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     Object.assign(game, { practice: true, kills: 0, time: 5, world: {}, ability: makeAbility('arise'), fx: { burst() {} }, audio: { play() {} } });
     game.killEnemy({ alive: true, x: 1, y: 2, z: 3, h: 1, boss: false, remote: false }, null);
     check('a kill in the game is a fall Arise can use', game.kills === 1 && game.ability.graves.length === 1 && game.ability.graves[0].x === 1);
-    game.ability = makeAbility('bulwark');
+    game.ability = makeAbility('fanfire');
     game.killEnemy({ alive: true, x: 1, y: 2, z: 3, h: 1, boss: false, remote: false }, null);
     check('other heroes keep no such list', game.kills === 2 && !game.ability.graves);
   }
@@ -1443,7 +1514,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     const turned = at(0, 16, 'AIR');
     check('in the air he turns round, and gores what is behind', turned === 1 && g.hits[0].e === behind && goring(g.pc, g.cam.yaw));
     g.time += 1;
-    g.stats = computeStats(runOf('rook'));
+    g.stats = computeStats(runOf('shank'));
     check('a hero without the stat gores nothing at any speed', at(0, -30) === 0);
   }
 }
@@ -1471,12 +1542,12 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('a roll out of range still finds a buff', [-1, 0, 1, 2, NaN, undefined].every((r) => STATUE_BUFFS.includes(statueBuff(r))));
 
   // the stat sheet
-  const plain = computeStats(runOf('rook', { level: 5 }));
-  const got = computeStats(runOf('rook', { level: 5, statues: { damage: 3, attackSpeed: 2, moveSpeed: 1, health: 4, crit: 1, ability: 5, size: 1, xp: 2 } }));
+  const plain = computeStats(runOf('shank', { level: 5 }));
+  const got = computeStats(runOf('shank', { level: 5, statues: { damage: 3, attackSpeed: 2, moveSpeed: 1, health: 4, crit: 1, ability: 5, size: 1, xp: 2 } }));
   check('each statue is worth 1% of its stat', near(got.damage, plain.damage + 0.03) && near(got.attackSpeed, plain.attackSpeed + 0.02) && near(got.moveSpeed, plain.moveSpeed + 0.01) && near(got.crit, plain.crit + 0.01) && near(got.size, plain.size + 0.01) && near(got.xp, plain.xp + 0.02) && near(got.abilityCd, plain.abilityCd - 0.05));
   const heart = { def: ITEMS.find((i) => i.id === 'heart'), count: 1 };
-  check('max HP statues add a share of max HP, items and tomes counted', near(got.maxHp, plain.maxHp * 1.04) && near(computeStats(runOf('rook', { statues: { health: 2 }, items: [heart] })).maxHp, (125 + 40) * 1.02));
-  check('a run with no statues is as it was', computeStats(runOf('rook')).maxHp === 125 && computeStats(runOf('rook', { statues: {} })).maxHp === 125);
+  check('max HP statues add a share of max HP, items and tomes counted', near(got.maxHp, plain.maxHp * 1.04) && near(computeStats(runOf('shank', { statues: { health: 2 }, items: [heart] })).maxHp, (120 + 40) * 1.02));
+  check('a run with no statues is as it was', computeStats(runOf('shank')).maxHp === 120 && computeStats(runOf('shank', { statues: {} })).maxHp === 120);
 
   // running into them: a stand-in game around the real Interactables
   const g = { pc: { pos: { x: 0, y: 0, z: 0 } }, downed: false, taken: [], audio: { play() {} }, fx: { burst() {}, ring() {} }, input: { label: (a) => a }, ui: { toast() {} }, takeStatue: (b) => g.taken.push(b.id) };
@@ -1512,13 +1583,13 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   globalThis.window = had;
   const game = Object.create(Game.prototype);
   const toasts = [];
-  Object.assign(game, { level: 1, run: runOf('moss', { statues: {} }), pc: { mods: {} }, ui: { toast: (t, c, sub) => toasts.push(`${t} | ${sub}`) } });
+  Object.assign(game, { level: 1, run: runOf('shank', { statues: {} }), pc: { mods: {} }, ui: { toast: (t, c, sub) => toasts.push(`${t} | ${sub}`) } });
   game.stats = computeStats(game.run);
   game.hp = 50;
   game.takeStatue(STATUE_BY_ID.health);
   game.takeStatue(STATUE_BY_ID.health);
   game.takeStatue(STATUE_BY_ID.moveSpeed);
-  check('a statue raises the stat on the spot, and the health it adds comes filled', game.statuesFound() === 3 && near(game.stats.maxHp, 115 * 1.02) && near(game.pc.mods.speed, 1.01) && near(game.hp, 50 + 115 * 0.02), `hp ${game.hp}`);
+  check('a statue raises the stat on the spot, and the health it adds comes filled', game.statuesFound() === 3 && near(game.stats.maxHp, 120 * 1.02) && near(game.pc.mods.speed, 1.01) && near(game.hp, 50 + 120 * 0.02), `hp ${game.hp}`);
   check('its toast says what it gave, and nothing more', toasts[1] === 'Golden statue: +1% max HP | ', toasts[1]);
 
   // the maps
@@ -1542,7 +1613,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   const { makeGame, sink, noop } = await import('../tools/lib/headless.mjs');
   const { Game } = await import('../src/main.js');
   const g = await makeGame({ seed: 7 });
-  g.startRun('rook');
+  g.startRun('zip');
   g.state = 'play';
   let red = null;
   g.model = sink({ flash: (on) => (red = on) });

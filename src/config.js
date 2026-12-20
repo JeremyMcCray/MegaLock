@@ -82,11 +82,13 @@ export const MOVE = {
 
   // --- wall jump / wall slide ---
   WALL_PROBE: 0.45, // [TUNED] how close a wall must be
-  WALL_UP_VY: 9.2, // [DL] toward-wall input: high vertical, low horizontal
+  // [DL] toward-wall input: high vertical, low horizontal. [TUNED] Both vertical speeds are the
+  // Deadlock-style 9.2 and 6.2 times the square root of 1.3, so wall jumps reach 30% higher.
+  WALL_UP_VY: 10.49,
   WALL_UP_PUSH: 2.6,
-  WALL_OUT_VY: 6.2, // [DL] away input: high horizontal, low vertical
+  WALL_OUT_VY: 7.07, // [DL] away input: high horizontal, low vertical
   WALL_OUT_SPEED: 10.5,
-  WALL_OUT_KEEP: 0.9, // [TUNED] fraction of incoming speed a wall bounce may keep
+  WALL_OUT_KEEP: 0.9, // [TUNED] fraction of the speed the wall stopped that a kick off it gives back
   WALL_JUMP_COST: 0.5, // [DL] first is free, each later one costs 0.5
   WALL_FATIGUE: 1.25, // [DL] fatigue window, resets on landing
   WALL_FATIGUE_MUL: 0.62, // [TUNED] jump height multiplier while fatigued

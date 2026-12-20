@@ -28,7 +28,7 @@ fix where there is an obvious one. Ordered by how much it matters.
 | The co-op screens (the lobby's third mode, the lobby's World picker, the ALLY panel and its note, the lap panel under it on Halo World, the downed pose, the revive ring, the red minimap diamond, the run menu, the BOTH DOWN screen) | The panel code is not reached by any test: the stand-in UI accepts any call. It builds | Everything: how they look, and whether they throw |
 | `tests/seeded.test.mjs` (eighth part of `npm test`): 110 checks of seeded runs. Seeds cleaned and made up; the same seed rolling the same dice and building the same maps, stage after stage and into a loop; the score and that it never falls; challenge codes written and read back for every hero and threat, found inside a message or a saved file, with every single wrong character caught; the boards in the save (a best, a worse run, rivals, a damaged save, old boards dropped). Then two stand-in games on the real `Game` methods play one seed: the Workshop left out, a locked hero open, the same level-up cards, boons and prize chest, the same next stage, the clock bonus, death and the board, a code carried from one to the other, the ladder of scores to pass, a restart, a run left from the pause menu, a dev run with no score, an ordinary run afterwards untouched | All pass | Anything in a browser: see section 10. Whether the score rewards the right things |
 | The seeded run screens (the title button, the Seeded run screen, the score panel in play, the score box on the end screen) | The real `UI` class and the real `Game` methods were run once in node against a page built by jsdom from the real `index.html`: 56 checks through real clicks, typing and key events. Typing a seed with the rest of the screen redrawing under it, the hero and threat pickers, a bad code and a good one, a challenge file opened, the panel's lines while behind and ahead, the pause menu's locked threat, the end screen's lines for a first score, a rival beaten and a worse run, Copy against a stand-in clipboard, Save as file as far as the text and the file name handed to the browser. That script was not kept | **Never seen in a browser.** jsdom lays nothing out: how any of it looks, at any window size, is unknown. The real clipboard and the real download from a page opened from disk (`file://`) were not tried |
-| The skins (`src/skins.js`): the thirteen figures, and the row of skin buttons on the title screen's nameplate and under Your hero in the multiplayer lobby | Every hero in every skin passes the art checks in `npm test` (sound geometry, the faceted style, inside its triangle budget with its four heaviest evolved weapons (10,000; Snik & Tusk 50,000), standing on the ground, holding what the hero holds). The figures were judged from `tools/modelshots.mjs skins` sheets, standing still, front and back, bare and with a crown, a halo and three weapons on the back. The buttons: the real `UI` class and the real `Game` methods were run once in node against a page built by jsdom from the real `index.html`, 15 checks through real clicks (a pick kept per hero and shown with the flourish, a locked hero dressed ahead, the lobby sending the skin, the partner's skin named, a ready player's buttons shut). That script was not kept | **Never seen in a browser or in motion.** How the button row looks beside the hero, at any window size; the figures running, sliding and riding: the Wind-Up key turning, the spores and embers, Zip on his wheels and Megumi on geta. Below 900 px wide the nameplate is hidden, and the title screen's skin buttons with it |
+| The skins (`src/skins.js`): the nine figures, and the row of skin buttons on the title screen's nameplate and under Your hero in the multiplayer lobby | Every hero in every skin passes the art checks in `npm test` (sound geometry, the faceted style, inside its triangle budget with its four heaviest evolved weapons (10,000; Snik & Tusk 50,000), standing on the ground, holding what the hero holds). The figures were judged from `tools/modelshots.mjs skins` sheets, standing still, front and back, bare and with a crown, a halo and three weapons on the back. The buttons: the real `UI` class and the real `Game` methods were run once in node against a page built by jsdom from the real `index.html`, 15 checks through real clicks (a pick kept per hero and shown with the flourish, a locked hero dressed ahead, the lobby sending the skin, the partner's skin named, a ready player's buttons shut). That script was not kept | **Never seen in a browser or in motion.** How the button row looks beside the hero, at any window size; the figures running, sliding and riding: Zip on his wheels and Megumi on geta. Below 900 px wide the nameplate is hidden, and the title screen's skin buttons with it |
 | `tools/realflow.py`: real clicks, key events, pointer lock, pause/resume, level-up by key and click, in headless Chromium | Works | Other browsers; a real mouse |
 | `tools/bindflow.py`: key bindings through the real panel (add, replace, remove, take from another action, mouse button, wheel, Esc cancel, reload, reset), in headless Chromium | 34 checks pass | Fullscreen keyboard lock; side mouse buttons; other browsers |
 | Screenshots of title, play, level-up, pause, boss, final swarm, all three stages | Looked at, fixed what was wrong | Motion, animation, sound |
@@ -154,9 +154,8 @@ Specific suspects:
   dealt very different amounts, but those runs mixed four weapons at a time and say little.
   Suspects: Corona burns for 2% of max HP per tick, which scales with the Workshop and Vitality
   with no cap; Galebow pierces everything.
-- **Abilities** (`src/abilities.js`). Cooldowns of 10 to 24 s and damage that grows with hero
-  level are first guesses. Over 75 s at levels 6 to 8 the bot got 280 damage from Bulwark and
-  about 1,000 from Bloom and Fan Fire; that spread is probably too wide. Overdrive deals no
+- **Abilities** (`src/abilities.js`). Cooldowns of 12 to 22 s and damage that grows with hero
+  level are first guesses, not weighed against each other in play. Overdrive deals no
   damage by design, so its worth cannot be read from a number at all.
 - **Shank and Jinwoo** (`data.js`, `weapons.js`, `abilities.js`, `playermodel.js`) have never been
   played or seen in a browser. The node checks prove what their weapons and abilities hit; the
@@ -316,8 +315,10 @@ Specific suspects:
   line between two shrines at 14 m/s plus one second. It knows nothing of what stands on that
   line: a tower, a crater wall or a climb costs the same clock as open ground. A hero who only
   runs (7 to 8.6 m/s) never makes a leg; whether 14 is right for one who slides and hops is a
-  guess. The clock always runs to the nearest shrine still lit, so the last legs of a stage are
-  the long ones, and reaching a different shrine first restarts the chain. The reward (0.45 luck
+  guess. The clock runs to the nearest shrine still lit (on a Halo World ring, the next one round
+  the way the hero is going: the side of the start line they are on, counted in laps), so the last
+  legs of a stage are the long ones, a shrine skipped on a ring is most of a lap away, and reaching
+  a different shrine first restarts the chain. The reward (0.45 luck
   a leg, and a rarity floor that reaches epic on the fifth leg) has not been weighed against a
   tome level. **The clock on the HUD, the pillar on the next shrine and its minimap pin have not
   been drawn by a browser.**
@@ -345,6 +346,7 @@ hop, mantle, mantle glide. These are **not** there or are knowingly different:
 | Dash jump discards momentum in Deadlock | Here a dash and a dash jump keep your speed if you were already faster. Friendlier, less faithful. | `tryDash`, `handleJump` |
 | Dash jump early press | Deadlock locks you out. Here a press up to 0.1 s early is buffered (`DASH_JUMP_EARLY`); earlier still locks out. | `handleJump` |
 | Wall jump fatigue | Deadlock: any wall jump within 1.25 s is weakened. Here: only when re-using the same wall, so zig-zag chimney climbs stay strong. | `wallJump` |
+| Wall jump momentum and height | Deadlock sets a new velocity: mostly up when you push toward the wall, mostly out when you push away. Here you keep the speed you carry along the wall and the push off it is added. Steering back along the wall brakes you rather than turning you round. Both jumps go 30% higher (`WALL_UP_VY`, `WALL_OUT_VY`). | `wallJump` |
 | Wall slide fall cap | Deadlock 600 hu/s (15.2 m/s). Here 7.5 m/s. | `WALL_SLIDE_FALL` |
 | Mantle height | Deadlock up to 4 m. Here 2.5 m. Boxes only, never terrain cliffs. Cannot be cancelled. Only triggers while airborne. | `tryMantle` |
 | Superglide | Present, but the 0.12 s window and speeds are invented. | `stepMantle` |
@@ -374,8 +376,8 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
 - Step-up is 0.5 m. No ladder, no ledge grab below mantle height other than that step.
 - Structures are placed by rejection sampling on flattened discs; the generator does not check
   that a chest on top of an alley or tower is actually reachable with base stats. Alleys are 8 to
-  10.5 m tall; the chimney test reaches 7 m with wall jumps alone, so the top needs an air jump
-  plus a mantle. Probably fine, not proven.
+  10.5 m tall; the chimney test reaches 8.2 m with wall jumps alone, so the tallest may need an
+  air jump plus a mantle. Probably fine, not proven.
 - The three stages share one generator and one set of structures; only palette, hill count, tree
   count and terrain amplitude change (`THEMES`).
 - Camera (`ChaseCamera` in `scene.js`): collision is a 10-step march that shortens the boom. It can
@@ -393,9 +395,9 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
   inside a run. The save has no version number or migration beyond `normalizeMeta` dropping what
   it does not recognise.
 - **Characters** differ by starting weapon, a few base stats, per-level growth and one active
-  ability. Dusty and Kiln reuse the bodies of older ones under a new head (`BODY` in
+  ability. Dusty wears Zip's body under a new head (`BODY` in
   `playermodel.js`); Shank, Jinwoo, Megumi, Scrawl and Kai have bodies of their own, and Snik
-  rides a boar of his own (`tusk.js`). Movement is identical for all thirteen, except that Kai's ice speeds him up while he is on it and his slides
+  rides a boar of his own (`tusk.js`). Movement is identical for all nine, except that Kai's ice speeds him up while he is on it and his slides
   lose nothing to friction above 17.5 m/s, his soft speed cap starts at 17.6 m/s instead of 14, and
   a hill pulls his slides back half as hard going up it.
 - **Weapons** have one evolution each and no other synergies. Evolved weapons keep levelling with
@@ -438,8 +440,6 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
   on slopes or in a crowd. On the practice course nothing charges, so there is nowhere to learn it.
 - **Volatile elites** blast where they die after a short telegraph, including when your own
   weapons kill them on top of you. Whether that reads as fair has not been seen in motion.
-- **Abilities and structures:** Eruption puts each blast on whatever surface is
-  under that point, so used on a tower top most of the ring lands on the ground below.
 - Weapons, enemies and pickups still have no unit tests. `tools/features.py` exercises them in the
   browser and checks outcomes loosely (damage above zero, no console errors).
 
@@ -707,12 +707,13 @@ shaders bend the picture into the ring.
 
 **Verified:**
 
-- `tests/halo.test.mjs` (75 checks): the map is the same a lap on and meets itself at the start
+- `tests/halo.test.mjs` (93 checks): the map is the same a lap on and meets itself at the start
   line; collision with a box across the start line, and with a wall two laps round; a hero running
   over the start line without a jump; the sides of the strip as the edge; the horde raised on the
   strip; a lap raising the shrine (going either way), the boss landing past it, restart, the next
   ring and the way back to a crater title screen, all on the real `Game` methods; gems and
-  chests followed round by lap; the bend and the culling on the CPU; and the ring's scene graph
+  chests followed round by lap; the rally chain running on round the ring the way the hero is
+  going, either way, and never back; the bend and the culling on the CPU; and the ring's scene graph
   built in node.
 - Drawn in headless Chromium on the graphics card at High: all three rings from ahead, overhead,
   the side and behind, after a lap with the shrine up, and the title screen after a run. No

@@ -186,8 +186,8 @@ export class Versus {
     this.threat = THREAT_DEFAULT; // the threat level of a co-op run (config.js: THREAT). The host picks it; the 1v1 modes do not use it.
     this.halo = false; // the match is played on Halo World's rings, not on craters. The host picks it, for any mode.
     // each player's hero, and the skin they wear it in ('' for its own look)
-    this.me = { hero: 'rook', skin: '', ready: false };
-    this.them = { hero: 'rook', skin: '', ready: false, here: false };
+    this.me = { hero: CHARACTERS[0].id, skin: '', ready: false };
+    this.them = { hero: CHARACTERS[0].id, skin: '', ready: false, here: false };
     this.seed = 0;
     this.round = 0;
     this.results = []; // per round: 'me' or 'them'; a High Score Challenge can also end in a 'draw'
@@ -298,7 +298,7 @@ export class Versus {
     this.halo = false; // and on craters
     this.me.hero = heroOk(this.g.save && this.g.save.character) ? this.g.save.character : this.me.hero;
     this.me.skin = this.savedSkin(this.me.hero);
-    this.them = { hero: 'rook', skin: '', ready: false, here: false };
+    this.them = { hero: CHARACTERS[0].id, skin: '', ready: false, here: false };
     // the host's own pick from the title screen is where the lobby starts
     this.threat = host ? threatIndex(this.g.settings ? this.g.settings.threat : undefined) : THREAT_DEFAULT;
     this.silent = 0;

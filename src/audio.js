@@ -41,6 +41,29 @@ const DEFS = {
   steam: ['sawtooth', 2600, 1500, 0.3, 0.32, 1],
   // Tusk running something through at a charge (gore.js): a meaty thud
   gore: ['sawtooth', 170, 50, 0.14, 0.42, 0.6],
+  // a firework going off: a crackle of noise, falling
+  firework: ['square', 1600, 380, 0.2, 0.24, 0.85],
+};
+
+// Short tunes for the rare big moment, played by name through play() like any other sound.
+// Each note: [semitones above the root, when it starts (s), how long it rings (s), gain].
+const TUNES = {
+  // every rally shrine on the stage taken in one chain (objects.js): a quick climb up the chord,
+  // then the chord itself an octave up, held, with a bright note on top. The chord lands at
+  // 0.38 s, which is when the first firework goes off (SWEEP.FIRST in objects.js).
+  fanfare: {
+    wave: 'triangle',
+    root: 523.25, // C5
+    notes: [
+      [0, 0.08, 0.14, 0.3],
+      [4, 0.17, 0.14, 0.3],
+      [7, 0.26, 0.14, 0.3],
+      [12, 0.38, 1.1, 0.24],
+      [16, 0.38, 1.1, 0.16],
+      [19, 0.38, 1.1, 0.16],
+      [24, 0.38, 0.6, 0.07],
+    ],
+  },
 };
 
 export class Audio {
@@ -83,11 +106,13 @@ export class Audio {
   play(name, vol = 1, pitch = 1) {
     const ctx = this.ctx;
     const def = DEFS[name];
-    if (!ctx || !def || this.volume <= 0) return;
+    const tune = TUNES[name];
+    if (!ctx || !(def || tune) || this.volume <= 0) return;
     const now = ctx.currentTime;
     // the same sound fired many times in one frame would just be loud mush
     if (this.last[name] && now - this.last[name] < 0.035) return;
     this.last[name] = now;
+    if (tune) return this.tune(tune, vol, pitch, now);
     const [wave, f0, f1, dur, gain, mix] = def;
     const g = ctx.createGain();
     g.gain.setValueAtTime(gain * vol, now);
@@ -119,6 +144,25 @@ export class Audio {
       ng.connect(g);
       n.start(now);
       n.stop(now + dur + 0.02);
+    }
+  }
+
+  /** A tune from TUNES, starting at `now`: each note a plain tone that comes in at once and rings away. */
+  tune(t, vol, pitch, now) {
+    const ctx = this.ctx;
+    for (const [semi, at, dur, gain] of t.notes) {
+      const t0 = now + at;
+      const o = ctx.createOscillator();
+      o.type = t.wave;
+      o.frequency.value = t.root * pitch * Math.pow(2, semi / 12);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gain * vol, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g);
+      g.connect(this.master);
+      o.start(t0);
+      o.stop(t0 + dur + 0.02);
     }
   }
 

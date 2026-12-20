@@ -212,7 +212,6 @@ function fixedDice(fn) {
       invulnT: 0,
       hurtCd: 0,
       hurtMin: 0,
-      guardT: 0,
       hurtFlash: 0,
       shieldDelay: 0,
       level: 1,

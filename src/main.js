@@ -15,7 +15,7 @@ import { Projectiles, Zones } from './combat.js';
 import { Enemies, Director, BOSSES } from './enemies.js';
 import { Pickups, Interactables, rollBoons, POWER_NAMES, POWER_COLORS } from './objects.js';
 import { WEAPONS, WEAPON_BY_ID, makeWeapon, rollWeaponUpgrade, EVOLUTIONS, EVO_LEVEL, canEvolve, evolveWeapon, weaponName } from './weapons.js';
-import { CHARACTERS, TOMES, TOME_BY_ID, RARITIES, rollRarity, rollItem, computeStats, xpForLevel, baseStats } from './data.js';
+import { CHARACTERS, TOMES, TOME_BY_ID, PROJECTILE_CARD, RARITIES, rollRarity, rollItem, computeStats, xpForLevel, baseStats } from './data.js';
 import { defaultMeta, normalizeMeta, metaStats, metaPerks, shardsFor, heroUnlocked, unlockByFeats, buyUpgrade, refundAll, buyHero } from './meta.js';
 import { makeAbility } from './abilities.js';
 import { gore, goreRecord } from './gore.js';
@@ -171,7 +171,7 @@ class Game {
   // ---------------------------------------------------------------- save / settings
 
   loadSave() {
-    this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: 'rook', skins: {}, binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
+    this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: CHARACTERS[0].id, skins: {}, binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (raw) {
@@ -382,7 +382,6 @@ class Game {
     this.seeded = null; // the seed, dice and score of a seeded run (seeded.js); null in any other
     this.ability = makeAbility(character.ability);
     this.goreStat = goreRecord(); // what Tusk's charge has done (gore.js), for the damage table
-    this.guardT = 0;
     this.overdriveT = 0;
     for (const b of ['damage', 'attackSpeed', 'count', 'size', 'crit', 'maxHp', 'regen', 'shield', 'armor', 'moveSpeed', 'luck', 'xp', 'pickup', 'staminaRegen', 'jump']) this.run.boons[b] = 0;
     this.level = 1;
@@ -1286,7 +1285,6 @@ class Game {
       return;
     }
     dmg *= 1 - s.armor / (0.75 + s.armor);
-    if (this.guardT > 0) dmg *= 0.4; // Bulwark
     this.hurtCd = HURT.GRACE;
     this.hurtMin = HURT.FLOOR;
     this.shieldDelay = 5;
@@ -1522,6 +1520,9 @@ class Game {
     }
     if (run.tomes.length < GAME.TOME_SLOTS) for (const def of TOMES) if (!ownT.has(def.id) && !ban.has('t:' + def.id)) pool.push({ kind: 'newT', def, w: (def.weight === undefined ? 1 : def.weight) * 0.75 * (wanted.has(def.id) ? 1.8 : 1) });
     for (const t of run.tomes) pool.push({ kind: 'upT', tome: t, w: 2.6 });
+    // +1 projectile is on the table only when this level's roll comes up Legendary
+    const legendary = RARITIES[RARITIES.length - 1];
+    if (rollRarity(rnd, luck) === legendary) pool.push({ kind: 'proj', w: PROJECTILE_CARD.w });
 
     const offers = [];
     for (let i = 0; i < 3 && pool.length; i++) {
@@ -1570,10 +1571,23 @@ class Game {
             w.level++;
           },
         });
+      } else if (o.kind === 'proj') {
+        const p = PROJECTILE_CARD;
+        offers.push({
+          icon: icon(p.icon, p.glyph),
+          title: p.title,
+          kind: 'No slot',
+          rarity: legendary,
+          lines: [`<b>+${p.v}</b> projectile on every weapon`, '<span class="hint">Not a tome: takes no slot</span>'],
+          // kept with the shrine boons: a plain stat total, added in by computeStats
+          apply: () => {
+            run.boons[p.stat] = (run.boons[p.stat] || 0) + p.v;
+          },
+        });
       } else {
         const def = o.kind === 'newT' ? o.def : o.tome.def;
-        const rar = def.fixed ? RARITIES[2] : rollRarity(rnd, luck);
-        const v = def.fixed ? def.per : def.per * rar.mul;
+        const rar = rollRarity(rnd, luck);
+        const v = def.per * rar.mul;
         const lvl = o.kind === 'newT' ? 0 : o.tome.level;
         offers.push({
           icon: icon(def.id, def.icon),
@@ -2000,7 +2014,6 @@ class Game {
       if (ab.def.tick) ab.def.tick(this, ab, dt);
     }
     if (ab.def && ab.def.upkeep) ab.def.upkeep(this, ab, dt);
-    this.guardT -= dt;
     this.overdriveT -= dt;
     const od = this.overdriveT > 0; // Overdrive
     pc.mods.speed = s.moveSpeed * (od ? 1.3 : 1);

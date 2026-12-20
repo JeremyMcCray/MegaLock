@@ -415,7 +415,7 @@ function fakeBrokers() {
 
 function fakeGame() {
   const g = {
-    save: { character: 'rook' },
+    save: { character: 'zip' },
     state: 'title',
     vsMode: null,
     level: 1,
@@ -520,22 +520,22 @@ function table() {
   const b = B.versus;
   check('both games see each other in the lobby', a.phase === 'lobby' && b.phase === 'lobby' && a.them.here && b.them.here && a.host && !b.host);
   b.setHero('zip');
-  a.setHero('kiln'); // locked in the campaign, open here
+  a.setHero('dusty'); // locked in the campaign, open here
   la.pump();
-  check('each sees the hero the other picked, locked heroes included', a.them.hero === 'zip' && b.them.hero === 'kiln' && a.me.hero === 'kiln');
+  check('each sees the hero the other picked, locked heroes included', a.them.hero === 'zip' && b.them.hero === 'dusty' && a.me.hero === 'dusty');
   a.setHero('nobody');
-  check('an unknown hero is refused', a.me.hero === 'kiln');
+  check('an unknown hero is refused', a.me.hero === 'dusty');
   // the skin each player wears their hero in comes from their own save (main.js: skinFor) and goes across with the hero
   check('a player with no skins picked wears their hero’s own look', a.me.skin === '' && b.them.skin === '');
-  A.skinFor = (id) => (id === 'kiln' ? 'lantern' : '');
+  A.skinFor = (id) => (id === 'dusty' ? 'starranger' : '');
   B.skinFor = (id) => (id === 'zip' ? 'disco' : '');
   a.skinChanged();
   b.skinChanged();
   la.pump();
-  check('each sees the skin the other wears their hero in', a.me.skin === 'lantern' && b.them.skin === 'lantern' && a.them.skin === 'disco');
-  b.setHero('rook');
+  check('each sees the skin the other wears their hero in', a.me.skin === 'starranger' && b.them.skin === 'starranger' && a.them.skin === 'disco');
+  b.setHero('shank');
   la.pump();
-  check('a hero picked without one is seen in its own look', a.them.hero === 'rook' && a.them.skin === '');
+  check('a hero picked without one is seen in its own look', a.them.hero === 'shank' && a.them.skin === '');
   b.setHero('zip');
   la.pump();
   check('and back in the skin when the hero that wears it is picked again', a.them.skin === 'disco');
@@ -553,7 +553,7 @@ function table() {
   la.pump();
   check('a change of mode takes "ready" back', b.mode === 'war' && !b.me.ready && !a.them.ready);
   b.setReady(true);
-  b.setHero('rook');
+  b.setHero('shank');
   check('a ready player cannot swap hero', b.me.hero === 'zip');
   B.skinFor = () => '';
   b.skinChanged();
@@ -561,7 +561,7 @@ function table() {
   check('nor skin', b.me.skin === 'disco' && a.them.skin === 'disco');
   a.setReady(true);
   la.pump();
-  check('both ready starts the same match on both sides', a.phase === 'count' && b.phase === 'count' && a.seed === b.seed && a.seed > 0 && a.mode === 'war' && b.mode === 'war' && A.log[0] === 'start:kiln:war' && B.log[0] === 'start:zip:war');
+  check('both ready starts the same match on both sides', a.phase === 'count' && b.phase === 'count' && a.seed === b.seed && a.seed > 0 && a.mode === 'war' && b.mode === 'war' && A.log[0] === 'start:dusty:war' && B.log[0] === 'start:zip:war');
   check('the lobby screen was told about each change', A.ui.changes > 3 && B.ui.changes > 3);
 
   // two builds that do not speak the same messages must not start a match
@@ -968,9 +968,9 @@ function table() {
     g.applyStats(true);
     return g;
   };
-  const a = stand('rook', 1);
-  const b = stand('rook', 999); // a different private seed: only the match seed may matter
-  check('a match leaves the Workshop out', a.stats.maxHp === 125 && a.run.rerolls === 3 && a.run.revives === 0 && a.gold === 0, `${a.stats.maxHp} HP, ${a.run.rerolls} rerolls`);
+  const a = stand('shank', 1);
+  const b = stand('shank', 999); // a different private seed: only the match seed may matter
+  check('a match leaves the Workshop out', a.stats.maxHp === 120 && a.run.rerolls === 3 && a.run.revives === 0 && a.gold === 0, `${a.stats.maxHp} HP, ${a.run.rerolls} rerolls`);
 
   const cards = (g) => {
     g.level++;
@@ -1001,7 +1001,7 @@ function table() {
   a.offerItems('Prize chest', 3, 1);
   b.offerItems('Prize chest', 3, 1);
   check('and prize chests the same items', text(a.ui.tray) === text(b.ui.tray));
-  const solo = stand('rook', 1);
+  const solo = stand('shank', 1);
   solo.vsMode = null;
   check('outside a match the dice are the run’s own', solo.dice('level2') === solo.rnd && a.dice('level2') !== a.rnd);
 
@@ -1054,7 +1054,7 @@ function table() {
 
   // a High Score Challenge is a run: a boss opens the way on, the third ends it, and so does a fall
   const scoreStand = (seed) => {
-    const g = stand('rook', seed);
+    const g = stand('shank', seed);
     g.vsMode = 'score';
     g.versus.mode = 'score';
     g.pc.vel = { x: 0, y: 0, z: 0 };

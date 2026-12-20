@@ -182,6 +182,45 @@ function run(pc, inp, sec, each) {
   check('air jump is still available after a wall jump', pc.airJumpsUsed === 0, `airJumpsUsed ${pc.airJumpsUsed}`);
 }
 
+// 8b. wall jumps keep forward momentum and reach their height -------------------------
+{
+  // In the air beside the open -X face of the wall at x = -0.5 (its normal points -X).
+  // yaw 0 faces -Z, PI faces +Z, PI/2 faces away from the wall, -PI/2 faces into it.
+  const beside = (yaw, mz, vz) => {
+    const { pc, inp } = make(-0.5 - M.RADIUS - 0.01, 0, yaw);
+    pc.teleport(pc.pos.x, 3, 0);
+    pc.onGround = false;
+    pc.airTime = 1; // long airborne: no coyote ground jump
+    pc.jumped = true;
+    pc.vel.z = vz;
+    pc.recentSpeed = Math.abs(vz);
+    inp.mz = mz;
+    inp.jumpPressed = true;
+    return { pc, inp };
+  };
+  const after = (yaw, mz) => {
+    const { pc, inp } = beside(yaw, mz, -15); // travelling along the wall at 15 m/s
+    run(pc, inp, DT);
+    return { along: -pc.vel.z, off: -pc.vel.x };
+  };
+  for (const [what, yaw, mz] of [['a kick with no input', 0, 0], ['a kick steered forward', 0, 1], ['a kick straight away', Math.PI / 2, 1], ['a climb', -Math.PI / 2, 1]]) {
+    const r = after(yaw, mz);
+    check(`${what} keeps the speed along the wall`, r.along > 14.9 && r.off > 1, `along ${r.along.toFixed(2)} off ${r.off.toFixed(2)} m/s`);
+  }
+  const back = after(Math.PI, 1);
+  check('a kick steered back brakes without reversing a fast run', back.along > 0 && back.along < 10, `along ${back.along.toFixed(2)} m/s`);
+
+  // the jumps set vertical speed outright, so the apex above the jump point is v^2 / 2g
+  for (const [what, yaw, vy] of [['climbing', -Math.PI / 2, M.WALL_UP_VY], ['kicking', Math.PI / 2, M.WALL_OUT_VY]]) {
+    const { pc, inp } = beside(yaw, 1, 0);
+    const y0 = pc.pos.y;
+    let top = y0;
+    run(pc, inp, 1.2, () => (top = Math.max(top, pc.pos.y)));
+    const expect = (vy * vy) / (2 * M.GRAVITY);
+    check(`${what} wall jump apex matches v^2/2g`, Math.abs(top - y0 - expect) < 0.08, `apex ${(top - y0).toFixed(2)} m, expected ${expect.toFixed(2)} m`);
+  }
+}
+
 // 9. chimney climb between two walls -----------------------------------------------
 {
   const { pc, inp } = make(1.85, 0);
@@ -200,6 +239,32 @@ function run(pc, inp, sec, each) {
   });
   check('zig-zag wall jumps climb a chimney', top > 5, `peak height ${top.toFixed(2)} m`);
   check('later wall jumps cost stamina', pc.stamina < 3, `stamina ${pc.stamina.toFixed(2)}`);
+}
+
+// 9b. a chimney zig-zag while travelling along it neither loses nor builds speed -----
+{
+  const { pc, inp } = make(1.85, 0, -Math.PI / 2);
+  pc.teleport(1.85, 1, 25);
+  pc.onGround = false;
+  pc.airTime = 1;
+  pc.jumped = true;
+  pc.vel.x = 5; // drifting toward the right-hand wall ...
+  pc.vel.z = -15; // ... while travelling along the chimney
+  pc.recentSpeed = Math.hypot(5, 15);
+  inp.mz = 1;
+  let toRight = true;
+  const speeds = [];
+  run(pc, inp, 3.0, () => {
+    if (!pc.onGround && pc.wallT < 0.02) {
+      speeds.push(-pc.vel.z);
+      toRight = !toRight;
+      inp.yaw = toRight ? -Math.PI / 2 : Math.PI / 2;
+      inp.jumpPressed = true;
+    }
+  });
+  const lo = Math.min(...speeds);
+  const hi = Math.max(...speeds);
+  check('chimney zig-zag keeps its speed along the chimney', speeds.length >= 5 && lo > 13.5 && hi < 15.5, `${speeds.length} touches, along ${lo.toFixed(1)}-${hi.toFixed(1)} m/s`);
 }
 
 // 10. mantle + mantle glide ---------------------------------------------------------

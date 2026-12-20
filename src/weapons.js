@@ -1254,7 +1254,7 @@ export const EVOLUTIONS = {
   cleaver: { tome: 'force', name: 'Guillotine', desc: 'Every sweep is a full circle, wider and heavier.', mul: { damage: 1.35, size: 1.2 } },
   sixgun: { tome: 'focus', name: 'Deadeye', desc: '+3 ricochets, and each ricochet hits 25% harder than the last.', mul: { damage: 1.2 }, add: { bounces: 3 } },
   ember: { tome: 'reach', name: 'Sunburst', desc: 'Bigger blasts that leave the ground burning.', mul: { damage: 1.2, size: 1.25 } },
-  stormrod: { tome: 'volley', name: 'Tempest', desc: '+3 chains that lose no power. Every strike bursts on landing.', mul: { damage: 1.2 }, add: { bounces: 3 } },
+  stormrod: { tome: 'pull', name: 'Tempest', desc: '+3 chains that lose no power. Every strike bursts on landing.', mul: { damage: 1.2 }, add: { bounces: 3 } },
   halo: { tome: 'vitality', name: 'Corona', desc: 'A wider ring that also burns for 2% of your max HP and mends you with every kill.', mul: { size: 1.3 } },
   orbit: { tome: 'swift', name: 'Asteroid Belt', desc: 'A second, wider ring of stones turns the other way.', mul: { damage: 1.25 } },
   hatchet: { tome: 'might', name: 'Skipping Axes', desc: 'Axes bounce where they land and fly a second arc.', mul: { damage: 1.3 } },

@@ -32,8 +32,8 @@ with sync_playwright() as p:
         pg.evaluate("() => window.MEGALOCK.draw()"); pg.wait_for_timeout(100); pg.screenshot(path=str(out / f"{name}.png"))
     def start(pg, char, pre=''):
         pg.evaluate("""([char, pre]) => { const g = window.MEGALOCK;
-          for (const c of ['dusty','kiln']) if (!g.save.meta.heroes.includes(c)) g.save.meta.heroes.push(c);
-          if (char === 'practice') g.startPractice('rook'); else g.startRun(char);
+          for (const c of ['dusty']) if (!g.save.meta.heroes.includes(c)) g.save.meta.heroes.push(c);
+          if (char === 'practice') g.startPractice('zip'); else g.startRun(char);
           if (pre) (new Function('g', pre))(g);
           window.__bot = { t: 0, picks: 0, maxEnemies: 0, worst: 0, simMs: 0, frames: 0, log: [], hurt: 0, lastHp: g.hp }; }""", [char, pre])
     def run(pg, until, mode='fight'):
@@ -61,11 +61,6 @@ with sync_playwright() as p:
     pg.click('#metaback'); pg.wait_for_timeout(100)
     cur = pg.evaluate("() => window.MEGALOCK.ui.current")
     check('back returns to the title', cur == 'title', str(cur))
-    for h in ['kiln']:
-        pg.evaluate("(h) => { const g = window.MEGALOCK; g.save.meta.heroes.push(h); g.ui.buildTitle(); }", h)
-        pg.click(f'.char[data-id="{h}"]'); pg.wait_for_timeout(700)
-        for _ in range(30): pg.evaluate("() => window.MEGALOCK.step(1/60)")
-        shot(pg, 'a_' + h)
     # start a run from the button: perks from the workshop arrive
     pg.click('.char[data-id="dusty"]'); pg.click('#startbtn'); pg.wait_for_timeout(100)
     st = pg.evaluate("() => { const g = window.MEGALOCK; return { state: g.state, ch: g.run.character.id, rerolls: g.run.rerolls, banishes: g.run.banishes, maxHp: g.stats.maxHp, w: g.run.weapons.map(w => w.def.id) }; }")
@@ -73,7 +68,7 @@ with sync_playwright() as p:
     pg.close()
 
     # ---- B. banish at level-up
-    pg = page(); start(pg, 'rook')
+    pg = page(); start(pg, 'zip')
     pg.evaluate("() => { const g = window.MEGALOCK; g.gainXp(40); for (let i = 0; i < 30 && !g.ui.tray; i++) g.step(1/60); }")
     st = pg.evaluate("() => { const g = window.MEGALOCK; return { state: g.state, cards: g.ui.tray && g.ui.tray.cards.map(c => [c.title, !!c.banKey]), foot: [...document.querySelectorAll('#tray-foot button')].map(b => b.textContent) }; }")
     check('level-up cards come up in the tray, with a banish button, and play goes on', st['state'] == 'play' and st['cards'] and any('Banish' in f for f in st['foot']), json.dumps(st))
@@ -104,7 +99,7 @@ with sync_playwright() as p:
     ids = ['cleaver','sixgun','ember','stormrod','halo','orbit','hatchet','afterburn','frost','longbow','mines','chakram']
     for gi in range(0, 13, 4):
         grp = ids[gi:gi+4]
-        pg = page(); start(pg, 'rook')
+        pg = page(); start(pg, 'zip')
         st = pg.evaluate("""(grp) => { const g = window.MEGALOCK, run = g.run;
             // build the weapons through level-up offers so only public paths are used
             const take = (pred) => { for (let n = 0; n < 4000; n++) { const o = g.makeOffers().find(pred); if (o) { o.apply(); g.applyStats(); return true; } } return false; };
@@ -140,18 +135,18 @@ with sync_playwright() as p:
         pg.close()
 
     # ---- D. every hero ability
-    for ch in ['rook', 'zip', 'volt', 'juno', 'moss', 'shank', 'jinwoo', 'megumi', 'scrawl', 'kai', 'snik', 'aaron', 'dusty', 'kiln']:
+    for ch in ['zip', 'shank', 'jinwoo', 'megumi', 'scrawl', 'kai', 'snik', 'aaron', 'dusty']:
         pg = page(); start(pg, ch, "g.run.boons.maxHp += 400; g.applyStats(true); window.__uses = 0; const u = g.ability.def.use; g.ability.def = { ...g.ability.def, use: (a, b) => { const r = u(a, b); if (r !== false) window.__uses++; return r; } };")
         r = run(pg, 75)
         uses = pg.evaluate("() => [window.__uses, window.MEGALOCK.ability.cd, document.getElementById('ability').className, document.getElementById('abkey').textContent]")
-        if ch in ('dusty', 'kiln', 'juno', 'shank', 'jinwoo', 'megumi', 'scrawl', 'kai', 'snik', 'aaron'): shot(pg, 'd_' + ch)
+        if ch in ('dusty', 'shank', 'jinwoo', 'megumi', 'scrawl', 'kai', 'snik', 'aaron'): shot(pg, 'd_' + ch)
         dmg = int(r['ability'].split(' ')[1][:-3])
         needs_dmg = ch not in ('zip',)
         check(f'{ch}: {r["ability"]}, used {uses[0]}x', r['state'] != 'dead' and uses[0] >= 2 and (dmg > 0 or not needs_dmg), f'key {uses[3]} lvl {r["level"]} kills {r["kills"]}')
         pg.close()
 
     # ---- E. lancers and elite modifiers
-    pg = page(); start(pg, 'rook', "g.run.boons.maxHp += 3000; g.applyStats(true);")
+    pg = page(); start(pg, 'zip', "g.run.boons.maxHp += 3000; g.applyStats(true);")
     st = pg.evaluate("""() => { const g = window.MEGALOCK, p = g.pc.pos; const made = [];
         for (let i = 0; i < 6; i++) g.enemies.spawn('lancer', p.x + 14 * Math.cos(i), p.z + 14 * Math.sin(i));
         for (const [i, a] of ['hasted', 'volatile', 'warded', 'splitting'].entries()) { const e = g.enemies.spawn('brute', p.x + 9 * Math.cos(i * 1.5 + 0.7), p.z + 9 * Math.sin(i * 1.5 + 0.7), { elite: true }); e.affix = a; if (a === 'warded') e.wardT = 6; made.push(e.affix); }
@@ -165,7 +160,7 @@ with sync_playwright() as p:
     check('fighting elites with every modifier runs clean', r['state'] != 'dead' and r['kills'] > 10, json.dumps(st2))
     # natural elites: jump the clock and let the director spawn some
     pg.close()
-    pg = page(); start(pg, 'volt', "g.run.boons.maxHp += 3000; g.run.boons.damage += 3; g.applyStats(true); g.stageTime = 420; g.runTime = 420;")
+    pg = page(); start(pg, 'kai', "g.run.boons.maxHp += 3000; g.run.boons.damage += 3; g.applyStats(true); g.stageTime = 420; g.runTime = 420;")
     r = run(pg, 60)
     st = pg.evaluate("() => { const g = window.MEGALOCK; const c = {}; let lancers = 0; g.enemies.forRadius(g.pc.pos.x, g.pc.pos.z, 400, (e) => { if (e.affix) c[e.affix] = (c[e.affix] || 0) + 1; if (e.type.charger) lancers++; }); return { affixes: c, lancers, minutes: g.director.minutes(), kills: g.kills, enemies: g.enemies.count }; }")
     shot(pg, 'e_late')
@@ -184,7 +179,7 @@ with sync_playwright() as p:
     # ---- revive perk
     pg = page()
     pg.evaluate("() => { const g = window.MEGALOCK; g.save.meta.up.phoenix = 1; }")
-    start(pg, 'rook')
+    start(pg, 'zip')
     st = pg.evaluate("() => { const g = window.MEGALOCK; const r0 = g.run.revives; g.hp = 1; for (let i = 0; i < 5; i++) g.step(1/60); g.hurtCd = 0; g.hurtPlayer(99999, null); const s1 = g.state, hp1 = g.hp, r1 = g.run.revives; for (let i = 0; i < 400; i++) g.step(1/60); g.hurtCd = 0; g.invulnT = 0; g.hurtPlayer(99999, null); for (let i = 0; i < 5; i++) g.step(1/60); return { r0, s1, hp1: Math.round(hp1), r1, s2: g.state }; }")
     check('Borrowed Time revives once', st['r0'] == 1 and st['s1'] != 'dead' and st['hp1'] > 0 and st['r1'] == 0 and st['s2'] == 'dead', json.dumps(st))
     pg.close()

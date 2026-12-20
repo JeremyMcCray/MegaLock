@@ -28,8 +28,8 @@ for (const ch of CHARACTERS) {
 
 // ---------------------------------------------------------------- pictures
 {
-  const rook = await build('hero:rook', { pose: 'run' });
-  const items = gather(rook.root);
+  const zip = await build('hero:zip', { pose: 'run' });
+  const items = gather(zip.root);
   const clear = render(items, { size: 96, bg: 'transparent', ground: false });
   const at = (img, x, y) => [...img.rgba.subarray((y * img.w + x) * 4, (y * img.w + x) * 4 + 4)];
   check('a picture on a transparent background is clear round the edge and solid in the middle', at(clear, 0, 0)[3] === 0 && at(clear, 48, 48)[3] === 255, `${at(clear, 0, 0)} / ${at(clear, 48, 48)}`);
@@ -38,7 +38,7 @@ for (const ch of CHARACTERS) {
   const png = encodePng(white);
   check('it encodes as a PNG', png.subarray(1, 4).toString() === 'PNG' && png.readUInt32BE(16) === 96);
   const before = white.rgba.reduce((n, v, i) => n + (i % 4 === 0 && v < 60 ? 1 : 0), 0);
-  label(white, 'ROOK 1', 2, 2, 2);
+  label(white, 'ZIP 1', 2, 2, 2);
   const after = white.rgba.reduce((n, v, i) => n + (i % 4 === 0 && v < 60 ? 1 : 0), 0);
   check('a label writes dark letters on it', after > before + 20, `${after - before} dark pixels`);
   check('every group of subjects expands to its members', (await expand('heroes')).length === CHARACTERS.length && (await expand('skins')).length > CHARACTERS.length);
@@ -58,22 +58,22 @@ for (const ch of CHARACTERS) {
   } catch (e) {
     refused = e.message;
   }
-  check('an unknown subject is refused with the list of real ones', /no hero "nobody".*rook/.test(refused), refused);
+  check('an unknown subject is refused with the list of real ones', /no hero "nobody".*zip/.test(refused), refused);
   check('every pose has a movement state', Object.values(POSES).every((p) => typeof p.state === 'string' && p.about));
 }
 
 // ---------------------------------------------------------------- the stand-in game and its bot
 {
   const g = await makeGame({ seed: 4 });
-  g.startRun('kiln');
-  check('the stand-in game starts a run as any hero, locked ones too', g.state === 'play' && g.run.character.id === 'kiln' && g.run.weapons[0].def.id === 'ember');
+  g.startRun('dusty');
+  check('the stand-in game starts a run as any hero, locked ones too', g.state === 'play' && g.run.character.id === 'dusty' && g.run.weapons[0].def.id === 'sixgun');
   const bot = new Bot(g).play(60);
   const r = bot.report();
   check('the bot plays it: kills, levels, uses the ability, takes its cards', r.kills > 10 && r.level > 1 && r.abilityUses > 0 && r.cards === r.level - 1 && !g.ui.tray, `${r.kills} kills, level ${r.level}, ${r.abilityUses} uses, ${r.cards} cards`);
   check('and nothing throws or draws a broken shape', !r.errors.length && !r.drawFaults.length && r.draws > 100, JSON.stringify(r.errors[0] || r.drawFaults[0] || ''));
 
   const frail = await makeGame({ seed: 4 });
-  frail.startRun('rook');
+  frail.startRun('shank');
   const imm = new Bot(frail, { immortal: true, style: 'still' });
   frail.hp = 1;
   frail.hurtCd = frail.invulnT = 0; // past the start's grace
@@ -97,7 +97,7 @@ for (const ch of CHARACTERS) {
     fs.copyFileSync(path.join(ROOT, 'tests/art.test.mjs'), path.join(tmp, 'tests/art.test.mjs'));
     fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(tmp, 'package.json'));
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(tmp, 'node_modules'), 'junction');
-    const made = spawnSync(process.execPath, ['tools/hero.mjs', 'new', 'zed', '--name', 'Zed', '--like', 'juno', '--weapon', 'mines', '--write'], { cwd: tmp, encoding: 'utf8' });
+    const made = spawnSync(process.execPath, ['tools/hero.mjs', 'new', 'zed', '--name', 'Zed', '--like', 'dusty', '--weapon', 'mines', '--write'], { cwd: tmp, encoding: 'utf8' });
     const audit = spawnSync(process.execPath, ['tools/hero.mjs', 'check', 'zed', '--json', '--secs', '15'], { cwd: tmp, encoding: 'utf8' });
     const res = audit.stdout ? JSON.parse(audit.stdout).zed : [];
     const fails = res.filter((r) => r.level === 'fail').map((r) => r.what);

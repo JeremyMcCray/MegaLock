@@ -27,15 +27,10 @@ const SHADOW_DK = 0x0d1018;
 // Where things sit on each figure. All in metres, in the space of the joint named.
 // Head space, by headgear: the height and radius of a crown resting on it, and the height a halo floats at.
 const HEAD = {
-  helm: { y: 0.44, r: 0.235, halo: 0.68 },
   cap: { y: 0.43, r: 0.215, halo: 0.62 },
-  antenna: { y: 0.425, r: 0.215, halo: 0.64 },
-  hood: { y: 0.45, r: 0.225, halo: 0.66 },
-  hat: { y: 0.52, r: 0.19, halo: 0.74 },
   pomp: { y: 0.43, r: 0.215, halo: 0.72 },
   fringe: { y: 0.46, r: 0.225, halo: 0.7 },
   brim: { y: 0.45, r: 0.215, halo: 0.68 },
-  mask: { y: 0.43, r: 0.215, halo: 0.68 },
   spiky: { y: 0.47, r: 0.235, halo: 0.9 },
   scribble: { y: 0.46, r: 0.23, halo: 0.78 },
   shaggy: { y: 0.47, r: 0.235, halo: 0.8 },
@@ -44,13 +39,13 @@ const HEAD = {
 };
 // Head space, by headgear: how far out from the middle of the head the right ear is, under
 // whatever covers it, for something tucked behind it.
-const EAR = { helm: 0.25, hood: 0.25, brim: 0.22, mask: 0.235, shaggy: 0.235, goblin: 0.21, tousled: 0.225 };
+const EAR = { brim: 0.22, shaggy: 0.235, goblin: 0.21, tousled: 0.225 };
 // Chest space, by outfit: how far back the gear on the back has to sit to clear what is already
-// there (cape, quiver, bedroll, battery pack, jacket), and the same for the small of the back.
-const BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3, tousled: -0.2 };
+// there (scarf, quiver, jacket), and the same for the small of the back.
+const BACK = { cap: -0.215, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3, tousled: -0.2 };
 const BELT_BACK = { pomp: -0.31 };
-// Upper-arm space, by outfit: the top of the shoulder (pauldrons and padding sit higher).
-const SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
+// Upper-arm space, by outfit: the top of the shoulder (a greaser's are built up).
+const SHOULDER = { pomp: 0.065 };
 
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -104,7 +99,7 @@ const BUILD = {
 
   // a band of gold with bolts of lightning standing up from it, resting on whatever the head wears
   stormrod({ face, evo }) {
-    const h = HEAD[face] || HEAD.helm;
+    const h = HEAD[face] || HEAD.cap;
     const bolt = evo ? 0xd8f4ff : 0xfff07a;
     const glow = { glow: evo ? 2.6 : 1.8 };
     const r = h.r;
@@ -199,7 +194,7 @@ const BUILD = {
 
   // a ring of light floating over the head
   halo({ face, evo }) {
-    const h = HEAD[face] || HEAD.helm;
+    const h = HEAD[face] || HEAD.cap;
     const r = evo ? 0.29 : 0.23;
     const parts = [P(GEO.ring, evo ? 0xffb02a : 0xffd75a, 0, 0, 0, r * 2, r * 2, 0.9, { glow: 1.8 }, Math.PI / 2 + 0.15)];
     if (evo) parts.push(P(GEO.ring, 0xffe9a0, 0, 0, 0, r * 1.45, r * 1.45, 0.7, { glow: 2.4 }, Math.PI / 2 + 0.15));

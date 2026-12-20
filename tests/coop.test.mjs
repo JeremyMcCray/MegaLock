@@ -39,7 +39,7 @@ function makeGame(name) {
   const g = Object.create(Game.prototype);
   const ui = sink({
     tray: null,
-    selected: 'rook',
+    selected: 'zip',
     current: null,
     banners: [],
     toasts: [],
@@ -66,7 +66,7 @@ function makeGame(name) {
   const world = makeTestWorld();
   Object.assign(g, {
     name,
-    save: { settings: {}, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: 'rook', meta: defaultMeta() },
+    save: { settings: {}, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: 'zip', meta: defaultMeta() },
     settings: { autoHop: true, invertY: false, sens: 1 },
     state: 'title',
     noLock: true,

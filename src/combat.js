@@ -217,7 +217,7 @@ export class Zones {
   }
 
   /**
-   * type: 'flame' | 'mine' | 'bomblet' | 'grove' | 'shock' | 'telegraph'
+   * type: 'flame' | 'mine' | 'bomblet' | 'shock' | 'telegraph'
    * common: x,y,z, r, life, damage, weapon, tick
    * A `telegraph` with `friendly` set hurts enemies instead of the player when it goes off.
    */
@@ -256,24 +256,6 @@ export class Zones {
           const a = Math.random() * 6.283;
           const rr = Math.random() * z.r;
           g.fx.puff(z.x + Math.cos(a) * rr, z.y + 0.2, z.z + Math.sin(a) * rr, Math.random() < 0.5 ? 0xff7a1f : 0xffc04a, 0, 2.2, 0, 0.45);
-        }
-      } else if (z.type === 'grove') {
-        // a hero ability: mends the player inside it and mires enemies
-        z.tickT -= dt;
-        if (Math.hypot(pl.x - z.x, pl.z - z.z) < z.r && Math.abs(pl.y - z.y) < 6) g.heal(z.heal * dt);
-        if (z.tickT <= 0) {
-          z.tickT = 0.4;
-          g.enemies.forRadius(z.x, z.z, z.r, (e) => {
-            if (Math.abs(e.y - z.y) > 4) return;
-            e.slowT = Math.max(e.slowT, 0.6);
-            e.slowMul = 0.4;
-            if (z.damage) g.hitEnemy(e, z.damage, z.weapon, 0, 0, 0);
-          });
-        }
-        if (Math.random() < dt * 10) {
-          const a = Math.random() * 6.283;
-          const rr = Math.random() * z.r;
-          g.fx.puff(z.x + Math.cos(a) * rr, z.y + 0.2, z.z + Math.sin(a) * rr, 0x9dff6a, 0, 1.6, 0, 0.6);
         }
       } else if (z.type === 'mine' || z.type === 'bomblet') {
         if (z.type === 'mine') {
@@ -344,10 +326,6 @@ export class Zones {
       } else if (z.type === 'bomblet') {
         batch.add('mine', z.x, z.y, z.z, 0.55, 0.55, 0.55, 0, 0, 0, 0xffffff);
         batch.add('zring', z.x, y, z.z, z.r, 1, z.r, 0, 0, 0, 0xff7a3c);
-      } else if (z.type === 'grove') {
-        const f = clamp(z.life / 0.5, 0, 1);
-        batch.add('zdisc', z.x, y, z.z, z.r * f, 1, z.r * f, 0, 0, 0, 0x2f8a3a);
-        batch.add('zring', z.x, y + 0.04, z.z, z.r * f, 1, z.r * f, 0, z.t * 0.5, 0, 0x9dff6a);
       } else if (z.type === 'shock') {
         const f = clamp(1 - z.r / z.maxR, 0.15, 1);
         batch.add('zring', z.x, y + 0.15, z.z, z.r, 1, z.r, 0, 0, 0, colorScale(0xff3b3b, f * 1.6));

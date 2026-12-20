@@ -1,7 +1,7 @@
 // What tools/photo.mjs can take a picture of, built from the game's own code, and the poses a hero
 // can be put in. A subject is named `kind:id`:
 //
-//   hero:rook          a hero in its own look          hero:kai/aloha   in a skin (skins.js)
+//   hero:zip           a hero in its own look          hero:kai/aloha   in a skin (skins.js)
 //   gear:sixgun        a weapon's gear on its own      gear:sixgun+     evolved
 //   enemy:brute        boss:mossback                   prop:chest       fx:gem
 //
@@ -114,7 +114,7 @@ export async function expand(spec) {
  */
 export async function build(spec, opts = {}) {
   const at = spec.indexOf(':');
-  if (at < 0) throw new Error(`"${spec}": name a subject as kind:id, e.g. hero:rook, enemy:brute (see --list)`);
+  if (at < 0) throw new Error(`"${spec}": name a subject as kind:id, e.g. hero:zip, enemy:brute (see --list)`);
   const kind = spec.slice(0, at);
   const id = spec.slice(at + 1);
   const L = await listOf();
@@ -136,7 +136,7 @@ export async function build(spec, opts = {}) {
     return { name: `${id}${opts.pose && opts.pose !== 'idle' ? ' ' + opts.pose : ''}`, root: pm.group, ground: true, model: pm };
   }
   if (kind === 'gear') {
-    // the pieces alone, where they hang on Rook (or opts.on), with the figure taken away: parts made to
+    // the pieces alone, where they hang on Zip (or opts.on), with the figure taken away: parts made to
     // sit inside the body (a belt's loop, a strap) show too. hero:<id> --gear <id> shows it worn.
     const { PlayerModel } = await import('../../src/playermodel.js');
     const { CHARACTERS } = await import('../../src/data.js');
@@ -144,7 +144,7 @@ export async function build(spec, opts = {}) {
     const gid = id.replace('+', '');
     known('gear', gid);
     const pm = new PlayerModel(new THREE.Group());
-    pm.setCharacter(CHARACTERS.find((c) => c.id === (opts.on || 'rook')));
+    pm.setCharacter(CHARACTERS.find((c) => c.id === (opts.on || 'zip')));
     pm.held = [];
     pm.wear([{ id: gid, evo }]);
     posePlayer(pm, 'idle', 0.2);

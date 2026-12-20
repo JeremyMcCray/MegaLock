@@ -109,7 +109,7 @@ export async function checkHero(ch, opts = {}) {
   const ab = ABILITIES[ch.ability];
   ok('ability', !!ab, `ability "${ch.ability}" exists`, 'src/abilities.js: ABILITIES');
   if (ab) {
-    ok('ability', ab.id === ch.ability && ab.name && ab.desc && !/TODO/.test(ab.desc) && ab.cd > 0 && typeof ab.use === 'function', 'has id, name, desc, cd and use()', 'src/abilities.js: see Bulwark for the shape (the desc still says TODO?)');
+    ok('ability', ab.id === ch.ability && ab.name && ab.desc && !/TODO/.test(ab.desc) && ab.cd > 0 && typeof ab.use === 'function', 'has id, name, desc, cd and use()', 'src/abilities.js: see Fan Fire for the shape (the desc still says TODO?)');
     ok('ability', CHARACTERS.filter((c) => c.ability === ch.ability).length === 1, 'no other hero has it', 'tests/systems.test.mjs checks that abilities are not shared');
     ok('ability', hasIcon(ch.ability), 'has an icon', 'src/icons.js: ICONS, hero abilities section');
   }
@@ -118,8 +118,8 @@ export async function checkHero(ch, opts = {}) {
   const H = HEAD_KINDS();
   const face = L.head;
   const kind = H.alias.has(face) ? `${face} (dressed as another outfit)` : face;
-  ok('model', H.outfit.has(face) || H.alias.has(face), `head "${kind}" has an outfit`, `src/playermodel.js: TAIL_AT (and headParts, torsoParts...). Unknown heads are dressed as 'hat'`, 'warn');
-  ok('model', H.gearHead.has(face), `head "${face}" has a place for crowns and halos`, 'src/gear.js: HEAD (otherwise they sit as on the helm)', 'warn');
+  ok('model', H.outfit.has(face) || H.alias.has(face), `head "${kind}" has an outfit`, `src/playermodel.js: TAIL_AT (and headParts, torsoParts...). Unknown heads are dressed as 'cap' (Zip)`, 'warn');
+  ok('model', H.gearHead.has(face), `head "${face}" has a place for crowns and halos`, 'src/gear.js: HEAD (otherwise they sit as on Zip\'s cap)', 'warn');
   ok('model', H.gearBack.has(face) || H.alias.has(face), `outfit "${face}" says how far back gear on the back sits`, 'src/gear.js: BACK (otherwise -0.25)', 'warn');
 
   // --- the figure, in each skin (budget, ground, materials)

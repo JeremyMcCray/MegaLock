@@ -1,6 +1,6 @@
 """Headless smoke test: loads the bundled game, plays it with a simple bot, takes screenshots.
 
-Usage: python3 tools/smoke.py [--secs 60] [--char rook|...|practice] [--bot hop|walk|fight|kite|stand] [--shots 30,60] [--eval "js"]
+Usage: python3 tools/smoke.py [--secs 60] [--char zip|...|practice] [--bot hop|walk|fight|kite|stand] [--shots 30,60] [--eval "js"]
   --shots  game-times (seconds) at which to save <out>/t<sec>.png
   --out    where screenshots go (default: <temp dir>/megalock_shots)
   --eval   JS run once before the bot starts (window.MEGALOCK is `g`), e.g. to grant weapons
@@ -11,7 +11,7 @@ from _gl import GL_ARGS
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--secs', type=float, default=60)
-ap.add_argument('--char', default='rook')
+ap.add_argument('--char', default='zip')
 ap.add_argument('--bot', default='hop')
 ap.add_argument('--shots', default='')
 ap.add_argument('--eval', default='')
@@ -26,8 +26,8 @@ async ([char, pre]) => {
   g.frame = () => {};
   await new Promise(r => setTimeout(r, 60));
   // the locked heroes are opened for this page only, so any of them can be tested
-  for (const c of ['dusty', 'kiln']) if (!g.save.meta.heroes.includes(c)) g.save.meta.heroes.push(c);
-  if (char === 'practice') g.startPractice('rook'); else g.startRun(char);
+  for (const c of ['dusty']) if (!g.save.meta.heroes.includes(c)) g.save.meta.heroes.push(c);
+  if (char === 'practice') g.startPractice('zip'); else g.startRun(char);
   if (pre) (new Function('g', pre))(g);
   window.__bot = { t: 0, picks: 0, maxEnemies: 0, worst: 0, simMs: 0, frames: 0, log: [], hurt: 0, lastHp: g.hp };
 }

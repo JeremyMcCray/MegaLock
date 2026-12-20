@@ -67,10 +67,10 @@ const pct = (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`;
 const flat = (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 10) / 10}`;
 
 // Tomes: one stat each. `per` is the common-rarity value of one level; rarity multiplies it.
+// There is no tome of projectiles: +1 projectile is the legendary card below.
 export const TOMES = [
   { id: 'might', name: 'Tome of Might', icon: '✊', stat: 'damage', per: 0.08, fmt: pct, label: 'Damage' },
   { id: 'haste', name: 'Tome of Haste', icon: '⏱', stat: 'attackSpeed', per: 0.075, fmt: pct, label: 'Attack speed' },
-  { id: 'volley', name: 'Tome of Volleys', icon: '⁂', stat: 'count', per: 1, fmt: flat, label: 'Projectiles', fixed: true, weight: 0.45, minRarity: 1 },
   { id: 'reach', name: 'Tome of Reach', icon: '◎', stat: 'size', per: 0.1, fmt: pct, label: 'Size' },
   { id: 'focus', name: 'Tome of Focus', icon: '✧', stat: 'crit', per: 0.07, fmt: pct, label: 'Crit chance' },
   { id: 'vitality', name: 'Tome of Vitality', icon: '♥', stat: 'maxHp', per: 25, fmt: flat, label: 'Max HP' },
@@ -92,6 +92,11 @@ export const TOMES = [
   { id: 'barbs', name: 'Tome of Barbs', icon: '✶', stat: 'thorns', per: 8, fmt: flat, label: 'Thorns (damage to whatever hits you, grows with your level)', weight: 0.7 },
 ];
 export const TOME_BY_ID = Object.fromEntries(TOMES.map((t) => [t.id, t]));
+
+// +1 projectile on every weapon, as a level-up card of its own. It is no tome and takes no slot. A
+// level-up deals it only when a rarity roll comes up Legendary (luck helps); once dealt, `w` is its
+// weight against the other cards, the same as another level of a tome the run holds.
+export const PROJECTILE_CARD = { stat: 'count', v: 1, title: '+1 Projectile', icon: 'volley', glyph: '⁂', w: 2.6 };
 
 // Charge-shrine boons: smaller than a tome level, but they do not take a slot.
 export const BOONS = [
@@ -183,17 +188,6 @@ export function rollItem(rnd, luck = 0, minRarity = 0) {
 // Playable characters. `look` feeds the procedural model in playermodel.js: palette, headgear, kit.
 export const CHARACTERS = [
   {
-    id: 'rook',
-    name: 'Rook',
-    title: 'Gate Sergeant',
-    weapon: 'cleaver',
-    ability: 'bulwark',
-    blurb: 'Sturdy and simple. Gains 1.5% armour every level.',
-    base: { maxHp: 125 },
-    perLevel: { armor: 0.015 },
-    look: { body: 0x4f6d8f, trim: 0xd9b25a, skin: 0xe7b98f, head: 'helm', legs: 0x4d5c7a, boots: 0x6a5240, accent: 0xc94f3f, metal: 0xaab6c6 },
-  },
-  {
     id: 'zip',
     name: 'Zip',
     title: 'Courier',
@@ -203,39 +197,6 @@ export const CHARACTERS = [
     base: { maxHp: 85, staminaMax: 4, momentum: 0.008 },
     perLevel: { moveSpeed: 0.004 },
     look: { body: 0xe8663c, trim: 0x2b2f3a, skin: 0xc98d62, head: 'cap', legs: 0x56627e, boots: 0xf2efe6, accent: 0x3fd2c8, hair: 0x4a342a },
-  },
-  {
-    id: 'volt',
-    name: 'Volt',
-    title: 'Tinker',
-    weapon: 'stormrod',
-    ability: 'discharge',
-    blurb: 'A walking capacitor. Gains 1% crit chance every level.',
-    base: { maxHp: 95 },
-    perLevel: { crit: 0.01 },
-    look: { body: 0x6c5ce7, trim: 0xf6e05e, skin: 0x9fb6c9, head: 'antenna', legs: 0x4a4580, boots: 0x8e99ad, metal: 0x8e99ad },
-  },
-  {
-    id: 'juno',
-    name: 'Juno',
-    title: 'Outrider',
-    weapon: 'longbow',
-    ability: 'updraft',
-    blurb: 'Arrows fly where you aim. Starts with an extra air jump.',
-    base: { maxHp: 90, airJumps: 2 },
-    perLevel: { projSpeed: 0.01, damage: 0.005 },
-    look: { body: 0x3f8f5a, trim: 0x8a5a2b, skin: 0xf0c7a0, head: 'hood', legs: 0x6b5a45, boots: 0x4a3524, accent: 0xe8d9a8, hair: 0x9a4a2a },
-  },
-  {
-    id: 'moss',
-    name: 'Moss',
-    title: 'Hermit',
-    weapon: 'halo',
-    ability: 'bloom',
-    blurb: 'Hard to kill. +2 max HP and +0.04 HP/s every level.',
-    base: { maxHp: 115, regen: 0.5 },
-    perLevel: { maxHp: 2, regen: 0.04 },
-    look: { body: 0x7d8f4a, trim: 0xb9a07a, skin: 0xd9c9a8, head: 'hat', legs: 0x6a6248, boots: 0x8a6a48, hair: 0xe8e4d8 },
   },
   // `look.body` is Shank's jacket, Jinwoo's coat and Megumi's uniform. `shirt` is what is worn under
   // an open jacket, `slung` keeps the left hand up on a jacket carried over that shoulder, and
@@ -386,8 +347,8 @@ export const CHARACTERS = [
       holds: ['blades'],
     },
   },
-  // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
-  // them for free (`test` reads the saved records).
+  // The hero below starts locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
+  // it for free (`test` reads the saved records).
   {
     id: 'dusty',
     name: 'Dusty',
@@ -399,18 +360,6 @@ export const CHARACTERS = [
     perLevel: { attackSpeed: 0.012 },
     look: { body: 0x9a6b3c, trim: 0x3a2a1e, skin: 0xd9a27a, head: 'brim', legs: 0x4a5570, boots: 0x3a2a1e, accent: 0xc8323a, hair: 0x2a1c14 },
     unlock: { cost: 120, feat: 'Beat a stage boss', test: (r) => r.bosses >= 1 },
-  },
-  {
-    id: 'kiln',
-    name: 'Kiln',
-    title: 'Firebrand',
-    weapon: 'ember',
-    ability: 'eruption',
-    blurb: 'Everything burns bigger. +1.2% size every level.',
-    base: { maxHp: 105, size: 1.1 },
-    perLevel: { size: 0.012 },
-    look: { body: 0x8a3a2a, trim: 0xffa23a, skin: 0xb98a6a, head: 'mask', legs: 0x3a3238, boots: 0x2a2428, accent: 0xff7a2a, metal: 0x6a6470 },
-    unlock: { cost: 250, feat: 'Reach level 30 in one run', test: (r) => r.bestLevel >= 30 },
   },
 ];
 export const CHARACTER_BY_ID = Object.fromEntries(CHARACTERS.map((c) => [c.id, c]));

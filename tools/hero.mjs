@@ -191,7 +191,7 @@ if (cmd === 'new') {
   };
   if (!id || !/^[a-z][a-z0-9]*$/.test(id)) fail('give an id: lower-case letters and digits, e.g. node tools/hero.mjs new bramble --name "Bramble"');
   if (byId(id)) fail(`there is already a hero "${id}"`);
-  const like = byId(opts.like || 'rook') || fail(`no hero "${opts.like}" to copy the look from`);
+  const like = byId(opts.like || 'zip') || fail(`no hero "${opts.like}" to copy the look from`);
   const name = typeof opts.name === 'string' ? opts.name : id[0].toUpperCase() + id.slice(1);
   const title = typeof opts.title === 'string' ? opts.title : 'Wanderer';
   const weapon = typeof opts.weapon === 'string' ? opts.weapon : like.weapon;
@@ -232,7 +232,7 @@ if (cmd === 'new') {
     name: '${abilName}',
     cd: 16,
     desc: 'TODO: what it does, as the card says it.',
-    // A stand-in so the hero plays: a shockwave round them, like Bulwark's. Replace it. An ability
+    // A stand-in so the hero plays: a shockwave round them (nova). Replace it. An ability
     // that lasts sets ab.t (seconds) and gets tick(g, ab, dt) while it runs; draw(g, ab, batch)
     // shows it; onKill(g, ab, e) hears of every kill; move(g, ab, mods) changes how the hero moves.
     use(g, ab) {

@@ -444,13 +444,15 @@ export class PlayerController {
     const fat = (this.fatigue > 0 && sameWall ? M.WALL_FATIGUE_MUL : 1) * this.mods.jump;
     this.fatigue = M.WALL_FATIGUE;
     this.lastWallBox = this.wallBox;
+    // Deviation from Deadlock: a wall jump keeps your forward momentum. Only the push off the wall
+    // is new; the speed you carry along the wall (vt, along the tangent tx, tz) is kept.
+    const tx = -nz;
+    const tz = nx;
+    const vt = v.x * tx + v.z * tz;
     const toward = hasInput ? -(wx * nx + wz * nz) : 0;
     let up = false;
     if (toward > 0.5) {
-      // [DL] holding toward the wall: climb. High vertical, low horizontal.
-      const tx = -nz;
-      const tz = nx;
-      const vt = (v.x * tx + v.z * tz) * 0.5;
+      // [DL] holding toward the wall: climb. High vertical, a small push off the wall.
       v.x = nx * M.WALL_UP_PUSH + tx * vt;
       v.z = nz * M.WALL_UP_PUSH + tz * vt;
       v.y = M.WALL_UP_VY * fat;
@@ -474,10 +476,19 @@ export class PlayerController {
           dz /= l;
         }
       }
-      // the wall already ate the speed you hit it with, so a bounce is paid out of recentSpeed
-      const sp = Math.min(26, Math.max(M.WALL_OUT_SPEED, this.recentSpeed * M.WALL_OUT_KEEP));
-      v.x = dx * sp;
-      v.z = dz * sp;
+      // The wall stopped only the part of your speed that went into it (recentSpeed still holds
+      // your speed from before the hit), so the kick pays that part back. Paying it out of all of
+      // recentSpeed would count the kept speed twice, and a chimney zig-zag would gain every jump.
+      const into = Math.sqrt(Math.max(0, this.recentSpeed * this.recentSpeed - vt * vt));
+      const sp = Math.min(26, Math.max(M.WALL_OUT_SPEED, into * M.WALL_OUT_KEEP));
+      const kn = (dx * nx + dz * nz) * sp; // the kick's part off the wall
+      const kt = (dx * tx + dz * tz) * sp; // the kick's own part along the wall
+      // Along the wall: steering back against your travel adds to it, so it brakes you (and turns
+      // you round only if you were slow). Steering the same way gives the larger of the two, not
+      // their sum, so kicks cannot build speed.
+      const along = kt * vt < 0 ? vt + kt : Math.abs(kt) > Math.abs(vt) ? kt : vt;
+      v.x = nx * kn + tx * along;
+      v.z = nz * kn + tz * along;
       v.y = M.WALL_OUT_VY * fat;
     }
     this.dashT = -1;

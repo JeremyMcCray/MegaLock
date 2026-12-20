@@ -199,7 +199,7 @@ export class Coop {
     h.z += kz;
   }
 
-  /** And one was slowed here (Frost Nova, the grove). */
+  /** And one was slowed here (Frost Nova). */
   slowed(e) {
     this.hit(e, 0, 0, 0);
     const h = this.hits.get(e.rid);

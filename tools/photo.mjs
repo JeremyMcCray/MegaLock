@@ -2,7 +2,7 @@
 // one core, a second or two a picture. Made for an agent (or a person) who wants to look at a hero,
 // a pose, a skin, a weapon or a creature without starting the game.
 //
-//   node tools/photo.mjs hero:rook                         one picture, three-quarter view, white
+//   node tools/photo.mjs hero:dusty                        one picture, three-quarter view, white
 //   node tools/photo.mjs hero:kai/aloha --view turn:8      eight views round him, in one sheet
 //   node tools/photo.mjs hero:snik --pose run,slide,ride   one picture a pose
 //   node tools/photo.mjs hero:shank --pose run --frames 8 --every 0.05     an animation strip
@@ -21,7 +21,7 @@ const HELP = `node tools/photo.mjs <subject ...> [options]
 
 Subjects  hero:<id>  hero:<id>/<skin>  gear:<weapon>[+]  enemy:<id>  boss:<id>  prop:<id>  fx:<id>
           or a whole group: heroes skins gear enemies bosses props fx         (--list names them all)
-          gear: is the pieces alone, inner parts and all; hero:rook --gear riptide+ shows it worn.
+          gear: is the pieces alone, inner parts and all; hero:zip --gear riptide+ shows it worn.
           fx: models the game colours per copy (gems, power-ups) are shown in a stand-in blue
 
   --view v[,v]     front back left right 3q (default) top, an angle in degrees, all (the five

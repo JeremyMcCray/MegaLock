@@ -31624,14 +31624,15 @@ void main() {
     // --- wall jump / wall slide ---
     WALL_PROBE: 0.45,
     // [TUNED] how close a wall must be
-    WALL_UP_VY: 9.2,
-    // [DL] toward-wall input: high vertical, low horizontal
+    // [DL] toward-wall input: high vertical, low horizontal. [TUNED] Both vertical speeds are the
+    // Deadlock-style 9.2 and 6.2 times the square root of 1.3, so wall jumps reach 30% higher.
+    WALL_UP_VY: 10.49,
     WALL_UP_PUSH: 2.6,
-    WALL_OUT_VY: 6.2,
+    WALL_OUT_VY: 7.07,
     // [DL] away input: high horizontal, low vertical
     WALL_OUT_SPEED: 10.5,
     WALL_OUT_KEEP: 0.9,
-    // [TUNED] fraction of incoming speed a wall bounce may keep
+    // [TUNED] fraction of the speed the wall stopped that a kick off it gives back
     WALL_JUMP_COST: 0.5,
     // [DL] first is free, each later one costs 0.5
     WALL_FATIGUE: 1.25,
@@ -33069,12 +33070,12 @@ void main() {
       const fat = (this.fatigue > 0 && sameWall ? MOVE.WALL_FATIGUE_MUL : 1) * this.mods.jump;
       this.fatigue = MOVE.WALL_FATIGUE;
       this.lastWallBox = this.wallBox;
+      const tx = -nz;
+      const tz = nx;
+      const vt = v.x * tx + v.z * tz;
       const toward = hasInput ? -(wx * nx + wz * nz) : 0;
       let up = false;
       if (toward > 0.5) {
-        const tx = -nz;
-        const tz = nx;
-        const vt = (v.x * tx + v.z * tz) * 0.5;
         v.x = nx * MOVE.WALL_UP_PUSH + tx * vt;
         v.z = nz * MOVE.WALL_UP_PUSH + tz * vt;
         v.y = MOVE.WALL_UP_VY * fat;
@@ -33097,9 +33098,13 @@ void main() {
             dz /= l;
           }
         }
-        const sp = Math.min(26, Math.max(MOVE.WALL_OUT_SPEED, this.recentSpeed * MOVE.WALL_OUT_KEEP));
-        v.x = dx * sp;
-        v.z = dz * sp;
+        const into = Math.sqrt(Math.max(0, this.recentSpeed * this.recentSpeed - vt * vt));
+        const sp = Math.min(26, Math.max(MOVE.WALL_OUT_SPEED, into * MOVE.WALL_OUT_KEEP));
+        const kn = (dx * nx + dz * nz) * sp;
+        const kt = (dx * tx + dz * tz) * sp;
+        const along3 = kt * vt < 0 ? vt + kt : Math.abs(kt) > Math.abs(vt) ? kt : vt;
+        v.x = nx * kn + tx * along3;
+        v.z = nz * kn + tz * along3;
         v.y = MOVE.WALL_OUT_VY * fat;
       }
       this.dashT = -1;
@@ -36688,15 +36693,15 @@ void main() {
         );
         const L = tr.leaves;
         const cp = [];
-        const blob2 = (color, x, y, z, r, sy, seed) => cp.push(ell(color, x, y, z, r, r * sy, r, { top: shadeHex(color, 1.32), shade: [0.6, 1.1], bump: [0.075, 5.5, seed], kc: 0.07 }));
-        blob2(L[0], 0, 0.3, 0, 0.78, 0.76, 1 + v);
+        const blob = (color, x, y, z, r, sy, seed) => cp.push(ell(color, x, y, z, r, r * sy, r, { top: shadeHex(color, 1.32), shade: [0.6, 1.1], bump: [0.075, 5.5, seed], kc: 0.07 }));
+        blob(L[0], 0, 0.3, 0, 0.78, 0.76, 1 + v);
         const lobes = 4 + v % 2;
         for (let i = 0; i < lobes; i++) {
           const a = i / lobes * TAU + v;
           const d = rnd.range(0.5, 0.62);
-          blob2(L[(i + 1) % L.length], Math.cos(a) * d, rnd.range(-0.05, 0.2), Math.sin(a) * d, rnd.range(0.42, 0.52), 0.82, 10 + i + v * 7);
+          blob(L[(i + 1) % L.length], Math.cos(a) * d, rnd.range(-0.05, 0.2), Math.sin(a) * d, rnd.range(0.42, 0.52), 0.82, 10 + i + v * 7);
         }
-        blob2(L[3 % L.length], rnd.range(-0.15, 0.15), 0.74, rnd.range(-0.15, 0.15), 0.46, 0.8, 30 + v);
+        blob(L[3 % L.length], rnd.range(-0.15, 0.15), 0.74, rnd.range(-0.15, 0.15), 0.46, 0.8, 30 + v);
         for (let i = 0; i < 3; i++) {
           const a = i * 2.1 + v;
           cp.push(cap(tr.trunk, 0, -0.55, 0, Math.cos(a) * 0.36, -0.02, Math.sin(a) * 0.36, 0.09, 0.06, { kc: 0.04 }));
@@ -40311,7 +40316,7 @@ void main() {
       this.list.length = 0;
     }
     /**
-     * type: 'flame' | 'mine' | 'bomblet' | 'grove' | 'shock' | 'telegraph'
+     * type: 'flame' | 'mine' | 'bomblet' | 'shock' | 'telegraph'
      * common: x,y,z, r, life, damage, weapon, tick
      * A `telegraph` with `friendly` set hurts enemies instead of the player when it goes off.
      */
@@ -40346,23 +40351,6 @@ void main() {
             const a = Math.random() * 6.283;
             const rr = Math.random() * z.r;
             g.fx.puff(z.x + Math.cos(a) * rr, z.y + 0.2, z.z + Math.sin(a) * rr, Math.random() < 0.5 ? 16742943 : 16760906, 0, 2.2, 0, 0.45);
-          }
-        } else if (z.type === "grove") {
-          z.tickT -= dt;
-          if (Math.hypot(pl.x - z.x, pl.z - z.z) < z.r && Math.abs(pl.y - z.y) < 6) g.heal(z.heal * dt);
-          if (z.tickT <= 0) {
-            z.tickT = 0.4;
-            g.enemies.forRadius(z.x, z.z, z.r, (e) => {
-              if (Math.abs(e.y - z.y) > 4) return;
-              e.slowT = Math.max(e.slowT, 0.6);
-              e.slowMul = 0.4;
-              if (z.damage) g.hitEnemy(e, z.damage, z.weapon, 0, 0, 0);
-            });
-          }
-          if (Math.random() < dt * 10) {
-            const a = Math.random() * 6.283;
-            const rr = Math.random() * z.r;
-            g.fx.puff(z.x + Math.cos(a) * rr, z.y + 0.2, z.z + Math.sin(a) * rr, 10354538, 0, 1.6, 0, 0.6);
           }
         } else if (z.type === "mine" || z.type === "bomblet") {
           if (z.type === "mine") {
@@ -40428,10 +40416,6 @@ void main() {
         } else if (z.type === "bomblet") {
           batch.add("mine", z.x, z.y, z.z, 0.55, 0.55, 0.55, 0, 0, 0, 16777215);
           batch.add("zring", z.x, y, z.z, z.r, 1, z.r, 0, 0, 0, 16742972);
-        } else if (z.type === "grove") {
-          const f2 = clamp2(z.life / 0.5, 0, 1);
-          batch.add("zdisc", z.x, y, z.z, z.r * f2, 1, z.r * f2, 0, 0, 0, 3115578);
-          batch.add("zring", z.x, y + 0.04, z.z, z.r * f2, 1, z.r * f2, 0, z.t * 0.5, 0, 10354538);
         } else if (z.type === "shock") {
           const f2 = clamp2(1 - z.r / z.maxR, 0.15, 1);
           batch.add("zring", z.x, y + 0.15, z.z, z.r, 1, z.r, 0, 0, 0, colorScale(16726843, f2 * 1.6));
@@ -42032,7 +42016,6 @@ void main() {
   var TOMES = [
     { id: "might", name: "Tome of Might", icon: "\u270A", stat: "damage", per: 0.08, fmt: pct, label: "Damage" },
     { id: "haste", name: "Tome of Haste", icon: "\u23F1", stat: "attackSpeed", per: 0.075, fmt: pct, label: "Attack speed" },
-    { id: "volley", name: "Tome of Volleys", icon: "\u2042", stat: "count", per: 1, fmt: flat, label: "Projectiles", fixed: true, weight: 0.45, minRarity: 1 },
     { id: "reach", name: "Tome of Reach", icon: "\u25CE", stat: "size", per: 0.1, fmt: pct, label: "Size" },
     { id: "focus", name: "Tome of Focus", icon: "\u2727", stat: "crit", per: 0.07, fmt: pct, label: "Crit chance" },
     { id: "vitality", name: "Tome of Vitality", icon: "\u2665", stat: "maxHp", per: 25, fmt: flat, label: "Max HP" },
@@ -42054,6 +42037,7 @@ void main() {
     { id: "barbs", name: "Tome of Barbs", icon: "\u2736", stat: "thorns", per: 8, fmt: flat, label: "Thorns (damage to whatever hits you, grows with your level)", weight: 0.7 }
   ];
   var TOME_BY_ID = Object.fromEntries(TOMES.map((t) => [t.id, t]));
+  var PROJECTILE_CARD = { stat: "count", v: 1, title: "+1 Projectile", icon: "volley", glyph: "\u2042", w: 2.6 };
   var BOONS = [
     { stat: "damage", v: 0.12, fmt: pct, label: "Damage" },
     { stat: "attackSpeed", v: 0.06, fmt: pct, label: "Attack speed" },
@@ -42131,17 +42115,6 @@ void main() {
   }
   var CHARACTERS = [
     {
-      id: "rook",
-      name: "Rook",
-      title: "Gate Sergeant",
-      weapon: "cleaver",
-      ability: "bulwark",
-      blurb: "Sturdy and simple. Gains 1.5% armour every level.",
-      base: { maxHp: 125 },
-      perLevel: { armor: 0.015 },
-      look: { body: 5205391, trim: 14266970, skin: 15186319, head: "helm", legs: 5069946, boots: 6967872, accent: 13193023, metal: 11187910 }
-    },
-    {
       id: "zip",
       name: "Zip",
       title: "Courier",
@@ -42151,39 +42124,6 @@ void main() {
       base: { maxHp: 85, staminaMax: 4, momentum: 8e-3 },
       perLevel: { moveSpeed: 4e-3 },
       look: { body: 15230524, trim: 2830138, skin: 13208930, head: "cap", legs: 5661310, boots: 15921126, accent: 4182728, hair: 4863018 }
-    },
-    {
-      id: "volt",
-      name: "Volt",
-      title: "Tinker",
-      weapon: "stormrod",
-      ability: "discharge",
-      blurb: "A walking capacitor. Gains 1% crit chance every level.",
-      base: { maxHp: 95 },
-      perLevel: { crit: 0.01 },
-      look: { body: 7101671, trim: 16179294, skin: 10467017, head: "antenna", legs: 4867456, boots: 9345453, metal: 9345453 }
-    },
-    {
-      id: "juno",
-      name: "Juno",
-      title: "Outrider",
-      weapon: "longbow",
-      ability: "updraft",
-      blurb: "Arrows fly where you aim. Starts with an extra air jump.",
-      base: { maxHp: 90, airJumps: 2 },
-      perLevel: { projSpeed: 0.01, damage: 5e-3 },
-      look: { body: 4165466, trim: 9067051, skin: 15779744, head: "hood", legs: 7035461, boots: 4863268, accent: 15260072, hair: 10111530 }
-    },
-    {
-      id: "moss",
-      name: "Moss",
-      title: "Hermit",
-      weapon: "halo",
-      ability: "bloom",
-      blurb: "Hard to kill. +2 max HP and +0.04 HP/s every level.",
-      base: { maxHp: 115, regen: 0.5 },
-      perLevel: { maxHp: 2, regen: 0.04 },
-      look: { body: 8228682, trim: 12165242, skin: 14272936, head: "hat", legs: 6971976, boots: 9071176, hair: 15262936 }
     },
     // `look.body` is Shank's jacket, Jinwoo's coat and Megumi's uniform. `shirt` is what is worn under
     // an open jacket, `slung` keeps the left hand up on a jacket carried over that shoulder, and
@@ -42334,8 +42274,8 @@ void main() {
         holds: ["blades"]
       }
     },
-    // The three below start locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
-    // them for free (`test` reads the saved records).
+    // The hero below starts locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
+    // it for free (`test` reads the saved records).
     {
       id: "dusty",
       name: "Dusty",
@@ -42347,18 +42287,6 @@ void main() {
       perLevel: { attackSpeed: 0.012 },
       look: { body: 10119996, trim: 3811870, skin: 14262906, head: "brim", legs: 4871536, boots: 3811870, accent: 13120058, hair: 2759700 },
       unlock: { cost: 120, feat: "Beat a stage boss", test: (r) => r.bosses >= 1 }
-    },
-    {
-      id: "kiln",
-      name: "Kiln",
-      title: "Firebrand",
-      weapon: "ember",
-      ability: "eruption",
-      blurb: "Everything burns bigger. +1.2% size every level.",
-      base: { maxHp: 105, size: 1.1 },
-      perLevel: { size: 0.012 },
-      look: { body: 9058858, trim: 16753210, skin: 12159594, head: "mask", legs: 3813944, boots: 2761768, accent: 16742954, metal: 6972528 },
-      unlock: { cost: 250, feat: "Reach level 30 in one run", test: (r) => r.bestLevel >= 30 }
     }
   ];
   var CHARACTER_BY_ID = Object.fromEntries(CHARACTERS.map((c2) => [c2.id, c2]));
@@ -42931,13 +42859,27 @@ void main() {
     // luck added to the boon roll for each leg in the chain
     FLOOR: [0, 0, 1, 1, 2, 3],
     // the lowest rarity a boon can roll, by legs in the chain
-    REACH: 6
+    REACH: 6,
     // metres above or below the shrine's foot that still count as through it (the hoop tops out at 5.6)
+    SET_OFF: 5,
+    // on a ring: metres past the start line before the chain follows the hero round that way
+    SLACK: 10
+    // on a ring: a shrine up to this far behind the last one is beside it, so it still comes next
+  };
+  var SWEEP = {
+    SHOTS: 5,
+    // fireworks
+    FIRST: 0.38,
+    // seconds before the first goes off: when the fanfare's chord lands
+    GAP: 0.2,
+    // seconds between them
+    COLORS: [16767050, 9236735, 16743129, 13172542]
+    // gold, the rally's blue, pink, lime, in turn
   };
   var STATUE = { REACH: 1.35, HEIGHT: 2 };
   var rallyPar = (dist) => dist / RALLY.SPEED + RALLY.GRACE;
   var rallyFloor = (chain) => RALLY.FLOOR[clamp2(Math.floor(chain) || 0, 0, RALLY.FLOOR.length - 1)];
-  var newRally = () => ({ chain: 0, target: null, from: null, t: 0, par: 0 });
+  var newRally = () => ({ chain: 0, target: null, toX: 0, from: null, t: 0, par: 0, dir: 0 });
   var PROMPTS = {
     magnet: "Magnet shrine: pull in every gem and coin",
     greed: "Gilded idol: +20% gold, enemies +5% tougher",
@@ -42958,6 +42900,7 @@ void main() {
       this.chestsOpened = 0;
       this.focus = null;
       this.rally = newRally();
+      this.party = null;
     }
     clear() {
       this.scene.remove(this.group);
@@ -42968,6 +42911,7 @@ void main() {
       this.gate = null;
       this.focus = null;
       this.rally = newRally();
+      this.party = null;
     }
     build(world) {
       this.clear();
@@ -43051,6 +42995,8 @@ void main() {
       if (g.world && g.world.ring) {
         for (const o of this.list) o.x = g.world.near(o.x, pl.x);
         for (const p of this.pots) p.x = g.world.near(p.x, pl.x);
+        const run = pl.x - g.world.spawn.x;
+        if (Math.abs(run) > RALLY.SET_OFF) ra.dir = Math.sign(run);
       }
       let best = null;
       let bestD = 1e9;
@@ -43085,6 +43031,7 @@ void main() {
       }
       this.focus = best;
       if (ra.target && ra.t > ra.par) this.breakRally();
+      if (this.party) this.fireworks(dt);
       for (const p of this.pots) {
         if (!p.alive) continue;
         const dx = pl.x - p.x;
@@ -43104,29 +43051,81 @@ void main() {
       g.audio.play("shrine", 0.7, 1 + Math.min(ra.chain, 6) * 0.1);
       g.offerBoons(ra.chain);
       const next = this.nextRally(o);
-      const nd = next ? Math.hypot(next.x - o.x, next.z - o.z) : 0;
+      const dx = next ? this.legDx(o, next) : 0;
+      const nd = next ? Math.hypot(dx, next.z - o.z) : 0;
       ra.from = o;
       ra.target = next;
+      ra.toX = o.x + dx;
       ra.t = 0;
       ra.par = next ? rallyPar(nd) : 0;
       const onward = next ? `${ra.par.toFixed(1)} s to the next shrine` : "That was the last shrine";
       if (made) g.ui.toast(`Chain \xD7${ra.chain}: better boons`, "#6ee7ff", `${Math.max(0, spare).toFixed(1)} s to spare. ${onward}.`);
       else if (next) g.ui.toast("Rally started", "#6ee7ff", `Beat the clock to the next shrine for better boons: ${ra.par.toFixed(1)} s.`);
+      if (made && !next && ra.chain + 1 === this.list.filter((s2) => s2.type === "charge").length) this.sweep(o, ra.chain + 1);
       if (!next) ra.chain = 0;
     }
-    /** The shrine a run through `o` starts the clock to: the nearest other one still lit, or null. */
+    /** A perfect rally, ending at shrine `o`, `n` shrines long: the fanfare, the banner, and the first of the show. */
+    sweep(o, n) {
+      const g = this.g;
+      const y = this.hoopAt(o).y;
+      g.audio.play("fanfare", 0.9);
+      g.ui.banner("PERFECT RALLY", `All ${n} shrines in one chain.`, "#ffd84a");
+      g.camShake(0.3);
+      g.fx.burst(o.x, y, o.z, SWEEP.COLORS[0], 50, 10, 1.2, 8, 8, 0.4);
+      g.fx.ring(o.x, o.y + 0.2, o.z, 1, 14, 0.9, SWEEP.COLORS[0]);
+      g.fx.ring(o.x, o.y + 0.2, o.z, 0.5, 9, 0.6, SWEEP.COLORS[1]);
+      this.party = { x: o.x, y, z: o.z, t: SWEEP.FIRST, left: SWEEP.SHOTS };
+    }
+    /** A perfect rally's fireworks: one bursts high over the last hoop every SWEEP.GAP until they are all gone. */
+    fireworks(dt) {
+      const p = this.party;
+      p.t -= dt;
+      if (p.t > 0) return;
+      p.t += SWEEP.GAP;
+      const a = Math.random() * TAU;
+      const r = 2 + Math.random() * 4;
+      const x = p.x + Math.cos(a) * r;
+      const y = p.y + 6 + Math.random() * 5;
+      const z = p.z + Math.sin(a) * r;
+      const fx = this.g.fx;
+      fx.burst(x, y, z, SWEEP.COLORS[(SWEEP.SHOTS - p.left) % SWEEP.COLORS.length], 36, 9, 0.9, 3, 0, 0.32);
+      fx.burst(x, y, z, 16777215, 8, 3, 0.35, 0, 0, 0.5);
+      this.g.audio.play("firework", 0.5, 0.8 + Math.random() * 0.5);
+      if (--p.left <= 0) this.party = null;
+    }
+    /**
+     * The shrine a run through `o` starts the clock to: the nearest other one still lit, or null.
+     * On a ring, once the hero has set off, it is the next one round the ring the way they are
+     * going, however far across the strip, so the chain takes the shrines in the order they come.
+     */
     nextRally(o) {
+      const dir = this.g.world && this.g.world.ring ? this.rally.dir : 0;
       let next = null;
       let nd = Infinity;
       for (const s2 of this.list) {
         if (s2.type !== "charge" || s2.used || s2 === o) continue;
-        const sd = Math.hypot(s2.x - o.x, s2.z - o.z);
+        const dx = this.legDx(o, s2);
+        const sd = dir ? dx * dir : Math.hypot(dx, s2.z - o.z);
         if (sd < nd) {
           nd = sd;
           next = s2;
         }
       }
       return next;
+    }
+    /**
+     * How far along x shrine `s` lies from `o` on a leg between them. On a ring going one way, that
+     * is forward round it, however far (a shrine up to RALLY.SLACK behind is beside `o`, so it is a
+     * step back, not a lap on); before the hero sets off, the short way round.
+     */
+    legDx(o, s2) {
+      const dx = s2.x - o.x;
+      const w = this.g.world;
+      if (!w || !w.ring) return dx;
+      const dir = this.rally.dir;
+      if (!dir) return w.wrapDx(dx);
+      const ahead = ((dir * dx + RALLY.SLACK) % w.L + w.L) % w.L - RALLY.SLACK;
+      return dir * ahead;
     }
     /** Where a shrine's hoop is: the height of its centre and the way it faces (yaw, about the world's y). */
     hoopAt(o) {
@@ -43295,7 +43294,7 @@ void main() {
             const lead = o === ra.target;
             const s2 = lead ? 1.5 : 1.1;
             const ay = top + (lead ? 1.6 : 1.1) + Math.sin(time * 2.4 + o.z) * 0.18;
-            batch.add("pointer", o.x, ay, o.z, s2, s2, s2, 0, Math.atan2(next.x - o.x, next.z - o.z), 0, lead ? ARROW_RALLY : ARROW_CHARGE);
+            batch.add("pointer", o.x, ay, o.z, s2, s2, s2, 0, Math.atan2(this.legDx(o, next), next.z - o.z), 0, lead ? ARROW_RALLY : ARROW_CHARGE);
           }
         } else if (o.type === "chest") {
           const c2 = o.cost ? 9071130 : 3119690;
@@ -44577,7 +44576,7 @@ void main() {
     cleaver: { tome: "force", name: "Guillotine", desc: "Every sweep is a full circle, wider and heavier.", mul: { damage: 1.35, size: 1.2 } },
     sixgun: { tome: "focus", name: "Deadeye", desc: "+3 ricochets, and each ricochet hits 25% harder than the last.", mul: { damage: 1.2 }, add: { bounces: 3 } },
     ember: { tome: "reach", name: "Sunburst", desc: "Bigger blasts that leave the ground burning.", mul: { damage: 1.2, size: 1.25 } },
-    stormrod: { tome: "volley", name: "Tempest", desc: "+3 chains that lose no power. Every strike bursts on landing.", mul: { damage: 1.2 }, add: { bounces: 3 } },
+    stormrod: { tome: "pull", name: "Tempest", desc: "+3 chains that lose no power. Every strike bursts on landing.", mul: { damage: 1.2 }, add: { bounces: 3 } },
     halo: { tome: "vitality", name: "Corona", desc: "A wider ring that also burns for 2% of your max HP and mends you with every kill.", mul: { size: 1.3 } },
     orbit: { tome: "swift", name: "Asteroid Belt", desc: "A second, wider ring of stones turns the other way.", mul: { damage: 1.25 } },
     hatchet: { tome: "might", name: "Skipping Axes", desc: "Axes bounce where they land and fly a second arc.", mul: { damage: 1.3 } },
@@ -44756,28 +44755,6 @@ void main() {
     });
   }
   var ABILITIES = {
-    // ------------------------------------------------------------------ Rook
-    bulwark: {
-      id: "bulwark",
-      name: "Bulwark",
-      cd: 20,
-      desc: "Slam the ground: a shockwave throws enemies back, and you take 60% less damage for 4 s.",
-      use(g, ab) {
-        const p = g.pc.pos;
-        nova(g, ab, p.x, p.y, p.z, 7.5, power(g, 40, 6), 14, 14266970);
-        g.fx.burst(p.x, p.y + 0.6, p.z, 14266970, 24, 9, 0.5);
-        g.guardT = 4;
-        g.camShake(0.45);
-        g.audio.play("slam", 0.9);
-      },
-      draw(g, ab, batch) {
-        if (g.guardT <= 0) return;
-        const p = g.pc.pos;
-        const y = g.world.surfaceAt(p.x, p.z, p.y + 0.5) + 0.14;
-        const k = Math.min(1, g.guardT / 0.5);
-        batch.add("zring", p.x, y, p.z, 1.5 * k, 1, 1.5 * k, 0, g.time * 2, 0, 14266970);
-      }
-    },
     // ------------------------------------------------------------------ Zip
     overdrive: {
       id: "overdrive",
@@ -44792,76 +44769,6 @@ void main() {
         g.audio.play("dashjump", 0.8, 1.2);
       },
       tick() {
-      }
-    },
-    // ------------------------------------------------------------------ Volt
-    discharge: {
-      id: "discharge",
-      name: "Discharge",
-      cd: 18,
-      desc: "A storm breaks over you: fourteen bolts strike nearby enemies, each bursting where it lands.",
-      use(g, ab) {
-        ab.t = 1.7;
-        ab.acc = 0;
-        g.audio.play("zap", 0.8, 0.7);
-      },
-      tick(g, ab, dt) {
-        ab.acc += dt;
-        const p = g.pc.pos;
-        while (ab.acc >= 0.12) {
-          ab.acc -= 0.12;
-          const pool = [];
-          g.enemies.forRadius(p.x, p.z, 22, (e2) => pool.push(e2));
-          if (!pool.length) continue;
-          const boss = pool.find((e2) => e2.boss);
-          const e = boss && Math.random() < 0.4 ? boss : pool[Math.floor(Math.random() * pool.length)];
-          const dmg = power(g, 24, 4);
-          g.fx.bolt(e.x + (Math.random() - 0.5) * 4, e.y + 18, e.z + (Math.random() - 0.5) * 4, e.x, e.y + e.h * 0.5, e.z, 1.3, 16179294, 0.45);
-          g.fx.ring(e.x, e.y + 0.2, e.z, 0.4, 2.8, 0.25, 16179294, "zthick");
-          g.enemies.forRadius(e.x, e.z, 2.8, (o) => g.hitEnemy(o, o === e ? dmg : dmg * 0.5, ab.stat, 0, 0, 0));
-          g.audio.play("zap", 0.4);
-        }
-      }
-    },
-    // ------------------------------------------------------------------ Juno
-    updraft: {
-      id: "updraft",
-      name: "Updraft",
-      cd: 14,
-      desc: "Launch straight up, loose a ring of piercing arrows, and get your air jump and air dash back.",
-      use(g, ab) {
-        const pc = g.pc;
-        if (pc.mantle) return false;
-        const p = pc.pos;
-        nova(g, ab, p.x, p.y, p.z, 4.5, power(g, 14, 2), 9, 15260072);
-        pc.vel.y = Math.max(pc.vel.y, 15);
-        pc.onGround = false;
-        pc.sliding = false;
-        pc.airJumpsUsed = 0;
-        pc.airDashesUsed = 0;
-        pc.downDashUsed = 0;
-        const dmg = power(g, 20, 3);
-        const n = 16;
-        for (let i = 0; i < n; i++) {
-          const a = i / n * TAU;
-          g.proj.spawn({ kind: "arrow", x: p.x + Math.cos(a), y: p.y + 1.2, z: p.z + Math.sin(a), vx: Math.cos(a) * 44, vy: 2, vz: Math.sin(a) * 44, gravity: 5, r: 0.6, damage: dmg, weapon: ab.stat, pierce: Infinity, knock: 4, life: 1.1, scale: 1.3, color: 15269808 });
-        }
-        g.audio.play("bow", 0.7, 0.8);
-        g.audio.play("pad", 0.6);
-      }
-    },
-    // ------------------------------------------------------------------ Moss
-    bloom: {
-      id: "bloom",
-      name: "Bloom",
-      cd: 24,
-      desc: "Grow a grove for 7 s. Standing in it mends 5% of your max HP a second; enemies inside are mired and stung.",
-      use(g, ab) {
-        const p = g.pc.pos;
-        const y = g.world.surfaceAt(p.x, p.z, p.y + 0.5);
-        g.zones.spawn({ type: "grove", x: p.x, y, z: p.z, r: 6.5, life: 7 * g.stats.duration, heal: g.stats.maxHp * 0.05, damage: power(g, 5, 1), weapon: ab.stat });
-        g.fx.ring(p.x, y + 0.2, p.z, 0.5, 6.5, 0.4, 10354538, "zthick");
-        g.audio.play("shrine", 0.7, 1.3);
       }
     },
     // ------------------------------------------------------------------ Dusty
@@ -44897,41 +44804,6 @@ void main() {
           g.proj.spawn({ kind: "bullet", x: p.x, y: sy, z: p.z, vx: dx / d * 80, vy: dy / d * 80, vz: dz / d * 80, r: 0.5, damage: power(g, 15, 2.5), weapon: ab.stat, pierce: 1, knock: 3, life: 1, scale: 1.5, color: 16765088 });
           g.audio.play("shot", 0.35, 1.15);
         }
-      }
-    },
-    // ------------------------------------------------------------------ Kiln
-    eruption: {
-      id: "eruption",
-      name: "Eruption",
-      cd: 18,
-      desc: "The ground around you bursts in a ring of blasts that leave it burning.",
-      use(g, ab) {
-        const p = g.pc.pos;
-        const dmg = power(g, 50, 7);
-        const size = g.stats.size;
-        const n = 8;
-        for (let i = 0; i <= n; i++) {
-          const a = i / n * TAU;
-          const rr = i === n ? 0 : 6.2 * Math.sqrt(size);
-          const x = p.x + Math.cos(a) * rr;
-          const z = p.z + Math.sin(a) * rr;
-          const y = g.world.surfaceAt(x, z, p.y + 2);
-          g.zones.spawn({
-            type: "telegraph",
-            friendly: true,
-            x,
-            y,
-            z,
-            r: 3.6 * size,
-            life: 0.35 + i * 0.05,
-            damage: dmg,
-            weapon: ab.stat,
-            onBlast: (zn) => {
-              if (g.zones.count("flame") < 150) g.zones.spawn({ type: "flame", x: zn.x, y: zn.y, z: zn.z, r: zn.r * 0.7, life: 4 * g.stats.duration, damage: dmg * 0.12, weapon: ab.stat, tick: 0.4 });
-            }
-          });
-        }
-        g.audio.play("fire", 0.8, 0.7);
       }
     },
     // ------------------------------------------------------------------ Shank
@@ -46107,25 +45979,20 @@ void main() {
   var SHADOW = 1777712;
   var SHADOW_DK = 856088;
   var HEAD = {
-    helm: { y: 0.44, r: 0.235, halo: 0.68 },
     cap: { y: 0.43, r: 0.215, halo: 0.62 },
-    antenna: { y: 0.425, r: 0.215, halo: 0.64 },
-    hood: { y: 0.45, r: 0.225, halo: 0.66 },
-    hat: { y: 0.52, r: 0.19, halo: 0.74 },
     pomp: { y: 0.43, r: 0.215, halo: 0.72 },
     fringe: { y: 0.46, r: 0.225, halo: 0.7 },
     brim: { y: 0.45, r: 0.215, halo: 0.68 },
-    mask: { y: 0.43, r: 0.215, halo: 0.68 },
     spiky: { y: 0.47, r: 0.235, halo: 0.9 },
     scribble: { y: 0.46, r: 0.23, halo: 0.78 },
     shaggy: { y: 0.47, r: 0.235, halo: 0.8 },
     goblin: { y: 0.43, r: 0.21, halo: 0.74 },
     tousled: { y: 0.46, r: 0.225, halo: 0.72 }
   };
-  var EAR = { helm: 0.25, hood: 0.25, brim: 0.22, mask: 0.235, shaggy: 0.235, goblin: 0.21, tousled: 0.225 };
-  var BACK = { helm: -0.245, cap: -0.215, antenna: -0.38, hood: -0.27, hat: -0.36, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3, tousled: -0.2 };
+  var EAR = { brim: 0.22, shaggy: 0.235, goblin: 0.21, tousled: 0.225 };
+  var BACK = { cap: -0.215, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3, tousled: -0.2 };
   var BELT_BACK = { pomp: -0.31 };
-  var SHOULDER = { helm: 0.11, antenna: 0.1, pomp: 0.065 };
+  var SHOULDER = { pomp: 0.065 };
   var _q5 = new Quaternion();
   var _e6 = new Euler();
   var _a2 = new Vector3();
@@ -46167,7 +46034,7 @@ void main() {
     },
     // a band of gold with bolts of lightning standing up from it, resting on whatever the head wears
     stormrod({ face, evo }) {
-      const h = HEAD[face] || HEAD.helm;
+      const h = HEAD[face] || HEAD.cap;
       const bolt = evo ? 14218495 : 16773242;
       const glow2 = { glow: evo ? 2.6 : 1.8 };
       const r = h.r;
@@ -46256,7 +46123,7 @@ void main() {
     },
     // a ring of light floating over the head
     halo({ face, evo }) {
-      const h = HEAD[face] || HEAD.helm;
+      const h = HEAD[face] || HEAD.cap;
       const r = evo ? 0.29 : 0.23;
       const parts = [P(GEO.ring, evo ? 16756778 : 16766810, 0, 0, 0, r * 2, r * 2, 0.9, { glow: 1.8 }, Math.PI / 2 + 0.15)];
       if (evo) parts.push(P(GEO.ring, 16771488, 0, 0, 0, r * 1.45, r * 1.45, 0.7, { glow: 2.4 }, Math.PI / 2 + 0.15));
@@ -46511,7 +46378,6 @@ void main() {
   var _m8 = new Matrix4();
   var UP4 = new Vector3(0, 1, 0);
   var tone = (hex2, k) => _c6.set(hex2).multiplyScalar(k).getHex();
-  var lerp3 = (a, b, k) => a + (b - a) * k;
   function along2(geo, color, a, b, w, d, opt = null) {
     _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const len = _v.length();
@@ -46519,7 +46385,6 @@ void main() {
     return P(geo, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, len, d, opt, _e7.x, _e7.y, _e7.z);
   }
   var bar = (color, a, b, w, d, opt) => along2(GEO.box, color, a, b, w, d, opt);
-  var blob = (color, a, b, w, d, opt) => along2(GEO.ico, color, a, b, w, d, opt);
   function cone(color, at, dir, len, w, d = w * 0.8, opt = null) {
     _v.fromArray(dir).normalize();
     return along2(GEO.cone4, color, at, [at[0] + _v.x * len, at[1] + _v.y * len, at[2] + _v.z * len], w, d, opt);
@@ -46529,62 +46394,9 @@ void main() {
     for (const g of parts) g.applyMatrix4(_m8);
     return parts;
   }
-  function prism(color, pts, z0, z1, opt = null) {
-    const v = [];
-    const n = pts.length;
-    for (let i = 1; i < n - 1; i++) v.push(...pts[0], z1, ...pts[i], z1, ...pts[i + 1], z1, ...pts[0], z0, ...pts[i + 1], z0, ...pts[i], z0);
-    for (let i = 0; i < n; i++) {
-      const a = pts[i];
-      const b = pts[(i + 1) % n];
-      v.push(...a, z0, ...b, z0, ...b, z1, ...a, z0, ...b, z1, ...a, z1);
-    }
-    const g = new BufferGeometry();
-    g.setAttribute("position", new BufferAttribute(new Float32Array(v), 3));
-    g.computeVertexNormals();
-    return P(g, color, 0, 0, 0, 1, 1, 1, opt);
-  }
-  var flipX = (pts) => pts.map(([x, y]) => [-x, y]).reverse();
   var without = (parts, ...names) => parts.filter((p) => !names.includes(p.userData.part));
   var chestFront = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * ((y - 0.195) / 0.3)) / 2;
   var SKINS = {
-    rook: [
-      {
-        id: "checkmate",
-        name: "Checkmate",
-        blurb: "The white rook off a tournament board: ivory plate over ebony cloth, a castle turret for a helm and a checkered cape.",
-        look: { body: 2894900, trim: 1513244, metal: 15722192, accent: 2894900, legs: 2500141, boots: 14866623, card: 14077106 },
-        // the crest comes off; in its place a turret flares out of the top of the helm, with
-        // battlements round its rim: a merlon on each corner and one in the middle of each side
-        head(c2, base) {
-          const p = without(base(), "crest");
-          const lit2 = tone(c2.metal, 1.1);
-          p.push(
-            P(GEO.box, c2.trim, 0, 0.432, -5e-3, 0.372, 0.02, 0.372),
-            T(c2.metal, 0, 0.48, -5e-3, 0.36, 0.48, 0.09, 0.36, 0.48, { top: lit2 }),
-            P(GEO.box, c2.trim, 0, 0.528, -5e-3, 0.49, 0.018, 0.49)
-          );
-          for (const x of [-1, 0, 1]) {
-            for (const z of [-1, 0, 1]) {
-              if (x || z) p.push(P(GEO.box, c2.metal, x * 0.19, 0.585, -5e-3 + z * 0.19, x ? 0.1 : 0.12, 0.1, z ? 0.1 : 0.12, { top: lit2 }));
-            }
-          }
-          return p;
-        },
-        // his cape in ebony, ivory squares laid over the back of it
-        tail(c2) {
-          const p = [T(c2.accent, 0, -0.31, -0.02, 0.54, 0.4, 0.62, 0.03, 0.04, { shade: [0.72, 1.05] }), P(GEO.box, c2.trim, 0, -0.6, -0.02, 0.546, 0.04, 0.036)];
-          const rows = 4;
-          const h = 0.56 / rows;
-          for (let r = 0; r < rows; r++) {
-            const y = -0.015 - h * (r + 0.5);
-            const w = lerp3(0.4, 0.54, -y / 0.62) / 3;
-            const k = lerp3(1.05, 0.72, -y / 0.62);
-            for (let col2 = 0; col2 < 3; col2++) if ((r + col2) % 2 === 0) p.push(P(GEO.box, c2.metal, (col2 - 1) * w, y, -0.046, w * 0.96, h * 0.96, 8e-3, { shade: [k, k] }));
-          }
-          return p;
-        }
-      }
-    ],
     zip: [
       {
         id: "disco",
@@ -46635,106 +46447,6 @@ void main() {
           p.push(P(GEO.box, 10726328, 0, -0.455, 0.05, 0.09, 0.02, 0.28), P(GEO.cyl6, c2.body, 0, -0.47, 0.215, 0.065, 0.045, 0.065), P(GEO.box, c2.trim, 0, -0.045, 0.085, 0.15, 0.13, 0.045, { top: tone(c2.trim, 1.7) }));
           for (const z of [-0.045, 0.145]) for (const s2 of [1, -1]) p.push(P(GEO.cyl6, c2.accent, s2 * 0.062, -0.478, z, 0.066, 0.04, 0.066, { glow: 0.9 }, Math.PI / 6, 0, Math.PI / 2));
           return p;
-        }
-      }
-    ],
-    volt: [
-      {
-        id: "windup",
-        name: "Wind-Up",
-        blurb: "A tin toy from the back of the cupboard: pressed-tin plates, a dial on his chest, lamps for eyes and a key in his back that never stops turning.",
-        look: { body: 12831186, trim: 16764730, skin: 11976136, legs: 11581636, boots: 13777964, metal: 9345453, card: 13777964 },
-        // a grille for a mouth, and rivets at the corners of the face
-        head(c2, base) {
-          const p = base();
-          for (const y of [0.05, 0.08, 0.11]) p.push(P(GEO.box, 2764090, 0, y, 0.162, 0.16, 0.014, 0.02));
-          for (const [x, y] of [[0.14, 0.33], [-0.14, 0.33], [0.14, 0.035], [-0.14, 0.035]]) p.push(P(GEO.box, tone(c2.skin, 1.2), x, y, 0.163, 0.026, 0.026, 0.02));
-          return p;
-        },
-        // the gauges and the battery pack come off: a dial in a red rim on his chest, and the key
-        // (a piece of its own, so it can turn) goes in his back
-        torso(c2, base) {
-          const p = without(base(), "gauges", "pack");
-          const red = 13777964;
-          const z = chestFront(0.35);
-          p.push(
-            P(GEO.cyl, red, 0, 0.35, z + 8e-3, 0.25, 0.03, 0.25, null, Math.PI / 2),
-            P(GEO.cyl, 16052192, 0, 0.35, z + 0.02, 0.2, 0.012, 0.2, null, Math.PI / 2),
-            bar(1777190, [0, 0.35, z + 0.029], [0.06, 0.392, z + 0.029], 0.014, 6e-3),
-            P(GEO.box, red, 0, 0.35, z + 0.03, 0.026, 0.026, 8e-3)
-          );
-          for (const [x, y] of [[0.15, 0.46], [-0.15, 0.46], [0.15, 0.24], [-0.15, 0.24]]) p.push(P(GEO.box, tone(c2.body, 1.18), x, y, chestFront(y) + 6e-3, 0.026, 0.026, 0.014));
-          return p;
-        },
-        pieces() {
-          const brass = 14725194;
-          const lobe = (s2) => P(GEO.cyl, brass, s2 * 0.095, 0, -0.17, 0.15, 0.03, 0.15, { shade: [0.85, 1.12] }, Math.PI / 2);
-          return [
-            {
-              bone: "chest",
-              at: [0, 0.3, -0.15],
-              parts: [P(GEO.cyl, tone(brass, 0.75), 0, 0, -0.08, 0.05, 0.16, 0.05, null, Math.PI / 2), P(GEO.cyl, brass, 0, 0, -0.02, 0.1, 0.03, 0.1, null, Math.PI / 2), P(GEO.box, brass, 0, 0, -0.17, 0.08, 0.06, 0.04), lobe(1), lobe(-1)],
-              // it turns while he goes, and keeps on turning when he stops
-              anim: (o, t) => o.rotation.z = t * 2.2
-            }
-          ];
-        }
-      }
-    ],
-    juno: [
-      {
-        id: "redfox",
-        name: "Red Fox",
-        blurb: "Sly as they come: a russet hood with the ears left on, a white ruff, black paws, and a brush of a tail that streams out behind her at a run.",
-        look: { body: 14248235, trim: 5911072, accent: 16314852, legs: 3812134, boots: 2300439, hair: 12079135, card: 14248235 },
-        // the tail hangs from the small of the back, not the shoulders, and swings as a cape does
-        tailAt: [0, 0.06, -0.13],
-        // the point of the hood comes off; the ears stand up from its crown, white inside, black at the tips
-        head(c2, base) {
-          const p = without(base(), "peak");
-          for (const s2 of [1, -1]) {
-            const root = [s2 * 0.1, 0.45, -0.01];
-            const dir = [s2 * 0.3, 1, -0.05];
-            _v.fromArray(dir).normalize();
-            const tip = [root[0] + _v.x * 0.15, root[1] + _v.y * 0.15, root[2] + _v.z * 0.15];
-            p.push(cone(c2.body, root, dir, 0.22, 0.15, 0.08), cone(c2.accent, [root[0], root[1] + 5e-3, root[2] + 0.028], dir, 0.16, 0.085, 0.03), cone(c2.boots, tip, dir, 0.07, 0.055, 0.03));
-          }
-          return p;
-        },
-        // the brush: from a narrow root it fills out and ends in a white tip, held out behind her
-        tail(c2) {
-          return [blob(c2.body, [0, 0.03, 0.03], [0, -0.13, -0.2], 0.14, 0.13), blob(c2.body, [0, -0.07, -0.12], [0, -0.33, -0.44], 0.3, 0.27, { shade: [0.85, 1.05] }), blob(c2.accent, [0, -0.28, -0.38], [0, -0.42, -0.6], 0.2, 0.19)];
-        }
-      }
-    ],
-    moss: [
-      {
-        id: "toadstool",
-        name: "Toadstool",
-        blurb: "Grew where he sat too long: a spotted red cap for a hat, a robe the colour of its stalk, a glowing mushroom on his belt and spores on the air round him.",
-        look: { body: 14469280, trim: 11024171, legs: 8018494, boots: 5914154, hair: 15920866, cap: 13777710, card: 13777710 },
-        // the straw hat comes off and a toadstool's cap goes on: a dome turned on a lathe (cut in
-        // twelve, so it is faceted like the rest of him), cream gills underneath and white warts on top
-        head(c2, base) {
-          const p = without(base(), "hat");
-          const dome2 = lathe([[0.47, 0, 0], [0.465, 0.06, 0], [0.42, 0.14, 0], [0.33, 0.21, 0], [0.19, 0.26, 0], [0, 0.28, 0]], 12);
-          const gills = lathe([[0, 0, 0], [0.47, 0, 0]], 12);
-          p.push(P(dome2, c2.cap, 0, 0.36, 0, 1, 1, 1, { shade: [0.82, 1.08] }), P(gills, 15853263, 0, 0.36, 0, 1, 1, 1));
-          for (const [r, y, deg, size] of TOADSTOOL_SPOTS) {
-            const a = deg * Math.PI / 180;
-            p.push(P(GEO.ico, 16512746, Math.cos(a) * r, 0.36 + y, Math.sin(a) * r, size, size * 0.8, size));
-          }
-          return p;
-        },
-        // the gourd comes off the belt; a mushroom that glows hangs there on a cord instead
-        torso(c2, base) {
-          const p = without(base(), "gourd");
-          p.push(P(GEO.box, 5916214, 0.27, 0.05, 0.07, 0.018, 0.07, 0.018), P(GEO.cyl6, 15853263, 0.27, -0.06, 0.07, 0.07, 0.11, 0.07), P(GEO.ico, 9433288, 0.27, 0, 0.07, 0.19, 0.1, 0.19, { glow: 1.6 }));
-          return p;
-        },
-        // spores drifting up off the cap
-        pieces() {
-          return [{ bone: "head", at: [0, 0.6, 0], parts: [], trail: { at: [0, 0, 0], color: 16051888, rate: 3, rise: 0.35, life: 1.2, size: 0.09 } }];
         }
       }
     ],
@@ -46991,57 +46703,6 @@ void main() {
         }
       }
     ],
-    kiln: [
-      {
-        id: "lantern",
-        name: "Jack-o\u2019-Lantern",
-        blurb: "The furnace burned down to a candle in a pumpkin: a carved grin lit from inside, a stalk for a crown, a patched coat and embers drifting up off him.",
-        look: { body: 4075343, trim: 16753210, legs: 2827314, boots: 2038308, accent: 7319098, metal: 5985126, pumpkin: 15764004, card: 15764004 },
-        // a pumpkin for a head: turned on a lathe in eight, so it has ribs, turned so one rib's face
-        // looks straight ahead; the eyes, nose and grin are cut through it and glow, two teeth left
-        // standing in the grin; a stalk on top with a curl of vine and a leaf
-        head(c2) {
-          const pk = c2.pumpkin;
-          const fire = 16761402;
-          const lit2 = { glow: 2.4 };
-          const body = lathe([[0, 0.03, 0], [0.12, 0.035, 0], [0.2, 0.07, 0], [0.235, 0.15, 0], [0.235, 0.24, 0], [0.205, 0.32, 0], [0.13, 0.37, 0], [0.04, 0.378, 0], [0, 0.362, 0]], 8);
-          const eye = [[0.02, 0.24], [0.085, 0.24], [0.055, 0.302]];
-          const end = [[-0.09, 0.075], [-0.03, 0.105], [-0.02, 0.16], [-0.09, 0.13]];
-          return [
-            P(body, pk, 0, 0, 0, 1, 1, 1, { shade: [0.72, 1.06] }, 0, Math.PI / 8, 0),
-            prism(fire, eye, 0.17, 0.212, lit2),
-            prism(fire, flipX(eye), 0.17, 0.212, lit2),
-            prism(fire, [[-0.022, 0.18], [0.022, 0.18], [0, 0.214]], 0.18, 0.226, lit2),
-            prism(fire, [[-0.082, 0.075], [0.082, 0.075], [0.082, 0.13], [-0.082, 0.13]], 0.16, 0.206, lit2),
-            ...place([prism(fire, end, 0.16, 0.206, lit2)], 0, 0, 0, 0, Math.PI / 4, 0),
-            ...place([prism(fire, flipX(end), 0.16, 0.206, lit2)], 0, 0, 0, 0, -Math.PI / 4, 0),
-            P(GEO.box, pk, 0.032, 0.117, 0.2, 0.028, 0.03, 0.03),
-            P(GEO.box, pk, -0.032, 0.088, 0.2, 0.028, 0.03, 0.03),
-            P(GEO.cyl6, 6978094, 5e-3, 0.415, 0, 0.065, 0.12, 0.065, null, 0.12, 0, -0.18),
-            bar(c2.accent, [0.02, 0.44, 5e-3], [0.085, 0.465, 0.04], 0.018, 0.018),
-            bar(c2.accent, [0.085, 0.465, 0.04], [0.115, 0.435, 0.08], 0.018, 0.018),
-            P(GEO.cone4, c2.accent, -0.075, 0.385, 0.04, 0.1, 0.03, 0.065, null, 0, 0.5, 0)
-          ];
-        },
-        // the gauges come off his chest: a kerchief at the neck and two patches sewn on in their place
-        torso(c2, base) {
-          const p = without(base(), "gauges");
-          const z = chestFront(0.32);
-          p.push(
-            P(GEO.box, c2.accent, 0, 0.5, 0, 0.38, 0.075, 0.33),
-            P(GEO.cone4, c2.accent, 0.02, 0.43, chestFront(0.43) + 0.01, 0.13, 0.12, 0.025, null, Math.PI, 0, 0.15),
-            P(GEO.box, 8022586, 0.09, 0.32, z + 4e-3, 0.1, 0.1, 0.012, null, 0, 0, 0.12),
-            P(GEO.box, 5204602, -0.1, 0.22, chestFront(0.22) + 4e-3, 0.09, 0.085, 0.012, null, 0, 0, -0.1)
-          );
-          for (const [x, y] of [[0.09, 0.37], [0.09, 0.27], [0.04, 0.32], [0.14, 0.32]]) p.push(P(GEO.box, 1775648, x, y, z + 0.012, x === 0.09 ? 0.04 : 0.012, x === 0.09 ? 0.012 : 0.04, 6e-3));
-          return p;
-        },
-        // embers drifting up out of the top of the pumpkin
-        pieces() {
-          return [{ bone: "head", at: [0, 0.4, 0], parts: [], trail: { at: [0, 0, 0], color: 16753210, rate: 2.5, run: 0.25, rise: 0.9, life: 0.7, size: 0.08 } }];
-        }
-      }
-    ],
     aaron: [
       {
         id: "steamwright",
@@ -47066,16 +46727,6 @@ void main() {
       }
     ]
   };
-  var TOADSTOOL_SPOTS = [
-    [0.425, 0.105, 55, 0.085],
-    [0.425, 0.105, 125, 0.075],
-    [0.345, 0.195, 90, 0.1],
-    [0.42, 0.11, 205, 0.08],
-    [0.42, 0.11, 335, 0.09],
-    [0.33, 0.2, 265, 0.085],
-    [0.2, 0.255, 20, 0.075],
-    [0.2, 0.255, 160, 0.07]
-  ];
   function skinOf(heroId, id) {
     if (!id || typeof id !== "string" || !Object.prototype.hasOwnProperty.call(SKINS, heroId)) return null;
     return SKINS[heroId].find((s2) => s2.id === id) || null;
@@ -47432,7 +47083,6 @@ void main() {
   }
   function pelvisParts(c2, kind) {
     const p = [T(c2.legs, 0, 0.02, 0, 0.36, 0.42, 0.2, 0.24, 0.27)];
-    if (kind === "helm" || kind === "hood" || kind === "hat") p.push(T(kind === "helm" ? c2.accent : c2.bodyDk, 0, 0.01, 0, 0.5, 0.44, 0.16, 0.34, 0.29, { shade: [0.8, 1] }));
     if (kind === "fringe") p.push(T(c2.body, 0, -0.02, 0.01, 0.5, 0.44, 0.22, 0.33, 0.29, { shade: [0.8, 1] }));
     if (kind === "spiky") p.push(T(c2.body, 0, 0, 5e-3, 0.45, 0.42, 0.16, 0.31, 0.29, { shade: [0.8, 1] }));
     if (kind === "goblin") p.push(P(GEO.box, c2.leather, 0, -0.07, 0.13, 0.17, 0.2, 0.025, null, -0.15), P(GEO.box, c2.accent, 0, -0.07, -0.13, 0.19, 0.18, 0.025, null, 0.15));
@@ -47472,13 +47122,6 @@ void main() {
     ];
     if (kind !== "spiky" && kind !== "scribble" && kind !== "shaggy" && kind !== "goblin" && kind !== "tousled") p.push(P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
     switch (kind) {
-      case "helm":
-        p.push(
-          T(c2.metal, 0, 0.36, 0.035, 0.36, 0.5, 0.26, 0.24, 0.29, { top: tone3(c2.metal, 1.15) }),
-          P(GEO.oct, c2.trim, 0, 0.38, 0.186, 0.13, 0.15, 0.04),
-          P(GEO.box, c2.trim, 0, 0.498, 0, 0.4, 0.035, 0.3)
-        );
-        break;
       case "cap":
         p.push(
           P(GEO.box, 15921126, 0, 0.3, 0.158, 0.03, 0.38, 0.02),
@@ -47490,38 +47133,6 @@ void main() {
             P(GEO.box, tone3(c2.leather, 0.8), -0.335, 0.09, -0.1, 0.02, 0.15, 0.31),
             P(GEO.box, 15921126, -0.25, 0.175, -0.1, 0.08, 0.05, 0.2)
           )
-        );
-        break;
-      case "antenna":
-        p.push(
-          ...named(
-            "gauges",
-            P(GEO.box, 2764090, 0, 0.36, 0.158, 0.27, 0.16, 0.03),
-            P(GEO.box, c2.trim, -0.05, 0.36, 0.176, 0.11, 0.05, 0.012, { glow: 1.6 }),
-            P(GEO.box, 16734794, 0.08, 0.38, 0.176, 0.04, 0.04, 0.012, { glow: 1.2 })
-          ),
-          P(GEO.box, c2.bodyLt, 0, 0.5, -0.02, 0.4, 0.07, 0.3),
-          ...named(
-            "pack",
-            P(GEO.box, c2.metal, 0, 0.33, -0.23, 0.36, 0.36, 0.16, { shade: [0.8, 1.1] }),
-            P(GEO.cyl, c2.trim, 0.09, 0.35, -0.32, 0.1, 0.28, 0.1, { glow: 1.3 }),
-            P(GEO.cyl, c2.trim, -0.09, 0.35, -0.32, 0.1, 0.28, 0.1, { glow: 1.3 })
-          ),
-          P(GEO.torus, 14255162, 0, 0.54, -0.23, 0.22, 0.22, 0.22, null, Math.PI / 2)
-        );
-        break;
-      case "hood":
-        p.push(
-          T(c2.bodyDk, 0, 0.475, 0, 0.64, 0.5, 0.1, 0.38, 0.3),
-          P(GEO.box, c2.trim, 0, 0.3, 0, 0.07, 0.6, 0.36, null, 0, 0, -0.72),
-          ...named(
-            "quiver",
-            P(GEO.cyl, tone3(c2.trim, 0.85), -0.13, 0.36, -0.25, 0.13, 0.5, 0.13, null, 0, 0, 0.35),
-            P(GEO.box, c2.accent, -0.25, 0.69, -0.25, 0.03, 0.15, 0.07, null, 0, 0, 0.35),
-            P(GEO.box, c2.accent, -0.215, 0.67, -0.29, 0.03, 0.15, 0.07, null, 0, 0.8, 0.35),
-            P(GEO.box, c2.accent, -0.275, 0.66, -0.21, 0.03, 0.15, 0.07, null, 0, -0.6, 0.35)
-          ),
-          P(GEO.box, c2.trim, 0.2, 0, 0.12, 0.12, 0.12, 0.08)
         );
         break;
       case "pomp":
@@ -47698,14 +47309,6 @@ void main() {
         );
         break;
       }
-      default:
-        p.push(
-          P(GEO.box, c2.bodyLt, 0.05, 0.34, 0.158, 0.1, 0.36, 0.02, null, 0, 0, -0.4),
-          P(GEO.cyl, 13218442, 0, 0.42, -0.25, 0.2, 0.52, 0.2, null, 0, 0, Math.PI / 2),
-          P(GEO.box, 5916214, 0.14, 0.42, -0.25, 0.04, 0.22, 0.22),
-          P(GEO.box, 5916214, -0.14, 0.42, -0.25, 0.04, 0.22, 0.22),
-          ...named("gourd", P(GEO.ico, 16771488, 0.27, -0.06, 0.07, 0.16, 0.2, 0.16, { glow: 1.5 }), P(GEO.box, 5916214, 0.27, 0.06, 0.07, 0.07, 0.05, 0.07))
-        );
     }
     return p;
   }
@@ -47716,19 +47319,8 @@ void main() {
     };
     const nose = () => p.push(P(GEO.box, tone3(c2.skin, 0.88), 0, 0.14, 0.172, 0.05, 0.06, 0.035));
     switch (kind) {
-      case "helm":
-        eyes(c2.eye);
-        p.push(
-          T(c2.metal, 0, 0.335, -5e-3, 0.43, 0.36, 0.19, 0.43, 0.36, { top: tone3(c2.metal, 1.18) }),
-          P(GEO.box, tone3(c2.metal, 0.82), 0, 0.13, -0.16, 0.42, 0.26, 0.1),
-          P(GEO.box, tone3(c2.metal, 0.9), 0.195, 0.14, 0.02, 0.045, 0.22, 0.26),
-          P(GEO.box, tone3(c2.metal, 0.9), -0.195, 0.14, 0.02, 0.045, 0.22, 0.26),
-          P(GEO.box, c2.trim, 0, 0.255, 0, 0.445, 0.045, 0.445),
-          P(GEO.box, c2.trim, 0, 0.17, 0.19, 0.05, 0.17, 0.03),
-          ...named("crest", P(GEO.box, c2.accent, 0, 0.48, -0.05, 0.07, 0.13, 0.38, { shade: [0.8, 1.1] }), P(GEO.box, c2.accent, 0, 0.36, -0.235, 0.07, 0.2, 0.06))
-        );
-        break;
       case "cap":
+      default:
         eyes(c2.eye);
         nose();
         p.push(
@@ -47738,31 +47330,6 @@ void main() {
           T(c2.body, 0, 0.39, -0.01, 0.41, 0.33, 0.13, 0.41, 0.33, { top: c2.bodyLt }),
           P(GEO.box, c2.accent, 0, 0.335, 0.27, 0.34, 0.035, 0.2, null, 0.12),
           P(GEO.box, 15921126, 0, 0.395, 0.196, 0.13, 0.075, 0.02)
-        );
-        break;
-      case "antenna":
-        eyes(c2.trim, 1.9);
-        p.push(
-          P(GEO.box, 2303546, 0, 0.205, 0.156, 0.32, 0.13, 0.02),
-          P(GEO.box, c2.body, 0, 0.385, 0, 0.4, 0.07, 0.38, { top: c2.bodyLt }),
-          P(GEO.cyl, c2.metal, 0.19, 0.2, 0, 0.15, 0.05, 0.15, null, 0, 0, Math.PI / 2),
-          P(GEO.cyl, c2.metal, -0.19, 0.2, 0, 0.15, 0.05, 0.15, null, 0, 0, Math.PI / 2),
-          P(GEO.cyl, c2.metal, 0.11, 0.56, -0.05, 0.028, 0.3, 0.028),
-          P(GEO.ico, c2.trim, 0.11, 0.74, -0.05, 0.11, 0.11, 0.11, { glow: 2.2 }),
-          P(GEO.box, tone3(c2.skin, 0.75), 0, 0.07, 0.156, 0.16, 0.03, 0.02)
-        );
-        break;
-      case "hood":
-        eyes(c2.eye);
-        nose();
-        p.push(
-          P(GEO.box, c2.body, 0, 0.21, -0.14, 0.43, 0.44, 0.13),
-          T(c2.body, 0, 0.405, -0.02, 0.43, 0.3, 0.11, 0.41, 0.28, { top: c2.bodyLt }),
-          P(GEO.box, c2.bodyDk, 0.195, 0.2, -0.01, 0.045, 0.4, 0.3),
-          P(GEO.box, c2.bodyDk, -0.195, 0.2, -0.01, 0.045, 0.4, 0.3),
-          ...named("peak", P(GEO.cone4, c2.body, 0, 0.44, -0.2, 0.24, 0.3, 0.24, null, -0.9)),
-          P(GEO.box, c2.hair, 0, 0.335, 0.15, 0.3, 0.06, 0.05),
-          P(GEO.box, c2.accent, 0, 0.03, 0.02, 0.35, 0.08, 0.34)
         );
         break;
       case "brim":
@@ -47783,23 +47350,6 @@ void main() {
           P(GEO.box, c2.hair, 0, 0.2, -0.13, 0.37, 0.26, 0.1),
           P(GEO.box, c2.hair, 0.085, 0.262, 0.17, 0.1, 0.03, 0.03),
           P(GEO.box, c2.hair, -0.085, 0.262, 0.17, 0.1, 0.03, 0.03)
-        );
-        break;
-      case "mask":
-        p.push(
-          T(c2.metal, 0, 0.2, 0.02, 0.4, 0.4, 0.4, 0.36, 0.38, { top: tone3(c2.metal, 1.15), shade: [0.75, 1.05] }),
-          P(GEO.box, tone3(c2.metal, 0.7), 0, 0.21, 0.205, 0.3, 0.31, 0.03),
-          P(GEO.box, 1708560, 0, 0.235, 0.222, 0.25, 0.075, 0.012),
-          P(GEO.box, c2.trim, 0, 0.235, 0.226, 0.22, 0.04, 0.012, { glow: 2.4 }),
-          P(GEO.box, tone3(c2.metal, 0.55), 0.07, 0.1, 0.222, 0.02, 0.1, 0.012),
-          P(GEO.box, tone3(c2.metal, 0.55), 0, 0.1, 0.222, 0.02, 0.1, 0.012),
-          P(GEO.box, tone3(c2.metal, 0.55), -0.07, 0.1, 0.222, 0.02, 0.1, 0.012),
-          P(GEO.box, c2.accent, 0, 0.385, 0.02, 0.42, 0.05, 0.42),
-          P(GEO.cyl, tone3(c2.metal, 0.8), 0.215, 0.12, 0.06, 0.12, 0.07, 0.12, null, 0, 0, Math.PI / 2),
-          P(GEO.cyl, tone3(c2.metal, 0.8), -0.215, 0.12, 0.06, 0.12, 0.07, 0.12, null, 0, 0, Math.PI / 2),
-          P(GEO.cyl, tone3(c2.metal, 0.65), 0.12, 0.47, -0.1, 0.075, 0.16, 0.075),
-          P(GEO.cyl, tone3(c2.metal, 0.65), -0.12, 0.44, -0.1, 0.075, 0.1, 0.075),
-          P(GEO.ico, c2.trim, 0.12, 0.57, -0.1, 0.07, 0.05, 0.07, { glow: 2 })
         );
         break;
       case "pomp":
@@ -47939,23 +47489,6 @@ void main() {
       }
       case "goblin":
         return goblinHeadParts(c2);
-      default:
-        eyes(c2.eye);
-        p.push(
-          ...named(
-            "hat",
-            P(GEO.cyl12, tone3(c2.trim, 0.88), 0, 0.37, 0, 0.98, 0.03, 0.98),
-            P(GEO.cone8, c2.trim, 0, 0.5, 0, 0.74, 0.26, 0.74, { top: tone3(c2.trim, 1.15) }),
-            P(GEO.cyl12, c2.bodyDk, 0, 0.395, 0, 0.6, 0.04, 0.6),
-            P(GEO.ico, 8372042, 0.2, 0.47, 0.12, 0.16, 0.1, 0.16),
-            P(GEO.ico, 6266940, -0.16, 0.5, -0.14, 0.2, 0.1, 0.2)
-          ),
-          T(c2.hair, 0, 0.03, 0.13, 0.1, 0.28, 0.24, 0.06, 0.1),
-          P(GEO.box, c2.hair, 0.085, 0.262, 0.17, 0.1, 0.035, 0.03),
-          P(GEO.box, c2.hair, -0.085, 0.262, 0.17, 0.1, 0.035, 0.03),
-          P(GEO.box, c2.hair, 0, 0.2, -0.13, 0.37, 0.28, 0.1),
-          P(GEO.box, tone3(c2.skin, 0.88), 0, 0.15, 0.172, 0.06, 0.07, 0.04)
-        );
     }
     return p;
   }
@@ -48154,8 +47687,6 @@ void main() {
     if (kind === "tousled") return [P(GEO.box, c2.bodyLt, 0, -0.03, 0, 0.17, 0.14, 0.185), T(c2.body, 0, -0.17, 0, 0.115, 0.14, 0.28, 0.12, 0.15)];
     if (kind === "spiky") return [P(GEO.box, c2.body, 0, -0.03, 0, 0.16, 0.14, 0.18, { top: c2.bodyLt }), T(c2.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.15)];
     const p = [P(GEO.box, c2.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c2.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
-    if (kind === "helm") p.push(T(c2.metal, s2 * 0.03, 0.01, 0, 0.26, 0.2, 0.13, 0.27, 0.22, { top: tone3(c2.metal, 1.15) }), P(GEO.box, c2.trim, s2 * 0.03, -0.06, 0, 0.27, 0.03, 0.28));
-    if (kind === "antenna") p.push(P(GEO.ico, c2.metal, s2 * 0.02, -0.01, 0, 0.24, 0.22, 0.24));
     return p;
   }
   function foreArmParts(c2, kind) {
@@ -48215,16 +47746,9 @@ void main() {
           P(GEO.cone4, tone3(c2.skin, 0.55), 0.035, -0.325, 0.075, 0.02, 0.04, 0.02, null, Math.PI),
           P(GEO.cone4, tone3(c2.skin, 0.55), -0.035, -0.325, 0.075, 0.02, 0.04, 0.02, null, Math.PI)
         ];
-      case "helm":
-        return [T(c2.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13), T(c2.metal, 0, -0.15, 0, 0.135, 0.155, 0.15, 0.135, 0.155), P(GEO.box, 5916214, 0, -0.285, 5e-3, 0.12, 0.11, 0.13)];
       case "cap":
-        return [T(c2.skin, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12), P(GEO.box, c2.accent, 0, -0.2, 0, 0.125, 0.05, 0.125), P(GEO.box, 3817292, 0, -0.285, 5e-3, 0.115, 0.11, 0.13)];
-      case "antenna":
-        return [T(c2.skin, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12), P(GEO.box, c2.trim, 0, -0.19, 0, 0.135, 0.05, 0.135, { glow: 0.9 }), P(GEO.box, 2764090, 0, -0.285, 5e-3, 0.125, 0.12, 0.14)];
-      case "hood":
-        return [T(c2.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13), T(c2.trim, 0, -0.15, 0, 0.13, 0.15, 0.14, 0.13, 0.15), P(GEO.box, c2.skin, 0, -0.285, 5e-3, 0.11, 0.11, 0.12)];
       default:
-        return [T(c2.body, 0, -0.12, 0, 0.18, 0.13, 0.26, 0.18, 0.13, { top: c2.bodyLt }), P(GEO.box, c2.skin, 0, -0.29, 5e-3, 0.11, 0.11, 0.12)];
+        return [T(c2.skin, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12), P(GEO.box, c2.accent, 0, -0.2, 0, 0.125, 0.05, 0.125), P(GEO.box, 3817292, 0, -0.285, 5e-3, 0.115, 0.11, 0.13)];
     }
   }
   var GRIP = [0, -0.29, 0];
@@ -48345,27 +47869,17 @@ void main() {
       P(GEO.box, tone3(c2.boots, 0.55), 0, -0.432, 0.05, 0.172, 0.026, 0.31),
       P(GEO.box, kind === "cap" ? c2.accent : kind === "pomp" ? tone3(c2.legs, 1.25) : kind === "spiky" ? tone3(c2.legs, 0.7) : c2.trim, 0, -0.17, 0, 0.185, 0.045, 0.2)
     ];
-    if (kind === "helm") p.push(P(GEO.box, c2.metal, 0, -0.01, 0.075, 0.14, 0.13, 0.05), P(GEO.box, c2.metal, 0, -0.2, 0.088, 0.12, 0.2, 0.03));
-    if (kind === "antenna") p.push(P(GEO.box, c2.trim, 0, -0.3, 0.092, 0.08, 0.05, 0.012, { glow: 1.2 }));
     return p;
   }
-  var BODY = { brim: "cap", mask: "antenna" };
-  var TAIL_AT2 = { tousled: [0.185, 0.01, 0.03], helm: [0, 0.47, -0.175], cap: [0, 0.55, -0.15], antenna: [0, 0.05, -0.145], hood: [0, 0.47, -0.175], hat: [0, 0.47, -0.175], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
+  var BODY = { brim: "cap" };
+  var TAIL_AT2 = { tousled: [0.185, 0.01, 0.03], cap: [0, 0.55, -0.15], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
   var TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8, tousled: 0.75 };
   var SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06, tousled: 0.02 };
   function tailParts2(c2, kind) {
     switch (kind) {
-      case "helm":
-        return [T(c2.accent, 0, -0.31, -0.02, 0.54, 0.4, 0.62, 0.03, 0.04, { shade: [0.72, 1.05] }), P(GEO.box, c2.trim, 0, -0.6, -0.02, 0.546, 0.04, 0.036)];
       case "cap":
+      default:
         return [P(GEO.box, c2.accent, 0, 0, 0, 0.14, 0.1, 0.1), P(GEO.box, c2.accent, 0.06, -0.22, -0.01, 0.1, 0.44, 0.03, { shade: [0.8, 1.05] }), P(GEO.box, tone3(c2.accent, 0.82), -0.05, -0.17, -0.035, 0.09, 0.34, 0.03)];
-      case "antenna":
-        return [
-          P(GEO.box, c2.bodyDk, 0.11, -0.17, 0, 0.19, 0.34, 0.03),
-          P(GEO.box, c2.bodyDk, -0.11, -0.17, 0, 0.19, 0.34, 0.03),
-          P(GEO.box, c2.trim, 0.11, -0.33, 0, 0.192, 0.03, 0.034),
-          P(GEO.box, c2.trim, -0.11, -0.33, 0, 0.192, 0.03, 0.034)
-        ];
       case "pomp":
         return [
           T(c2.body, 0, -0.31, -0.04, 0.44, 0.38, 0.58, 0.13, 0.15, { top: c2.bodyLt, shade: [0.72, 1.05] }),
@@ -48409,18 +47923,6 @@ void main() {
         ];
       case "shaggy":
         return [T(c2.body, 0, -0.075, -8e-3, 0.46, 0.47, 0.15, 0.03, 0.035, { shade: [0.75, 1] })];
-      case "hood":
-        return [
-          T(c2.bodyDk, 0, -0.34, -0.02, 0.6, 0.46, 0.68, 0.03, 0.04, { shade: [0.7, 1.05] }),
-          P(GEO.box, tone3(c2.bodyDk, 0.85), -0.18, -0.7, -0.02, 0.16, 0.08, 0.03),
-          P(GEO.box, tone3(c2.bodyDk, 0.85), 0.13, -0.69, -0.02, 0.2, 0.06, 0.03)
-        ];
-      default:
-        return [
-          T(c2.bodyDk, 0, -0.25, -0.02, 0.56, 0.48, 0.5, 0.03, 0.04, { shade: [0.75, 1.05] }),
-          P(GEO.box, 10469210, 0.12, -0.2, -0.042, 0.14, 0.12, 0.02),
-          P(GEO.box, 7319108, -0.1, -0.36, -0.042, 0.18, 0.1, 0.02)
-        ];
     }
   }
   var SLUNG = { armL: 0.9, elbL: 2.75, sprL: 0.25 };
@@ -48619,7 +48121,7 @@ void main() {
       this.buckT = this.crashT = 99;
       this.goreW = 0;
       for (const k of HOG_POSE) this.hogT[k] = this.hogP[k] = 0;
-      const kind = BODY[face] || (TAIL_AT2[face] ? face : "hat");
+      const kind = BODY[face] || (TAIL_AT2[face] ? face : "cap");
       const g = this.group;
       g.scale.setScalar(look.tall || 1);
       while (g.children.length) {
@@ -49438,7 +48940,28 @@ void main() {
     latch: ["square", 220, 70, 0.14, 0.45, 0.6],
     steam: ["sawtooth", 2600, 1500, 0.3, 0.32, 1],
     // Tusk running something through at a charge (gore.js): a meaty thud
-    gore: ["sawtooth", 170, 50, 0.14, 0.42, 0.6]
+    gore: ["sawtooth", 170, 50, 0.14, 0.42, 0.6],
+    // a firework going off: a crackle of noise, falling
+    firework: ["square", 1600, 380, 0.2, 0.24, 0.85]
+  };
+  var TUNES = {
+    // every rally shrine on the stage taken in one chain (objects.js): a quick climb up the chord,
+    // then the chord itself an octave up, held, with a bright note on top. The chord lands at
+    // 0.38 s, which is when the first firework goes off (SWEEP.FIRST in objects.js).
+    fanfare: {
+      wave: "triangle",
+      root: 523.25,
+      // C5
+      notes: [
+        [0, 0.08, 0.14, 0.3],
+        [4, 0.17, 0.14, 0.3],
+        [7, 0.26, 0.14, 0.3],
+        [12, 0.38, 1.1, 0.24],
+        [16, 0.38, 1.1, 0.16],
+        [19, 0.38, 1.1, 0.16],
+        [24, 0.38, 0.6, 0.07]
+      ]
+    }
   };
   var Audio2 = class {
     constructor() {
@@ -49477,10 +49000,12 @@ void main() {
     play(name, vol = 1, pitch = 1) {
       const ctx = this.ctx;
       const def = DEFS[name];
-      if (!ctx || !def || this.volume <= 0) return;
+      const tune = TUNES[name];
+      if (!ctx || !(def || tune) || this.volume <= 0) return;
       const now = ctx.currentTime;
       if (this.last[name] && now - this.last[name] < 0.035) return;
       this.last[name] = now;
+      if (tune) return this.tune(tune, vol, pitch, now);
       const [wave, f0, f1, dur, gain, mix2] = def;
       const g = ctx.createGain();
       g.gain.setValueAtTime(gain * vol, now);
@@ -49512,6 +49037,24 @@ void main() {
         ng.connect(g);
         n.start(now);
         n.stop(now + dur + 0.02);
+      }
+    }
+    /** A tune from TUNES, starting at `now`: each note a plain tone that comes in at once and rings away. */
+    tune(t, vol, pitch, now) {
+      const ctx = this.ctx;
+      for (const [semi, at, dur, gain] of t.notes) {
+        const t0 = now + at;
+        const o = ctx.createOscillator();
+        o.type = t.wave;
+        o.frequency.value = t.root * pitch * Math.pow(2, semi / 12);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(1e-4, t0);
+        g.gain.exponentialRampToValueAtTime(gain * vol, t0 + 0.012);
+        g.gain.exponentialRampToValueAtTime(1e-3, t0 + dur);
+        o.connect(g);
+        g.connect(this.master);
+        o.start(t0);
+        o.stop(t0 + dur + 0.02);
       }
     }
     /** XP pickups climb in pitch while you keep collecting, then reset. */
@@ -49999,13 +49542,8 @@ void main() {
     kite: f("M12 2l6.2 8L12 18.5 5.8 10z") + cut("M5.8 10h12.4M12 2v16.5", 1.3) + s("M12 18.5c0 1.6 2.4 1.4 2.4 3.2", 1.6, 0.75),
     twin: f("M5 8.5L8.2 3l3.2 5.5V21H5z") + f("M12.6 8.5L15.8 3 19 8.5V21h-6.4z", 0.8) + cut("M5 17h6.4M12.6 17H19", 1.4),
     // ---------------------------------------------------------------- hero abilities
-    bulwark: f("M12 2.5l8 3V11c0 5-3.2 8.8-8 10.5C7.2 19.8 4 16 4 11V5.5z") + cut("M8 9.5l4 3.4 4-3.4M8 13.6l4 3.4 4-3.4", 1.7),
     overdrive: f("M2.5 5l8 7-8 7z", 0.6) + f("M9 5l8 7-8 7z", 0.8) + f("M15.5 5l7 7-7 7z"),
-    discharge: f("M6.8 12.5a4.4 4.4 0 0 1 .5-8.7A6 6 0 0 1 18.8 6a3.4 3.4 0 0 1-.6 6.5z") + f("M12.6 13.5L8 19.2h3.1l-1 3.8 5.2-6.3h-3.1l1.6-3.2z"),
-    updraft: f("M12 1.8l6.2 7.4h-3.7V16h-5V9.2H5.8z") + s("M4.5 20.5c2.5-1.8 5-1.8 7.5 0s5 1.8 7.5 0", 2, 0.7),
-    bloom: c(12, 6.6, 3.5) + c(6.6, 12, 3.5) + c(17.4, 12, 3.5) + c(12, 17.4, 3.5) + cutc(12, 12, 2.3),
     fanfire: fanned(-32, 0.7) + fanned(32, 0.7) + f(ROUND) + s("M6 21.5h12", 2.4),
-    eruption: f("M2.5 21.5l6.3-10.5h6.4l6.3 10.5z") + f("M12 1.5c.9 2 2.8 2.9 2.8 5.2a2.8 2.8 0 0 1-5.6 0c0-2.3 1.9-3.2 2.8-5.2z") + c(5.5, 7.5, 1.2, 0.7) + c(18.5, 7.5, 1.2, 0.7),
     stickem: fanned(-34, 0.7, SHANK) + fanned(34, 0.7, SHANK) + SHANK + s("M6 21.5h12", 2.4),
     arise: c(12, 7.6, 3.4) + f("M5.2 19.5c0-4.4 3-7.3 6.8-7.3s6.8 2.9 6.8 7.3z") + cutc(10.7, 7.6, 0.8) + cutc(13.3, 7.6, 0.8) + s("M2.5 21h19", 2.2) + s("M2.8 10.5l1.9-2.4 1.9 2.4M17.4 10.5l1.9-2.4 1.9 2.4", 1.6, 0.7),
     scuffle: c(8.6, 13, 4.4) + c(13.6, 9.8, 4.8) + c(16.4, 14.6, 4) + c(11.2, 16.4, 3.8) + cut("M7 13.3c1.4-2.4 3.4-2.4 4.4 0s3.2 2.4 4.6-.4", 1.4) + s("M5 9L2.5 6.2M19.6 18.4l2.4 2.6M5.4 18.6l-2.6 2", 2.2) + c(2.6, 6, 1.6) + c(22, 21, 1.6) + f("M19.5 1.6l.9 1.9 2.1.3-1.5 1.5.4 2-1.9-1-1.9 1 .4-2-1.5-1.5 2.1-.3z"),
@@ -50383,7 +49921,7 @@ void main() {
       h.x += kx;
       h.z += kz;
     }
-    /** And one was slowed here (Frost Nova, the grove). */
+    /** And one was slowed here (Frost Nova). */
     slowed(e) {
       this.hit(e, 0, 0, 0);
       const h = this.hits.get(e.rid);
@@ -50689,8 +50227,8 @@ void main() {
       this.mode = "coop";
       this.threat = THREAT_DEFAULT;
       this.halo = false;
-      this.me = { hero: "rook", skin: "", ready: false };
-      this.them = { hero: "rook", skin: "", ready: false, here: false };
+      this.me = { hero: CHARACTERS[0].id, skin: "", ready: false };
+      this.them = { hero: CHARACTERS[0].id, skin: "", ready: false, here: false };
       this.seed = 0;
       this.round = 0;
       this.results = [];
@@ -50781,7 +50319,7 @@ void main() {
       this.halo = false;
       this.me.hero = heroOk(this.g.save && this.g.save.character) ? this.g.save.character : this.me.hero;
       this.me.skin = this.savedSkin(this.me.hero);
-      this.them = { hero: "rook", skin: "", ready: false, here: false };
+      this.them = { hero: CHARACTERS[0].id, skin: "", ready: false, here: false };
       this.threat = host ? threatIndex(this.g.settings ? this.g.settings.threat : void 0) : THREAT_DEFAULT;
       this.silent = 0;
       this.sendT = 0;
@@ -51988,7 +51526,7 @@ void main() {
   var UI = class {
     constructor(game) {
       this.g = game;
-      this.selected = game.save.character || "rook";
+      this.selected = game.save.character || CHARACTERS[0].id;
       this.root = $("ui");
       this.root.innerHTML = `
       <div id="hud">
@@ -52530,7 +52068,7 @@ void main() {
         }
         this.set("abtime", cd > 0 ? cd < 9.5 ? cd.toFixed(1) : String(Math.round(cd)) : "");
         this.flag("ability", "ready", cd <= 0);
-        this.flag("ability", "live", ab.t > 0 || g.guardT > 0 || g.overdriveT > 0);
+        this.flag("ability", "live", ab.t > 0 || g.overdriveT > 0);
         this.set("abkey", g.input.label("ability"));
       }
       const hp = clamp2(g.hp / st.maxHp, 0, 1);
@@ -52596,7 +52134,7 @@ void main() {
       if (leg) {
         const left2 = Math.max(0, ra.par - ra.t);
         this.set("rally-chain", ra.chain > 0 ? `CHAIN \xD7${ra.chain}` : "RALLY");
-        this.set("rally-dist", `${Math.round(Math.hypot(ra.target.x - pc.pos.x, ra.target.z - pc.pos.z))} m`);
+        this.set("rally-dist", `${Math.round(Math.hypot(ra.toX - pc.pos.x, ra.target.z - pc.pos.z))} m`);
         this.set("rally-time", left2.toFixed(1));
         this.width("rally-fill", left2 / ra.par);
         this.flag("rally", "late", left2 < ra.par * 0.25);
@@ -52772,12 +52310,12 @@ void main() {
       c2.lineJoin = "round";
       for (const o of g.objects.list) {
         if (o.used && o.type !== "gate") continue;
-        let [x, y] = tx(o.x, o.z);
+        const isGate = o.type === "gate";
+        const isLeg = !!g.objects.rally && o === g.objects.rally.target;
+        let [x, y] = tx(isLeg ? g.objects.rally.toX : o.x, o.z);
         const dx = x - R;
         const dy = y - R;
         const d = Math.hypot(dx, dy);
-        const isGate = o.type === "gate";
-        const isLeg = !!g.objects.rally && o === g.objects.rally.target;
         if (d > R - 9) {
           if (!isGate && !isLeg) continue;
           x = R + dx / d * (R - 11);
@@ -54942,7 +54480,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     // ---------------------------------------------------------------- save / settings
     loadSave() {
-      this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: "rook", skins: {}, binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
+      this.save = { settings: { ...DEFAULT_SETTINGS }, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: CHARACTERS[0].id, skins: {}, binds: normalizeBinds(null), meta: defaultMeta(), seeded: normalizeSeeded(null) };
       try {
         const raw = localStorage.getItem(SAVE_KEY);
         if (raw) {
@@ -55136,7 +54674,6 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.seeded = null;
       this.ability = makeAbility(character.ability);
       this.goreStat = goreRecord();
-      this.guardT = 0;
       this.overdriveT = 0;
       for (const b of ["damage", "attackSpeed", "count", "size", "crit", "maxHp", "regen", "shield", "armor", "moveSpeed", "luck", "xp", "pickup", "staminaRegen", "jump"]) this.run.boons[b] = 0;
       this.level = 1;
@@ -55945,7 +55482,6 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         return;
       }
       dmg *= 1 - s2.armor / (0.75 + s2.armor);
-      if (this.guardT > 0) dmg *= 0.4;
       this.hurtCd = HURT.GRACE;
       this.hurtMin = HURT.FLOOR;
       this.shieldDelay = 5;
@@ -56166,6 +55702,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         for (const def of TOMES) if (!ownT.has(def.id) && !ban.has("t:" + def.id)) pool.push({ kind: "newT", def, w: (def.weight === void 0 ? 1 : def.weight) * 0.75 * (wanted.has(def.id) ? 1.8 : 1) });
       }
       for (const t of run.tomes) pool.push({ kind: "upT", tome: t, w: 2.6 });
+      const legendary = RARITIES[RARITIES.length - 1];
+      if (rollRarity(rnd, luck) === legendary) pool.push({ kind: "proj", w: PROJECTILE_CARD.w });
       const offers = [];
       for (let i = 0; i < 3 && pool.length; i++) {
         const o = weightedPick(rnd, pool, (x) => x.w);
@@ -56213,10 +55751,23 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
               w.level++;
             }
           });
+        } else if (o.kind === "proj") {
+          const p = PROJECTILE_CARD;
+          offers.push({
+            icon: icon(p.icon, p.glyph),
+            title: p.title,
+            kind: "No slot",
+            rarity: legendary,
+            lines: [`<b>+${p.v}</b> projectile on every weapon`, '<span class="hint">Not a tome: takes no slot</span>'],
+            // kept with the shrine boons: a plain stat total, added in by computeStats
+            apply: () => {
+              run.boons[p.stat] = (run.boons[p.stat] || 0) + p.v;
+            }
+          });
         } else {
           const def = o.kind === "newT" ? o.def : o.tome.def;
-          const rar = def.fixed ? RARITIES[2] : rollRarity(rnd, luck);
-          const v = def.fixed ? def.per : def.per * rar.mul;
+          const rar = rollRarity(rnd, luck);
+          const v = def.per * rar.mul;
           const lvl = o.kind === "newT" ? 0 : o.tome.level;
           offers.push({
             icon: icon(def.id, def.icon),
@@ -56619,7 +56170,6 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         if (ab.def.tick) ab.def.tick(this, ab, dt);
       }
       if (ab.def && ab.def.upkeep) ab.def.upkeep(this, ab, dt);
-      this.guardT -= dt;
       this.overdriveT -= dt;
       const od = this.overdriveT > 0;
       pc.mods.speed = s2.moveSpeed * (od ? 1.3 : 1);

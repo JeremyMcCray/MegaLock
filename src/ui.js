@@ -97,7 +97,7 @@ function controlsHtml(inp) {
 export class UI {
   constructor(game) {
     this.g = game;
-    this.selected = game.save.character || 'rook';
+    this.selected = game.save.character || CHARACTERS[0].id;
     this.root = $('ui');
     this.root.innerHTML = `
       <div id="hud">
@@ -685,7 +685,7 @@ export class UI {
       }
       this.set('abtime', cd > 0 ? (cd < 9.5 ? cd.toFixed(1) : String(Math.round(cd))) : '');
       this.flag('ability', 'ready', cd <= 0);
-      this.flag('ability', 'live', ab.t > 0 || g.guardT > 0 || g.overdriveT > 0);
+      this.flag('ability', 'live', ab.t > 0 || g.overdriveT > 0);
       this.set('abkey', g.input.label('ability'));
     }
     const hp = clamp(g.hp / st.maxHp, 0, 1);
@@ -761,7 +761,7 @@ export class UI {
     if (leg) {
       const left = Math.max(0, ra.par - ra.t);
       this.set('rally-chain', ra.chain > 0 ? `CHAIN ×${ra.chain}` : 'RALLY');
-      this.set('rally-dist', `${Math.round(Math.hypot(ra.target.x - pc.pos.x, ra.target.z - pc.pos.z))} m`);
+      this.set('rally-dist', `${Math.round(Math.hypot(ra.toX - pc.pos.x, ra.target.z - pc.pos.z))} m`);
       this.set('rally-time', left.toFixed(1));
       this.width('rally-fill', left / ra.par);
       this.flag('rally', 'late', left < ra.par * 0.25);
@@ -953,12 +953,13 @@ export class UI {
     c.lineJoin = 'round';
     for (const o of g.objects.list) {
       if (o.used && o.type !== 'gate') continue;
-      let [x, y] = tx(o.x, o.z);
+      const isGate = o.type === 'gate';
+      const isLeg = !!g.objects.rally && o === g.objects.rally.target; // the shrine the rally clock is running to
+      // (on a ring, on the lap the leg runs to: ahead, even when the nearest copy of it is behind)
+      let [x, y] = tx(isLeg ? g.objects.rally.toX : o.x, o.z);
       const dx = x - R;
       const dy = y - R;
       const d = Math.hypot(dx, dy);
-      const isGate = o.type === 'gate';
-      const isLeg = !!g.objects.rally && o === g.objects.rally.target; // the shrine the rally clock is running to
       if (d > R - 9) {
         if (!isGate && !isLeg) continue; // the gate is always pinned to the rim so it can be found, and so is the next rally shrine
         x = R + (dx / d) * (R - 11);

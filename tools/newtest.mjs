@@ -1,7 +1,7 @@
 // Start a new test file: tests/<name>.test.mjs, from a template that already runs and passes, using
 // the stand-in game and the bot (tools/lib/headless.mjs), and add it to `npm test`.
 //
-//   node tools/newtest.mjs frostbite                 tests/frostbite.test.mjs, playing Rook
+//   node tools/newtest.mjs frostbite                 tests/frostbite.test.mjs, playing Zip
 //   node tools/newtest.mjs frostbite --hero kai      playing Kai
 //   node tools/newtest.mjs frostbite --no-script     leave package.json alone
 //
@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const name = args.find((a) => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--hero');
 const hi = args.indexOf('--hero');
-const hero = hi >= 0 ? args[hi + 1] : 'rook';
+const hero = hi >= 0 ? args[hi + 1] : 'zip';
 const fail = (m) => {
   console.error(`newtest: ${m}`);
   process.exit(1);

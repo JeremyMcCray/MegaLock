@@ -182,9 +182,9 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
   };
   const run = posed('shank', 'RUN');
   const dash = posed('shank', 'DASH');
-  const rook = posed('rook', 'RUN');
+  const other = posed('zip', 'RUN');
   check('Shank is built with his left hand up on his jacket, and it stays there on the run and in a dash', run.built < -2.5 && run.left < -2.5 && dash.left < -2.5 && Math.abs(run.up - dash.up) < 0.01 && run.right > -2, `${run.built.toFixed(2)} built, ${run.left.toFixed(2)} running, ${dash.left.toFixed(2)} dashing`);
-  check('the other heroes swing both arms', rook.built === 0 && rook.left > -2);
+  check('the other heroes swing both arms', other.built === 0 && other.left > -2);
 
   // Megumi keeps his hands locked together in front of his chest, and lets go where he needs them
   {
@@ -214,33 +214,37 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
     const air = fists('megumi', 'AIR', 6);
     const slide = fists('megumi', 'SLIDE', 12);
     const mantle = fists('megumi', 'MANTLE');
-    const rook = fists('rook', 'RUN');
+    const other = fists('zip', 'RUN');
     const together = (f) => f.gap < 0.16 && f.ahead > 0.15 && Math.abs(f.height) < 0.2;
     const fmt = (f) => `gap ${f.gap.toFixed(2)} ahead ${f.ahead.toFixed(2)} up ${f.height.toFixed(2)}`;
     check('Megumi is built with his hands together in the sign', built < 0.16, built.toFixed(3));
     check('he holds the sign in front of his chest standing, on the run and in the air', together(stand) && together(run) && together(air), [stand, run, air].map(fmt).join('; '));
     check('and lets it go to slide and to climb', slide.gap > 0.3 && mantle.gap > 0.3, `${slide.gap.toFixed(2)} sliding, ${mantle.gap.toFixed(2)} climbing`);
     check('he stands slouched, chin pushed forward', stand.chestTip > 0.2 && stand.head < 0, `chest ${stand.chestTip.toFixed(2)}, head ${stand.head.toFixed(2)}`);
-    check('the other heroes keep their hands apart and stand straight', rook.gap > 0.5 && rook.chestTip === 0, fmt(rook));
+    check('the other heroes keep their hands apart and stand straight', other.gap > 0.5 && other.chestTip === 0, fmt(other));
   }
 
   // Scrawl carries his crayon in his right fist, tip out in front, and is drawn thin in the limbs
   {
-    const pm = new PlayerModel(new THREE.Group());
-    pm.setCharacter(CHARACTERS.find((c) => c.id === 'scrawl'));
-    const pc = { vel: { x: 0, y: 0, z: 0 }, state: 'RUN', mantle: null, slamming: false };
-    for (let i = 0; i < 30; i++) pm.update(1 / 60, pc, 0, 0, 0, Math.PI);
-    pm.group.rotation.y = 0;
-    pm.group.updateMatrixWorld(true);
-    const r = pm.rig;
+    // every hero stood in the same pose: a moment into a run, turned to face the same way
+    const pose = (id) => {
+      const pm = new PlayerModel(new THREE.Group());
+      pm.setCharacter(CHARACTERS.find((c) => c.id === id));
+      const pc = { vel: { x: 0, y: 0, z: 0 }, state: 'RUN', mantle: null, slamming: false };
+      for (let i = 0; i < 30; i++) pm.update(1 / 60, pc, 0, 0, 0, Math.PI);
+      pm.group.rotation.y = 0;
+      pm.group.updateMatrixWorld(true);
+      return pm;
+    };
+    const r = pose('scrawl').rig;
     const fist = r.foreR.localToWorld(new THREE.Vector3(0, -0.29, 0));
     const tip = r.crayon.localToWorld(new THREE.Vector3(0, 0, 0.4));
     const width = (o) => new THREE.Box3().setFromObject(o.children[0]).getSize(new THREE.Vector3()).x;
-    const rook = new PlayerModel(new THREE.Group());
-    rook.setCharacter(CHARACTERS.find((c) => c.id === 'rook'));
+    const others = CHARACTERS.filter((c) => c.id !== 'scrawl').map((c) => pose(c.id));
+    const thinnest = Math.min(...others.map((o) => width(o.rig.armL)));
     check('Scrawl holds his crayon in his right fist, its tip out in front of it', r.crayon && r.crayon.parent === r.foreR && tip.z - fist.z > 0.3, r.crayon ? `tip ${(tip.z - fist.z).toFixed(2)} ahead` : 'no crayon');
-    check('no one else holds a crayon', !rook.rig.crayon);
-    check('his arms are thin lines of ink, half the width of anyone else’s', width(r.armL) < width(rook.rig.armL) * 0.7, `${width(r.armL).toFixed(3)} against ${width(rook.rig.armL).toFixed(3)}`);
+    check('no one else holds a crayon', others.every((o) => !o.rig.crayon));
+    check('his arms are thin lines of ink, half the width of anyone else’s', width(r.armL) < thinnest * 0.7, `${width(r.armL).toFixed(3)} against ${thinnest.toFixed(3)}`);
   }
 
   // Snik rides Tusk: the boar stands square on all four hooves, trots under him and faces the way
@@ -272,18 +276,18 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
 
     const pm = build();
     const r = pm.rig;
-    const rook = new PlayerModel(new THREE.Group());
-    rook.setCharacter(CHARACTERS.find((c) => c.id === 'rook'));
-    check('Snik rides a boar, and no one else does', pm.mount && r.hog && r.hog.legs.length === 4 && !rook.mount && !rook.rig.hog);
+    const other = new PlayerModel(new THREE.Group());
+    other.setCharacter(CHARACTERS.find((c) => c.id === 'zip'));
+    check('Snik rides a boar, and no one else does', pm.mount && r.hog && r.hog.legs.length === 4 && !other.mount && !other.rig.hog);
     const feet = hooves(pm);
     check('Tusk stands square, all four hooves on the ground', feet.every((y) => Math.abs(y) < 0.01), feet.map((y) => y.toFixed(3)).join(' '));
     const seat = saddle(pm);
     check('Snik sits in the saddle, his hips just over it', Math.abs(at(pm, r.body).y - seat.y - 0.055) < 0.02 && Math.abs(at(pm, r.body).z - seat.z) < 0.02, `${(at(pm, r.body).y - seat.y).toFixed(3)} over it`);
     check('the blowpipe is at his lips, and both fists hold it', r.pipe.parent === r.head && grip(pm) < 0.06, `${grip(pm).toFixed(3)} m off it`);
     const tall = new THREE.Box3().setFromObject(pm.group, true);
-    const rookBox = new THREE.Box3().setFromObject(rook.group, true);
+    const otherBox = new THREE.Box3().setFromObject(other.group, true);
     check('he is small: his hips are lower than a grown hero’s hips are high over the ground, sat on the boar', at(pm, r.body).y < 1.2 && r.body.scale.x < 0.75, `hips at ${at(pm, r.body).y.toFixed(2)}`);
-    check('together they are about as tall as anyone else, and longer', tall.max.y < rookBox.max.y + 0.3 && tall.max.z - tall.min.z > 1.6, `${tall.max.y.toFixed(2)} tall, ${(tall.max.z - tall.min.z).toFixed(2)} long`);
+    check('together they are about as tall as anyone else, and longer', tall.max.y < otherBox.max.y + 0.3 && tall.max.z - tall.min.z > 1.6, `${tall.max.y.toFixed(2)} tall, ${(tall.max.z - tall.min.z).toFixed(2)} long`);
 
     // trotting: every leg swings, he bobs, and Snik keeps his seat and his grip
     const run = build();
@@ -408,9 +412,9 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
     const under = look(false, 'RUN', 17, 60);
     check('above 17.5 m/s he rides it anywhere: sliding, in the air, on the run', ridden(glide) && ridden(fly) && ridden(dash), `${fmt(glide)}; ${fmt(fly)}; ${fmt(dash)}`);
     check('and just under it he carries it', tucked(under), fmt(under));
-    const rook = new PlayerModel(new THREE.Group());
-    rook.setCharacter(CHARACTERS.find((c) => c.id === 'rook'));
-    check('no one else carries a board', !rook.rig.board);
+    const other = new PlayerModel(new THREE.Group());
+    other.setCharacter(CHARACTERS.find((c) => c.id === 'zip'));
+    check('no one else carries a board', !other.rig.board);
     // in his Aloha skin the board is a wooden longboard, carried and ridden the same way: as wide
     // across as the ice, so his hand still finds its rail
     const [tuckedA, riddenA] = [look(false, 'RUN', 8, 60, null, 'aloha'), look(true, 'RUN', 9, 60, null, 'aloha')];
@@ -604,21 +608,21 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
   check('Shank does not sling a second shotgun on his back', ids(shank) === 'longbow');
 
   // back pieces stack: the bow over the shotgun over the chakram, each clear of the one under it
-  const rook = new PlayerModel(new THREE.Group());
-  rook.setCharacter(CHARACTERS.find((c) => c.id === 'rook'));
-  rook.wear(['longbow', 'chakram', 'shotgun']);
-  const z = (id) => rook.gear.find((p) => p.id === id && p.bone === 'chest').obj.position.z;
+  const other = new PlayerModel(new THREE.Group());
+  other.setCharacter(CHARACTERS.find((c) => c.id === 'zip'));
+  other.wear(['longbow', 'chakram', 'shotgun']);
+  const z = (id) => other.gear.find((p) => p.id === id && p.bone === 'chest').obj.position.z;
   check('slung weapons stack outward from the back', z('chakram') > z('shotgun') && z('shotgun') > z('longbow'), `${z('chakram').toFixed(2)} ${z('shotgun').toFixed(2)} ${z('longbow').toFixed(2)}`);
 
   // some of it moves on its own
-  rook.wear(['orbit', 'halo']);
-  const stones = rook.gear.find((p) => p.id === 'orbit').obj;
-  const halo = rook.gear.find((p) => p.id === 'halo').obj;
+  other.wear(['orbit', 'halo']);
+  const stones = other.gear.find((p) => p.id === 'orbit').obj;
+  const halo = other.gear.find((p) => p.id === 'halo').obj;
   const pc = { vel: { x: 0, y: 0, z: 0 }, state: 'RUN', mantle: null, slamming: false };
-  rook.update(1 / 60, pc, 0, 0, 0, 0);
+  other.update(1 / 60, pc, 0, 0, 0, 0);
   const s0 = stones.rotation.y;
   const h0 = halo.position.y;
-  for (let i = 0; i < 20; i++) rook.update(1 / 60, pc, 0, 0, 0, 0);
+  for (let i = 0; i < 20; i++) other.update(1 / 60, pc, 0, 0, 0, 0);
   check('orbit stones circle the waist and the halo bobs', Math.abs(stones.rotation.y - s0) > 0.5 && Math.abs(halo.position.y - h0) > 0.005);
 
   // heel jets burn harder the faster the hero runs (puffs go through fx.puff)
@@ -708,25 +712,17 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
   for (let i = 0; i < 60; i++) for (const pm of [sneakers, skates]) pm.update(1 / 60, run, 0, 0, 0, 0);
   check('and on the run too: on skates Zip runs a wheel higher than in sneakers', Math.abs(skates.rig.body.position.y - sneakers.rig.body.position.y - skates.lift) < 1e-6 && skates.lift > 0.05);
 
-  // what moves on its own: Volt's key turns, spores and embers drift up
+  // a worn piece can trail: embers drift up off the ember wand, and nothing off a figure wearing nothing
   const still = { vel: { x: 0, y: 0, z: 0 }, state: 'RUN', mantle: null, slamming: false };
-  const volt = build(hero('volt'), 'windup');
-  const key = volt.extras[0].obj;
-  volt.update(1 / 60, still, 0, 0, 0, 0);
-  const k0 = key.rotation.z;
-  for (let i = 0; i < 30; i++) volt.update(1 / 60, still, 0, 0, 0, 0);
-  check('the Wind-Up key turns in Volt’s back while he stands', key.parent === volt.rig.chest && Math.abs(key.rotation.z - k0) > 0.5);
-  // (puffs counted with no weapon worn: the halo and the ember wand give off their own)
-  const drift = (id, skin) => {
+  const drift = (worn) => {
     let n = 0;
-    const pm = build(hero(id), skin, { puff: () => n++ });
-    pm.wear([]);
+    const pm = build(hero('zip'), '', { puff: () => n++ });
+    pm.wear(worn);
     for (let i = 0; i < 600; i++) pm.update(1 / 60, still, 0, 0, 0, 0);
     return n;
   };
-  const spores = drift('moss', 'toadstool');
-  const embers = drift('kiln', 'lantern');
-  check('spores drift off the toadstool and embers off the pumpkin, and nothing off Moss or Kiln as they were', spores > 10 && embers > 10 && drift('moss', '') === 0 && drift('kiln', '') === 0, `${spores} spores, ${embers} embers`);
+  const embers = drift(['ember']);
+  check('embers drift up off the ember wand, and nothing off a figure wearing nothing', embers > 10 && drift([]) === 0, `${embers} embers`);
 
   // the Prom King's crown rides Shank's quiff, so it bounces with it; Blueprint Scrawl holds a
   // pencil where the crayon was, its point out in front

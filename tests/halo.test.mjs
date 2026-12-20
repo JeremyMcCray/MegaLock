@@ -12,7 +12,7 @@ import { GAME } from '../src/config.js';
 import { SHARED, RING, setRing, ringCentre, bendPoint } from '../src/gfx.js';
 import { Enemies, Director } from '../src/enemies.js';
 import { Projectiles, Zones } from '../src/combat.js';
-import { Pickups, Interactables } from '../src/objects.js';
+import { Pickups, Interactables, rallyPar } from '../src/objects.js';
 import { CHARACTERS, baseStats } from '../src/data.js';
 import { defaultMeta } from '../src/meta.js';
 import { newCheats } from '../src/dev.js';
@@ -183,7 +183,7 @@ function makeGame() {
   });
   const world = new World(7, 0).generate();
   Object.assign(g, {
-    save: { settings: {}, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: 'rook', meta: defaultMeta() },
+    save: { settings: {}, records: { runs: 0, bestLevel: 0, bestKills: 0, bosses: 0, wins: 0 }, character: 'zip', meta: defaultMeta() },
     settings: { autoHop: true, invertY: false, sens: 1, threat: 1 },
     state: 'title',
     noLock: true,
@@ -244,7 +244,7 @@ function makeGame() {
 
 {
   const g = makeGame();
-  g.startHalo('rook');
+  g.startHalo('zip');
   const w = g.world;
   check('Halo World starts a run on a ring', g.halo && w.ring && w instanceof RingWorld && g.state === 'play');
   check('the hero starts on the start line, facing round the ring', Math.abs(g.pc.pos.x - w.spawn.x) < 1e-9 && Math.abs(g.cam.yaw + Math.PI / 2) < 1e-9);
@@ -311,7 +311,7 @@ function makeGame() {
 {
   // what lies about a lap behind is where the hero meets it again
   const g = makeGame();
-  g.startHalo('rook');
+  g.startHalo('zip');
   g.state = 'play';
   g.pickups.dropXp(40, g.world.heightAt(40, 0), 0, 5);
   const gem = g.pickups.gems[0];
@@ -329,6 +329,80 @@ function makeGame() {
   it.update(1 / 60);
   check('a chest two laps back stands where the hero comes round to it', Math.abs(it.list[0].x - (2 * L + 30)) < 1e-9 && it.focus === it.list[0]);
   check('and so do the pots', Math.abs(it.pots[0].x - (2 * L + 60)) < 1e-9);
+}
+
+{
+  // the rally chain runs on round the ring the way the hero is going, so it never sends them back
+  const g = makeGame();
+  g.startHalo('zip');
+  g.state = 'play';
+  const w = g.world;
+  const offered = [];
+  g.offerBoons = (c) => offered.push(c);
+  const it = new Interactables(g, new THREE.Scene());
+  const lay = (spots) => {
+    it.clear();
+    for (const [x, z] of spots) it.list.push({ type: 'charge', x, y: w.heightAt(x, z), z, r: 4.2, t: 0, used: false, uses: 0, mesh: { material: null } });
+    return it.list;
+  };
+  const at = (x, z = 0) => {
+    Object.assign(g.pc.pos, { x, y: w.heightAt(x, z), z });
+    it.update(1 / 60);
+  };
+  const ra = () => it.rally;
+  const pointers = () => {
+    const marks = [];
+    it.draw({ add: (kind, ...a) => marks.push([kind, ...a]) }, 0);
+    return marks.filter((m) => m[0] === 'pointer');
+  };
+
+  // going forward: one shrine just behind the first (the nearest), and two ahead, the nearer of
+  // them in a straight line further round than the one off to the side
+  let [s0, back, side, line] = lay([[300, 0], [230, 0], [400, 60], [415, 0]]);
+  at(0);
+  check('(the hero is on the start line, not yet going either way)', ra().dir === 0);
+  at(100);
+  check('setting off forward turns the chain that way', ra().dir === 1);
+  at(300);
+  check('the chain runs on round the ring, not back to a nearer shrine behind', s0.used && ra().target === side);
+  check('taking the shrines in the order they come round, not the nearest ahead', Math.hypot(line.x - 300, line.z) < Math.hypot(side.x - 300, side.z));
+  check('and the clock is timed over the straight line to it', Math.abs(ra().par - rallyPar(Math.hypot(100, 60))) < 1e-9);
+  check('every arrow over a hoop points on round the ring', pointers().length === 3 && pointers().every((m) => Math.sin(m[8]) > 0));
+  at(400, 60);
+  at(415, 0);
+  check('(two legs made)', ra().chain === 2 && line.used && ra().target === back);
+  check('the shrine left behind is next a lap on, not a step back', Math.abs(ra().toX - (415 + L - 185)) < 1e-6 && Math.abs(ra().par - rallyPar(L - 185)) < 1e-9);
+  check('and the HUD and minimap count it ahead, though its nearest copy is behind', ra().toX - g.pc.pos.x > L / 2 && back.x < g.pc.pos.x);
+  at(1200, 0);
+  at(230 + L, 0);
+  check('come round to it again, the leg is made', back.used && offered.join() === '0,1,2,3' && !ra().target);
+
+  // going the other way round, the same layout mirrored
+  [s0, back, side, line] = lay([[-300, 0], [-230, 0], [-400, 60], [-415, 0]]);
+  at(0);
+  at(-100);
+  check('setting off the other way turns the chain with them', ra().dir === -1);
+  at(-300);
+  check('and it runs on round that way', s0.used && ra().target === side);
+  check('its arrows point that way too', pointers().length === 3 && pointers().every((m) => Math.sin(m[8]) < 0));
+
+  // a shrine level with the last one, a few steps back across the strip, is beside it, not behind
+  [s0, side, line] = lay([[300, 0], [294, -40], [345, 0]]);
+  at(100);
+  at(300);
+  check('a shrine level with the last, a step back across the strip, comes next (not a lap on)', ra().target === side && Math.abs(ra().toX - 294) < 1e-9);
+
+  // before the hero has set off, the chain runs to whichever is nearest
+  lay([[-40, 0], [60, 0]]);
+  at(0);
+  const o = { x: 0, z: 0 };
+  check('on the start line, the nearest shrine either way', it.nextRally(o) === it.list[0]);
+  at(10);
+  check('a few steps forward, the next one forward', it.nextRally(o) === it.list[1]);
+  at(-10);
+  check('it turns back only once the hero is back past the start line', it.nextRally(o) === it.list[0] && ra().dir === -1);
+  at(L + 3);
+  check('a lap on, it still runs forward', ra().dir === 1);
 }
 
 // ---------------------------------------------------------------- the bend (what the shaders do, on the CPU)
