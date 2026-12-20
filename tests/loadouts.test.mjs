@@ -186,7 +186,8 @@ const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps * Math.max(1, Math.abs
   check('the first cut rolls with the hero’s own crit chance', g.hits.every((h) => h.crit === g.stats.crit), g.hits.map((h) => h.crit).join());
   const batch = [];
   w.def.draw(w, g, { add: (kind) => batch.push(kind) });
-  check('and it is drawn while it stands', batch.filter((k) => k === 'shade').length === 2, batch.join());
+  check('and it is drawn while it stands, body and sword arm', batch.filter((k) => k === 'shade').length === 2 && batch.filter((k) => k === 'shadearm').length === 2, batch.join());
+  check('a cut that is not a critical hit does not flash', !batch.includes('shadeedge') && w.troop.every((s) => s.flash === 0));
   run(w, g, 0.4);
   check('then it sinks away, and that was its only cut', w.troop.length === 0 && g.hits.length === 2, `${w.troop.length} standing, ${g.hits.length} hits`);
 
@@ -223,6 +224,24 @@ const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps * Math.max(1, Math.abs
   check('each soldier cast again has three quarters of the crit chance of the cut that called it', [0.4, 0.3, 0.225, 0.16875].every((c, i) => near(chances[i], c)), chances.map((c) => c.toFixed(4)).join(', '));
   check('it rises at whatever is closest to what was cut, not the same enemy again', g3.hits.every((h, i) => !i || h.e !== g3.hits[i - 1].e));
   check('and cuts as hard as the first', g3.hits.every((h) => near(h.dmg, w3.s.damage)));
+
+  // a critical cut is seen and heard: the blade flashes with a glint on it, the slash is a cross,
+  // and the edge rings out, a whole tone higher for each link of the chain
+  const g8 = one(pack(), 0.4, (c) => (c >= 0.2 ? 1 : 0));
+  const rings = [];
+  let slashes = 0;
+  g8.audio = { play: (name, vol, pitch) => name === 'edge' && rings.push(pitch) };
+  g8.fx = { ...g8.fx, slash: () => slashes++ };
+  const w8 = arm('soldiers');
+  run(w8, g8, 0.25);
+  const lit = w8.troop.find((s) => s.struck && s.flash > 0);
+  const drawn8 = [];
+  w8.def.draw(w8, g8, { add: (kind) => drawn8.push(kind) });
+  check('a soldier whose cut crits flashes its blade, with a glint on it', !!lit && drawn8.includes('shadeedge') && drawn8.includes('glint'), drawn8.join());
+  check('and its slash is a cross', slashes === 2, `${slashes} slashes`);
+  run(w8, g8, 1.5);
+  check('the flash dies away within a quarter of a second', w8.troop.every((s) => s.flash === 0) && lit.flash === 0);
+  check('each crit rings, a whole tone higher down the chain; the cut that does not crit is silent', rings.length === 3 && [0, 2, 4].every((st, i) => near(rings[i], Math.pow(2, st / 12))), rings.map((p) => p.toFixed(3)).join(' '));
 
   const lone = foe(0, -6);
   const g4 = one([lone], 0.4, (c) => (c >= 0.2 ? 1 : 0));

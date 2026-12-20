@@ -43,6 +43,9 @@ const DEFS = {
   gore: ['sawtooth', 170, 50, 0.14, 0.42, 0.6],
   // a firework going off: a crackle of noise, falling
   firework: ['square', 1600, 380, 0.2, 0.24, 0.85],
+  // a shadow soldier's critical cut (weapons.js, abilities.js): a high, bright ring off the edge,
+  // with a hiss of steel at the start
+  edge: ['sine', 2600, 2050, 0.34, 0.32, 0.3],
 };
 
 // Short tunes for the rare big moment, played by name through play() like any other sound.

@@ -14,6 +14,7 @@ import { TAU, clamp } from './util.js';
 import { dose, dosed, tickVenom, TICK, GREEN, MOUTH } from './venom.js';
 import { MOVE, TETHER as T, GAME, MELEE } from './config.js';
 import { BOWS } from './weapons.js';
+import { drawShade } from './fx.js';
 
 /** Damage of an ability hit: a base that grows with the hero's level, times the run's damage bonuses. */
 const power = (g, base, perLevel) => (base + perLevel * g.level) * g.damageMul();
@@ -151,7 +152,7 @@ export const ABILITIES = {
           z = p.z + Math.sin(a) * 2.4;
         }
         const y = g.world.surfaceAt(x, z, (gr ? gr.y : p.y) + 1.5);
-        st.shades.push({ x, y, z, yaw: g.cam.yaw, t: 0, life: life + i * 0.08, cd: 0, look: 0, lunge: 0, target: null, tid: 0, slot: (i / n) * TAU });
+        st.shades.push({ x, y, z, yaw: g.cam.yaw, t: 0, life: life + i * 0.08, cd: 0, look: 0, lunge: 0, flash: 0, target: null, tid: 0, slot: (i / n) * TAU });
         g.fx.ring(x, y + 0.2, z, 0.3, 1.7, 0.45, 0x9a5cff, 'zthick');
         g.fx.burst(x, y + 0.3, z, 0x7a4cff, 12, 2.5, 0.7, -5, 1.5);
       }
@@ -172,6 +173,7 @@ export const ABILITIES = {
         s.cd -= dt;
         s.look -= dt;
         s.lunge = Math.max(0, s.lunge - dt * 5);
+        s.flash = Math.max(0, s.flash - dt * 4);
         if (s.life <= 0 || ab.t <= 0) {
           g.fx.burst(s.x, s.y + 1, s.z, 0x7a4cff, 10, 3, 0.4, -3);
           st.shades.splice(i, 1);
@@ -211,10 +213,16 @@ export const ABILITIES = {
         if (e || d > reach + 0.2) s.yaw = Math.atan2(-dx, -dz);
         s.y += (g.world.surfaceAt(s.x, s.z, s.y + 1.2) - s.y) * Math.min(1, dt * 12);
         if (e && d <= reach + 0.4 && s.cd <= 0 && Math.abs(e.y - s.y) < 4) {
-          s.cd = 0.55;
+          s.cd = SHADE_CD;
           s.lunge = 1;
-          g.hitEnemy(e, dmg, ab.stat, dx / d, dz / d, 2);
-          g.fx.slash(s.x, s.y + 1, s.z, s.yaw, 1.9, 0xb48aff, i & 1 ? 0.7 : -0.7);
+          const tilt = i & 1 ? 0.7 : -0.7;
+          if (g.hitEnemy(e, dmg, ab.stat, dx / d, dz / d, 2)) {
+            // a critical cut: the blade flashes, the slash is a white cross, and the edge rings
+            s.flash = 1;
+            g.fx.slash(s.x, s.y + 1, s.z, s.yaw, 2.3, 0xffffff, tilt);
+            g.fx.slash(s.x, s.y + 1, s.z, s.yaw, 2.1, 0xe0ccff, -tilt);
+            g.audio.play('edge', 0.5);
+          } else g.fx.slash(s.x, s.y + 1, s.z, s.yaw, 1.9, 0xb48aff, tilt);
         }
         if (Math.random() < dt * 5) g.fx.puff(s.x + (Math.random() - 0.5) * 0.5, s.y + 0.4 + Math.random() * 1.3, s.z + (Math.random() - 0.5) * 0.5, 0x5a2ad0, 0, 0.9, 0, 0.5, 0, 0.3);
       }
@@ -225,7 +233,10 @@ export const ABILITIES = {
         // it climbs out of the ground, and sinks back into it when its time is up
         const k = Math.min(1, s.t / RISE, s.life / 0.4);
         const l = Math.sin(s.lunge * Math.PI) * 0.55;
-        batch.add('shade', s.x - Math.sin(s.yaw) * l, s.y - (1 - k) * 0.5, s.z - Math.cos(s.yaw) * l, 1, Math.max(0.05, k), 1, -s.lunge * 0.3, s.yaw, 0);
+        // its sword meets the enemy halfway through its swing and follows through, then comes
+        // back up to the shoulder, cocked for the next cut
+        const swing = s.lunge > 0 ? 1 - 0.5 * s.lunge * s.lunge : 1 - clamp((SHADE_CD - s.cd - 0.2) / 0.25, 0, 1);
+        drawShade(batch, s.x - Math.sin(s.yaw) * l, s.y, s.z - Math.cos(s.yaw) * l, s.yaw, k, -s.lunge * 0.3, swing, s.flash);
         batch.add('zring', s.x, s.y + 0.14, s.z, 0.85 * k, 1, 0.85 * k, 0, g.time * 1.5, 0, 0x8a5cff);
       }
     },
@@ -1348,6 +1359,7 @@ function herd(g, ab) {
 }
 
 const RISE = 0.45; // seconds a shadow soldier takes to stand up
+const SHADE_CD = 0.55; // seconds between a shadow soldier's cuts
 
 /** Arise's state for the stage being played: where enemies fell, and the soldiers standing. A new stage starts it empty. */
 function field(g, ab) {

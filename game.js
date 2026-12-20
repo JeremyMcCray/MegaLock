@@ -39432,31 +39432,116 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       );
       const dusk = 1709606;
       const dusk2 = 2761792;
+      const dusk3 = 3879520;
       const violet = 11041023;
+      const leg = (x, z, lean) => [
+        part(taperBox(0.13, 0.17, 0.15, 0.19), dusk, x, 0.27, z, 1, 0.46, 1, lean, 0, 0, { shade: [0.7, 1] }),
+        part(taperBox(0.16, 0.2, 0.18, 0.22), dusk, x, 0.7, z - lean * 0.2, 1, 0.42, 1, lean * 0.6, 0, 0),
+        part(GEO.oct, dusk2, x, 0.5, z - 0.11 - lean * 0.12, 0.13, 0.2, 0.12),
+        part(taperBox(0.15, 0.12, 0.28, 0.2), dusk2, x, 0.05, z - 0.06, 1, 0.1, 1)
+      ];
+      const strip = (x, y, z, w, len, tilt, roll = 0) => part(taperBox(0.015, w, 0.012, 0.03), dusk, x, y - len / 2, z, 1, len, 1, tilt, 0, roll, { shade: [0.55, 1] });
+      const pauldron = (s2) => [
+        part(taperBox(0.3, 0.2, 0.38, 0.3), dusk2, 0.35 * s2, 1.55, 0.01, 1, 0.15, 1, 0, 0, -0.42 * s2, { shade: [0.8, 1.15] }),
+        part(taperBox(0.32, 0.26, 0.4, 0.34), dusk, 0.44 * s2, 1.43, 0.01, 1, 0.13, 1, 0, 0, -0.7 * s2),
+        part(GEO.cone4, dusk3, 0.37 * s2, 1.72, 0.06, 0.08, 0.3, 0.08, 0.55, 0, -0.45 * s2)
+      ];
       this.def(
         "shade",
         merge(
           [
-            part(taperBox(0.15, 0.19, 0.17, 0.21), dusk, 0.13, 0.42, 0, 1, 0.84, 1),
-            part(taperBox(0.15, 0.19, 0.17, 0.21), dusk, -0.13, 0.42, 0, 1, 0.84, 1),
-            part(taperBox(0.38, 0.62, 0.25, 0.32), dusk2, 0, 1.13, 0, 1, 0.6, 1, 0, 0, 0, { shade: [0.7, 1.1] }),
-            part(GEO.box, dusk2, 0.38, 1.4, 0, 0.27, 0.17, 0.32, 0, 0, 0.25),
-            part(GEO.box, dusk2, -0.38, 1.4, 0, 0.27, 0.17, 0.32, 0, 0, -0.25),
-            part(taperBox(0.11, 0.14), dusk, 0.41, 1.03, -0.03, 1, 0.6, 1),
-            part(taperBox(0.11, 0.14), dusk, -0.41, 1.03, -0.12, 1, 0.6, 1, 0.5, 0, 0),
-            part(taperBox(0.27, 0.31, 0.27, 0.31), dusk, 0, 1.62, 0, 1, 0.31, 1),
-            part(GEO.cone4, dusk2, 0.14, 1.88, 0.02, 0.09, 0.3, 0.09, 0, 0, -0.3),
-            part(GEO.cone4, dusk2, -0.14, 1.88, 0.02, 0.09, 0.3, 0.09, 0, 0, 0.3),
-            part(GEO.box, violet, 0, 1.64, -0.158, 0.21, 0.045, 0.02, 0, 0, 0, { glow: 3 }),
-            part(GEO.oct, violet, 0, 1.2, -0.16, 0.13, 0.17, 0.05, 0, 0, 0, { glow: 2 }),
-            part(GEO.box, violet, -0.42, 0.86, -0.56, 0.035, 0.075, 0.82, 0, 0, 0, { glow: 1.4 }),
-            part(taperBox(0.56, 0.42, 0.03, 0.05), dusk, 0, 0.93, 0.19, 1, 0.92, 1, -0.1, 0, 0, { shade: [0.6, 1] })
+            leg(-0.15, -0.12, 0.12),
+            leg(0.15, 0.12, -0.16),
+            // faulds, waist and the breastplate, with a keel down its front
+            part(taperBox(0.46, 0.4, 0.3, 0.27), dusk2, 0, 0.94, 0, 1, 0.14, 1),
+            part(taperBox(0.32, 0.4, 0.23, 0.27), dusk, 0, 1.08, 0, 1, 0.16, 1),
+            part(taperBox(0.42, 0.62, 0.28, 0.34), dusk2, 0, 1.33, 0, 1, 0.38, 1, 0, 0, 0, { shade: [0.7, 1.1] }),
+            part(GEO.oct, dusk3, 0, 1.33, -0.15, 0.12, 0.42, 0.1),
+            // the crack, glowing through the keel
+            part(GEO.box, violet, 0, 1.36, -0.2, 0.026, 0.2, 0.02, 0, 0, 0.12, { glow: 2.6 }),
+            part(GEO.box, violet, 0.018, 1.22, -0.19, 0.022, 0.12, 0.02, 0, 0, -0.35, { glow: 2.2 }),
+            part(GEO.box, violet, -0.035, 1.45, -0.19, 0.02, 0.09, 0.02, 0, 0, 0.6, { glow: 2.2 }),
+            // a high collar
+            part(taperBox(0.36, 0.28, 0.3, 0.24), dusk, 0, 1.56, 0.01, 1, 0.12, 1),
+            pauldron(1),
+            pauldron(-1),
+            // the left arm, held in guard: upper arm down, forearm forward, fist clenched
+            part(taperBox(0.13, 0.15, 0.14, 0.16), dusk, -0.45, 1.24, 0.02, 1, 0.3, 1, 0.15, 0, -0.12),
+            part(GEO.oct, dusk2, -0.47, 1.08, 0.04, 0.12, 0.14, 0.13),
+            along(taperBox(0.11, 0.15, 0.12, 0.16), dusk2, [-0.46, 1.07, 0.02], [-0.36, 1.03, -0.3], 1, 1),
+            part(GEO.box, dusk, -0.35, 1.03, -0.36, 0.12, 0.12, 0.12, 0.2, 0, 0),
+            // the helm: a faceted pot with a pointed visor, slanted eyes, cheek guards and a crest
+            part(taperBox(0.3, 0.25, 0.32, 0.28), dusk, 0, 1.77, 0.01, 1, 0.3, 1, 0, 0, 0, { shade: [0.75, 1.05] }),
+            part(taperBox(0.25, 0.1, 0.28, 0.14), dusk2, 0, 1.96, 0.02, 1, 0.08, 1),
+            part(GEO.cone4, dusk2, 0, 1.75, -0.17, 0.27, 0.15, 0.22, -Math.PI / 2, Math.PI / 4, 0),
+            part(GEO.box, violet, 0.068, 1.81, -0.165, 0.085, 0.024, 0.03, 0, -0.35, -0.28, { glow: 3 }),
+            part(GEO.box, violet, -0.068, 1.81, -0.165, 0.085, 0.024, 0.03, 0, 0.35, 0.28, { glow: 3 }),
+            part(taperBox(0.05, 0.08, 0.14, 0.2), dusk, 0.15, 1.66, -0.04, 1, 0.16, 1, 0.2, 0, -0.15),
+            part(taperBox(0.05, 0.08, 0.14, 0.2), dusk, -0.15, 1.66, -0.04, 1, 0.16, 1, 0.2, 0, 0.15),
+            part(taperBox(0.03, 0.015, 0.4, 0.12), dusk3, 0, 2.08, 0.1, 1, 0.26, 1, 0.55, 0, 0),
+            // shadow streaming off the back of the helm like a plume
+            part(GEO.cone4, violet, 0, 1.92, 0.3, 0.1, 0.42, 0.06, 1.95, 0, 0, { glow: 1.1 }),
+            // a cape torn into five strips, flaring back, and a tabard of three before and behind
+            strip(-0.24, 1.5, 0.19, 0.17, 1.15, 0.22, 0.05),
+            strip(-0.12, 1.5, 0.2, 0.15, 1.3, 0.2),
+            strip(0, 1.5, 0.21, 0.16, 1.4, 0.18),
+            strip(0.12, 1.5, 0.2, 0.15, 1.22, 0.2),
+            strip(0.24, 1.5, 0.19, 0.17, 1.08, 0.22, -0.05),
+            strip(-0.11, 0.95, -0.17, 0.13, 0.5, -0.12),
+            strip(0, 0.95, -0.18, 0.14, 0.62, -0.1),
+            strip(0.11, 0.95, -0.17, 0.13, 0.44, -0.12)
           ],
           { raw: true }
         ),
         solid,
-        40,
+        64,
         true
+      );
+      const sword = (w, tipLen, len, col2, opt) => [
+        part(taperBox(0.026, 0.016, w, w * 0.62), col2, 0, -0.66, -0.12 - len / 2, 1, len, 1, -Math.PI / 2, 0, 0, opt),
+        part(GEO.cone4, col2, 0, -0.66, -0.12 - len - tipLen / 2, 0.026, tipLen, w * 0.62, -Math.PI / 2, 0, 0, opt)
+      ];
+      this.def(
+        "shadearm",
+        merge(
+          [
+            part(taperBox(0.13, 0.15, 0.14, 0.16), dusk, 0, -0.17, 0, 1, 0.34, 1),
+            part(GEO.oct, dusk2, 0, -0.34, 0.02, 0.12, 0.14, 0.13),
+            part(taperBox(0.15, 0.11, 0.16, 0.12), dusk2, 0, -0.48, 0, 1, 0.26, 1),
+            part(GEO.box, dusk, 0, -0.66, 0, 0.12, 0.12, 0.13),
+            part(GEO.box, dusk3, 0, -0.66, 0.02, 0.035, 0.035, 0.26),
+            part(GEO.oct, dusk3, 0, -0.66, 0.17, 0.07, 0.07, 0.07),
+            part(GEO.box, dusk3, 0, -0.66, -0.09, 0.05, 0.3, 0.05),
+            part(GEO.cone4, dusk3, 0, -0.5, -0.12, 0.05, 0.1, 0.05, -0.6, 0, 0),
+            part(GEO.cone4, dusk3, 0, -0.82, -0.12, 0.05, 0.1, 0.05, Math.PI + 0.6, 0, 0),
+            sword(0.13, 0.2, 0.92, 3024976, { shade: [0.9, 1.2] }),
+            part(GEO.box, violet, 0, -0.6, -0.58, 0.03, 0.016, 0.92, 0, 0, 0, { glow: 2 }),
+            part(GEO.box, violet, 0, -0.72, -0.58, 0.03, 0.016, 0.92, 0, 0, 0, { glow: 2 })
+          ],
+          { raw: true }
+        ),
+        solid,
+        64,
+        true
+      );
+      this.def(
+        "shadeedge",
+        merge(sword(0.19, 0.26, 0.92, 16777215), { raw: true }),
+        glow({ key: "fxflash", transparent: true, depthWrite: false, blending: AdditiveBlending, power: 2.4 }),
+        48
+      );
+      this.def(
+        "glint",
+        merge(
+          [
+            part(GEO.oct, 16777215, 0, 0, 0, 0.09, 1, 0.09),
+            part(GEO.oct, 16777215, 0, 0, 0, 1, 0.09, 0.09),
+            part(GEO.oct, 16777215, 0, 0, 0, 0.09, 0.09, 0.6)
+          ],
+          { raw: true }
+        ),
+        glow({ key: "fxglint", transparent: true, depthWrite: false, blending: AdditiveBlending, power: 2.4 }),
+        48
       );
       const wolf = (fur, dark, eye) => merge(
         [
@@ -39779,6 +39864,43 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
       }
     }
   };
+  function armTurn(arm, blade2) {
+    const y = new Vector3(...arm).normalize().negate();
+    const z = new Vector3(...blade2).negate();
+    z.addScaledVector(y, -z.dot(y)).normalize();
+    return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z));
+  }
+  var SHADE_SHOULDER = new Vector3(0.37, 1.43, 0.02);
+  var SHADE_CUT = [armTurn([0.7, 0.62, 0.12], [-0.35, 0.6, 0.75]), armTurn([-0.05, 0.05, -1], [-1, -0.3, 0]), armTurn([-0.6, -0.45, -0.65], [-0.4, -0.6, 0.6])];
+  var SHADE_GLINT = new Vector3(0, -0.66, -0.82);
+  var SHADE_VIOLET = new Color(11832063);
+  var _sq = new Quaternion();
+  var _sb = new Quaternion();
+  var _se = new Euler();
+  var _sv = new Vector3();
+  var _sg = new Vector3();
+  var _sc = new Color();
+  function drawShade(batch, x, y, z, yaw, rise, lean, swing, flash = 0, scale = 1) {
+    const sy = scale * Math.max(0.05, rise);
+    const by = y - (1 - rise) * 0.6 * scale;
+    batch.add("shade", x, by, z, scale, sy, scale, lean, yaw, 0);
+    _sb.setFromEuler(_se.set(lean, yaw, 0, "YXZ"));
+    _sv.set(SHADE_SHOULDER.x * scale, SHADE_SHOULDER.y * sy, SHADE_SHOULDER.z * scale).applyQuaternion(_sb);
+    _sv.x += x;
+    _sv.y += by;
+    _sv.z += z;
+    const u = clamp2(swing, 0, 1) * 2;
+    const i = Math.min(1, Math.floor(u));
+    _sq.slerpQuaternions(SHADE_CUT[i], SHADE_CUT[i + 1], u - i).premultiply(_sb);
+    _se.setFromQuaternion(_sq, "YXZ");
+    batch.add("shadearm", _sv.x, _sv.y, _sv.z, scale, scale, scale, _se.x, _se.y, _se.z);
+    if (flash <= 0) return;
+    _sc.copy(SHADE_VIOLET).lerp(_sg.set(1, 1, 1), flash * flash).multiplyScalar(Math.min(1, flash * 1.6));
+    batch.add("shadeedge", _sv.x, _sv.y, _sv.z, scale, scale, scale, _se.x, _se.y, _se.z, _sc);
+    _sg.copy(SHADE_GLINT).multiplyScalar(scale).applyQuaternion(_sq).add(_sv);
+    const gs = scale * 0.8 * Math.sqrt(flash);
+    batch.add("glint", _sg.x, _sg.y, _sg.z, gs, gs, gs, 0, yaw + (1 - flash) * 1.4, (1 - flash) * 0.9, _sc.setRGB(flash, flash, flash));
+  }
   var MAXP = 2600;
   var MAXD = 420;
   var MAXB = 700;
@@ -44897,17 +45019,20 @@ void main() {
     // whatever is closest to what was cut (the same enemy, if nothing else is near), and cuts with
     // SOLDIER_KEEP of the crit chance the last cut had. So a crit can be cast again and crit again,
     // and on a lucky run the chain goes on, each link less likely than the one before.
+    // A critical cut is seen and heard: the soldier's blade flashes white with a glint on it, the
+    // slash is a bright cross, and the edge rings, a step higher for each link of the chain.
     // Each soldier is kept on the weapon (`w.troop`, one list per stage) as
-    //   { e, tid, x, y, z, ox, oz, yaw, t, struck, lunge, chance, gen }
+    //   { e, tid, x, y, z, ox, oz, yaw, t, struck, lunge, flash, chance, gen }
     // `e` is what it rose for (`tid` its id: enemy records are reused), `ox`/`oz` where it stands
-    // from it, `t` its age in seconds (below 0 it has not risen yet), `chance` the crit chance it
-    // cuts with (null: the hero's own) and `gen` how many soldiers came before it in its chain.
+    // from it, `t` its age in seconds (below 0 it has not risen yet), `flash` how lit its blade
+    // still is from a critical cut (1 falling to 0), `chance` the crit chance it cuts with (null:
+    // the hero's own) and `gen` how many soldiers came before it in its chain.
     // Shadow Legion: heavier cuts, and each one sweeps through everything close round what is cut.
     {
       id: "soldiers",
       name: "Shadow Soldiers",
       icon: "\u265F",
-      desc: "A soldier of shadow rises behind each of the nearest enemies in mid range, cuts it and vanishes. One whose cut is a critical hit is cast again at whatever is closest, with three quarters of the crit chance, so a lucky run of crits can chain on and on. Extra projectiles call more soldiers.",
+      desc: "A soldier of shadow rises behind each of the nearest enemies in mid range, cuts it and vanishes. One whose cut is a critical hit flashes its blade and is cast again at whatever is closest, with three quarters of the crit chance, so a lucky run of crits can chain on and on. Extra projectiles call more soldiers.",
       base: { damage: 5, cooldown: 0.85, count: 2, size: 1, knock: 1 },
       ups: [U.dmg(1.15), U.cd(0.93), U.count(0.45), U.size(0.12)],
       reach: (w, g) => SOLDIER_REACH * Math.sqrt(sizeOf(w, g)),
@@ -44949,7 +45074,7 @@ void main() {
         const oz = Math.sin(a) * (e.r + SOLDIER_GAP);
         const x = e.x + ox;
         const z = e.z + oz;
-        this.squad(w, g).push({ e, tid: e.id, x, y: g.world.surfaceAt(x, z, e.y + 1.5), z, ox, oz, yaw: Math.atan2(ox, oz), t: t0, struck: false, lunge: 0, chance, gen });
+        this.squad(w, g).push({ e, tid: e.id, x, y: g.world.surfaceAt(x, z, e.y + 1.5), z, ox, oz, yaw: Math.atan2(ox, oz), t: t0, struck: false, lunge: 0, flash: 0, chance, gen });
       },
       /** One soldier's frame. Returns true once it has gone. */
       step(s2, w, g, dt) {
@@ -44957,6 +45082,7 @@ void main() {
         s2.t += dt;
         if (s2.t < 0) return false;
         s2.lunge = Math.max(0, s2.lunge - dt * 5);
+        s2.flash = Math.max(0, s2.flash - dt * SOLDIER_FLASH);
         const e = s2.e;
         const live = e.alive && e.id === s2.tid;
         if (!s2.struck) {
@@ -44973,8 +45099,14 @@ void main() {
           s2.struck = true;
           s2.lunge = 1;
           const o = live ? e : g.enemies.nearest(s2.x, s2.z, SOLDIER_GAP + 2);
-          if (o) this.cut(s2, w, g, o);
-          g.fx.slash(s2.x, s2.y + 1, s2.z, s2.yaw, 1.9, s2.gen ? 14732543 : w.evo ? 14268671 : 11832063, s2.gen & 1 ? -0.7 : 0.7);
+          const crit = o ? this.cut(s2, w, g, o) : 0;
+          const tilt = s2.gen & 1 ? -0.7 : 0.7;
+          if (crit) {
+            s2.flash = 1;
+            g.fx.slash(s2.x, s2.y + 1, s2.z, s2.yaw, 2.3, 16777215, tilt);
+            g.fx.slash(s2.x, s2.y + 1, s2.z, s2.yaw, 2.1, 14732543, -tilt);
+            g.audio.play("edge", 0.5, Math.pow(2, Math.min(12, s2.gen * 2) / 12));
+          } else g.fx.slash(s2.x, s2.y + 1, s2.z, s2.yaw, 1.9, s2.gen ? 14732543 : w.evo ? 14268671 : 11832063, tilt);
           g.audio.play("swing", 0.14, Math.min(2.6, 1.6 + s2.gen * 0.15));
           return false;
         }
@@ -44982,7 +45114,7 @@ void main() {
         g.fx.burst(s2.x, s2.y + 1, s2.z, 8015103, 6, 3, 0.35, -3);
         return true;
       },
-      /** Soldier `s` cuts enemy `o`; a crit casts it again. */
+      /** Soldier `s` cuts enemy `o`; a crit casts it again. Returns how many times the cut crit. */
       cut(s2, w, g, o) {
         const dx = o.x - s2.x;
         const dz = o.z - s2.z;
@@ -45000,7 +45132,7 @@ void main() {
             g.hitEnemy(e, dmg, w, ex * k, ez * k, w.s.knock, chance);
           });
         }
-        if (!crits) return;
+        if (!crits) return 0;
         let next = null;
         let best = Infinity;
         g.enemies.forRadius(o.x, o.z, SOLDIER_HOP, (e, de) => {
@@ -45011,7 +45143,8 @@ void main() {
         });
         if (next) this.call(w, g, next, o.x, o.z, chance * SOLDIER_KEEP, s2.gen + 1);
         else if (o.alive) this.call(w, g, o, s2.x, s2.z, chance * SOLDIER_KEEP, s2.gen + 1);
-        g.fx.burst(o.x, o.y + o.h * 0.6, o.z, 11832063, 6, 4, 0.25);
+        g.fx.burst(o.x, o.y + o.h * 0.6, o.z, 15787775, 10, 5, 0.25);
+        return crits;
       },
       draw(w, g, batch) {
         if (!w.troop || w.world !== g.world) return;
@@ -45021,7 +45154,8 @@ void main() {
           const k = Math.min(1, s2.t / SOLDIER_RISE, (SOLDIER_RISE + SOLDIER_FADE - s2.t) / (SOLDIER_FADE * 0.6));
           if (k <= 0.02) continue;
           const l = Math.sin(s2.lunge * Math.PI) * 0.55;
-          batch.add("shade", s2.x - Math.sin(s2.yaw) * l, s2.y - (1 - k) * 0.6 * sc, s2.z - Math.cos(s2.yaw) * l, sc, sc * Math.max(0.05, k), sc, -s2.lunge * 0.3, s2.yaw, 0);
+          const swing = s2.struck ? 1 - 0.5 * s2.lunge * s2.lunge : 0.5 * Math.pow(s2.t / SOLDIER_RISE, 3);
+          drawShade(batch, s2.x - Math.sin(s2.yaw) * l, s2.y, s2.z - Math.cos(s2.yaw) * l, s2.yaw, k, -s2.lunge * 0.3, swing, s2.flash, sc);
           batch.add("zring", s2.x, s2.y + 0.14, s2.z, 0.85 * k, 1, 0.85 * k, 0, g.time * 1.5, 0, 9067775);
         }
       }
@@ -45785,6 +45919,7 @@ void main() {
   var SOLDIER_KEEP = 0.75;
   var SOLDIER_CLEAVE = 2.2;
   var SOLDIER_MAX = 40;
+  var SOLDIER_FLASH = 4;
   var MIRE_REACH = 15;
   var MIRE_R = 3;
   var MIRE_TICK = 0.4;
@@ -46147,7 +46282,7 @@ void main() {
             z = p.z + Math.sin(a) * 2.4;
           }
           const y = g.world.surfaceAt(x, z, (gr ? gr.y : p.y) + 1.5);
-          st.shades.push({ x, y, z, yaw: g.cam.yaw, t: 0, life: life + i * 0.08, cd: 0, look: 0, lunge: 0, target: null, tid: 0, slot: i / n * TAU });
+          st.shades.push({ x, y, z, yaw: g.cam.yaw, t: 0, life: life + i * 0.08, cd: 0, look: 0, lunge: 0, flash: 0, target: null, tid: 0, slot: i / n * TAU });
           g.fx.ring(x, y + 0.2, z, 0.3, 1.7, 0.45, 10116351, "zthick");
           g.fx.burst(x, y + 0.3, z, 8015103, 12, 2.5, 0.7, -5, 1.5);
         }
@@ -46168,6 +46303,7 @@ void main() {
           s2.cd -= dt;
           s2.look -= dt;
           s2.lunge = Math.max(0, s2.lunge - dt * 5);
+          s2.flash = Math.max(0, s2.flash - dt * 4);
           if (s2.life <= 0 || ab.t <= 0) {
             g.fx.burst(s2.x, s2.y + 1, s2.z, 8015103, 10, 3, 0.4, -3);
             st.shades.splice(i, 1);
@@ -46204,10 +46340,15 @@ void main() {
           if (e || d > reach2 + 0.2) s2.yaw = Math.atan2(-dx, -dz);
           s2.y += (g.world.surfaceAt(s2.x, s2.z, s2.y + 1.2) - s2.y) * Math.min(1, dt * 12);
           if (e && d <= reach2 + 0.4 && s2.cd <= 0 && Math.abs(e.y - s2.y) < 4) {
-            s2.cd = 0.55;
+            s2.cd = SHADE_CD;
             s2.lunge = 1;
-            g.hitEnemy(e, dmg, ab.stat, dx / d, dz / d, 2);
-            g.fx.slash(s2.x, s2.y + 1, s2.z, s2.yaw, 1.9, 11832063, i & 1 ? 0.7 : -0.7);
+            const tilt = i & 1 ? 0.7 : -0.7;
+            if (g.hitEnemy(e, dmg, ab.stat, dx / d, dz / d, 2)) {
+              s2.flash = 1;
+              g.fx.slash(s2.x, s2.y + 1, s2.z, s2.yaw, 2.3, 16777215, tilt);
+              g.fx.slash(s2.x, s2.y + 1, s2.z, s2.yaw, 2.1, 14732543, -tilt);
+              g.audio.play("edge", 0.5);
+            } else g.fx.slash(s2.x, s2.y + 1, s2.z, s2.yaw, 1.9, 11832063, tilt);
           }
           if (Math.random() < dt * 5) g.fx.puff(s2.x + (Math.random() - 0.5) * 0.5, s2.y + 0.4 + Math.random() * 1.3, s2.z + (Math.random() - 0.5) * 0.5, 5909200, 0, 0.9, 0, 0.5, 0, 0.3);
         }
@@ -46217,7 +46358,8 @@ void main() {
         for (const s2 of ab.shades) {
           const k = Math.min(1, s2.t / RISE, s2.life / 0.4);
           const l = Math.sin(s2.lunge * Math.PI) * 0.55;
-          batch.add("shade", s2.x - Math.sin(s2.yaw) * l, s2.y - (1 - k) * 0.5, s2.z - Math.cos(s2.yaw) * l, 1, Math.max(0.05, k), 1, -s2.lunge * 0.3, s2.yaw, 0);
+          const swing = s2.lunge > 0 ? 1 - 0.5 * s2.lunge * s2.lunge : 1 - clamp2((SHADE_CD - s2.cd - 0.2) / 0.25, 0, 1);
+          drawShade(batch, s2.x - Math.sin(s2.yaw) * l, s2.y, s2.z - Math.cos(s2.yaw) * l, s2.yaw, k, -s2.lunge * 0.3, swing, s2.flash);
           batch.add("zring", s2.x, s2.y + 0.14, s2.z, 0.85 * k, 1, 0.85 * k, 0, g.time * 1.5, 0, 9067775);
         }
       }
@@ -47179,6 +47321,7 @@ void main() {
     return ab;
   }
   var RISE = 0.45;
+  var SHADE_CD = 0.55;
   function field(g, ab) {
     if (ab.world !== g.world || !ab.graves) {
       ab.world = g.world;
@@ -50545,7 +50688,10 @@ void main() {
     // Tusk running something through at a charge (gore.js): a meaty thud
     gore: ["sawtooth", 170, 50, 0.14, 0.42, 0.6],
     // a firework going off: a crackle of noise, falling
-    firework: ["square", 1600, 380, 0.2, 0.24, 0.85]
+    firework: ["square", 1600, 380, 0.2, 0.24, 0.85],
+    // a shadow soldier's critical cut (weapons.js, abilities.js): a high, bright ring off the edge,
+    // with a hiss of steel at the start
+    edge: ["sine", 2600, 2050, 0.34, 0.32, 0.3]
   };
   var TUNES = {
     // every rally shrine on the stage taken in one chain (objects.js): a quick climb up the chord,

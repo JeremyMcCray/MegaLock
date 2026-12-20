@@ -275,34 +275,133 @@ export class Batch {
       solid,
       120,
     );
-    // a shadow soldier (Arise): a dark armoured figure about a hero's height, facing -z, feet at the origin
+    // A shadow soldier (Arise, Shadow Soldiers): a knight of shadow about a hero's height, facing -z,
+    // feet at the origin, in a fighting stance (left foot forward). Layered pauldrons swept up into
+    // spikes, a crested helm with a pointed visor and two slanted eyes, a glowing crack down the
+    // breastplate, and a cape and tabard torn into strips that end in points, as if it were still
+    // coming apart into the shadow it rose from. Its right arm and sword are 'shadearm', drawn
+    // apart so they can swing (drawShade).
     const dusk = 0x1a1626;
     const dusk2 = 0x2a2440;
+    const dusk3 = 0x3b3260;
     const violet = 0xa878ff;
+    /** One leg: greave, thigh, knee cop and foot, the foot at (x, z). */
+    const leg = (x, z, lean) => [
+      part(taperBox(0.13, 0.17, 0.15, 0.19), dusk, x, 0.27, z, 1, 0.46, 1, lean, 0, 0, { shade: [0.7, 1] }),
+      part(taperBox(0.16, 0.2, 0.18, 0.22), dusk, x, 0.7, z - lean * 0.2, 1, 0.42, 1, lean * 0.6, 0, 0),
+      part(GEO.oct, dusk2, x, 0.5, z - 0.11 - lean * 0.12, 0.13, 0.2, 0.12),
+      part(taperBox(0.15, 0.12, 0.28, 0.2), dusk2, x, 0.05, z - 0.06, 1, 0.1, 1),
+    ];
+    /** A strip of cloth torn to a point: hangs from (x, y, z), `len` long, tipped `tilt` back. */
+    const strip = (x, y, z, w, len, tilt, roll = 0) => part(taperBox(0.015, w, 0.012, 0.03), dusk, x, y - len / 2, z, 1, len, 1, tilt, 0, roll, { shade: [0.55, 1] });
+    /** A pauldron on side `s` (1 right, -1 left): two plates stepping down the arm, a spike swept back. */
+    const pauldron = (s) => [
+      part(taperBox(0.3, 0.2, 0.38, 0.3), dusk2, 0.35 * s, 1.55, 0.01, 1, 0.15, 1, 0, 0, -0.42 * s, { shade: [0.8, 1.15] }),
+      part(taperBox(0.32, 0.26, 0.4, 0.34), dusk, 0.44 * s, 1.43, 0.01, 1, 0.13, 1, 0, 0, -0.7 * s),
+      part(GEO.cone4, dusk3, 0.37 * s, 1.72, 0.06, 0.08, 0.3, 0.08, 0.55, 0, -0.45 * s),
+    ];
     this.def(
       'shade',
       merge(
         [
-          part(taperBox(0.15, 0.19, 0.17, 0.21), dusk, 0.13, 0.42, 0, 1, 0.84, 1),
-          part(taperBox(0.15, 0.19, 0.17, 0.21), dusk, -0.13, 0.42, 0, 1, 0.84, 1),
-          part(taperBox(0.38, 0.62, 0.25, 0.32), dusk2, 0, 1.13, 0, 1, 0.6, 1, 0, 0, 0, { shade: [0.7, 1.1] }),
-          part(GEO.box, dusk2, 0.38, 1.4, 0, 0.27, 0.17, 0.32, 0, 0, 0.25),
-          part(GEO.box, dusk2, -0.38, 1.4, 0, 0.27, 0.17, 0.32, 0, 0, -0.25),
-          part(taperBox(0.11, 0.14), dusk, 0.41, 1.03, -0.03, 1, 0.6, 1),
-          part(taperBox(0.11, 0.14), dusk, -0.41, 1.03, -0.12, 1, 0.6, 1, 0.5, 0, 0),
-          part(taperBox(0.27, 0.31, 0.27, 0.31), dusk, 0, 1.62, 0, 1, 0.31, 1),
-          part(GEO.cone4, dusk2, 0.14, 1.88, 0.02, 0.09, 0.3, 0.09, 0, 0, -0.3),
-          part(GEO.cone4, dusk2, -0.14, 1.88, 0.02, 0.09, 0.3, 0.09, 0, 0, 0.3),
-          part(GEO.box, violet, 0, 1.64, -0.158, 0.21, 0.045, 0.02, 0, 0, 0, { glow: 3 }),
-          part(GEO.oct, violet, 0, 1.2, -0.16, 0.13, 0.17, 0.05, 0, 0, 0, { glow: 2 }),
-          part(GEO.box, violet, -0.42, 0.86, -0.56, 0.035, 0.075, 0.82, 0, 0, 0, { glow: 1.4 }),
-          part(taperBox(0.56, 0.42, 0.03, 0.05), dusk, 0, 0.93, 0.19, 1, 0.92, 1, -0.1, 0, 0, { shade: [0.6, 1] }),
+          leg(-0.15, -0.12, 0.12),
+          leg(0.15, 0.12, -0.16),
+          // faulds, waist and the breastplate, with a keel down its front
+          part(taperBox(0.46, 0.4, 0.3, 0.27), dusk2, 0, 0.94, 0, 1, 0.14, 1),
+          part(taperBox(0.32, 0.4, 0.23, 0.27), dusk, 0, 1.08, 0, 1, 0.16, 1),
+          part(taperBox(0.42, 0.62, 0.28, 0.34), dusk2, 0, 1.33, 0, 1, 0.38, 1, 0, 0, 0, { shade: [0.7, 1.1] }),
+          part(GEO.oct, dusk3, 0, 1.33, -0.15, 0.12, 0.42, 0.1),
+          // the crack, glowing through the keel
+          part(GEO.box, violet, 0, 1.36, -0.2, 0.026, 0.2, 0.02, 0, 0, 0.12, { glow: 2.6 }),
+          part(GEO.box, violet, 0.018, 1.22, -0.19, 0.022, 0.12, 0.02, 0, 0, -0.35, { glow: 2.2 }),
+          part(GEO.box, violet, -0.035, 1.45, -0.19, 0.02, 0.09, 0.02, 0, 0, 0.6, { glow: 2.2 }),
+          // a high collar
+          part(taperBox(0.36, 0.28, 0.3, 0.24), dusk, 0, 1.56, 0.01, 1, 0.12, 1),
+          pauldron(1),
+          pauldron(-1),
+          // the left arm, held in guard: upper arm down, forearm forward, fist clenched
+          part(taperBox(0.13, 0.15, 0.14, 0.16), dusk, -0.45, 1.24, 0.02, 1, 0.3, 1, 0.15, 0, -0.12),
+          part(GEO.oct, dusk2, -0.47, 1.08, 0.04, 0.12, 0.14, 0.13),
+          along(taperBox(0.11, 0.15, 0.12, 0.16), dusk2, [-0.46, 1.07, 0.02], [-0.36, 1.03, -0.3], 1, 1),
+          part(GEO.box, dusk, -0.35, 1.03, -0.36, 0.12, 0.12, 0.12, 0.2, 0, 0),
+          // the helm: a faceted pot with a pointed visor, slanted eyes, cheek guards and a crest
+          part(taperBox(0.3, 0.25, 0.32, 0.28), dusk, 0, 1.77, 0.01, 1, 0.3, 1, 0, 0, 0, { shade: [0.75, 1.05] }),
+          part(taperBox(0.25, 0.1, 0.28, 0.14), dusk2, 0, 1.96, 0.02, 1, 0.08, 1),
+          part(GEO.cone4, dusk2, 0, 1.75, -0.17, 0.27, 0.15, 0.22, -Math.PI / 2, Math.PI / 4, 0),
+          part(GEO.box, violet, 0.068, 1.81, -0.165, 0.085, 0.024, 0.03, 0, -0.35, -0.28, { glow: 3 }),
+          part(GEO.box, violet, -0.068, 1.81, -0.165, 0.085, 0.024, 0.03, 0, 0.35, 0.28, { glow: 3 }),
+          part(taperBox(0.05, 0.08, 0.14, 0.2), dusk, 0.15, 1.66, -0.04, 1, 0.16, 1, 0.2, 0, -0.15),
+          part(taperBox(0.05, 0.08, 0.14, 0.2), dusk, -0.15, 1.66, -0.04, 1, 0.16, 1, 0.2, 0, 0.15),
+          part(taperBox(0.03, 0.015, 0.4, 0.12), dusk3, 0, 2.08, 0.1, 1, 0.26, 1, 0.55, 0, 0),
+          // shadow streaming off the back of the helm like a plume
+          part(GEO.cone4, violet, 0, 1.92, 0.3, 0.1, 0.42, 0.06, 1.95, 0, 0, { glow: 1.1 }),
+          // a cape torn into five strips, flaring back, and a tabard of three before and behind
+          strip(-0.24, 1.5, 0.19, 0.17, 1.15, 0.22, 0.05),
+          strip(-0.12, 1.5, 0.2, 0.15, 1.3, 0.2),
+          strip(0, 1.5, 0.21, 0.16, 1.4, 0.18),
+          strip(0.12, 1.5, 0.2, 0.15, 1.22, 0.2),
+          strip(0.24, 1.5, 0.19, 0.17, 1.08, 0.22, -0.05),
+          strip(-0.11, 0.95, -0.17, 0.13, 0.5, -0.12),
+          strip(0, 0.95, -0.18, 0.14, 0.62, -0.1),
+          strip(0.11, 0.95, -0.17, 0.13, 0.44, -0.12),
         ],
         { raw: true },
       ),
       solid,
-      40,
+      64,
       true,
+    );
+    // The soldier's right arm and sword, hung from the shoulder (the origin): at rest the arm hangs
+    // down -y and the sword points ahead along -z from the fist, its edges up and down. A dark blade
+    // with glowing edges, a swept guard and a pommel.
+    const sword = (w, tipLen, len, col, opt) => [
+      part(taperBox(0.026, 0.016, w, w * 0.62), col, 0, -0.66, -0.12 - len / 2, 1, len, 1, -Math.PI / 2, 0, 0, opt),
+      part(GEO.cone4, col, 0, -0.66, -0.12 - len - tipLen / 2, 0.026, tipLen, w * 0.62, -Math.PI / 2, 0, 0, opt),
+    ];
+    this.def(
+      'shadearm',
+      merge(
+        [
+          part(taperBox(0.13, 0.15, 0.14, 0.16), dusk, 0, -0.17, 0, 1, 0.34, 1),
+          part(GEO.oct, dusk2, 0, -0.34, 0.02, 0.12, 0.14, 0.13),
+          part(taperBox(0.15, 0.11, 0.16, 0.12), dusk2, 0, -0.48, 0, 1, 0.26, 1),
+          part(GEO.box, dusk, 0, -0.66, 0, 0.12, 0.12, 0.13),
+          part(GEO.box, dusk3, 0, -0.66, 0.02, 0.035, 0.035, 0.26),
+          part(GEO.oct, dusk3, 0, -0.66, 0.17, 0.07, 0.07, 0.07),
+          part(GEO.box, dusk3, 0, -0.66, -0.09, 0.05, 0.3, 0.05),
+          part(GEO.cone4, dusk3, 0, -0.5, -0.12, 0.05, 0.1, 0.05, -0.6, 0, 0),
+          part(GEO.cone4, dusk3, 0, -0.82, -0.12, 0.05, 0.1, 0.05, Math.PI + 0.6, 0, 0),
+          sword(0.13, 0.2, 0.92, 0x2e2850, { shade: [0.9, 1.2] }),
+          part(GEO.box, violet, 0, -0.6, -0.58, 0.03, 0.016, 0.92, 0, 0, 0, { glow: 2 }),
+          part(GEO.box, violet, 0, -0.72, -0.58, 0.03, 0.016, 0.92, 0, 0, 0, { glow: 2 }),
+        ],
+        { raw: true },
+      ),
+      solid,
+      64,
+      true,
+    );
+    // The same blade alone, a little fuller, drawn over the sword in light while a critical cut
+    // flashes. Additive, so it fades as its colour darkens (drawShade).
+    this.def(
+      'shadeedge',
+      merge(sword(0.19, 0.26, 0.92, 0xffffff), { raw: true }),
+      glow({ key: 'fxflash', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, power: 2.4 }),
+      48,
+    );
+    // a four-pointed glint of light (three thin diamonds crossed), for the flash of a critical edge
+    this.def(
+      'glint',
+      merge(
+        [
+          part(GEO.oct, 0xffffff, 0, 0, 0, 0.09, 1, 0.09),
+          part(GEO.oct, 0xffffff, 0, 0, 0, 1, 0.09, 0.09),
+          part(GEO.oct, 0xffffff, 0, 0, 0, 0.09, 0.09, 0.6),
+        ],
+        { raw: true },
+      ),
+      glow({ key: 'fxglint', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, power: 2.4 }),
+      48,
     );
     // Megumi's shadow beasts, faceted like the shadow soldiers and facing -z with their feet at the
     // origin. A wolf (Divine Dogs, and one of the Ten Shadows) leaps with its legs stretched fore
@@ -662,6 +761,63 @@ export class Batch {
       }
     }
   }
+}
+
+// ------------------------------------------------------------------ shadow soldiers
+
+/**
+ * The turn that points a shadow soldier's sword arm along `arm` (from the shoulder, in the body's
+ * frame: facing -z, right +x) with its sword along `blade` (squared up to the arm).
+ */
+function armTurn(arm, blade) {
+  const y = new THREE.Vector3(...arm).normalize().negate();
+  const z = new THREE.Vector3(...blade).negate();
+  z.addScaledVector(y, -z.dot(y)).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+}
+// Where the sword arm hangs from (under the right pauldron), and its turn at the three moments of
+// a cut: cocked up over the shoulder with the sword laid back (0), arm thrust ahead with the sword
+// sweeping across in front (0.5), and swept down past the left hip (1). It turns the short way
+// between them.
+const SHADE_SHOULDER = new THREE.Vector3(0.37, 1.43, 0.02);
+const SHADE_CUT = [armTurn([0.7, 0.62, 0.12], [-0.35, 0.6, 0.75]), armTurn([-0.05, 0.05, -1], [-1, -0.3, 0]), armTurn([-0.6, -0.45, -0.65], [-0.4, -0.6, 0.6])];
+// where on the sword a critical cut glints, from the shoulder in the arm's frame
+const SHADE_GLINT = new THREE.Vector3(0, -0.66, -0.82);
+const SHADE_VIOLET = new THREE.Color(0xb48aff);
+const _sq = new THREE.Quaternion();
+const _sb = new THREE.Quaternion();
+const _se = new THREE.Euler();
+const _sv = new THREE.Vector3();
+const _sg = new THREE.Vector3();
+const _sc = new THREE.Color();
+
+/**
+ * Draw a shadow soldier (Arise, Shadow Soldiers) through `batch`: standing at (x, y, z) facing
+ * `yaw`, `rise` of the way up out of the ground (0..1), leaning `lean` radians into its cut, its
+ * sword `swing` of the way through it (SHADE_CUT), at `scale`. `flash` (0..1, falling) lights the
+ * blade up with a glint on it: the cut was a critical hit.
+ */
+export function drawShade(batch, x, y, z, yaw, rise, lean, swing, flash = 0, scale = 1) {
+  const sy = scale * Math.max(0.05, rise);
+  const by = y - (1 - rise) * 0.6 * scale;
+  batch.add('shade', x, by, z, scale, sy, scale, lean, yaw, 0);
+  _sb.setFromEuler(_se.set(lean, yaw, 0, 'YXZ'));
+  _sv.set(SHADE_SHOULDER.x * scale, SHADE_SHOULDER.y * sy, SHADE_SHOULDER.z * scale).applyQuaternion(_sb);
+  _sv.x += x;
+  _sv.y += by;
+  _sv.z += z;
+  const u = clamp(swing, 0, 1) * 2;
+  const i = Math.min(1, Math.floor(u));
+  _sq.slerpQuaternions(SHADE_CUT[i], SHADE_CUT[i + 1], u - i).premultiply(_sb);
+  _se.setFromQuaternion(_sq, 'YXZ');
+  batch.add('shadearm', _sv.x, _sv.y, _sv.z, scale, scale, scale, _se.x, _se.y, _se.z);
+  if (flash <= 0) return;
+  // the edge goes white-hot and cools back through violet to nothing
+  _sc.copy(SHADE_VIOLET).lerp(_sg.set(1, 1, 1), flash * flash).multiplyScalar(Math.min(1, flash * 1.6));
+  batch.add('shadeedge', _sv.x, _sv.y, _sv.z, scale, scale, scale, _se.x, _se.y, _se.z, _sc);
+  _sg.copy(SHADE_GLINT).multiplyScalar(scale).applyQuaternion(_sq).add(_sv);
+  const gs = scale * 0.8 * Math.sqrt(flash);
+  batch.add('glint', _sg.x, _sg.y, _sg.z, gs, gs, gs, 0, yaw + (1 - flash) * 1.4, (1 - flash) * 0.9, _sc.setRGB(flash, flash, flash));
 }
 
 const MAXP = 2600;

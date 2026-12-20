@@ -857,9 +857,10 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
     const at = (x, z) => ab.shades.some((s) => Math.hypot(s.x - x, s.z - z) < 0.01);
     check('five soldiers rise, first where enemies fell and the rest beside the hero', ab.shades.length === 5 && at(6, 0) && at(-6, 1) && !at(90, 0) && ab.shades.filter((s) => Math.hypot(s.x, s.z) < 3).length === 3);
     check('a fall is used once', ab.graves.length === 1);
-    let drawn = 0;
-    ab.def.draw(g, ab, { add: () => drawn++ });
-    check('each soldier is drawn', drawn === 10);
+    const drawn = [];
+    ab.def.draw(g, ab, { add: (kind) => drawn.push(kind) });
+    const count = (kind) => drawn.filter((k) => k === kind).length;
+    check('each soldier is drawn, body and sword arm, and no blade is flashing yet', count('shade') === 5 && count('shadearm') === 5 && !count('shadeedge'), drawn.join());
     run(3);
     const mine = on(g, prey);
     check('they chase down an enemy and cut it', mine.length > 5 && mine.every((h) => h.w === ab.stat && h.dmg > 0) && ab.shades.some((s) => Math.hypot(s.x - prey.x, s.z - prey.z) < 2.5), `${mine.length} cuts`);

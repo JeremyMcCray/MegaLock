@@ -4,6 +4,7 @@
 
 import { TAU, clamp } from './util.js';
 import { dose, tickVenom, GREEN, MOUTH, perchOf } from './venom.js';
+import { drawShade } from './fx.js';
 
 const dmgOf = (w, g) => w.s.damage * g.damageMul();
 const cdOf = (w, g) => Math.max(0.06, w.s.cooldown / g.attackSpeedMul()); // floor keeps endless runs from firing every frame
@@ -1362,17 +1363,20 @@ export const WEAPONS = [
   // whatever is closest to what was cut (the same enemy, if nothing else is near), and cuts with
   // SOLDIER_KEEP of the crit chance the last cut had. So a crit can be cast again and crit again,
   // and on a lucky run the chain goes on, each link less likely than the one before.
+  // A critical cut is seen and heard: the soldier's blade flashes white with a glint on it, the
+  // slash is a bright cross, and the edge rings, a step higher for each link of the chain.
   // Each soldier is kept on the weapon (`w.troop`, one list per stage) as
-  //   { e, tid, x, y, z, ox, oz, yaw, t, struck, lunge, chance, gen }
+  //   { e, tid, x, y, z, ox, oz, yaw, t, struck, lunge, flash, chance, gen }
   // `e` is what it rose for (`tid` its id: enemy records are reused), `ox`/`oz` where it stands
-  // from it, `t` its age in seconds (below 0 it has not risen yet), `chance` the crit chance it
-  // cuts with (null: the hero's own) and `gen` how many soldiers came before it in its chain.
+  // from it, `t` its age in seconds (below 0 it has not risen yet), `flash` how lit its blade
+  // still is from a critical cut (1 falling to 0), `chance` the crit chance it cuts with (null:
+  // the hero's own) and `gen` how many soldiers came before it in its chain.
   // Shadow Legion: heavier cuts, and each one sweeps through everything close round what is cut.
   {
     id: 'soldiers',
     name: 'Shadow Soldiers',
     icon: '♟',
-    desc: 'A soldier of shadow rises behind each of the nearest enemies in mid range, cuts it and vanishes. One whose cut is a critical hit is cast again at whatever is closest, with three quarters of the crit chance, so a lucky run of crits can chain on and on. Extra projectiles call more soldiers.',
+    desc: 'A soldier of shadow rises behind each of the nearest enemies in mid range, cuts it and vanishes. One whose cut is a critical hit flashes its blade and is cast again at whatever is closest, with three quarters of the crit chance, so a lucky run of crits can chain on and on. Extra projectiles call more soldiers.',
     base: { damage: 5, cooldown: 0.85, count: 2, size: 1, knock: 1 },
     ups: [U.dmg(1.15), U.cd(0.93), U.count(0.45), U.size(0.12)],
     reach: (w, g) => SOLDIER_REACH * Math.sqrt(sizeOf(w, g)),
@@ -1417,7 +1421,7 @@ export const WEAPONS = [
       const oz = Math.sin(a) * (e.r + SOLDIER_GAP);
       const x = e.x + ox;
       const z = e.z + oz;
-      this.squad(w, g).push({ e, tid: e.id, x, y: g.world.surfaceAt(x, z, e.y + 1.5), z, ox, oz, yaw: Math.atan2(ox, oz), t: t0, struck: false, lunge: 0, chance, gen });
+      this.squad(w, g).push({ e, tid: e.id, x, y: g.world.surfaceAt(x, z, e.y + 1.5), z, ox, oz, yaw: Math.atan2(ox, oz), t: t0, struck: false, lunge: 0, flash: 0, chance, gen });
     },
     /** One soldier's frame. Returns true once it has gone. */
     step(s, w, g, dt) {
@@ -1425,6 +1429,7 @@ export const WEAPONS = [
       s.t += dt;
       if (s.t < 0) return false; // not risen yet
       s.lunge = Math.max(0, s.lunge - dt * 5);
+      s.flash = Math.max(0, s.flash - dt * SOLDIER_FLASH);
       const e = s.e;
       const live = e.alive && e.id === s.tid;
       if (!s.struck) {
@@ -1443,8 +1448,16 @@ export const WEAPONS = [
         s.lunge = 1;
         // what it rose for, or if that died meanwhile whatever is closest to it
         const o = live ? e : g.enemies.nearest(s.x, s.z, SOLDIER_GAP + 2);
-        if (o) this.cut(s, w, g, o);
-        g.fx.slash(s.x, s.y + 1, s.z, s.yaw, 1.9, s.gen ? 0xe0ccff : w.evo ? 0xd9b8ff : 0xb48aff, s.gen & 1 ? -0.7 : 0.7);
+        const crit = o ? this.cut(s, w, g, o) : 0;
+        const tilt = s.gen & 1 ? -0.7 : 0.7;
+        if (crit) {
+          // a critical cut: the blade flashes, the slash is a white cross, and the edge rings out,
+          // a whole tone higher for each soldier before it in the chain (an octave at most)
+          s.flash = 1;
+          g.fx.slash(s.x, s.y + 1, s.z, s.yaw, 2.3, 0xffffff, tilt);
+          g.fx.slash(s.x, s.y + 1, s.z, s.yaw, 2.1, 0xe0ccff, -tilt);
+          g.audio.play('edge', 0.5, Math.pow(2, Math.min(12, s.gen * 2) / 12));
+        } else g.fx.slash(s.x, s.y + 1, s.z, s.yaw, 1.9, s.gen ? 0xe0ccff : w.evo ? 0xd9b8ff : 0xb48aff, tilt);
         g.audio.play('swing', 0.14, Math.min(2.6, 1.6 + s.gen * 0.15));
         return false;
       }
@@ -1452,7 +1465,7 @@ export const WEAPONS = [
       g.fx.burst(s.x, s.y + 1, s.z, 0x7a4cff, 6, 3, 0.35, -3);
       return true;
     },
-    /** Soldier `s` cuts enemy `o`; a crit casts it again. */
+    /** Soldier `s` cuts enemy `o`; a crit casts it again. Returns how many times the cut crit. */
     cut(s, w, g, o) {
       const dx = o.x - s.x;
       const dz = o.z - s.z;
@@ -1471,7 +1484,7 @@ export const WEAPONS = [
           g.hitEnemy(e, dmg, w, ex * k, ez * k, w.s.knock, chance);
         });
       }
-      if (!crits) return;
+      if (!crits) return 0;
       // cast again: at whatever else is closest, on its far side from what was cut, or failing that
       // at the same enemy again from the other side
       let next = null;
@@ -1484,7 +1497,8 @@ export const WEAPONS = [
       });
       if (next) this.call(w, g, next, o.x, o.z, chance * SOLDIER_KEEP, s.gen + 1);
       else if (o.alive) this.call(w, g, o, s.x, s.z, chance * SOLDIER_KEEP, s.gen + 1);
-      g.fx.burst(o.x, o.y + o.h * 0.6, o.z, 0xb48aff, 6, 4, 0.25);
+      g.fx.burst(o.x, o.y + o.h * 0.6, o.z, 0xf0e6ff, 10, 5, 0.25);
+      return crits;
     },
     draw(w, g, batch) {
       if (!w.troop || w.world !== g.world) return;
@@ -1495,7 +1509,10 @@ export const WEAPONS = [
         const k = Math.min(1, s.t / SOLDIER_RISE, (SOLDIER_RISE + SOLDIER_FADE - s.t) / (SOLDIER_FADE * 0.6));
         if (k <= 0.02) continue;
         const l = Math.sin(s.lunge * Math.PI) * 0.55;
-        batch.add('shade', s.x - Math.sin(s.yaw) * l, s.y - (1 - k) * 0.6 * sc, s.z - Math.cos(s.yaw) * l, sc, sc * Math.max(0.05, k), sc, -s.lunge * 0.3, s.yaw, 0);
+        // its sword is cocked as it rises and starts down just before the cut, which it meets
+        // halfway through the swing; then it follows through, quick at first
+        const swing = s.struck ? 1 - 0.5 * s.lunge * s.lunge : 0.5 * Math.pow(s.t / SOLDIER_RISE, 3);
+        drawShade(batch, s.x - Math.sin(s.yaw) * l, s.y, s.z - Math.cos(s.yaw) * l, s.yaw, k, -s.lunge * 0.3, swing, s.flash, sc);
         batch.add('zring', s.x, s.y + 0.14, s.z, 0.85 * k, 1, 0.85 * k, 0, g.time * 1.5, 0, 0x8a5cff);
       }
     },
@@ -2321,6 +2338,7 @@ const SOLDIER_HOP = 9;
 const SOLDIER_KEEP = 0.75;
 const SOLDIER_CLEAVE = 2.2;
 const SOLDIER_MAX = 40;
+const SOLDIER_FLASH = 4; // how fast a critical cut's flash dies away (per second: gone in a quarter of one)
 
 // Shadow Mire: how far away it opens (m, at size 1), the pool's radius (m, at size 1), how often it
 // cuts (s), how many thorns stab out of it and how many times a second each does, how long it takes
