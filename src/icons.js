@@ -27,6 +27,10 @@ const SHANK = f('M12 2.2l1.9 4.3V13h-3.8V6.5z') + f('M10.8 13.9h2.4v4.8h-2.4z');
 const LONGBLADE = f('M12 .8l1.3 2.4V15.4h-2.6V3.2z') + f('M8.6 15.4h6.8v1.7H8.6z') + f('M11.1 17.1h1.8v4.4h-1.8z') + cut('M12 3.6v11', 0.8);
 // a crossbow seen from above: the stock, the bow across it, its string drawn back and a bolt laid on
 const CROSSBOW = s('M6 9.2c3.6-2.6 8.4-2.6 12 0', 2.1) + s('M6.4 9.4L12 13l5.6-3.6', 1, 0.75) + f('M10.9 7h2.2v10.6l1.4 3.9h-5l1.4-3.9z') + f('M12 1.8l1.5 3.2h-3z');
+// a juggling club: a bottle-shaped body with a band round it, a thin handle and a knob on the end
+const CLUB = f('M12 1.8c1.9 0 3 1.7 3 4 0 2.5-1.5 4.6-2.1 7.2h-1.8C10.5 10.4 9 8.3 9 5.8c0-2.3 1.1-4 3-4z') + cut('M9.4 7.2h5.2', 1.2) + f('M11.2 13h1.6v5.6h-1.6z') + c(12, 20, 1.6);
+// a tongue of flame licking up off the top of a ring centred on (12, 12)
+const FLICK = f('M12 1c1.3 1.6 2.2 2.9.1 5-2.1-2.1-1.4-3.4-.1-5z');
 
 const ICONS = {
   // ---------------------------------------------------------------- weapons
@@ -52,6 +56,10 @@ const ICONS = {
   // a long blade from each hand, crossed
   blades: rot(34, LONGBLADE) + rot(-34, LONGBLADE),
   blowpipe: s('M2.5 20.5L14 12', 3.2) + cut('M6.4 18.2l-1.2-1.7M10.2 15.5L9 13.8', 1.2) + c(15.4, 9.7, 1.7, 0.85) + f('M22 3.5l-6 3.4 1.4 1.9z') + s('M18.4 13.6c1.2.5 2.3.2 3-.7M17.6 16.4c1 .4 1.9.1 2.4-.6', 1.2, 0.55),
+  // three juggling clubs fanned out, a band round each
+  clubs: rot(-30, CLUB, 0.7) + rot(30, CLUB, 0.7) + CLUB,
+  // a speech bubble split by a crack, letters flying off it
+  wisecrack: f('M11 3.5C6.3 3.5 2.5 6.3 2.5 10s3.8 6.5 8.5 6.5c.5 0 1 0 1.5-.1l4 3.9-.5-4.8c1.9-1.2 3-3.1 3-5.5 0-3.7-3.8-6.5-8.5-6.5z') + cut('M9.6 4.6l2 2.8-2.4 2 2.4 2.8', 1.4) + f('M19.2 4.8l3.2-1.6-1.4 3.3zM21 11l2.2.4-1.8 1.6z', 0.75),
   // the loadout weapons (data.js: LOADOUTS)
   // a bolt of lightning with the rush of air behind it
   livewire: f('M15 1.5L7.5 12.5H12L10.5 22.5 19.5 9.8h-5z') + s('M1.5 9.5h4.5M3 13.5h3.5M1.5 17.5h5', 2, 0.7),
@@ -80,6 +88,10 @@ const ICONS = {
   lances: rot(45, f('M12 1l2.1 4.6H9.9z') + f('M11.3 5.6h1.4v10.2h-1.4z') + f('M9.7 15.8h4.6v4.8H9.7z') + cut('M9.7 18.2h4.6', 1.1)),
   // a stick of dynamite, its fuse lit
   dynamite: rot(-28, f('M9.4 7h5.2v14H9.4z') + cut('M9.4 11.6h5.2M9.4 16.4h5.2', 1.2)) + s('M14.6 6.1c.6-1.8 1.9-2.6 3.5-2.2', 1.5) + f('M19.5 1.5l.6 1.6 1.7.2-1.3 1.1.4 1.7-1.4-.9-1.5.9.4-1.7-1.3-1.1 1.7-.2z'),
+  // a hoop with flames licking off its rim
+  hoop: ring(12, 12, 6.6, 2.6) + rot(0, FLICK) + rot(72, FLICK, 0.8) + rot(144, FLICK) + rot(216, FLICK, 0.8) + rot(288, FLICK),
+  // a stage lamp shining a cone of light down onto a pool
+  spotlight: f('M7.6 2h8.8l-1.2 4.2H8.8z') + f('M9.2 6.6h5.6l5.4 12.4H3.8z', 0.45) + f('M3 20.2c0-1 4-1.8 9-1.8s9 .8 9 1.8-4 1.8-9 1.8-9-.8-9-1.8z'),
   crayon: rot(40, f('M9.6 6.5h4.8v12.5H9.6z') + f('M9.6 6.5L11.2 2h1.6l1.6 4.5z') + cut('M9.6 9.2h4.8M9.6 16.3h4.8', 1.3)) + s('M2.5 21.5c1.4-2.6 2.6.4 4-2s2.6.4 4-2', 1.7, 0.75),
 
   // ---------------------------------------------------------------- tomes
@@ -186,6 +198,12 @@ const ICONS = {
     c(5.4, 5.4, 1.6, 0.5) +
     c(3.4, 8, 1.1, 0.4),
   tenshadows: f('M12 7.5c3.7 0 6.3 2.4 6.3 6.1 0 3.4-2.4 6-4 7.9h-4.6c-1.6-1.9-4-4.5-4-7.9 0-3.7 2.6-6.1 6.3-6.1z') + s('M6.4 10.2C3.4 9.6 1.9 7 2.5 3.6M17.6 10.2c3-.6 4.5-3.2 3.9-6.6', 2.3) + cutc(9.4, 12.8, 1.1) + cutc(14.6, 12.8, 1.1) + cutc(10.6, 18.6, 0.8) + cutc(13.4, 18.6, 0.8),
+  // a trampoline on its legs, and the way it throws you
+  trampoline: f('M2 14.2c0-1.7 4.5-3 10-3s10 1.3 10 3-4.5 3-10 3-10-1.3-10-3z') + s('M4 16.4V21M20 16.4V21M9 17.6v4.4M15 17.6v4.4', 1.8) + f('M12 1.5l3.6 4.2h-2.4V9.6h-2.4V5.7H8.4z'),
+  // a dummy's head, monocle in, jaw dropped in a laugh
+  punchline: f('M12 2.5c4.2 0 7.2 2.9 7.2 6.9 0 2.2-.9 3.9-2.4 4.9H7.2c-1.5-1-2.4-2.7-2.4-4.9 0-4 3-6.9 7.2-6.9z') + f('M7.6 15.9h8.8l-1.3 4.6H8.9z') + cut('M8.4 9.3h2.2', 1.4) + `<circle cx="15.1" cy="9.1" r="1.8" fill="none" stroke="#0b0e14" stroke-opacity=".72" stroke-width="1.2"/>` + s('M1.8 4.2l2.4 1.4M22.2 4.2l-2.4 1.4M1.5 10.5h2.4M22.5 10.5h-2.4', 1.5, 0.6),
+  // Coil's stomps (stomp.js): coming down hard on a head
+  stomp: f('M10.8 1.8h2.4v8.6h3.4L12 15.8l-4.6-5.4h3.4z') + c(12, 19.6, 2.6) + s('M4.5 18.5l-2-1.2M19.5 18.5l2-1.2M5 22h14', 1.6, 0.6),
 
   // ---------------------------------------------------------------- shared
   shard: f('M12 1.8l6.2 7.2L12 22.2 5.8 9z') + cut('M5.8 9h12.4M12 1.8v20.4', 1.2),

@@ -8,13 +8,15 @@
 // One that holds on to something until pressed again has `release(g, ab)`: a press goes to it
 // first, whatever the cooldown, and only reaches `use` if it returns false (it held nothing).
 // `upkeep(g, ab, dt)` is called every frame of a run, used or not; `gauge(g, ab)` is a bar for the
-// HUD under the stamina bars: { k (0..1), live, low }.
+// HUD under the stamina bars: { k (0..1), live, low }. `spring(g, ab)` is asked every tick that a
+// hero on stilts is on the ground (stomp.js): how fast to throw her back up, or 0 (Trampoline).
 
 import { TAU, clamp } from './util.js';
 import { dose, dosed, tickVenom, TICK, GREEN, MOUTH } from './venom.js';
-import { MOVE, TETHER as T, GAME, MELEE } from './config.js';
+import { MOVE, TETHER as T, GAME, MELEE, STILTS, NATTER } from './config.js';
 import { BOWS } from './weapons.js';
 import { drawShade } from './fx.js';
+import { natterOf, isOut, recall } from './natter.js';
 
 /** Damage of an ability hit: a base that grows with the hero's level, times the run's damage bonuses. */
 const power = (g, base, perLevel) => (base + perLevel * g.level) * g.damageMul();
@@ -874,7 +876,131 @@ export const ABILITIES = {
     from: BOWS.up,
     shot: 'bolt',
   }),
+  // ------------------------------------------------------------------ Coil
+  // A trampoline set down under her (`ab.pad`). Whatever walks onto it is thrown into the air,
+  // and again each time it comes down on it: a staircase to stomp up, and a stomp on an enemy
+  // still in the air counts double (stomp.js). It throws Coil back up too, and as it is not the
+  // ground, her stomp chain goes on. The HUD's gauge is her chain's stacks.
+  trampoline: {
+    id: 'trampoline',
+    name: 'Trampoline',
+    cd: 16,
+    desc: 'Puts a trampoline under you for 8 s. Enemies that step on it are thrown into the air, a staircase to stomp up, and a stomp on one counts double. It throws you up too, without ending your stomp chain.',
+    use(g, ab) {
+      const p = g.pc.pos;
+      const r = TRAMP_R * Math.sqrt(g.stats.size);
+      const life = TRAMP_LIFE * g.stats.duration;
+      ab.pad = { x: p.x, y: g.world.surfaceAt(p.x, p.z, p.y + 0.5), z: p.z, r, t: 0, life, give: 0, world: g.world };
+      ab.t = life + 0.1;
+      g.fx.ring(p.x, ab.pad.y + 0.2, p.z, 0.4, r, 0.35, TRAMP_COLOR, 'zthick');
+      g.fx.dust(p.x, ab.pad.y + 0.1, p.z, 10, r, 0.6, 0.5, 0.5);
+      g.audio.play('pad', 0.7, 0.8);
+      g.audio.play('slam', 0.3, 1.6);
+    },
+    tick(g, ab, dt) {
+      const pad = ab.pad;
+      if (!pad || pad.world !== g.world) {
+        ab.pad = null;
+        ab.t = 0;
+        return;
+      }
+      pad.t += dt;
+      pad.give = Math.max(0, pad.give - dt * 5);
+      if (pad.t >= pad.life) {
+        g.fx.burst(pad.x, pad.y + 0.3, pad.z, TRAMP_COLOR, 14, 4, 0.4, 6, 1.5, 0.3);
+        ab.pad = null;
+        ab.t = 0;
+        return;
+      }
+      // whatever walks onto it (and not what flies over it) is thrown into the air
+      g.enemies.forRadius(pad.x, pad.z, pad.r, (e) => {
+        if (e.boss || e.remote || e.type.fly || e.vy > 0 || e.climbT > 0 || Math.abs(e.y - pad.y) > 0.4) return;
+        e.vy = TRAMP_TOSS * (0.85 + Math.random() * 0.3);
+        e.tossed = true;
+        pad.give = 1;
+        if (Math.random() < 0.4) g.fx.dust(e.x, pad.y + 0.2, e.z, 2, 0.6, 0.5, 0.35, 0.3);
+      });
+    },
+    /** Asked every tick she is on the ground (stomp.js): how fast it throws her up, if she is on it. */
+    spring(g, ab) {
+      const pad = ab.pad;
+      if (!pad || pad.world !== g.world) return 0;
+      const p = g.pc.pos;
+      if (Math.hypot(g.world.wrapDx(p.x - pad.x), p.z - pad.z) > pad.r || Math.abs(p.y - pad.y) > 0.6) return 0;
+      pad.give = 1;
+      g.audio.play('pad', 0.45, 1.2);
+      return TRAMP_BOUNCE;
+    },
+    /** Her stomp chain's stacks (stomp.js), glowing while she is on one. */
+    gauge(g) {
+      return { k: (g.stompStacks || 0) / STILTS.STACKS, live: (g.stompStacks || 0) > 0, low: false };
+    },
+    draw(g, ab, batch) {
+      const pad = ab.pad;
+      if (!pad || pad.world !== g.world) return;
+      // it springs up out of the ground, sags when something lands on it, and folds away at the end
+      const k = Math.min(1, pad.t / 0.2) * Math.min(1, (pad.life - pad.t) / 0.25);
+      batch.add('trampoline', pad.x, pad.y, pad.z, pad.r, Math.max(0.05, k * (1 - pad.give * 0.25)), pad.r, 0, pad.t * 0.3, 0);
+    },
+  },
+  // ------------------------------------------------------------------ Hush
+  // Natter (natter.js) delivers the punchline: everything hunting him, all that is within
+  // NATTER.HECKLE of him, is stunned with laughter and takes a heavy hit, and then he snaps back to
+  // her arm. With him on her arm he tells it to what is close round her instead. Broken, he cannot
+  // tell it at all. The HUD's gauge is his health, and how far he is from mended while broken.
+  punchline: {
+    id: 'punchline',
+    name: 'Punchline',
+    cd: 12,
+    desc: 'Natter delivers the punchline: everything hunting him is stunned with laughter for 2 s and takes a heavy hit, and he snaps back to your arm. On your arm he tells it to what is close round you. Not while he is broken.',
+    use(g, ab) {
+      const n = natterOf(g);
+      if (n.state === 'broken') return false;
+      const out = isOut(n);
+      const p = g.pc.pos;
+      const x = out ? n.x : p.x;
+      const y = out ? n.y - NATTER.SEAT : p.y;
+      const z = out ? n.z : p.z;
+      const R = (out ? NATTER.HECKLE : PUNCH_NEAR) * Math.sqrt(g.stats.size);
+      const dmg = power(g, 34, 5.5);
+      const stun = PUNCH_STUN * g.stats.duration;
+      let laughs = 0;
+      g.enemies.forRadius(x, z, R, (e) => {
+        if (Math.abs(e.y - y) > 6) return;
+        if (!e.boss) e.stunT = Math.max(e.stunT || 0, stun);
+        g.hitEnemy(e, dmg, ab.stat, 0, 0, 0);
+        if (e.alive && laughs++ < 8) g.fx.number(e.x, e.y + e.h + 0.5, e.z, HA[laughs % HA.length], 0, '#ffe14a');
+      });
+      n.talk = 0.8;
+      g.fx.ring(x, y + 0.3, z, 0.5, R, 0.45, 0xffe14a, 'zthick');
+      g.fx.burst(x, y + 1, z, 0xffe14a, 16, 5, 0.5, -2, 2, 0.3);
+      if (out) recall(g);
+      g.camShake(0.2);
+      g.audio.play('shrine', 0.5, 1.4);
+      g.audio.play('slam', 0.4, 1.3);
+    },
+    /** Natter's health; broken, how far he is from mended. */
+    gauge(g) {
+      const n = natterOf(g);
+      const broken = n.state === 'broken';
+      return { k: broken ? 1 - n.t / NATTER.BREAK : n.hp / n.max, live: isOut(n), low: broken };
+    },
+  },
 };
+
+// Trampoline: its radius (m, at size 1), how long it stays (s), how fast it throws an enemy up
+// (m/s) and Coil (m/s: higher than a bounce pad), and the colour of its mat
+const TRAMP_R = 3;
+const TRAMP_LIFE = 8;
+const TRAMP_TOSS = 12;
+const TRAMP_BOUNCE = 14;
+const TRAMP_COLOR = 0xd8344a;
+
+// Punchline: how far round Hush it reaches with Natter on her arm (m, at size 1), how long the
+// laughter lasts (s), and what the horde says
+const PUNCH_NEAR = 6;
+const PUNCH_STUN = 2;
+const HA = ['HA!', 'HAHA', 'HA HA!', 'HEH', 'HAHAHA'];
 
 // Anchor Line: how long a line out keeps the ability ticking (it is let go of long before), the
 // colours of the steam and the line, and the fly-by cuts: how fast he has to be going on the line,

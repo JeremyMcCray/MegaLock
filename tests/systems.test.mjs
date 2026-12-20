@@ -116,7 +116,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
 {
   const m = defaultMeta();
   const locked = CHARACTERS.filter((c) => c.unlock);
-  check('one hero starts locked, eight open', locked.length === 1 && m.heroes.length === 8, `${locked.length} locked, ${m.heroes.length} open`);
+  check('one hero starts locked, ten open', locked.length === 1 && m.heroes.length === 10, `${locked.length} locked, ${m.heroes.length} open`);
   check('locked heroes are locked', locked.every((c) => !heroUnlocked(m, c)) && heroUnlocked(m, CHARACTER_BY_ID.zip));
   check('a hero costs shards', !buyHero(m, CHARACTER_BY_ID.dusty));
   m.shards = CHARACTER_BY_ID.dusty.unlock.cost;

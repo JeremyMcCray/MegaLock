@@ -137,6 +137,61 @@ export const TETHER = {
   KILL: 1.5, // steam for every kill, on the line or off it (an elite is worth four, a boss twenty)
 };
 
+// Coil's jumping stilts (player.js: `stilts`; stomp.js; data.js: the `stomp` stat). She cannot
+// slide, and on the ground the stilts bounce her along in low hops whether she wants them to or
+// not. Each touch of the ground keeps the springs on it for CONTACT seconds under ordinary
+// friction, which is where her speed goes: the ground is the slow part. Holding crouch plants
+// them: she stands still and winds the springs, and a jump out of that launches her. Landing on
+// an enemy is a stomp: it hurts it, bounces her off it with all her speed along the ground, and
+// gives her air jump and air dash back. All [TUNED], none of it by play.
+export const STILTS = {
+  HOP: 4.4, // m/s up a bounce off the ground gives her (about half a metre)
+  CONTACT: 0.08, // s the springs stay on the ground before they throw her off it again
+  PLANT_FRICTION: 3, // times the usual friction while planted, so she stops short
+  WIND: 1, // s to wind the springs all the way
+  LAUNCH: 17, // m/s up a jump out of fully wound springs gives her: as high as a bounce pad
+  LAUNCH_DRIFT: 0.6, // of her run speed, along the keys held, that a launch adds
+  // stomps (stomp.js)
+  REACH: 0.45, // m past an enemy's edge her feet can come down and still land on it
+  ABOVE: 0.2, // m over an enemy's top her feet can be and count as on it...
+  BELOW: 0.3, // ...and under it: generous, as the chase camera makes a landing hard to judge
+  FALL: 9, // m/s of fall a stomp does its plain damage at; faster hurts more...
+  FALL_MIN: 0.6, // ...but never less than this share of it...
+  FALL_MAX: 3.5, // ...nor more than this many times it
+  BOUNCE: 3.5, // m/s up a stomp gives her...
+  BOUNCE_PER_M: 3.5, // ...and this much more for every metre of the enemy's height
+  BOUNCE_MAX: 20, // and never more than this (an elite brute is a very tall springboard)
+  CHAIN: 0.04, // each stomp of a chain bounces her this much higher than the first did
+  STACKS: 10, // the most stacks a chain builds
+  STACK_DMG: 0.06, // damage on every weapon for each stack
+  LEVEL: 0.08, // a stomp's damage grows by this much of itself every hero level, as thorns do
+  SAFE: 0.25, // s the enemies round a stomp cannot hit her, so landing in a crowd is not a beating
+  SAFE_R: 1.6, // m round her that is
+  UNDER: 0.25, // m under her feet a flyer hunting her hovers (everyone else has them at the chest), so wisps and shades are a ladder into the sky
+  BLOAT_HURT: 0.4, // of a bloat's blast she takes when she stomps it off...
+  BLOAT_VY: 22, // ...and the m/s up it throws her...
+  BLOAT_PUSH: 5, // ...and on along the way she is going
+};
+
+// Hush's dummy, Natter (natter.js; data.js: the `puppet` stat is his share of her max HP). Dash
+// throws him instead of dashing her, for a bar of stamina; Dash again, free, puts her where he is
+// and him back on her arm. While he is out everything near him hunts him; if he breaks she has no
+// dash until he is back. All [TUNED], none of it by play.
+export const NATTER = {
+  SPEED: 16, // m/s along the ground he is thrown at...
+  UP: 6, // ...and up, from the ground: he comes down about 12 m away on the flat...
+  UP_AIR: 10, // ...higher from a jump, with half of her own rise on top
+  GRAVITY: 20.3, // m/s² he falls at
+  RANGE: 40, // m apart the two of them can swap at most
+  LOST: 2, // s she can be further than RANGE from him before he hops back to her arm on his own
+  HECKLE: 10, // m round him that everything hunts him
+  BREAK: 8, // s he is in pieces before he is back on her arm
+  MEND: 0.05, // of his health he gets back every second on her arm
+  R: 0.4, // m: how big he is to what hits him
+  SEAT: 0.35, // m his middle sits over what he sits on
+  WALL: 0.5, // m out from a wall she lands when she swaps to him there
+};
+
 export const GAME = {
   TICK: 1 / 120, // fixed physics step; air strafe gain depends on tick rate, so it is never variable
   STAGE_TIME: 600, // [MB] 10 minute stage timer, then the final swarm

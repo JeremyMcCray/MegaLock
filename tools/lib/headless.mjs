@@ -332,6 +332,8 @@ export class Bot {
     const rows = [...g.run.weapons.map((w) => ({ name: w.evo ? w.evo.name : w.def.name, id: w.def.id, level: w.level, dealt: Math.round(w.dealt), kills: w.kills })), { name: g.ability.stat.def.name || 'ability', id: 'ability', level: '', dealt: Math.round(g.ability.stat.dealt), kills: g.ability.stat.kills }];
     // a hero who gores at a charge (gore.js)
     if (g.stats.gore > 0) rows.push({ name: g.goreStat.def.name, id: 'gore', level: '', dealt: Math.round(g.goreStat.dealt), kills: g.goreStat.kills });
+    // and one who stomps (stomp.js)
+    if (g.stats.stomp > 0) rows.push({ name: g.stompStat.def.name, id: 'stomp', level: '', dealt: Math.round(g.stompStat.dealt), kills: g.stompStat.kills });
     const dealt = rows.reduce((a, r) => a + r.dealt, 0);
     const nums = g.batch.faults;
     return {

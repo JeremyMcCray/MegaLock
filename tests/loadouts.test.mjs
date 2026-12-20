@@ -532,4 +532,90 @@ const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps * Math.max(1, Math.abs
   check('every loadout weapon, plain and evolved, plays 20 s of a bot run: no error, nothing drawn broken, and it hits', !bad.length, bad.join('; '));
 }
 
+{
+  // On the title screen, Jinwoo as the Shadow Hunter has a shadow soldier rise and stand guard beside
+  // him (main.js: escortFor, weapons.js: showcase). The real previewCharacter and sync, on level
+  // stand-in ground, drawing into the batch that checks every call.
+  const { Game } = await import('../src/main.js');
+  const { sink, noop } = await import('../tools/lib/headless.mjs');
+  const g = await makeGame({ seed: 7, hero: 'jinwoo' });
+  delete g.previewCharacter;
+  delete g.sync;
+  const spot = { x: 4, y: 2, z: -3, az: 0.7 };
+  let blocked = () => false;
+  Object.assign(g, { titleSpot: spot, camera: sink(), builder: sink(), post: { fx: {} }, fx: sink({ batch: g.batch }), titleShot: noop, lay: noop, syncGhost: noop });
+  Object.assign(g.world, { surfaceAt: () => spot.y, pointInBox: (x, y, z) => blocked(x, z) });
+  g.enemies.draw = g.enemies.render = noop;
+  /** `secs` of title-screen frames; what the last of them drew, kind by kind. */
+  const frames = (secs) => {
+    for (let t = 0; t < secs - 1e-9; t += 1 / 60) {
+      g.batch.byKind = {};
+      g.sync(1 / 60);
+    }
+    return g.batch.byKind;
+  };
+  const shown = (k) => (k.shade || 0) + (k.shadearm || 0);
+
+  g.setLoadout('jinwoo', 'hunter');
+  g.previewCharacter('jinwoo');
+  const first = frames(0.2);
+  check('picked as the Shadow Hunter, a pool of shadow opens beside Jinwoo before anything climbs out of it', first.zsoft === 1 && !shown(first), JSON.stringify(first));
+  const up = frames(1.8);
+  const s = g.escorts && g.escorts[0];
+  check('and a soldier stands in it, sword and all, once a second or so has passed', up.shade === 1 && up.shadearm === 1 && g.escorts.length === 1, JSON.stringify(up));
+  const dx = s.x - spot.x;
+  const dz = s.z - spot.z;
+  const across = dx * Math.cos(spot.az) - dz * Math.sin(spot.az); // + is the camera's right
+  const toward = dx * Math.sin(spot.az) + dz * Math.cos(spot.az); // + is toward the camera
+  check('it stands at his shoulder on the open side of the frame, toward the menu, a step behind him', across < -1 && across > -1.6 && toward < -0.5 && toward > -1.3 && s.y === spot.y, `across ${across.toFixed(2)}, toward ${toward.toFixed(2)}`);
+  const facing = Math.cos(s.yaw - spot.az - Math.PI); // 1: straight at the lens
+  const inward = Math.sin(spot.az - s.yaw); // + turned toward the camera's right, where he is
+  check('facing the lens, turned a little toward him', facing > 0.9 && inward > 0.1, `${facing.toFixed(3)}, ${inward.toFixed(3)}`);
+
+  g.setSkin('jinwoo', 'daybreak');
+  g.previewCharacter('jinwoo', true);
+  frames(0.1);
+  check('a skin changed, or Jinwoo picked again, keeps the soldier standing: it does not rise again', g.escorts.length === 1 && g.escorts[0] === s && s.t > 2);
+
+  g.setLoadout('jinwoo', '');
+  g.previewCharacter('jinwoo');
+  const leaving = frames(0.1);
+  check('back on Classic, the soldier starts to sink back into the ground', shown(leaving) === 2 && s.out > 0);
+  const gone = frames(0.5);
+  check('and is gone a moment later', !shown(gone) && !gone.zsoft && g.escorts.length === 0, JSON.stringify(gone));
+
+  g.previewCharacter('zip');
+  const zip = frames(1.5);
+  check('another hero has no soldier beside it', !shown(zip) && g.escorts.length === 0);
+
+  g.setLoadout('jinwoo', 'hunter');
+  g.previewCharacter('jinwoo');
+  frames(1.5);
+  g.previewCharacter('zip');
+  const swap = frames(0.1);
+  check('picking another hero sends the soldier away too', shown(swap) === 2 && g.escorts.length === 1 && g.escorts[0].out > 0);
+  frames(0.5);
+
+  g.previewCharacter('jinwoo');
+  frames(1.5);
+  g.state = 'play';
+  g.batch.byKind = {};
+  g.cam.update = noop;
+  Game.prototype.sync.call(g, 1 / 60);
+  check('a run started, the soldier is gone from the title screen', g.escorts === null && !shown(g.batch.byKind));
+  g.state = 'title';
+  g.previewCharacter('jinwoo');
+  check('and back on it, a fresh one rises', g.escorts.length === 1 && g.escorts[0].t === 0 && g.escorts[0].out === -1);
+
+  // ground blocked on the open side: the other side
+  const left = g.escorts[0];
+  blocked = (x, z) => Math.hypot(x - left.x, z - left.z) < 0.5;
+  g.escorts = null;
+  g.previewCharacter('jinwoo');
+  const r = g.escorts[0];
+  check('with that ground blocked, it stands at his other shoulder', (r.x - spot.x) * Math.cos(spot.az) - (r.z - spot.z) * Math.sin(spot.az) > 1);
+  frames(2);
+  check('and nothing it drew was broken (an unknown kind, a number that is not one)', !g.batch.faults.length, g.batch.faults.join('; '));
+}
+
 done();

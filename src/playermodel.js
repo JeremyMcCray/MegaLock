@@ -13,6 +13,7 @@ import { skinOf } from './skins.js';
 import * as TUSK from './tusk.js';
 import { rod, blade } from './tusk.js';
 import { GORE, backsUp } from './gore.js';
+import { NATTER } from './config.js';
 
 const HIP = 0.88; // hip joint height when standing
 const THIGH = 0.42;
@@ -95,6 +96,15 @@ function pelvisParts(c, kind) {
     p.push(P(GEO.box, tone(c.legs, 0.8), 0, 0.09, 0, 0.4, 0.06, 0.27), P(GEO.box, c.trim, 0.025, 0.04, 0.138, 0.014, 0.08, 0.01), P(GEO.box, c.trim, -0.025, 0.035, 0.138, 0.014, 0.07, 0.01));
     for (const s of [1, -1]) p.push(P(GEO.box, c.accent, s * 0.197, -0.03, 0, 0.012, 0.3, 0.12));
   }
+  // Coil: the bottom of her leotard over her tights, cut high on the hip, a cream stripe round it
+  if (kind === 'plume') {
+    p.push(
+      T(c.body, 0, 0.055, 0, 0.35, 0.41, 0.13, 0.255, 0.28, { shade: [0.85, 1.05] }),
+      P(GEO.cone4, c.body, 0, -0.03, 0.118, 0.2, 0.1, 0.03, null, Math.PI),
+      P(GEO.cone4, c.body, 0, -0.03, -0.118, 0.22, 0.1, 0.03, null, Math.PI),
+      P(GEO.box, c.accent, 0, 0.075, 0, 0.395, 0.035, 0.285),
+    );
+  }
   return p;
 }
 
@@ -107,7 +117,7 @@ function torsoParts(c, kind) {
     P(GEO.box, tone(c.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15),
   ];
   // the belt and its buckle, unless a jacket is buttoned down over them or there is no belt to draw
-  if (kind !== 'spiky' && kind !== 'scribble' && kind !== 'shaggy' && kind !== 'goblin' && kind !== 'tousled') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
+  if (kind !== 'spiky' && kind !== 'scribble' && kind !== 'shaggy' && kind !== 'goblin' && kind !== 'tousled' && kind !== 'plume' && kind !== 'bob') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
   switch (kind) {
     case 'cap': // zip-up jacket, scarf, satchel on a strap
       p.push(
@@ -315,6 +325,55 @@ function torsoParts(c, kind) {
       );
       break;
     }
+    case 'plume': {
+      // a leotard striped round in cream, a gold choker, and the juggler's belt: a buckle like a
+      // star, and three clubs hanging from loops on it, handles up, two on the right hip and one on
+      // the left. `at(y)` is the width and depth of the chest at a height, as on Scrawl's paper.
+      const at = (y) => {
+        const lo = y < 0.195;
+        const k = lo ? y / 0.2 : (y - 0.195) / 0.3;
+        return lo ? [0.38 - slim + 0.05 * k, 0.25 + 0.03 * k] : [0.43 - slim + (0.15 - slim) * k, 0.28 + 0.05 * k];
+      };
+      for (const y of [0.1, 0.22, 0.34, 0.45]) {
+        const [w, d] = at(y);
+        p.push(P(GEO.box, c.accent, 0, y, 0, w + 0.008, 0.05, d + 0.008));
+      }
+      const [w0, d0] = at(0.015);
+      p.push(
+        P(GEO.cyl, 0xffd24a, 0, 0.535, 0, 0.165, 0.03, 0.165, { glow: 0.3 }),
+        P(GEO.box, c.trim, 0, 0.015, 0, w0 + 0.02, 0.075, d0 + 0.02),
+        P(GEO.oct, 0xffd24a, 0, 0.015, d0 / 2 + 0.016, 0.075, 0.075, 0.025, { glow: 0.5 }),
+      );
+      const club = (x, z) => [
+        P(GEO.box, tone(c.trim, 1.4), x, 0.015, z, 0.05, 0.085, 0.05),
+        P(GEO.ico, c.clubTip, x, 0.075, z, 0.045, 0.045, 0.045),
+        P(GEO.box, c.club, x, -0.01, z, 0.026, 0.12, 0.026),
+        P(GEO.cyl, c.club, x, -0.19, z, 0.095, 0.24, 0.095, { shade: [0.85, 1.05] }),
+        P(GEO.cyl, c.clubTip, x, -0.12, z, 0.1, 0.035, 0.1),
+        P(GEO.cone8, c.clubTip, x, -0.33, z, 0.09, 0.05, 0.09, null, Math.PI),
+      ];
+      p.push(...named('clubs', ...club(-0.245, 0.04), ...club(-0.215, -0.085), ...club(0.245, -0.01)));
+      break;
+    }
+    case 'bob': {
+      // a velvet tailcoat cut away at the waist in front, satin facings (`trim`) either side of a
+      // shirt front and cravat, two gold buttons a side, and a collar that stands up round her jaw
+      // to the nose, so that nobody ever sees her lips move. The tails hang from the tail
+      // (tailParts). `front(y)` is how far forward the chest is at a height.
+      const front = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * ((y - 0.195) / 0.3)) / 2;
+      const lean = Math.atan(0.025 / 0.3);
+      p.push(
+        P(GEO.box, c.linen, 0, 0.34, front(0.34) + 0.003, 0.13, 0.3, 0.012, null, lean),
+        P(GEO.box, c.linen, 0, 0.47, front(0.47) + 0.014, 0.1, 0.07, 0.03),
+        P(GEO.box, c.trim, 0.09, 0.37, front(0.37) + 0.007, 0.065, 0.27, 0.012, null, lean, 0, 0.28),
+        P(GEO.box, c.trim, -0.09, 0.37, front(0.37) + 0.007, 0.065, 0.27, 0.012, null, lean, 0, -0.28),
+        P(GEO.box, c.bodyDk, 0, 0.02, 0, 0.4 - slim, 0.05, 0.27),
+        // the collar, standing up to the bridge of her nose, its satin lining showing at the top
+        ...named('collar', T(c.body, 0, 0.615, -0.005, 0.34, 0.41, 0.2, 0.34, 0.425, { top: c.trim, shade: [0.85, 1.05] }), P(GEO.box, c.trim, 0, 0.6, -0.235, 0.3, 0.16, 0.012)),
+      );
+      for (const s of [1, -1]) for (const y of [0.13, 0.23]) p.push(P(GEO.box, c.accent, s * 0.085, y, front(y) + 0.009, 0.032, 0.032, 0.016, { glow: 0.35 }));
+      break;
+    }
   }
   return p;
 }
@@ -504,6 +563,88 @@ function headParts(c, kind) {
     }
     case 'goblin':
       return goblinHeadParts(c);
+    case 'plume': {
+      // bright eyes with a lash flicked out at each corner, rosy cheeks and a smile; dark hair
+      // scraped back into a topknot with a sequinned band round it, and a feather standing up out
+      // of the knot (`plume`), curling back at the tip: you can pick her out across the map
+      for (const s of [1, -1]) {
+        p.push(
+          P(GEO.box, 0xf4f1ea, s * 0.083, 0.205, 0.166, 0.08, 0.065, 0.02),
+          P(GEO.box, c.eye, s * 0.08, 0.2, 0.174, 0.04, 0.05, 0.012),
+          P(GEO.box, 0xffffff, s * 0.08 + 0.011, 0.214, 0.179, 0.012, 0.012, 0.006, { glow: 1 }),
+          P(GEO.box, c.eye, s * 0.128, 0.233, 0.169, 0.04, 0.014, 0.014, null, 0, 0, s * 0.5),
+          P(GEO.box, c.hair, s * 0.085, 0.262, 0.172, 0.09, 0.018, 0.02, null, 0, 0, s * 0.12),
+          P(GEO.box, 0xf08a8a, s * 0.112, 0.138, 0.166, 0.05, 0.03, 0.012),
+        );
+      }
+      nose();
+      p.push(
+        P(GEO.box, 0xb8343a, 0, 0.082, 0.161, 0.085, 0.022, 0.02),
+        P(GEO.box, c.hair, 0, 0.21, -0.115, 0.39, 0.34, 0.16),
+        T(c.hair, 0, 0.4, -0.01, 0.41, 0.36, 0.11, 0.39, 0.33, { shade: [0.86, 1.04] }),
+        P(GEO.box, c.hair, 0.178, 0.27, -0.02, 0.035, 0.2, 0.28),
+        P(GEO.box, c.hair, -0.178, 0.27, -0.02, 0.035, 0.2, 0.28),
+        P(GEO.ico, c.hair, 0, 0.49, -0.05, 0.2, 0.17, 0.2),
+        P(GEO.box, c.accent, 0, 0.37, -0.005, 0.425, 0.035, 0.385),
+        P(GEO.oct, c.plume, 0, 0.37, 0.2, 0.05, 0.065, 0.03, { glow: 0.8 }),
+      );
+      // the feather: a shaft of four lengths up and back, its vane wide enough to read from behind,
+      // with barbs off either side, and a shorter one beside it in the leotard's red
+      const quill = (pts, col, w) => {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i];
+          const b = pts[i + 1];
+          p.push(stroke(col, a, b, w * (1 - i * 0.2), 0.022));
+          const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+          for (const s of [1, -1]) p.push(tuft(col, m, [s, 0.7, -0.15], 0.07 * (1 - i * 0.15), 0.03));
+        }
+      };
+      quill(
+        [
+          [0, 0.55, -0.05],
+          [0.005, 0.7, -0.07],
+          [0.01, 0.84, -0.12],
+          [0.01, 0.95, -0.2],
+          [0.005, 1.02, -0.3],
+        ],
+        c.plume,
+        0.085,
+      );
+      quill(
+        [
+          [-0.04, 0.54, -0.06],
+          [-0.08, 0.66, -0.09],
+          [-0.11, 0.76, -0.15],
+        ],
+        c.body,
+        0.06,
+      );
+      break;
+    }
+    case 'bob': {
+      // heavy-lidded eyes (`iris`, violet), lined dark, that know something you do not, one brow up; a sleek
+      // black bob with a blunt fringe, cut along the jaw. There is no mouth to draw: her collar
+      // (torsoParts) comes up over it.
+      for (const s of [1, -1]) {
+        p.push(
+          P(GEO.box, 0xf4f1ea, s * 0.085, 0.2, 0.166, 0.085, 0.055, 0.02),
+          P(GEO.box, c.iris || 0x7a4aa8, s * 0.083, 0.196, 0.173, 0.045, 0.048, 0.012, { glow: 0.35 }),
+          P(GEO.box, c.eye, s * 0.083, 0.195, 0.178, 0.02, 0.03, 0.008),
+          P(GEO.box, c.eye, s * 0.085, 0.224, 0.173, 0.1, 0.02, 0.02),
+          P(GEO.box, c.hair, s * 0.088, s > 0 ? 0.272 : 0.258, 0.172, 0.095, 0.018, 0.02, null, 0, 0, s > 0 ? -0.28 : -0.12),
+        );
+      }
+      nose();
+      p.push(
+        P(GEO.box, c.hair, 0, 0.21, -0.12, 0.4, 0.36, 0.17),
+        T(c.hair, 0, 0.405, -0.01, 0.42, 0.38, 0.12, 0.41, 0.36, { shade: [0.86, 1.04] }),
+        P(GEO.box, c.hair, 0.185, 0.19, -0.005, 0.05, 0.36, 0.34),
+        P(GEO.box, c.hair, -0.185, 0.19, -0.005, 0.05, 0.36, 0.34),
+        P(GEO.box, c.hair, 0, 0.322, 0.166, 0.37, 0.08, 0.05),
+        P(GEO.box, tone(c.hair, 3), 0.06, 0.462, 0.04, 0.13, 0.012, 0.18, { glow: 0.15 }),
+      );
+      break;
+    }
   }
   return p;
 }
@@ -760,6 +901,10 @@ function upperArmParts(c, kind, s) {
   if (kind === 'tousled') return [P(GEO.box, c.bodyLt, 0, -0.03, 0, 0.17, 0.14, 0.185), T(c.body, 0, -0.17, 0, 0.115, 0.14, 0.28, 0.12, 0.15)];
   // narrow shoulders in a fitted jacket
   if (kind === 'spiky') return [P(GEO.box, c.body, 0, -0.03, 0, 0.16, 0.14, 0.18, { top: c.bodyLt }), T(c.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.15)];
+  // Coil: the leotard's strap over a bare, thin arm
+  if (kind === 'plume') return [P(GEO.box, c.body, 0, -0.025, 0, 0.14, 0.11, 0.15, { top: c.bodyLt }), T(c.skin, 0, -0.17, 0, 0.085, 0.1, 0.28, 0.09, 0.105, { shade: [0.9, 1.05] })];
+  // Hush: the tailcoat's velvet sleeve
+  if (kind === 'bob') return [P(GEO.box, c.bodyLt, 0, -0.03, 0, 0.16, 0.13, 0.17), T(c.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.145)];
   const p = [P(GEO.box, c.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
   return p;
 }
@@ -829,6 +974,10 @@ function foreArmParts(c, kind, bare) {
         P(GEO.cone4, tone(c.skin, 0.55), 0.035, -0.325, 0.075, 0.02, 0.04, 0.02, null, Math.PI),
         P(GEO.cone4, tone(c.skin, 0.55), -0.035, -0.325, 0.075, 0.02, 0.04, 0.02, null, Math.PI),
       ];
+    case 'plume': // a bare forearm, a cream band at the wrist and a small hand
+      return [T(c.skin, 0, -0.12, 0, 0.075, 0.09, 0.24, 0.08, 0.095), P(GEO.box, c.accent, 0, -0.21, 0, 0.1, 0.045, 0.1), P(GEO.box, c.skin, 0, -0.285, 0.005, 0.09, 0.1, 0.105, { shade: [0.9, 1.05] })];
+    case 'bob': // velvet to the wrist, a shirt cuff, and a white glove
+      return [T(c.body, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12), P(GEO.box, c.linen, 0, -0.215, 0, 0.12, 0.04, 0.12), P(GEO.box, c.linen, 0, -0.29, 0.005, 0.1, 0.11, 0.115, { shade: [0.9, 1.05] })];
     case 'cap':
     default:
       return [T(c.skin, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12), P(GEO.box, c.accent, 0, -0.2, 0, 0.125, 0.05, 0.125), P(GEO.box, 0x3a3f4c, 0, -0.285, 0.005, 0.115, 0.11, 0.13)];
@@ -893,6 +1042,8 @@ function combParts(color) {
 
 function thighParts(c, kind) {
   if (kind === 'scribble') return [T(c.legs, 0, -0.21, 0, 0.085, 0.095, THIGH, 0.085, 0.095)];
+  // Coil's legs are long and thin in their tights
+  if (kind === 'plume') return [T(c.legs, 0, -0.21, 0, 0.12, 0.155, THIGH, 0.13, 0.165, { shade: [0.85, 1.05] })];
   // patched breeches, cut off ragged at the knee
   if (kind === 'goblin') {
     const p = [T(c.legs, 0, -0.18, 0, 0.12, 0.15, 0.36, 0.13, 0.17, { shade: [0.85, 1.05] }), P(GEO.box, c.accent, 0.0, -0.2, 0.08, 0.09, 0.09, 0.015, null, 0, 0, 0.2)];
@@ -957,6 +1108,23 @@ function shinParts(c, kind) {
       P(GEO.box, tone(c.boots, 0.55), 0, -0.432, 0.05, 0.162, 0.026, 0.31),
     ];
   }
+  // Coil: a thin shin in tights and a short boot, strapped into the stilt: its cuff round the shin
+  // under the knee, a frame down either side, and the plate the boot stands on. The leaf spring
+  // and the rubber foot under it are a piece of their own, so they can give (springParts).
+  if (kind === 'plume') {
+    const m = c.metal;
+    return [
+      T(tone(c.legs, 0.9), 0, -0.15, 0, 0.095, 0.115, 0.3, 0.105, 0.125),
+      T(c.boots, 0, -0.33, 0, 0.12, 0.135, 0.14, 0.14, 0.15),
+      P(GEO.box, c.boots, 0, -0.395, 0.05, 0.13, 0.08, 0.26),
+      P(GEO.box, c.trim, 0, -0.07, 0, 0.15, 0.07, 0.16),
+      P(GEO.box, m, 0, -0.07, 0.083, 0.05, 0.045, 0.02),
+      P(GEO.box, m, 0.08, -0.26, 0.02, 0.022, 0.36, 0.03),
+      P(GEO.box, m, -0.08, -0.26, 0.02, 0.022, 0.36, 0.03),
+      P(GEO.box, m, 0, -0.448, 0.05, 0.17, 0.03, 0.3),
+      P(GEO.box, c.trim, 0, -0.37, 0.12, 0.15, 0.03, 0.04),
+    ];
+  }
   // barefoot: a bare shin, a cord round the ankle and a foot with its toes
   if (kind === 'shaggy') {
     return [
@@ -981,11 +1149,11 @@ function shinParts(c, kind) {
 // in neither table is dressed as Zip
 const BODY = { brim: 'cap' };
 // where the cape, scarf or coat-tails hang from (chest space), and what they are
-const TAIL_AT = { tousled: [0.185, 0.01, 0.03], cap: [0, 0.55, -0.15], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
+const TAIL_AT = { tousled: [0.185, 0.01, 0.03], cap: [0, 0.55, -0.15], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17], plume: [0, 0.02, -0.15], bob: [0, 0.06, -0.15] };
 // how far the tail swings with speed and falls: a short jacket's hem only flips up a little
-const TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8, tousled: 0.75 };
+const TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8, tousled: 0.75, bob: 0.85 };
 // how much narrower in the shoulders an outfit is cut (each side, metres)
-const SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06, tousled: 0.02 };
+const SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06, tousled: 0.02, plume: 0.05, bob: 0.03 };
 
 function tailParts(c, kind) {
   switch (kind) {
@@ -1035,7 +1203,118 @@ function tailParts(c, kind) {
       ];
     case 'shaggy': // the back of the open jacket, flapping loose
       return [T(c.body, 0, -0.075, -0.008, 0.46, 0.47, 0.15, 0.03, 0.035, { shade: [0.75, 1] })];
+    case 'plume': // two ribbons knotted to the back of her belt, streaming out behind her
+      return [
+        P(GEO.box, c.accent, 0.03, -0.25, -0.005, 0.05, 0.5, 0.012, { shade: [0.8, 1.05] }, 0, 0, 0.08),
+        P(GEO.box, c.body, -0.03, -0.22, -0.005, 0.05, 0.44, 0.012, { shade: [0.8, 1.05] }, 0, 0, -0.08),
+        P(GEO.ico, c.trim, 0, 0, 0, 0.07, 0.06, 0.05),
+      ];
+    case 'bob': // the tailcoat's tails, split up the back and hanging to the knee, lined in satin, cut to points
+      return [
+        T(c.body, 0.068, -0.3, -0.01, 0.13, 0.12, 0.6, 0.03, 0.035, { shade: [0.7, 1.05] }),
+        T(c.body, -0.068, -0.3, -0.01, 0.13, 0.12, 0.6, 0.03, 0.035, { shade: [0.7, 1.05] }),
+        P(GEO.box, c.trim, 0.068, -0.29, 0.011, 0.11, 0.56, 0.012),
+        P(GEO.box, c.trim, -0.068, -0.29, 0.011, 0.11, 0.56, 0.012),
+        P(GEO.cone4, c.body, 0.068, -0.63, -0.01, 0.13, 0.08, 0.03, null, Math.PI),
+        P(GEO.cone4, c.body, -0.068, -0.63, -0.01, 0.13, 0.08, 0.03, null, Math.PI),
+      ];
   }
+}
+
+// Coil's stilts: the leaf spring and the rubber foot under it, hung from the back of the stilt's
+// cuff (shin space: STILT.at). The spring bows back behind the calf in a long C and comes forward
+// again under the boot to the foot, which meets the ground; the figure stands `lift` up on them.
+// The piece is squashed toward the cuff as the springs take her weight (STILT.squash), bowing
+// out further as it does (STILT.bulge), and the figure drops by as much (STILT: drop).
+const STILT = { at: [0, -0.1, -0.07], squash: 0.3, bulge: 0.55, flipVy: 13, flipTime: 0.75 };
+
+function springParts(c) {
+  // from the cuff down to the foot: as far below the cuff as the soles are, plus the lift
+  const len = 0.44 + (c.lift || 0) + STILT.at[1];
+  const top = len - 0.06;
+  const pts = [];
+  for (let i = 0; i <= 9; i++) {
+    const t = i / 9;
+    pts.push([0, -top * t, -0.25 * Math.sin(Math.PI * Math.pow(t, 0.85)) + 0.17 * t]);
+  }
+  const p = [P(GEO.box, c.metal, 0, -0.005, 0.0, 0.085, 0.06, 0.05)];
+  for (let i = 0; i < pts.length - 1; i++) p.push(stroke(c.spring, pts[i], pts[i + 1], 0.075, 0.032));
+  const fz = pts[pts.length - 1][2] - 0.04;
+  p.push(
+    P(GEO.box, c.metal, 0, -top + 0.005, fz + 0.03, 0.09, 0.04, 0.08),
+    P(GEO.box, c.pad, 0, -len + 0.025, fz, 0.13, 0.05, 0.26, { shade: [0.85, 1.05] }),
+    P(GEO.cyl, c.pad, 0, -len + 0.025, fz + 0.13, 0.05, 0.13, 0.05, null, 0, 0, Math.PI / 2),
+    P(GEO.box, tone(c.pad, 1.6), 0, -len + 0.003, fz, 0.135, 0.006, 0.27),
+  );
+  return p;
+}
+
+// Natter, Hush's dummy (natter.js moves him): a carved wooden head with painted hair, big eyes, a
+// monocle on its chain and a jaw on a hinge, on a little body in a suit and bow tie, his legs
+// dangling. Built round his seat (the origin), facing +Z; `head` hangs at NATTER_NECK and `jaw`
+// at NATTER_JAW in the head, so each can move. On her arm he sits on her forearm, which is held
+// out level in front of her (NATTER_HOLD); out of her hands he is a figure of his own in the world.
+const NATTER_NECK = [0, 0.25, 0.005];
+const NATTER_JAW = [0, 0.045, -0.03];
+const NATTER_SCALE = 1.2;
+// her left arm while he sits on it, and where on the forearm he sits (forearm space; held out like
+// that, the forearm's +z is up and its -y forward)
+const NATTER_HOLD = { armL: 0.42, elbL: 1.18, sprL: 0.12 };
+const NATTER_SEAT = [0, -0.22, 0.065];
+
+function natterParts(c) {
+  const wood = c.wood || 0xd9a878;
+  const suit = c.suit || 0x2f6a4a;
+  const dk = tone(suit, 0.6);
+  const paint = c.paint || 0x3a2214;
+  const gold = c.monocle || 0xf2c84a;
+  const bow = c.bow || 0xc8293f;
+  const body = [
+    T(suit, 0, 0.12, 0, 0.2, 0.17, 0.22, 0.13, 0.12, { top: tone(suit, 1.15) }),
+    P(GEO.box, 0xf4efe6, 0, 0.15, 0.062, 0.06, 0.13, 0.012),
+    P(GEO.cone4, bow, 0.026, 0.212, 0.072, 0.035, 0.045, 0.02, null, 0, 0, -Math.PI / 2),
+    P(GEO.cone4, bow, -0.026, 0.212, 0.072, 0.035, 0.045, 0.02, null, 0, 0, Math.PI / 2),
+    P(GEO.box, bow, 0, 0.212, 0.075, 0.02, 0.022, 0.02),
+    P(GEO.box, gold, 0, 0.1, 0.066, 0.02, 0.02, 0.01),
+  ];
+  for (const s of [1, -1]) {
+    body.push(
+      // arms hanging limp at his sides, wooden hands
+      P(GEO.box, suit, s * 0.115, 0.13, 0, 0.05, 0.15, 0.06, null, 0, 0, s * 0.1),
+      P(GEO.box, wood, s * 0.125, 0.04, 0.01, 0.045, 0.05, 0.05),
+      // legs over the edge of what he sits on: thighs out in front, shins dangling, big shoes
+      P(GEO.box, dk, s * 0.05, 0.02, 0.08, 0.06, 0.05, 0.16),
+      P(GEO.box, dk, s * 0.05, -0.08, 0.16, 0.05, 0.18, 0.05),
+      P(GEO.box, 0x16141a, s * 0.05, -0.18, 0.18, 0.065, 0.045, 0.1),
+    );
+  }
+  const head = [
+    T(wood, 0, 0.11, 0, 0.21, 0.22, 0.17, 0.2, 0.21, { shade: [0.9, 1.06] }),
+    // painted hair, parted, a curl standing up at the front
+    P(GEO.box, paint, 0, 0.19, -0.01, 0.225, 0.05, 0.22),
+    P(GEO.box, paint, 0, 0.13, -0.095, 0.225, 0.12, 0.04),
+    P(GEO.box, paint, 0.04, 0.215, 0.07, 0.1, 0.025, 0.1, null, 0.3),
+    // the inside of his mouth, seen when the jaw drops
+    P(GEO.box, 0x5a1a20, 0, 0.035, 0.07, 0.14, 0.02, 0.07),
+    P(GEO.box, tone(wood, 0.92), 0, 0.09, 0.115, 0.03, 0.035, 0.03),
+    // the monocle in his right eye, and its chain
+    P(GEO.torus, gold, -0.05, 0.12, 0.112, 0.09, 0.09, 0.5, { glow: 0.3 }),
+    P(GEO.cyl, 0xcfeaff, -0.05, 0.12, 0.111, 0.07, 0.006, 0.07, { glow: 0.6 }, Math.PI / 2),
+    stroke(gold, [-0.09, 0.105, 0.11], [-0.11, 0.0, 0.08], 0.008, 0.008),
+  ];
+  for (const s of [1, -1]) {
+    head.push(
+      // big painted eyes under brows arched high, and red cheeks
+      P(GEO.box, 0xffffff, s * 0.05, 0.12, 0.103, 0.06, 0.055, 0.012),
+      P(GEO.box, 0x1b1e26, s * 0.05, 0.118, 0.11, 0.024, 0.03, 0.006),
+      P(GEO.box, paint, s * 0.05, 0.165, 0.106, 0.06, 0.014, 0.008, null, 0, 0, s * 0.25),
+      P(GEO.box, 0xe86a6a, s * 0.078, 0.072, 0.1, 0.035, 0.025, 0.01),
+    );
+  }
+  const jaw = [P(GEO.box, wood, 0, -0.022, 0.06, 0.175, 0.05, 0.13, { shade: [0.85, 1.05] })];
+  // the slots his jaw runs in, down from the corners of his mouth
+  for (const s of [1, -1]) jaw.push(P(GEO.box, tone(wood, 0.5), s * 0.07, -0.015, 0.126, 0.006, 0.05, 0.006));
+  return { body, head, jaw };
 }
 
 // the left arm of a hero who carries his jacket over that shoulder: folded up, elbow out, fist at the collar
@@ -1282,6 +1561,22 @@ export class PlayerModel {
     // the quiff's spring: how far it is lifted (radians, + is up and back) and how fast it is moving
     this.quiffA = 0;
     this.quiffV = 0;
+    // Coil's stilts: whether the hero stands on them, how far the springs are squashed (0..1),
+    // and her flip on a big launch (seconds into it, or -1), with the rise she had a frame ago
+    this.stilts = false;
+    this.squash = 0;
+    this.flipT = -1;
+    this.lastVy = 0;
+    // Hush's dummy: whether the hero has one, what the game says of him (natter.js: g.natter, or
+    // null for on her arm), how long he still has to chatter on her arm, and his figure out in the
+    // world, a group of its own beside the hero's (`loose`, with its head and jaw)
+    this.natter = false;
+    this.puppet = null;
+    this.chatter = 0;
+    this.loose = new THREE.Group();
+    this.loose.visible = false;
+    this.looseRig = null;
+    scene.add(this.loose);
     this.group = new THREE.Group();
     // the hero keeps its faceted build: plain shading, each face lit on its own, no ink line
     this.mat = lit({ key: 'hero', toon: false, flat: true, ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(0.5, 1.9), post: RIM(0.55, 2.6) + HEADLIGHT(1.2) }) });
@@ -1343,13 +1638,22 @@ export class PlayerModel {
     this.buckT = this.crashT = 99;
     this.goreW = 0;
     for (const k of HOG_POSE) this.hogT[k] = this.hogP[k] = 0;
+    this.stilts = !!look.stilts;
+    this.squash = 0;
+    this.flipT = -1;
+    this.natter = !!look.natter;
+    this.chatter = 0;
     const kind = BODY[face] || (TAIL_AT[face] ? face : 'cap');
     const g = this.group;
     g.scale.setScalar(look.tall || 1); // a tall hero (Aaron) is the same figure, scaled from the feet
-    while (g.children.length) {
-      const o = g.children.pop();
-      o.traverse((m) => m.geometry && m.geometry.dispose());
+    for (const grp of [g, this.loose]) {
+      while (grp.children.length) {
+        const o = grp.children.pop();
+        o.traverse((m) => m.geometry && m.geometry.dispose());
+      }
     }
+    this.loose.visible = false;
+    this.looseRig = null;
     const mk = (parts) => this.mesh(parts);
     // each piece of the figure as the skin has it, or the hero's own (`base`) where it has none
     const dress = (slot, base, s) => (skin && skin[slot] ? skin[slot](c, base, s) : base());
@@ -1442,7 +1746,31 @@ export class PlayerModel {
       hog = this.buildHog(c, dress);
       g.add(hog.root);
     }
-    this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, board, pipe, hog };
+    // Coil's leaf springs, hung from the back of each stilt's cuff so they can give
+    let springL = null;
+    let springR = null;
+    if (this.stilts) {
+      const spring = (shin, s) => {
+        const o = new THREE.Group();
+        o.position.fromArray(STILT.at);
+        o.add(mk(dress('spring', () => springParts(c), s)));
+        shin.add(o);
+        return o;
+      };
+      springL = spring(shinL, 1);
+      springR = spring(shinR, -1);
+    }
+    // Hush's dummy on her left forearm, and his double, which goes out into the world when she throws him
+    let natter = null;
+    if (this.natter) {
+      natter = this.buildNatter(c);
+      natter.root.position.fromArray(NATTER_SEAT);
+      natter.root.rotation.x = Math.PI / 2;
+      foreL.add(natter.root);
+      this.looseRig = this.buildNatter(c);
+      this.loose.add(this.looseRig.root);
+    }
+    this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, board, pipe, hog, springL, springR, natter };
     if (this.slung) {
       // the hand is on the jacket from the first frame, not on its way there
       Object.assign(this.pose, SLUNG);
@@ -1455,6 +1783,12 @@ export class PlayerModel {
       armR.rotation.set(-CARRY.armR, 0, -CARRY.sprR);
       foreR.rotation.x = -CARRY.elbR;
       this.placeBoard();
+    }
+    if (this.natter) {
+      // and for the dummy: on her arm, held out in front of her, from the first frame
+      Object.assign(this.pose, NATTER_HOLD);
+      armL.rotation.set(-NATTER_HOLD.armL, 0, NATTER_HOLD.sprL);
+      foreL.rotation.x = -NATTER_HOLD.elbL;
     }
     this.tailSwing = TAIL_SWING[kind] || 1;
     // the same for a slouch, a sign and folded arms: standing that way from the first frame
@@ -1738,8 +2072,12 @@ export class PlayerModel {
       t.splay = 0.06;
       t.head = -t.lean * 0.45 - up * 0.15;
     }
+    // Coil on her stilts stands, lands and flies her own way
+    if (this.stilts) this.stiltPose(t, pc, st, v, hs, dt);
     // whatever the rest of him is doing, that hand does not let go of the jacket
     if (this.slung) Object.assign(t, SLUNG);
+    // nor does Hush lower the arm her dummy sits on, while he sits on it
+    if (this.natter && (!this.puppet || this.puppet.state === 'arm')) Object.assign(t, NATTER_HOLD);
     // nor that arm of the board, unless he is up on it
     if (this.carry) Object.assign(t, riding ? RIDE : CARRY);
     // Snik stays in the saddle whatever the boar is doing, unless he has been thrown out of it
@@ -1766,6 +2104,13 @@ export class PlayerModel {
     r.legR.rotation.set(-p.legR - p.lean, 0, -p.splay);
     r.shinL.rotation.x = p.kneeL;
     r.shinR.rotation.x = p.kneeR;
+    if (r.springL) {
+      // the springs give under her and she sinks with them; on a big launch she flips
+      const k = this.squash;
+      for (const sp of [r.springL, r.springR]) sp.scale.set(1, 1 - STILT.squash * k, 1 + STILT.bulge * k);
+      r.body.position.y -= (0.34 + this.lift) * STILT.squash * k;
+      if (this.flipT >= 0) r.body.rotation.x += Math.PI * 2 * smooth(clamp(this.flipT / STILT.flipTime, 0, 1));
+    }
     if (this.sign) {
       // the hands stay locked together in front of him, except where he needs them
       const free = SIGN_FREE.has(st) || !!pc.mantle;
@@ -1812,7 +2157,129 @@ export class PlayerModel {
     if (r.board) this.placeBoard();
     if (r.hog && this.hoist) this.liftHog(dt, pc, hs, st, v, camYaw);
     else if (r.hog) this.rideHog(dt, pc, hs, st, v, camYaw);
+    if (r.natter) this.moveNatter(dt);
     if (this.gear.length || this.extras.length) this.moveGear(dt, hs);
+  }
+
+  /**
+   * Coil's pose on her stilts, laid over the one update() has set: long legs close together and
+   * arms out for balance in the air, the knees and springs giving as she comes down, crouched over
+   * them while she winds them. A launch faster than STILT.flipVy throws her into a front flip.
+   */
+  stiltPose(t, pc, st, v, hs, dt) {
+    const planted = st === 'PLANT';
+    const ground = planted || st === 'RUN';
+    // standing still (the title screen: in play the stilts never let her) they barely give
+    const want = planted ? 0.35 + 0.65 * (pc.wind || 0) : ground ? (hs < 0.5 ? 0.2 : 0.55) : 0;
+    this.squash += (want - this.squash) * (1 - Math.exp(-(want > this.squash ? 32 : 14) * dt));
+    if (planted) {
+      t.legL = t.legR = 0.5;
+      t.kneeL = t.kneeR = 0.9;
+      t.lean = 0.35;
+      t.armL = t.armR = 0.5;
+      t.sprL = t.sprR = 0.55;
+      t.elbL = t.elbR = 0.9;
+      t.head = -0.25;
+      t.splay = 0.05;
+      t.drop = 0;
+    } else if (ground) {
+      // standing, her arms hang easy; the harder the springs are taking her, the further out they go
+      const go = clamp(hs / 6, 0, 1);
+      t.legL = t.legR = 0.12 + this.squash * 0.3;
+      t.kneeL = t.kneeR = 0.2 + this.squash * 0.5;
+      t.armL = t.armR = 0.12 + 0.1 * go;
+      t.sprL = t.sprR = 0.22 + 0.7 * go * this.squash;
+      t.elbL = t.elbR = 0.35;
+      t.lean = 0.06 + this.squash * 0.15 + clamp(hs / 30, 0, 0.2);
+      t.twist = 0;
+      t.drop = 0;
+    } else if (st === 'AIR' && !pc.slamming && !pc.mantle) {
+      const up = clamp(v.y / 9, -1, 1);
+      t.legL = 0.2 + Math.max(0, up) * 0.25;
+      t.legR = -0.08 + Math.max(0, up) * 0.15;
+      t.kneeL = 0.18 + Math.max(0, up) * 0.3;
+      t.kneeR = 0.12;
+      t.armL = t.armR = 0.15;
+      t.sprL = t.sprR = 1.25 - 0.3 * Math.max(0, -up);
+      t.elbL = t.elbR = 0.25;
+      t.lean = clamp(hs / 30, 0, 0.35);
+      t.splay = 0.04;
+    }
+    // a flip: started by a sudden launch, tucked tight through the middle of it
+    if (this.flipT < 0 && st === 'AIR' && v.y > STILT.flipVy && this.lastVy <= STILT.flipVy) this.flipT = 0;
+    this.lastVy = v.y;
+    if (this.flipT >= 0) {
+      this.flipT += dt;
+      const k = this.flipT / STILT.flipTime;
+      if (k >= 1 || ground) this.flipT = -1;
+      else {
+        const tuck = Math.sin(Math.PI * k);
+        t.legL = lerp(t.legL, 1.5, tuck);
+        t.legR = lerp(t.legR, 1.5, tuck);
+        t.kneeL = lerp(t.kneeL, 2.1, tuck);
+        t.kneeR = lerp(t.kneeR, 2.1, tuck);
+        t.armL = lerp(t.armL, 1.2, tuck);
+        t.armR = lerp(t.armR, 1.2, tuck);
+        t.sprL = lerp(t.sprL, 0.3, tuck);
+        t.sprR = lerp(t.sprR, 0.3, tuck);
+        t.elbL = lerp(t.elbL, 1.4, tuck);
+        t.elbR = lerp(t.elbR, 1.4, tuck);
+      }
+    }
+  }
+
+  /** Natter (natterParts), jointed: { root, head, jaw }. */
+  buildNatter(c) {
+    const parts = natterParts(c);
+    const root = new THREE.Group();
+    root.add(this.mesh(parts.body));
+    const head = new THREE.Group();
+    head.position.fromArray(NATTER_NECK);
+    head.add(this.mesh(parts.head));
+    const jaw = new THREE.Group();
+    jaw.position.fromArray(NATTER_JAW);
+    jaw.add(this.mesh(parts.jaw));
+    head.add(jaw);
+    root.add(head);
+    root.scale.setScalar(NATTER_SCALE);
+    return { root, head, jaw };
+  }
+
+  /**
+   * Natter for this frame: on her arm, looking about and now and then saying something; or out in
+   * the world where the game says he is (natter.js), tumbling as he flies, sat facing what comes
+   * for him or stuck to a wall, his jaw flapping while he talks; or nowhere, while he is broken.
+   */
+  moveNatter(dt) {
+    const r = this.rig;
+    const n = this.puppet;
+    const state = n ? n.state : 'arm';
+    const talk = n ? n.talk || 0 : 0;
+    const flap = (on) => (on > 0 ? Math.abs(Math.sin(this.time * 21)) * 0.42 : 0);
+    r.natter.root.visible = state === 'arm';
+    this.chatter = Math.max(0, this.chatter - dt);
+    if (state === 'arm' && Math.random() < dt * 0.25) this.chatter = 0.5 + Math.random() * 0.5;
+    r.natter.head.rotation.y = Math.sin(this.time * 0.7) * 0.35;
+    r.natter.head.rotation.x = Math.sin(this.time * 1.3) * 0.06;
+    r.natter.jaw.rotation.x = flap(Math.max(talk, this.chatter));
+    const L = this.looseRig;
+    const out = !!L && (state === 'fly' || state === 'set');
+    this.loose.visible = out && this.group.visible;
+    if (!out) return;
+    const lo = this.loose;
+    if (state === 'fly') {
+      lo.position.set(n.x, n.y - NATTER.SEAT, n.z);
+      lo.rotation.set(this.time * 9, n.face, 0, 'YXZ');
+    } else if (n.wall) {
+      // his back to the wall, legs hanging
+      lo.position.set(n.x, n.y - NATTER.SEAT * 0.6, n.z);
+      lo.rotation.set(-0.15, n.face, 0, 'YXZ');
+    } else {
+      lo.position.set(n.x, n.y - NATTER.SEAT, n.z);
+      lo.rotation.set(0, n.face, 0, 'YXZ');
+    }
+    L.head.rotation.y = Math.sin(this.time * 1.9) * 0.25;
+    L.jaw.rotation.x = flap(talk);
   }
 
   /**

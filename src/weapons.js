@@ -1,10 +1,13 @@
 // Auto-firing weapons. Each definition has base stats, an upgrade table and an update() that
 // spends its cooldown. Player-wide stats (damage, attack speed, +projectiles, size...) are folded
-// in through the helpers at the top, so a tome upgrade affects every weapon at once.
+// in through the helpers at the top, so a tome upgrade affects every weapon at once. A weapon may
+// also have draw(), which puts it on screen each frame of a run, and showcase(), which stands
+// something beside a hero who starts with it on the title screen (main.js: escortFor).
 
 import { TAU, clamp } from './util.js';
 import { dose, tickVenom, GREEN, MOUTH, perchOf } from './venom.js';
 import { drawShade } from './fx.js';
+import { NATTER } from './config.js';
 
 const dmgOf = (w, g) => w.s.damage * g.damageMul();
 const cdOf = (w, g) => Math.max(0.06, w.s.cooldown / g.attackSpeedMul()); // floor keeps endless runs from firing every frame
@@ -1191,6 +1194,192 @@ export const WEAPONS = [
       g.audio.play('swing', 0.24, 1.35 + k * 0.3);
     },
   },
+  // ------------------------------------------------------------------ Juggling Clubs
+  // Coil's. A club lobbed at each of the nearest enemies comes down on its head and bounces on,
+  // lobbed again at the next enemy close by that it has not hit yet, the way she bounces from head
+  // to head: `bounces` times, and once more if it was thrown while the hero was in the air.
+  // Golden Encore: two more bounces, and an enemy a club kills drops a coin.
+  {
+    id: 'clubs',
+    name: 'Juggling Clubs',
+    icon: '♣',
+    desc: 'Lobs a club at each of the nearest enemies. It bounces from head to head, on to a new enemy each time: twice, or three times if thrown while you are in the air. Extra projectiles throw more clubs.',
+    base: { damage: 13, cooldown: 1.25, count: 1, size: 1, knock: 2, bounces: 2 },
+    ups: [U.dmg(3), U.cd(), U.count(0.45), U.size(0.12), { stat: 'bounces', add: 1, label: 'Bounces', int: true, w: 0.7 }],
+    update(w, g, dt) {
+      if (w.queue > 0) {
+        w.qt -= dt;
+        while (w.queue > 0 && w.qt <= 0) {
+          const e = w.tg[w.qi++ % w.tg.length];
+          w.queue--;
+          w.qt += 0.09;
+          const p = g.pc.pos;
+          if (e && e.alive) this.lob(w, g, p.x, p.y + 1.5, p.z, e, Math.round(w.s.bounces) + (g.pc.onGround ? 0 : 1), new Set());
+        }
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      w.tg = targets(g, n, CLUB_REACH);
+      if (!w.tg[0]) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      w.queue = n;
+      w.qi = 0;
+      w.qt = 0;
+    },
+    /** A club from (x, y, z) in an arc onto enemy `e`'s head, with `left` bounces to go; `hit` holds the enemies it has hit. */
+    lob(w, g, x, y, z, e, left, hit) {
+      const dx = e.x - x;
+      const dy = e.y + e.h - y;
+      const dz = e.z - z;
+      const T = (CLUB_ARC + Math.hypot(dx, dz) * CLUB_ARC_M) / g.stats.projSpeed;
+      const size = Math.sqrt(sizeOf(w, g));
+      const pr = g.proj.spawn({
+        kind: 'club',
+        x,
+        y,
+        z,
+        vx: dx / T,
+        vy: (dy + 0.5 * CLUB_GRAV * T * T) / T,
+        vz: dz / T,
+        gravity: CLUB_GRAV,
+        r: 0.5 * size,
+        damage: dmgOf(w, g),
+        weapon: w,
+        knock: w.s.knock,
+        life: T + 0.6,
+        spin: 15,
+        scale: 1.25 * size,
+        color: w.evo ? 0xffd86a : 0xffffff,
+        onHit: (pr, o) => {
+          hit.add(o.id);
+          // Golden Encore: what a club knocks out leaves a coin
+          if (w.evo && !o.alive && !o.sent) g.pickups.dropGold(o.x, o.y + 0.3, o.z, 1 + g.stage);
+          if (left <= 0) return;
+          const next = g.enemies.nearest(o.x, o.z, CLUB_HOP, (c) => !hit.has(c.id));
+          if (next) this.lob(w, g, o.x, o.y + o.h + 0.2, o.z, next, left - 1, hit);
+        },
+      });
+      // a club bounced off a head goes on to a new enemy, never back into one it has hit
+      for (const id of hit) pr.hits.push(id);
+      g.audio.play('swing', 0.16, 1.9 + Math.random() * 0.3);
+    },
+  },
+  // ------------------------------------------------------------------ Wisecrack
+  // Hush's. A cracked speech bubble flung at the nearest enemy bursts where it lands into a spray
+  // of sharp letters, which fly out flat and cut whatever they meet. While Natter is out heckling
+  // (natter.js), he flings them too, at whatever is hunting him, on a clock of his own.
+  // Running Gag: three more letters a bubble, each going on through an enemy, and every enemy a
+  // letter kills mends her.
+  {
+    id: 'wisecrack',
+    name: 'Wisecrack',
+    icon: '❝',
+    desc: 'Flings a cracked speech bubble at the nearest enemy, which bursts into sharp letters that cut everything round it. While Natter is out he flings them too, at whatever is hunting him. Extra projectiles fling more bubbles.',
+    base: { damage: 14, cooldown: 1.35, count: 1, size: 1, knock: 2, letters: 5 },
+    ups: [U.dmg(2.8), U.cd(), U.count(0.4), U.size(0.12), { stat: 'letters', add: 1, label: 'Letters', int: true, w: 0.8 }],
+    update(w, g, dt) {
+      const p = g.pc.pos;
+      if (w.queue > 0) {
+        w.qt -= dt;
+        while (w.queue > 0 && w.qt <= 0) {
+          const e = w.tg[w.qi++ % w.tg.length];
+          w.queue--;
+          w.qt += 0.08;
+          if (e && e.alive) this.fling(w, g, p.x, p.y + 1.6, p.z, e);
+        }
+      }
+      // Natter has a mouth on him too: while he is out he flings at what is hunting him
+      const n = g.decoy;
+      if (n) {
+        w.nt = (w.nt || 0) - dt;
+        if (w.nt <= 0) {
+          const e = g.enemies.nearestPriority(n.x, n.z, NATTER.HECKLE);
+          if (e) {
+            w.nt = cdOf(w, g);
+            n.talk = Math.max(n.talk || 0, 0.4);
+            this.fling(w, g, n.x, n.y + 0.3, n.z, e);
+          } else w.nt = 0.15;
+        }
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      const count = countOf(w, g);
+      w.tg = targets(g, count, QUIP_REACH);
+      if (!w.tg[0]) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      w.queue = count;
+      w.qi = 0;
+      w.qt = 0;
+    },
+    /** A bubble from (x, y, z) at enemy `e`. It bursts into letters wherever it ends: in an enemy, on the ground, or out of time. */
+    fling(w, g, x, y, z, e) {
+      const dx = e.x - x;
+      const dy = e.y + e.h * 0.6 - y;
+      const dz = e.z - z;
+      const d = Math.hypot(dx, dy, dz) || 1;
+      const sp = QUIP_SPEED * g.stats.projSpeed;
+      const size = Math.sqrt(sizeOf(w, g));
+      g.proj.spawn({
+        kind: 'bubble',
+        x,
+        y,
+        z,
+        vx: (dx / d) * sp,
+        vy: (dy / d) * sp,
+        vz: (dz / d) * sp,
+        r: 0.5 * size,
+        damage: dmgOf(w, g),
+        weapon: w,
+        knock: w.s.knock,
+        life: d / sp + 0.4,
+        spin: 3,
+        scale: 1.2 * size,
+        onExpire: (pr) => this.burst(w, g, pr.x, pr.y, pr.z, pr.hits[0]),
+      });
+      g.audio.play('swing', 0.14, 2.2);
+    },
+    /** The bubble bursts at (x, y, z) into letters flying out flat all round; the enemy it hit (by id), if any, is not cut again. */
+    burst(w, g, x, y, z, skip) {
+      const k = Math.round(w.s.letters) + (w.evo ? 3 : 0);
+      const size = Math.sqrt(sizeOf(w, g));
+      const dmg = dmgOf(w, g) * QUIP_LETTER;
+      const sp = QUIP_LETTER_SPEED * g.stats.projSpeed;
+      const ly = Math.max(y, g.world.heightAt(x, z) + 0.6);
+      const a0 = Math.random() * TAU;
+      for (let i = 0; i < k; i++) {
+        const a = a0 + (i / k) * TAU;
+        const pr = g.proj.spawn({
+          kind: 'letter',
+          x,
+          y: ly,
+          z,
+          vx: Math.cos(a) * sp,
+          vz: Math.sin(a) * sp,
+          r: 0.4 * size,
+          damage: dmg,
+          weapon: w,
+          knock: 1.5,
+          pierce: w.evo ? 1 : 0,
+          life: (QUIP_LETTER_REACH * size) / sp,
+          spin: 9,
+          scale: size,
+          color: QUIP_INK[i % QUIP_INK.length],
+          // Running Gag: a kill mends her
+          onHit: w.evo ? (p2, o) => !o.alive && g.heal(1) : null,
+        });
+        if (skip !== undefined) pr.hits.push(skip);
+      }
+      g.fx.burst(x, ly, z, 0xf4efe6, 6, 3, 0.25, 0, 1, 0.2);
+      g.audio.play('hit', 0.16, 1.8);
+    },
+  },
 
   // ================================================================== loadout weapons
   // Each of these is what one hero starts with in its other loadout (data.js: LOADOUTS). None is
@@ -1515,6 +1704,53 @@ export const WEAPONS = [
         drawShade(batch, s.x - Math.sin(s.yaw) * l, s.y, s.z - Math.cos(s.yaw) * l, s.yaw, k, -s.lunge * 0.3, swing, s.flash, sc);
         batch.add('zring', s.x, s.y + 0.14, s.z, 0.85 * k, 1, 0.85 * k, 0, g.time * 1.5, 0, 0x8a5cff);
       }
+    },
+    /**
+     * The title screen, with a hero on show who starts with these (main.js: escortFor): a pool of
+     * shadow opens on the ground beside the hero, a soldier climbs up out of it and stands guard
+     * there, sword lowered, breathing and giving off wisps of shadow. Sent away (another hero or
+     * loadout is picked) it sinks back in. One frame of soldier `s` ({ x, y, z, yaw, t, out }: `t`
+     * is seconds since it was called, `out` seconds since it was sent away, or -1 while it stays):
+     * moves it on by `dt` and draws it. Returns true once it has gone.
+     */
+    showcase(g, s, dt, batch) {
+      const was = s.t;
+      s.t += dt;
+      // how far up out of the ground it is (quick at first, settling at the top), and how wide the pool
+      const up = clamp((s.t - GUARD_POOL) / GUARD_CLIMB, 0, 1);
+      let k = 1 - Math.pow(1 - up, 3);
+      let pool = clamp(s.t / GUARD_POOL, 0, 1);
+      if (s.out >= 0) {
+        if (s.out === 0) g.fx.burst(s.x, s.y + 1, s.z, 0x7a4cff, 10, 2.5, 0.5, -4, 1);
+        s.out += dt;
+        const f = 1 - s.out / GUARD_SINK;
+        if (f <= 0) return true;
+        k = Math.min(k, f * (2 - f)); // slowly at first, then quicker as it goes under
+        pool = Math.min(pool, f);
+      }
+      if (was <= 0) {
+        // the pool opens with a ring of violet running out across the ground
+        g.fx.ring(s.x, s.y + 0.15, s.z, 0.2, 1.6, 0.7, 0x9a5cff, 'zthick');
+        g.audio.play('shrine', 0.3, 0.6);
+      }
+      if (was < GUARD_POOL && s.t >= GUARD_POOL && s.out < 0) {
+        // and the soldier breaks out of it
+        g.fx.burst(s.x, s.y + 0.3, s.z, 0x7a4cff, 14, 2.5, 0.8, -5, 1.5);
+        g.audio.play('roar', 0.2, 1.6);
+      }
+      // wisps of shadow come off it, thickly while it climbs
+      if (k > 0.05 && Math.random() < dt * (up < 1 ? 30 : 4)) {
+        g.fx.puff(s.x + (Math.random() - 0.5) * 0.6, s.y + 0.2 + Math.random() * 1.6 * k, s.z + (Math.random() - 0.5) * 0.6, 0x5a2ad0, 0, 0.9, 0, 0.6, 0, 0.3);
+      }
+      if (pool > 0) {
+        batch.add('zsoft', s.x, s.y + 0.1, s.z, 1.1 * pool, 1, 1.1 * pool, 0, 0, 0, 0x140c24);
+        batch.add('zring', s.x, s.y + 0.14, s.z, 0.9 * pool, 1, 0.9 * pool, 0, s.t * 0.8, 0, 0x8a5cff);
+      }
+      // it comes up whole out of the pool, the ground hiding what is still under it, bent forward as it
+      // climbs; then it stands at ease, its sword down past its hip (drawShade), leaning in and out a
+      // little as it breathes
+      if (k > 0.02) drawShade(batch, s.x, s.y - (1 - k) * GUARD_DEEP, s.z, s.yaw, 1, Math.sin(s.t * 1.7) * 0.012 - (1 - k) * 0.35, 1);
+      return false;
     },
   },
   // ------------------------------------------------------------------ Shadow Mire
@@ -2253,6 +2489,214 @@ export const WEAPONS = [
       }
     },
   },
+  // ------------------------------------------------------------------ Fire Hoop
+  // Coil's other act. A burning hoop rolled along the ground at the nearest enemy goes through it
+  // and on through everything in its way, burning each thing it passes once, until it has rolled
+  // its length or met a wall, and topples. Each hoop is kept on the weapon (`w.hoops`, one list per
+  // stage) as { x, y, z, dx, dz, run, max, r, roll, hit, fire, down }.
+  // Ring of Fire: taller hoops that roll half as far again and leave a line of fire behind them.
+  {
+    id: 'hoop',
+    name: 'Fire Hoop',
+    icon: '◯',
+    desc: 'Rolls a burning hoop along the ground at the nearest enemy. It rolls on through everything in its way for 16 m, burning each enemy it passes. Extra projectiles roll more hoops, fanned out.',
+    base: { damage: 17, cooldown: 1.9, count: 1, size: 1, knock: 3 },
+    ups: [U.dmg(4), U.cd(), U.size(0.14), U.count(0.4)],
+    /** The hoops rolling on this stage. A new stage starts with none. */
+    hoops(w, g) {
+      if (w.world !== g.world || !w.rolling) {
+        w.world = g.world;
+        w.rolling = [];
+      }
+      return w.rolling;
+    },
+    update(w, g, dt) {
+      const list = this.hoops(w, g);
+      for (let i = list.length - 1; i >= 0; i--) if (this.roll(list[i], w, g, dt)) list.splice(i, 1);
+      w.t -= dt;
+      if (w.t > 0) return;
+      aim(g, HOOP_REACH, _aim);
+      if (!_aim.e) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const p = g.pc.pos;
+      const n = countOf(w, g);
+      const r = HOOP_R * Math.sqrt(sizeOf(w, g)) * (w.evo ? 1.25 : 1);
+      const base = Math.atan2(_aim.z, _aim.x);
+      for (let i = 0; i < n; i++) {
+        const a = base + (i - (n - 1) / 2) * HOOP_FAN;
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        const x = p.x + dx * 0.8;
+        const z = p.z + dz * 0.8;
+        list.push({ x, y: g.world.surfaceAt(x, z, p.y + 1), z, dx, dz, run: 0, max: HOOP_LEN * (w.evo ? 1.5 : 1), r, roll: 0, hit: new Set(), fire: 0, down: -1 });
+      }
+      if (list.length > 16) list.splice(0, list.length - 16);
+      g.audio.play('swing', 0.3, 0.8);
+    },
+    /** One hoop's frame. Returns true when it has toppled and gone. */
+    roll(h, w, g, dt) {
+      if (h.down >= 0) {
+        // toppling over at the end of its run
+        h.down += dt;
+        return h.down >= HOOP_TOPPLE;
+      }
+      const step = HOOP_SPEED * g.stats.projSpeed * dt;
+      const nx = h.x + h.dx * step;
+      const nz = h.z + h.dz * step;
+      const ny = g.world.surfaceAt(nx, nz, h.y + 0.8);
+      // a wall, or a step too tall to roll up, stops it
+      if (g.world.pointInBox(nx, ny + h.r, nz) || ny > h.y + 0.8) {
+        h.down = 0;
+        return false;
+      }
+      h.x = nx;
+      h.y = ny;
+      h.z = nz;
+      h.run += step;
+      h.roll += step / h.r;
+      const dmg = dmgOf(w, g);
+      g.enemies.forRadius(h.x, h.z, h.r * 0.7, (e) => {
+        if (h.hit.has(e.id) || e.y > h.y + h.r * 2 || e.y + e.h < h.y) return;
+        h.hit.add(e.id);
+        g.hitEnemy(e, dmg, w, h.dx, h.dz, w.s.knock);
+        g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 0xffa03a, 5, 4, 0.3, 4, 1.5, 0.2);
+      });
+      // Ring of Fire: a line of fire on the ground behind it
+      if (w.evo) {
+        h.fire -= step;
+        if (h.fire <= 0) {
+          h.fire = HOOP_FIRE_STEP;
+          g.zones.spawn({ type: 'flame', x: h.x, y: h.y, z: h.z, r: 1.1 * Math.sqrt(sizeOf(w, g)), life: HOOP_FIRE_LIFE * g.stats.duration, damage: dmg * 0.22, weapon: w, tick: 0.35 });
+        }
+      }
+      if (Math.random() < dt * 30) {
+        const a = Math.random() * TAU;
+        g.fx.puff(h.x + h.dz * Math.cos(a) * 0.1, h.y + h.r + Math.sin(a) * h.r, h.z - h.dx * Math.cos(a) * 0.1, Math.random() < 0.5 ? 0xff7a1f : 0xffc04a, 0, 1.6, 0, 0.35);
+      }
+      if (h.run >= h.max) h.down = 0;
+      return false;
+    },
+    draw(w, g, batch) {
+      if (!w.rolling || w.world !== g.world) return;
+      for (const h of w.rolling) {
+        // it rolls on its rim; at the end it tips over onto its side and is gone. The model's axle
+        // is its z: spun about that, tipped over about the way it rolls (its x), then turned to face it
+        const k = h.down >= 0 ? Math.min(1, h.down / HOOP_TOPPLE) : 0;
+        const fall = k * k * (Math.PI / 2);
+        const s = h.r * (1 - k * 0.4);
+        batch.add('hoop', h.x, h.y + s * Math.cos(fall), h.z, s, s, s, fall, Math.atan2(-h.dz, h.dx), -h.roll, w.evo ? 0xffe0a0 : 0xffffff);
+      }
+    },
+  },
+  // ------------------------------------------------------------------ Spotlight
+  // Hush's other act. A pool of stage light falls on the nearest crowd (on Natter while he is out
+  // heckling: natter.js) and follows it, burning everything that stands in it. Each light is kept
+  // on the weapon (`w.lights`, one list per stage) as { x, y, z, r, t, life, tick, target, tid, look }.
+  // Limelight: a wider light that follows faster, and every enemy that dies in it mends her.
+  {
+    id: 'spotlight',
+    name: 'Spotlight',
+    icon: '✦',
+    desc: 'A spotlight falls on the nearest crowd for 3 s and follows it, burning everything in its light. While Natter is out it falls on him. Extra projectiles bring on more lights.',
+    base: { damage: 3.6, cooldown: 3.4, count: 1, size: 1, knock: 0, duration: 3 },
+    ups: [U.dmg(0.9), U.cd(), U.size(0.12), U.count(0.35), { stat: 'duration', add: 0.6, label: 'Light time' }],
+    /** The lights up on this stage. A new stage starts with none. */
+    lights(w, g) {
+      if (w.world !== g.world || !w.lit) {
+        w.world = g.world;
+        w.lit = [];
+      }
+      return w.lit;
+    },
+    update(w, g, dt) {
+      const list = this.lights(w, g);
+      for (let i = list.length - 1; i >= 0; i--) if (this.step(list[i], w, g, dt)) list.splice(i, 1);
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const prey = targets(g, n, LIGHT_REACH);
+      if (!prey[0]) {
+        w.t = 0.12;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const r = LIGHT_R * Math.sqrt(sizeOf(w, g)) * (w.evo ? 1.2 : 1);
+      // the first falls on Natter while he is out: the crowd he has drawn is the one to light up
+      const n0 = g.decoy;
+      for (let i = 0; i < n; i++) {
+        const e = prey[i];
+        const x = i === 0 && n0 ? n0.x : e.x;
+        const z = i === 0 && n0 ? n0.z : e.z;
+        list.push({ x, y: g.world.surfaceAt(x, z, (i === 0 && n0 ? n0.y : e.y) + 1), z, r, t: 0, life: w.s.duration * g.stats.duration, tick: LIGHT_TICK * 0.5, target: i === 0 && n0 ? null : e, tid: e.id, look: 0, natter: i === 0 && !!n0 });
+      }
+      if (list.length > 8) list.splice(0, list.length - 8);
+      g.audio.play('shrine', 0.16, 1.6);
+    },
+    /** One light's frame. Returns true when it has gone out. */
+    step(l, w, g, dt) {
+      l.t += dt;
+      if (l.t >= l.life + LIGHT_FADE) return true;
+      if (l.t > l.life) return false; // going out
+      // follow Natter while he is out, or its enemy, or whatever is nearest when that one is gone
+      let tx = l.x;
+      let tz = l.z;
+      const n = l.natter ? g.decoy : null;
+      if (n) {
+        tx = n.x;
+        tz = n.z;
+      } else {
+        l.look -= dt;
+        let e = l.target;
+        if (!e || !e.alive || e.id !== l.tid || l.look <= 0) {
+          e = g.enemies.nearestPriority(l.x, l.z, LIGHT_REACH * 0.6);
+          l.target = e;
+          l.tid = e ? e.id : 0;
+          l.look = 0.5;
+        }
+        if (e) {
+          tx = e.x;
+          tz = e.z;
+        }
+      }
+      const dx = tx - l.x;
+      const dz = tz - l.z;
+      const d = Math.hypot(dx, dz);
+      const sp = (w.evo ? LIGHT_FOLLOW_EVO : LIGHT_FOLLOW) * dt;
+      if (d > 0.05) {
+        const k = Math.min(1, sp / d);
+        l.x += dx * k;
+        l.z += dz * k;
+      }
+      l.y += (g.world.surfaceAt(l.x, l.z, l.y + 2) - l.y) * Math.min(1, dt * 10);
+      l.tick -= dt;
+      if (l.tick > 0) return false;
+      l.tick += LIGHT_TICK;
+      const dmg = dmgOf(w, g);
+      g.enemies.forRadius(l.x, l.z, l.r, (e) => {
+        if (Math.abs(e.y - l.y) > 3) return;
+        g.hitEnemy(e, dmg, w, 0, 0, 0);
+        // Limelight: what dies in it mends her
+        if (w.evo && !e.alive) g.heal(1);
+      });
+      return false;
+    },
+    draw(w, g, batch) {
+      if (!w.lit || w.world !== g.world) return;
+      for (const l of w.lit) {
+        // it snaps on, and dims away at the end
+        const on = Math.min(1, l.t / 0.15) * (1 - clamp((l.t - l.life) / LIGHT_FADE, 0, 1));
+        if (on <= 0.01) continue;
+        const r = l.r;
+        const col = w.evo ? 0xfff0b0 : 0xfff6dc;
+        batch.add('zsoft', l.x, l.y + 0.06, l.z, r * on, 1, r * on, 0, 0, 0, col);
+        batch.add('zring', l.x, l.y + 0.08, l.z, r, 1, r, 0, l.t * 0.5, 0, col);
+        batch.add('beam', l.x, l.y, l.z, r * 1.6 * on, LIGHT_TALL, r * 1.6 * on, 0, 0, 0, col);
+      }
+    },
+  },
 ];
 
 // Riptide: how far a wave rolls (m, at size 1), how fast (m/s), half its width (m, at size 1), and
@@ -2339,6 +2783,13 @@ const SOLDIER_KEEP = 0.75;
 const SOLDIER_CLEAVE = 2.2;
 const SOLDIER_MAX = 40;
 const SOLDIER_FLASH = 4; // how fast a critical cut's flash dies away (per second: gone in a quarter of one)
+// The soldier that stands beside the hero on the title screen (showcase): how long its pool of
+// shadow takes to open, how long it takes to climb out of it, and how long to sink back in (s), and
+// how deep it starts (m: a little more than its height, so not even its crest shows)
+const GUARD_POOL = 0.3;
+const GUARD_CLIMB = 0.9;
+const GUARD_SINK = 0.45;
+const GUARD_DEEP = 2.3;
 
 // Shadow Mire: how far away it opens (m, at size 1), the pool's radius (m, at size 1), how often it
 // cuts (s), how many thorns stab out of it and how many times a second each does, how long it takes
@@ -2403,6 +2854,49 @@ const DYNA_GRAV = 20;
 const DYNA_FUSE = 0.95;
 const DYNA_BLAST = 3.8;
 
+// Juggling Clubs: how far Coil looks for something to throw at (m), how far from the enemy a club
+// came down on it bounces on to the next (m), how hard a club falls (m/s²), and how long one flies
+// (s): a base and so much more for every metre it goes
+const CLUB_REACH = 24;
+const CLUB_HOP = 9;
+const CLUB_GRAV = 30;
+const CLUB_ARC = 0.32;
+const CLUB_ARC_M = 0.028;
+
+// Wisecrack: how far Hush looks for something to fling at (m), how fast a bubble flies (m/s), what
+// each letter does as a share of the bubble, how fast and how far the letters fly (m/s, m at size
+// 1), and the inks they come in
+const QUIP_REACH = 26;
+const QUIP_SPEED = 30;
+const QUIP_LETTER = 0.55;
+const QUIP_LETTER_SPEED = 18;
+const QUIP_LETTER_REACH = 5;
+const QUIP_INK = [0x2a2440, 0xc8293f, 0x2a2440, 0x2f6a4a];
+
+// Fire Hoop: how far Coil looks for something to roll at (m), the hoop's radius (m, at size 1),
+// how fast it rolls (m/s) and how far (m), the angle between hoops rolled together (radians), how
+// long it takes to topple (s), and with Ring of Fire how often it leaves fire behind (m) and how
+// long that burns (s)
+const HOOP_REACH = 20;
+const HOOP_R = 0.7;
+const HOOP_SPEED = 15;
+const HOOP_LEN = 16;
+const HOOP_FAN = 0.3;
+const HOOP_TOPPLE = 0.35;
+const HOOP_FIRE_STEP = 1.3;
+const HOOP_FIRE_LIFE = 1.8;
+
+// Spotlight: how far Hush looks for a crowd to light up (m), the pool's radius (m, at size 1), how
+// often it burns what is in it (s), how fast it follows (m/s; Limelight faster), how long it takes
+// to go out (s), and how tall its beam is drawn (m)
+const LIGHT_REACH = 18;
+const LIGHT_R = 2.6;
+const LIGHT_TICK = 0.35;
+const LIGHT_FOLLOW = 5;
+const LIGHT_FOLLOW_EVO = 8;
+const LIGHT_FADE = 0.3;
+const LIGHT_TALL = 16;
+
 const _pt = { x: 0, y: 0, z: 0 };
 /** One straight stretch of a waxy crayon line from a to b, `th` thick (Crayon Circle). */
 function waxStroke(batch, ax, ay, az, bx, by, bz, th, color) {
@@ -2419,7 +2913,7 @@ export const WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 // Evolutions. A weapon at EVO_LEVEL whose run also holds the paired tome is offered its evolved
 // form at the next level-up. `mul` and `add` change its stats once; what else changes is in each
 // weapon's update(), behind `w.evo`. `flag` is set on run.flags for effects outside the weapon.
-// No two weapons dealt at level-ups want the same tome. A loadout's weapon (the last nine) wants
+// No two weapons dealt at level-ups want the same tome. A loadout's weapon (the last eleven) wants
 // the tome of the hero's own weapon: the two are one hero's two ways with the same thing.
 export const EVO_LEVEL = 7;
 export const EVOLUTIONS = {
@@ -2442,6 +2936,8 @@ export const EVOLUTIONS = {
   blowpipe: { tome: 'curse', name: 'Blightspitter', desc: 'Heavier darts and heavier doses, and anything that dies poisoned bursts in a green cloud that poisons everything round it.', mul: { damage: 1.3 } },
   blades: { tome: 'ward', name: 'Whirlwind', desc: 'Heavier, wider cuts, and moving faster than 12 m/s every cut is a full turn that hits everything round you.', mul: { damage: 1.25, size: 1.1 } },
   riptide: { tome: 'vigor', name: 'Rogue Wave', desc: 'A taller, wider wave of ice-cold water that rolls 60% farther and slows everything it hits by half for 2 s.', mul: { damage: 1.2, size: 1.15 } },
+  clubs: { tome: 'greed', name: 'Golden Encore', desc: 'Gilded clubs that hit 20% harder and bounce twice more, and an enemy one knocks out drops a coin.', mul: { damage: 1.2 }, add: { bounces: 2 } },
+  wisecrack: { tome: 'mending', name: 'Running Gag', desc: 'Three more letters to every bubble, each going on through an enemy, and every enemy a letter kills mends you 1 HP.', mul: { damage: 1.2 }, add: { letters: 3 } },
   // the loadout weapons, each with its hero's own weapon's tome
   livewire: { tome: 'momentum', name: 'Tesla Stride', desc: '+2 chains that lose no power as they jump, and every discharge also crackles round you, shocking everything within 3.5 m.', mul: { damage: 1.2 }, add: { bounces: 2 } },
   slug: { tome: 'plating', name: 'Breaching Round', desc: 'The slug goes through everything in its way, and bursts at the last enemy it goes through, hurting everything round it.', mul: { damage: 1.2 } },
@@ -2452,6 +2948,8 @@ export const EVOLUTIONS = {
   crossbows: { tome: 'curse', name: 'Hog Wild', desc: 'Heavier bolts, and once Tusk is in full rhythm both crossbows shoot every time.', mul: { damage: 1.25 } },
   lances: { tome: 'ward', name: 'Thunderhead', desc: 'Lances fly through everything in their way, cutting it, and blow up at once where they land, in a 30% wider blast.', mul: { damage: 1.2, size: 1.3 } },
   dynamite: { tome: 'focus', name: 'Nitro', desc: 'Every blast scatters four smaller sticks that go off a moment later, each half as hard.', mul: { damage: 1.2 } },
+  hoop: { tome: 'greed', name: 'Ring of Fire', desc: 'Taller hoops that roll half as far again and leave a line of fire behind them.', mul: { damage: 1.2, size: 1.15 } },
+  spotlight: { tome: 'mending', name: 'Limelight', desc: 'A wider light that follows faster, and every enemy that dies in it mends you 1 HP.', mul: { damage: 1.25, size: 1.1 } },
 };
 
 export function makeWeapon(def) {

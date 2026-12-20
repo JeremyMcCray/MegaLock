@@ -4,10 +4,12 @@
 // PM_AirAccelerate with the 30 hu/s wish-speed clamp), which is what makes bunny hopping and air
 // strafing fall out of the maths instead of being special-cased. On top of that sit Deadlock's
 // stamina moves: ground dash, air dash, dash jump, down dash, air jump, wall jump, slide, mantle.
-// Aaron's anchor line hangs the hero from a point (`tether`, set by abilities.js: anchor).
+// Aaron's anchor line hangs the hero from a point (`tether`, set by abilities.js: anchor). Coil's
+// stilts (`mods.stilts`) bounce her off the ground and take away her slide; Hush swaps places with
+// her dummy (`swapTo`, called by natter.js).
 // All tuning lives in config.js with its source noted.
 
-import { MOVE as M, TETHER as T } from './config.js';
+import { MOVE as M, TETHER as T, STILTS as S } from './config.js';
 import { clamp, lerp, smooth } from './util.js';
 
 const UP = { x: 0, y: 1, z: 0 };
@@ -36,6 +38,8 @@ export class PlayerController {
       uphill: 1, // how much of a hill's pull back a slide up it feels (Kai: 0.5)
       airAccel: 1,
       dashDist: 1,
+      groundSpeed: 1, // the share of run speed the hero runs at on the ground (Coil: 0.9)
+      stilts: false, // Coil's stilts: no slide, a bounce off every touch of the ground, crouch plants them
     };
     this.reset();
   }
@@ -96,6 +100,11 @@ export class PlayerController {
     this.tether = null;
     this.venting = false;
     this.ventHold = 0;
+    // Coil's stilts: whether crouch has them planted, how far the springs are wound (0..1), and
+    // how long they have been on the ground since she last came down on it
+    this.planted = false;
+    this.wind = 0;
+    this.contactT = 0;
   }
 
   teleport(x, y, z) {
@@ -107,6 +116,50 @@ export class PlayerController {
     this.dashT = -1;
     this.tether = null; // a line does not reach across a teleport
     this.venting = false;
+  }
+
+  /**
+   * Hush swaps places with her dummy (natter.js): she is at (x, y, z) at once and still going
+   * exactly as she was, sliding if she was sliding and falling if she was falling. With `wall`
+   * ({ nx, nz, box }: the face he was stuck to) she arrives on that wall with a fresh wall jump.
+   */
+  swapTo(x, y, z, wall = null) {
+    this.pos.x = this.prevPos.x = x;
+    this.pos.y = this.prevPos.y = y;
+    this.pos.z = this.prevPos.z = z;
+    this.mantle = null;
+    this.dashT = -1;
+    this.dashJumpWindow = false;
+    this.tether = null;
+    this.venting = false;
+    if (wall) {
+      this.leaveGround();
+      this.wallNx = wall.nx;
+      this.wallNz = wall.nz;
+      this.wallBox = wall.box || null;
+      this.wallT = 0;
+      this.wallJumps = 0;
+      this.fatigue = 0;
+      this.lastWallBox = undefined;
+    }
+  }
+
+  /**
+   * Coil comes down on an enemy (stomp.js): she is thrown back up at `vy` m/s with all her speed
+   * along the ground, and gets her air jump and air dash back.
+   */
+  bounce(vy) {
+    this.vel.y = vy;
+    this.leaveGround();
+    this.slamming = false;
+    this.dashT = -1;
+    this.dashJumpWindow = false;
+    this.airJumpsUsed = 0;
+    this.airDashesUsed = 0;
+    this.downDashUsed = 0;
+    this.wallJumps = 0;
+    this.fatigue = 0;
+    this.lastWallBox = undefined;
   }
 
   get hspeed() {
@@ -189,7 +242,7 @@ export class PlayerController {
       else this.tryDash(wx, wz, hasInput, fx, fz);
     }
 
-    this.handleJump(inp, wx, wz, hasInput);
+    this.handleJump(inp, wx, wz, hasInput, dt);
 
     if (this.dashT >= 0) {
       this.stepDash(dt, inp);
@@ -199,9 +252,13 @@ export class PlayerController {
       if (this.onGround) {
         if (this.sliding) {
           this.slidePhysics(dt, wx, wz, hasInput);
+        } else if (this.planted) {
+          // Coil's stilts planted: she stops short and stands there winding the springs
+          this.friction(dt * S.PLANT_FRICTION);
+          this.wind = Math.min(1, this.wind + dt / S.WIND);
         } else {
           this.friction(dt);
-          if (hasInput) this.accelerate(wx, wz, run, M.GROUND_ACCEL, dt);
+          if (hasInput) this.accelerate(wx, wz, run * this.mods.groundSpeed, M.GROUND_ACCEL, dt);
         }
       } else {
         if (hasInput) this.airMove(wx, wz, run, dt);
@@ -322,7 +379,7 @@ export class PlayerController {
 
   // ------------------------------------------------------------ jumping
 
-  handleJump(inp, wx, wz, hasInput) {
+  handleJump(inp, wx, wz, hasInput, dt = 0) {
     const v = this.vel;
     // --- dash jump: only inside the timing window of a grounded dash
     if (this.dashT >= 0 && !this.dashAir) {
@@ -369,7 +426,8 @@ export class PlayerController {
 
     const canGround = this.onGround || (this.airTime < M.COYOTE && !this.jumped);
     if (canGround) {
-      if (this.jumpBuffer > 0 || (inp.autoHop && inp.jump)) this.groundJump();
+      if (this.mods.stilts && this.onGround) this.stiltJump(inp, wx, wz, hasInput, dt);
+      else if (this.jumpBuffer > 0 || (inp.autoHop && inp.jump)) this.groundJump();
       return;
     }
     if (!inp.jumpPressed) return;
@@ -418,6 +476,48 @@ export class PlayerController {
     this.airTime = M.COYOTE;
     this.sliding = false;
     this.emit('jump', { slide: wasSliding, hops: this.hops });
+  }
+
+  /**
+   * Coil on the ground on her stilts. Planted (crouch held), a jump launches her, higher the
+   * further the springs are wound. Otherwise the springs stay down for STILTS.CONTACT, and then
+   * throw her off the ground: in a jump if one is pressed or held, in a low bounce if not.
+   */
+  stiltJump(inp, wx, wz, hasInput, dt) {
+    if (inp.crouch) {
+      if (this.jumpBuffer > 0) this.launch(wx, wz, hasInput);
+      return;
+    }
+    this.contactT += dt;
+    if (this.contactT < S.CONTACT) return;
+    if (this.jumpBuffer > 0 || (inp.autoHop && inp.jump)) this.groundJump();
+    else this.hop();
+  }
+
+  /** The stilts' own bounce off the ground: low, and kept up whatever the keys say. */
+  hop() {
+    const lift = Math.max(0, this.slopeVy()) * 0.6; // a ramp throws her higher, as it does a jump
+    this.vel.y = S.HOP * this.mods.jump + lift;
+    this.leaveGround();
+    this.jumpBuffer = 0;
+    this.emit('bounce');
+  }
+
+  /** A jump out of planted stilts: as high as a jump with the springs slack, as a bounce pad wound all the way. */
+  launch(wx, wz, hasInput) {
+    const v = this.vel;
+    const k = this.wind;
+    v.y = lerp(M.JUMP_SPEED, S.LAUNCH, k) * this.mods.jump;
+    if (hasInput) {
+      const add = M.RUN_SPEED * this.mods.speed * S.LAUNCH_DRIFT;
+      v.x += wx * add;
+      v.z += wz * add;
+    }
+    this.wind = 0;
+    this.planted = false;
+    this.leaveGround();
+    this.jumpBuffer = 0;
+    this.emit('launch', { k });
   }
 
   findWall() {
@@ -556,7 +656,7 @@ export class PlayerController {
     let exit;
     if (wasAir) {
       exit = clamp(this.dashPre * 0.85, run * 1.2, this.dashSpeed);
-    } else if (inp.crouch && this.onGround) {
+    } else if (inp.crouch && this.onGround && !this.mods.stilts) {
       // dash slide: crouch through the end of a dash to carry its speed into a slide
       exit = this.dashSpeed;
       this.startSlide(M.SLIDE_DELAY_DASH, M.SLIDE_FRICTION_LATE_DASH);
@@ -591,6 +691,16 @@ export class PlayerController {
   }
 
   updateCrouch(inp) {
+    if (this.mods.stilts) {
+      // on stilts there is no crouching and no sliding: crouch on the ground plants them, and
+      // letting go of it lets go of the springs
+      this.sliding = false;
+      this.crouching = false;
+      this.height = M.HEIGHT;
+      this.planted = !!inp.crouch && this.onGround;
+      if (!this.planted) this.wind = 0;
+      return;
+    }
     const want = inp.crouch;
     if (this.onGround) {
       const v = this.vel;
@@ -894,6 +1004,7 @@ export class PlayerController {
     this.groundN.y = 1;
     this.groundN.z = 0;
     this.groundTime = 0;
+    this.contactT = 0;
     this.resetAir();
     const dx = -m.nx;
     const dz = -m.nz;
@@ -909,7 +1020,7 @@ export class PlayerController {
       this.airTime = M.COYOTE;
       this.jumpBuffer = 0;
       this.emit('superglide');
-    } else if (inp.crouch) {
+    } else if (inp.crouch && !this.mods.stilts) {
       // [DL] mantle glide: hold crouch while mantling to slide off the top
       const sp = Math.max(M.MANTLE_GLIDE_SPEED, m.speed);
       v.x = dx * sp;
@@ -945,7 +1056,7 @@ export class PlayerController {
     this.groundN.x = n.x;
     this.groundN.y = n.y;
     this.groundN.z = n.z;
-    if (this.inp && this.inp.crouch) {
+    if (this.inp && this.inp.crouch && !this.mods.stilts) {
       // slide landing: keep the part of the fall that points along the slope (ClipVelocity)
       const vn = v.x * n.x + v.y * n.y + v.z * n.z;
       if (vn < 0) {
@@ -957,6 +1068,7 @@ export class PlayerController {
     if (this.airTime > 0.12 || impact > 4) this.emit('land', { impact, slam: this.slamming });
     this.slamming = false;
     this.groundTime = 0;
+    this.contactT = 0;
     this.resetAir();
   }
 
@@ -1076,6 +1188,7 @@ export class PlayerController {
     if (this.surfing) return 'SURF';
     if (this.wallSliding) return 'WALL SLIDE';
     if (!this.onGround) return 'AIR';
+    if (this.planted) return 'PLANT';
     if (this.crouching) return 'CROUCH';
     return 'RUN';
   }

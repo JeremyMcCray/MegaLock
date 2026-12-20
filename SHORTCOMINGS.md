@@ -304,6 +304,43 @@ Specific suspects:
   partner or rival drawn as Aaron is shown without his line, and in the air rather than swinging.
   The bot in `tools/hero.mjs sim` presses the ability whenever it is ready, so half its uses are
   letting go, and it never steers a swing or vents steam on purpose.
+- **Coil** (`config.js` STILTS, `player.js` (`stilts`), `stomp.js`, `enemies.js`, `abilities.js`,
+  `weapons.js`, `data.js`, `playermodel.js`, `gear.js`, `skins.js`, `fx.js`, `icons.js`) has never
+  been played or seen in a browser, and no Python tool has been run with her. **Nothing about the
+  stilts has been felt with a mouse**: whether a forced low bounce off the ground is fun or
+  maddening, whether aiming a landing on a head works from the chase camera (the window is
+  generous: 0.45 m past an enemy's edge, 0.2 m over its top to 0.3 m under), and whether planting
+  to wind a launch fits a horde game. The bot in `tools/hero.mjs sim` holds jump and never aims a
+  landing, so it stomps about once a second at best and tells nothing about them; her stomps,
+  chains and launches are checked by scripted runs instead (`tests/stilts.test.mjs`). Flyers
+  hunting her hover just under her feet (STILTS.UNDER) so that wisps and shades are the ladder the
+  design asks for; that also means they can rarely touch her from below. Every number is a first
+  guess: a bounce of 4.4 m/s off the ground after 0.08 s of contact, a launch of 7.7 to 17 m/s
+  wound over 1 s, a stomp of 16 at 9 m/s of fall (0.6 to 3.5 times that), +8% a level, bounces of
+  3.5 + 3.5 m/s a metre of the enemy's height, +4% a stomp of the chain, up to 20 m/s; stacks of
+  +6% damage, up to 10; a bloat 40% of its blast and 22 m/s; Trampoline 16 s, 3 m, 8 s, enemies
+  thrown at 12 m/s and her at 14. Juggling Clubs 13 a club every 1.25 s, two bounces (three from
+  the air); Golden Encore, on the Tome of Greed. Her figure, the Midnight Trapeze skin, the springs
+  giving and the flip on a launch were judged from `tools/photo.mjs` pictures only; the clubs, the
+  trampoline and the fire hoop (new batch models) have not been seen.
+- **Hush** (`config.js` NATTER, `natter.js`, `player.js` (`swapTo`), `main.js`, `enemies.js`,
+  `combat.js`, `abilities.js`, `weapons.js`, `data.js`, `playermodel.js`, `gear.js`, `skins.js`,
+  `fx.js`, `icons.js`) has never been played or seen in a browser. **The throw and the swap have
+  never been felt**: whether 12 m on the flat is the right throw, whether swapping into the middle
+  of what was hunting him is a fair trap, and whether the camera copes with a 24 m swap at speed.
+  Natter takes hits with the hero's own grace rule (config.js HURT), so a crowd breaks him in a
+  few seconds early on and sooner late; whether Punchline (12 s) can be landed before he breaks is
+  untested in play. A boss ignores him. Natter is not sent to a co-op partner or rival: they see
+  him on her arm whatever he is doing, and the partner's own enemies do not hunt him. Sonic Boom
+  and Phase Cloak never trigger for her, as she never dashes, and are still offered. The bot
+  throws and swaps at random, so it swaps into crowds and kites slower than anyone (no dash: top
+  speed 11.6 m/s); it is no measure of her (`tests/natter.test.mjs` checks the mechanics instead).
+  Every number is a first guess: Natter 35% of her max HP, mending 5% a second on her arm, 8 s to
+  mend once broken, 10 m of heckle, 40 m of swap; Wisecrack 14 a bubble every 1.35 s and five
+  letters of 55% each; Running Gag on the Tome of Mending (the design asked for the Tome of Wards,
+  which Twin Blades already evolves with); Punchline 34 + 5.5 a level and 2 s of laughter. Her
+  figure, the Opening Night skin and Natter were judged from `tools/photo.mjs` pictures only;
+  Natter in flight, the bubble and its letters have not been seen.
 - **Heavy Blast aims itself** at the nearest enemy, like the Cleaver, and not where the hero
   faces; the figure does not turn to the shot, so a blast can leave over his shoulder.
 - **Shadow soldiers** walk through structures as the horde does, follow only the ground under

@@ -31,6 +31,10 @@ export function baseStats() {
     lifesteal: 0, // chance per hit to heal 1 HP
     thorns: 0,
     gore: 0, // what the hero's charge does to whatever is in front of him above 14 m/s, grown with his level (gore.js). Snik & Tusk's is 20.
+    stomp: 0, // what landing on an enemy does to it, grown with the hero's level (stomp.js). Coil's is 16; a hero with none has no stilts, and does not stomp.
+    puppet: 0, // the share of the hero's max HP her dummy has (natter.js). Hush's Natter has 0.35; a hero with none dashes when Dash is pressed.
+    airDamage: 0, // +damage while off the ground (Coil gains it every level)
+    groundSpeed: 1, // how fast the hero runs on the ground, as a share of everyone's run (Coil's is 0.9)
     damage: 1,
     crit: 0.05,
     critDmg: 2,
@@ -349,6 +353,80 @@ export const CHARACTERS = [
       holds: ['blades', 'lances'],
     },
   },
+  // Coil is a circus acrobat on curved leaf-spring jumping stilts (`stilts`: playermodel.js builds
+  // them, player.js and stomp.js move her on them). `body` is her leotard, striped across in
+  // `accent`, `legs` her tights and `boots` her boots; `trim` is the juggler's belt with three
+  // clubs hanging from it (`club`, with `clubTip` at the ends), `metal` the stilts' frames,
+  // `spring` their leaf springs and `pad` the rubber feet under them. `plume` is the feather
+  // standing up out of her topknot. `tall` stretches her as it does Aaron, and `lift` stands her
+  // up on the stilts, the way it stands Zip up on skates.
+  {
+    id: 'coil',
+    name: 'Coil',
+    title: 'Stilt Acrobat',
+    weapon: 'clubs',
+    ability: 'trampoline',
+    blurb: 'The horde is her floor. Stomps off enemies; the ground is the slow part. 10% slower on it, and +0.5% damage off it every level.',
+    base: { maxHp: 90, stomp: 16, groundSpeed: 0.9 },
+    perLevel: { airDamage: 0.005 },
+    look: {
+      head: 'plume',
+      body: 0xd8344a,
+      accent: 0xf6ead2,
+      trim: 0x2a2c48,
+      skin: 0xe6b48e,
+      legs: 0x2a2c48,
+      boots: 0xf6ead2,
+      hair: 0x2a1812,
+      metal: 0xc9d2dc,
+      spring: 0xffc83a,
+      pad: 0x26262e,
+      club: 0xf6ead2,
+      clubTip: 0xd8344a,
+      plume: 0xffc83a,
+      card: 0xd8344a,
+      stilts: true,
+      lift: 0.42,
+      tall: 1.06,
+      holds: ['clubs'],
+    },
+  },
+  // Hush is a ventriloquist in a velvet tailcoat (`body`, with facings and lining in `trim`) whose
+  // collar stands up over her mouth, so her lips are never seen to move; `linen` is her shirt
+  // front and gloves, `accent` the gold of her buttons. Natter, her dummy, sits on her left arm
+  // (`natter`: playermodel.js builds him, natter.js throws him): `wood` is his carved face and
+  // hands, `suit` his little jacket, `bow` his bow tie, `paint` his painted-on hair and `monocle`
+  // the gold of his eyeglass; `iris` is the colour of her eyes. Dash throws him and Dash again
+  // swaps her to him (natter.js).
+  {
+    id: 'hush',
+    name: 'Hush',
+    title: 'Ventriloquist',
+    weapon: 'wisecrack',
+    ability: 'punchline',
+    blurb: 'Throws her voice. Dash throws Natter, not her, and Dash again puts her where he is. +1% evasion every level.',
+    base: { maxHp: 85, puppet: 0.35 },
+    perLevel: { evasion: 0.01 },
+    look: {
+      head: 'bob',
+      body: 0x5a1f4a,
+      trim: 0x2a0e24,
+      skin: 0xe8c4b0,
+      legs: 0x1c1a24,
+      boots: 0x14121a,
+      accent: 0xd9b25a,
+      hair: 0x16121c,
+      linen: 0xf4efe6,
+      wood: 0xd9a878,
+      suit: 0x2f6a4a,
+      paint: 0x3a2214,
+      monocle: 0xf2c84a,
+      bow: 0xc8293f,
+      iris: 0x7a4aa8,
+      card: 0x7a2a64,
+      natter: true,
+    },
+  },
   // The hero below starts locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
   // it for free (`test` reads the saved records).
   {
@@ -462,6 +540,25 @@ export const LOADOUTS = {
       weapon: 'lances',
       blurb: 'Never on the ground for long. Steers 20% better in the air, and every level his anchor line recharges 0.6% faster.',
       perLevel: { momentum: 0, abilityCd: -0.006 },
+    },
+  ],
+  coil: [
+    {
+      id: 'hooper',
+      title: 'Hoop Diver',
+      weapon: 'hoop',
+      blurb: 'The horde is her floor. Stomps off enemies; the ground is the slow part. 10% slower on it, and everything she throws is 1% bigger every level.',
+      perLevel: { airDamage: 0, size: 0.01 },
+    },
+  ],
+  hush: [
+    {
+      id: 'headliner',
+      title: 'Headliner',
+      weapon: 'spotlight',
+      blurb: 'Throws her voice, and Natter takes more of it: half her max HP. Dash throws him, Dash again swaps her to him. Her act runs 1% longer every level.',
+      base: { maxHp: 95, puppet: 0.5 },
+      perLevel: { evasion: 0, duration: 0.01 },
     },
   ],
   dusty: [

@@ -1324,6 +1324,7 @@ export class UI {
     const ws = g.run.weapons.slice();
     if (g.ability.def && g.ability.stat.dealt > 0) ws.push(g.ability.stat); // the hero ability counts as a damage source
     if (g.goreStat && g.goreStat.dealt > 0) ws.push(g.goreStat); // and so does Tusk's charge (gore.js)
+    if (g.stompStat && g.stompStat.dealt > 0) ws.push(g.stompStat); // and Coil's stomps (stomp.js)
     ws.sort((a, b) => b.dealt - a.dealt);
     const total = ws.reduce((n, w) => n + w.dealt, 0) || 1;
     return ws

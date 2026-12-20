@@ -705,6 +705,99 @@ export class Batch {
       48,
       true,
     );
+    // Coil's juggling club, along y with its middle at the origin: a knob on the end of a thin
+    // handle swelling into a bottle-shaped body, white with red bands. Tinted per club (gilded,
+    // with Golden Encore)
+    {
+      const W = 0xf6ead2;
+      const R = 0xd8344a;
+      this.def(
+        'club',
+        lathe(
+          [
+            [0, -0.36, R, 0],
+            [0.05, -0.355, R, 0],
+            [0.055, -0.33, R, 0],
+            [0.025, -0.3, W, 0],
+            [0.024, -0.12, W, 0],
+            [0.024, -0.12, R, 0],
+            [0.03, -0.08, R, 0],
+            [0.03, -0.08, W, 0],
+            [0.075, 0.06, W, 0],
+            [0.095, 0.18, W, 0],
+            [0.095, 0.18, R, 0.1],
+            [0.09, 0.24, R, 0.1],
+            [0.09, 0.24, W, 0],
+            [0.075, 0.3, W, 0],
+            [0.04, 0.34, R, 0],
+            [0, 0.35, R, 0],
+          ],
+          12,
+        ),
+        solid,
+        60,
+        true,
+        line,
+      );
+    }
+    // Hush's wisecrack: a puffy speech bubble facing ±z, its tail down to the left, cracked
+    // across with a dark split. Drawn with an ink line, like a bubble in a comic
+    {
+      // the crack: one jagged split from the top right down across it, on both faces
+      const crack = [[0.2, 0.17], [0.07, 0.07], [0.12, -0.01], [-0.02, -0.08], [0.01, -0.17]];
+      const p = [part(GEO.ico1, 0xfbf8f0, 0, 0, 0, 0.62, 0.46, 0.22, 0, 0, 0, { shade: [0.85, 1.08] }), part(GEO.cone4, 0xfbf8f0, -0.16, -0.26, 0, 0.14, 0.22, 0.1, 0, 0, 0.5)];
+      for (const z of [0.112, -0.112]) for (let i = 0; i < crack.length - 1; i++) p.push(along(GEO.box, 0x1b1e26, [crack[i][0], crack[i][1], z], [crack[i + 1][0], crack[i + 1][1], z], 0.024, 0.01));
+      const bubble = merge(p, { raw: true });
+      this.def('bubble', bubble, solid, 60, false, line);
+    }
+    // a sharp letter it bursts into: a flat jagged Z with spiked ends, about a hand high, in the
+    // plane facing ±z; tinted per letter (the ink it is printed in)
+    this.def(
+      'letter',
+      merge(
+        [
+          part(GEO.box, 0xffffff, 0, 0.12, 0, 0.22, 0.05, 0.04),
+          part(GEO.box, 0xffffff, 0, -0.12, 0, 0.22, 0.05, 0.04),
+          part(GEO.box, 0xffffff, 0, 0, 0, 0.05, 0.3, 0.04, 0, 0, -0.78),
+          part(GEO.cone4, 0xffffff, 0.15, 0.12, 0, 0.05, 0.1, 0.04, 0, 0, -Math.PI / 2),
+          part(GEO.cone4, 0xffffff, -0.15, -0.12, 0, 0.05, 0.1, 0.04, 0, 0, Math.PI / 2),
+        ],
+        { raw: true },
+      ),
+      solid,
+      400,
+    );
+    // Coil's trampoline, a metre across at its rim and its feet on the origin: a mat striped red
+    // and cream on a steel rim, standing on six short legs. Scaled to its size on the ground
+    {
+      const p = [];
+      const n = 12;
+      const MAT = 0.3;
+      for (let i = 0; i < n; i++) {
+        const wedge = new THREE.CylinderGeometry(0.94, 0.94, 0.03, 2, 1, false, (i / n) * Math.PI * 2, (Math.PI * 2) / n);
+        p.push(part(wedge, i % 2 ? 0xf6ead2 : 0xd8344a, 0, MAT, 0, 1, 1, 1, 0, 0, 0, { shade: [0.9, 1.05] }));
+      }
+      p.push(part(new THREE.TorusGeometry(0.97, 0.05, 5, 24), 0xc9d2dc, 0, MAT, 0, 1, 1, 1, Math.PI / 2, 0, 0, { top: 0xeef2f6 }));
+      p.push(part(GEO.cyl12, 0x2a2c48, 0, MAT - 0.005, 0, 0.32, 0.035, 0.32));
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        p.push(part(GEO.box, 0x8e99ad, Math.cos(a) * 0.93, MAT / 2, Math.sin(a) * 0.93, 0.05, MAT, 0.05));
+      }
+      this.def('trampoline', merge(p, { raw: true }), solid, 2, true, line);
+    }
+    // Coil's fire hoop: a ring a metre across in the x-y plane (its axle along z), taped in red and
+    // white bands, with flames licking off its rim; it rolls about its axle. Tinted per hoop
+    {
+      const p = [];
+      const bands = 8;
+      for (let i = 0; i < bands; i++) p.push(part(new THREE.TorusGeometry(1, 0.06, 5, 4, (Math.PI * 2) / bands), i % 2 ? 0xf6ead2 : 0xd8344a, 0, 0, 0, 1, 1, 1, 0, 0, (i / bands) * Math.PI * 2));
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const k = i % 2 ? 0.75 : 1;
+        p.push(part(GEO.cone4, i % 2 ? 0xffd04a : 0xff7a1f, Math.cos(a) * (1.06 + 0.1 * k), Math.sin(a) * (1.06 + 0.1 * k), 0, 0.11, 0.26 * k, 0.11, 0, 0, a - Math.PI / 2, { glow: 2 }));
+      }
+      this.def('hoop', merge(p, { raw: true }), solid, 24, true, line);
+    }
     // rings are additive (bright lines); filled discs blend normally, because additive fills wash
     // out to white on sunlit ground
     this.def('zdisc', ringed(0), decal('zdisc', false, 0.62), 300);

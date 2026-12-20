@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { groundShade, sculpt, ell, cap, rbox, torus, tube, both } from './geo.js';
 import { lit, glow, ink, outline, hooks, GLOW_ATTR, RIM, SEE_THROUGH } from './gfx.js';
 import { SpatialHash, clamp, TAU, weightedPick } from './util.js';
-import { GAME, COOP, SCALING, MELEE, threatOf } from './config.js';
+import { GAME, COOP, SCALING, MELEE, STILTS, NATTER, threatOf } from './config.js';
+import { hurtNatter } from './natter.js';
 
 // Models face +Z. Feet at y = 0. Parts tagged `anim` are moved by the vertex shader (legs
 // swing, tails sway, heads bob), so a few hundred creatures animate with no per-frame CPU work.
@@ -407,6 +408,8 @@ export class Enemies {
     e.orbT = 0;
     e.dashHit = 0;
     e.wardT = e.affix === 'warded' ? 1 : 0;
+    e.stunT = 0; // seconds it is laughing too hard to move or hit (Punchline)
+    e.tossed = false; // thrown into the air by Coil's trampoline, and not down yet
     // chargers: cs 0 stalking, 1 winding up, 2 charging, 3 catching breath
     e.cs = 0;
     e.ct = 1.5 + Math.random() * 2.5;
@@ -514,6 +517,18 @@ export class Enemies {
       if (e.alive) hash.insert(e.x, e.z, e);
     }
     const knockDecay = Math.exp(-MELEE.KNOCK_FADE * dt);
+    // Hush's dummy, while he is out heckling (natter.js): what is close to him hunts him instead
+    const dec = g.decoy || null;
+    const heckle2 = NATTER.HECKLE * NATTER.HECKLE;
+    const decoy = this._decoy || (this._decoy = { x: 0, y: 0, z: 0 });
+    const still = this._still || (this._still = { x: 0, y: 0, z: 0 });
+    if (dec) {
+      decoy.x = dec.x;
+      decoy.y = dec.y - NATTER.SEAT; // where his feet would be, as the hero's are
+      decoy.z = dec.z;
+    }
+    // a flyer hunting Coil hovers just under her feet, so it is a step to stomp up (stomp.js)
+    const underfoot = g.stats && g.stats.stomp > 0;
 
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i];
@@ -544,9 +559,20 @@ export class Enemies {
       e.atkCd -= dt;
       if (e.slowT > 0) e.slowT -= dt;
       if (e.affix === 'warded') e.wardT = e.hp > e.maxHp * 0.5 ? 1 : 0;
+      // laughing too hard to move or hit anything (Punchline): it stands where it is, and can still be knocked about
+      const stunned = e.stunT > 0;
+      if (stunned) e.stunT -= dt;
 
-      let dx = pl.x - e.x;
-      let dz = pl.z - e.z;
+      // what it hunts: the hero, or Hush's dummy if he is close by
+      let tg = pl;
+      let tv = pv;
+      const onDecoy = !!dec && (dec.x - e.x) * (dec.x - e.x) + (dec.z - e.z) * (dec.z - e.z) < heckle2;
+      if (onDecoy) {
+        tg = decoy;
+        tv = still;
+      }
+      let dx = tg.x - e.x;
+      let dz = tg.z - e.z;
       const d = Math.hypot(dx, dz) || 0.001;
       dx /= d;
       dz /= d;
@@ -563,10 +589,10 @@ export class Enemies {
       // stragglers hurry: far enemies move up to 1.7x so a running player cannot simply jog away
       // from the whole horde, while anything close stays slow enough to dodge
       const sp = e.speed * (e.slowT > 0 ? e.slowMul : 1) * (1 + clamp((d - 11) / 20, 0, 1) * 0.7);
-      let mvx = dx * sp;
-      let mvz = dz * sp;
+      let mvx = stunned ? 0 : dx * sp;
+      let mvz = stunned ? 0 : dz * sp;
 
-      if (t.ranged) {
+      if (t.ranged && !stunned) {
         // hold a ring around the player and shoot
         if (d < 9) {
           mvx = -dx * sp * 0.7;
@@ -579,15 +605,15 @@ export class Enemies {
         if (e.shootCd <= 0 && d < 26) {
           e.shootCd = 2.6 + Math.random();
           const lead = clamp(d / 14, 0, 1.2) * 0.6;
-          const tx = pl.x + pv.x * lead - e.x;
-          const ty = pl.y + 1 - (e.y + e.h * 0.8);
-          const tz = pl.z + pv.z * lead - e.z;
+          const tx = tg.x + tv.x * lead - e.x;
+          const ty = tg.y + 1 - (e.y + e.h * 0.8);
+          const tz = tg.z + tv.z * lead - e.z;
           const td = Math.hypot(tx, ty, tz) || 1;
           g.proj.spawn({ kind: 'orb', hostile: true, x: e.x, y: e.y + e.h * 0.8, z: e.z, vx: (tx / td) * 14, vy: (ty / td) * 14, vz: (tz / td) * 14, r: 0.5, damage: e.dmg * 1.3, life: 3.5, scale: 0.9 });
         }
       }
 
-      if (t.charger) {
+      if (t.charger && !stunned) {
         const slow = e.slowT > 0 ? e.slowMul : 1;
         e.ct -= dt;
         if (e.cs === 0) {
@@ -600,7 +626,7 @@ export class Enemies {
             mvx = -dz * side * sp * 0.6;
             mvz = dx * side * sp * 0.6;
           }
-          if (e.ct <= 0 && d > 4.5 && d < 26 && Math.abs(pl.y - e.y) < 7) {
+          if (e.ct <= 0 && d > 4.5 && d < 26 && Math.abs(tg.y - e.y) < 7) {
             e.cs = 1;
             e.ct = CHARGE_WINDUP;
             e.cx = dx;
@@ -611,8 +637,8 @@ export class Enemies {
           // track where the player is heading, then commit for the last moment so a late dodge works
           if (e.ct > 0.28) {
             const lead = clamp(d / CHARGE_SPEED, 0.05, 0.8);
-            const ax = pl.x + pv.x * lead - e.x;
-            const az = pl.z + pv.z * lead - e.z;
+            const ax = tg.x + tv.x * lead - e.x;
+            const az = tg.z + tv.z * lead - e.z;
             const al = Math.hypot(ax, az) || 1;
             e.cx = ax / al;
             e.cz = az / al;
@@ -641,8 +667,8 @@ export class Enemies {
         }
       }
 
-      if (t.bomb) {
-        if (e.fuse < 0 && d < 2.6 && Math.abs(pl.y - e.y) < 3) e.fuse = 0.55;
+      if (t.bomb && !stunned) {
+        if (e.fuse < 0 && d < 2.6 && Math.abs(tg.y - e.y) < 3) e.fuse = 0.55;
         if (e.fuse >= 0) {
           e.fuse -= dt;
           e.flash = 0.05;
@@ -684,7 +710,7 @@ export class Enemies {
 
       if (t.fly) {
         const floor = (t.phase ? world.heightAt(e.x, e.z) : world.surfaceAt(e.x, e.z)) + 1.1;
-        const want = Math.max(floor, pl.y + 0.6);
+        const want = Math.max(floor, underfoot && !onDecoy ? tg.y - e.h - STILTS.UNDER : tg.y + 0.6);
         e.y += clamp(want - e.y, -7 * dt, 7 * dt);
         if (e.y < floor) e.y = floor;
       } else {
@@ -702,11 +728,14 @@ export class Enemies {
           if (e.y <= sup) {
             e.y = sup;
             e.vy = 0;
+            e.tossed = false; // down again after Coil's trampoline threw it
           }
         }
       }
 
-      this.touch(e, d);
+      if (stunned) continue;
+      if (onDecoy) this.touchDecoy(e, d, dec);
+      else this.touch(e, d);
     }
     this.count = this.list.length - this.remotes.size; // the director counts this game's own horde
   }
@@ -716,6 +745,9 @@ export class Enemies {
     const g = this.g;
     const pl = g.pc.pos;
     if (e.atkCd > 0 || e.type.bomb || d >= e.r + MELEE.REACH || pl.y >= e.y + e.h + 0.3 || pl.y + g.pc.height <= e.y - 0.2) return;
+    // Coil's feet over its top: she is coming down on it (a stomp, stomp.js) or already bouncing
+    // off it, and that is never a blow to her
+    if (g.stats.stomp > 0 && pl.y >= e.y + e.h) return;
     e.atkCd = 1.0;
     if (e.cs === 2) {
       // run down by a charge: it hits harder, throws you, and ends the charge
@@ -727,6 +759,18 @@ export class Enemies {
       e.cs = 3;
       e.ct = 1.2;
     } else g.hurtPlayer(e.dmg, e);
+  }
+
+  /** Touch damage to Hush's dummy (natter.js) at `n`, from an enemy `d` metres from him on the ground plane. */
+  touchDecoy(e, d, n) {
+    if (e.atkCd > 0 || e.type.bomb || d >= e.r + MELEE.REACH + NATTER.R * 0.5 || n.y - NATTER.R >= e.y + e.h + 0.3 || n.y + NATTER.R <= e.y - 0.2) return;
+    e.atkCd = 1.0;
+    const charged = e.cs === 2; // run down by a charge: it hits harder, and ends the charge
+    if (charged) {
+      e.cs = 3;
+      e.ct = 1.2;
+    }
+    hurtNatter(this.g, charged ? e.dmg * 1.8 : e.dmg);
   }
 
   // ---------------------------------------------------------------- co-op: the partner's enemies
@@ -1006,22 +1050,30 @@ export class Enemies {
     this.remotes.clear();
   }
 
-  detonate(e) {
+  /**
+   * A bloat goes off. The hero takes `share` of the blast if she is in it (Coil stomping one off
+   * takes part of it), and `w` (a weapon-shaped record) is credited with what it does to the rest
+   * of the horde and with the bloat itself.
+   */
+  detonate(e, share = 1, w = null) {
     const g = this.g;
     const pl = g.pc.pos;
     const R = 3.4 * e.scale;
     g.fx.ring(e.x, e.y + 0.2, e.z, 0.5, R, 0.35, 0xffb03a, 'zthick');
     g.fx.burst(e.x, e.y + 0.8, e.z, 0xffc04a, 24, 9, 0.5);
     g.audio.play('boom', 0.7);
-    if (Math.hypot(pl.x - e.x, pl.z - e.z) < R && Math.abs(pl.y - e.y) < R) g.hurtPlayer(e.dmg, null);
+    if (Math.hypot(pl.x - e.x, pl.z - e.z) < R && Math.abs(pl.y - e.y) < R) g.hurtPlayer(e.dmg * share, null);
+    // Hush's dummy may be standing in it too (natter.js)
+    const n = g.decoy;
+    if (n && Math.hypot(n.x - e.x, n.z - e.z) < R && Math.abs(n.y - e.y) < R) hurtNatter(g, e.dmg);
     if (g.coop) g.versus.coop.hazard('b', { x: e.x, y: e.y, z: e.z, r: R, damage: e.dmg }); // the partner may be standing in it
     // friendly fire: the blast hurts its neighbours too
     this.forRadius(e.x, e.z, R, (o, d) => {
       if (o === e) return;
       const k = d > 0.01 ? 1 / d : 0;
-      g.hitEnemy(o, e.dmg * 1.5, null, (o.x - e.x) * k, (o.z - e.z) * k, 5);
+      g.hitEnemy(o, e.dmg * 1.5, w, (o.x - e.x) * k, (o.z - e.z) * k, 5);
     });
-    g.killEnemy(e, null);
+    g.killEnemy(e, w);
   }
 
   // ---------------------------------------------------------------- render

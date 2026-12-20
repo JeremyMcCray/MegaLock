@@ -31702,6 +31702,85 @@ void main() {
     KILL: 1.5
     // steam for every kill, on the line or off it (an elite is worth four, a boss twenty)
   };
+  var STILTS = {
+    HOP: 4.4,
+    // m/s up a bounce off the ground gives her (about half a metre)
+    CONTACT: 0.08,
+    // s the springs stay on the ground before they throw her off it again
+    PLANT_FRICTION: 3,
+    // times the usual friction while planted, so she stops short
+    WIND: 1,
+    // s to wind the springs all the way
+    LAUNCH: 17,
+    // m/s up a jump out of fully wound springs gives her: as high as a bounce pad
+    LAUNCH_DRIFT: 0.6,
+    // of her run speed, along the keys held, that a launch adds
+    // stomps (stomp.js)
+    REACH: 0.45,
+    // m past an enemy's edge her feet can come down and still land on it
+    ABOVE: 0.2,
+    // m over an enemy's top her feet can be and count as on it...
+    BELOW: 0.3,
+    // ...and under it: generous, as the chase camera makes a landing hard to judge
+    FALL: 9,
+    // m/s of fall a stomp does its plain damage at; faster hurts more...
+    FALL_MIN: 0.6,
+    // ...but never less than this share of it...
+    FALL_MAX: 3.5,
+    // ...nor more than this many times it
+    BOUNCE: 3.5,
+    // m/s up a stomp gives her...
+    BOUNCE_PER_M: 3.5,
+    // ...and this much more for every metre of the enemy's height
+    BOUNCE_MAX: 20,
+    // and never more than this (an elite brute is a very tall springboard)
+    CHAIN: 0.04,
+    // each stomp of a chain bounces her this much higher than the first did
+    STACKS: 10,
+    // the most stacks a chain builds
+    STACK_DMG: 0.06,
+    // damage on every weapon for each stack
+    LEVEL: 0.08,
+    // a stomp's damage grows by this much of itself every hero level, as thorns do
+    SAFE: 0.25,
+    // s the enemies round a stomp cannot hit her, so landing in a crowd is not a beating
+    SAFE_R: 1.6,
+    // m round her that is
+    UNDER: 0.25,
+    // m under her feet a flyer hunting her hovers (everyone else has them at the chest), so wisps and shades are a ladder into the sky
+    BLOAT_HURT: 0.4,
+    // of a bloat's blast she takes when she stomps it off...
+    BLOAT_VY: 22,
+    // ...and the m/s up it throws her...
+    BLOAT_PUSH: 5
+    // ...and on along the way she is going
+  };
+  var NATTER = {
+    SPEED: 16,
+    // m/s along the ground he is thrown at...
+    UP: 6,
+    // ...and up, from the ground: he comes down about 12 m away on the flat...
+    UP_AIR: 10,
+    // ...higher from a jump, with half of her own rise on top
+    GRAVITY: 20.3,
+    // m/s² he falls at
+    RANGE: 40,
+    // m apart the two of them can swap at most
+    LOST: 2,
+    // s she can be further than RANGE from him before he hops back to her arm on his own
+    HECKLE: 10,
+    // m round him that everything hunts him
+    BREAK: 8,
+    // s he is in pieces before he is back on her arm
+    MEND: 0.05,
+    // of his health he gets back every second on her arm
+    R: 0.4,
+    // m: how big he is to what hits him
+    SEAT: 0.35,
+    // m his middle sits over what he sits on
+    WALL: 0.5
+    // m out from a wall she lands when she swaps to him there
+  };
   var GAME = {
     TICK: 1 / 120,
     // fixed physics step; air strafe gain depends on tick rate, so it is never variable
@@ -32710,7 +32789,11 @@ void main() {
         uphill: 1,
         // how much of a hill's pull back a slide up it feels (Kai: 0.5)
         airAccel: 1,
-        dashDist: 1
+        dashDist: 1,
+        groundSpeed: 1,
+        // the share of run speed the hero runs at on the ground (Coil: 0.9)
+        stilts: false
+        // Coil's stilts: no slide, a bounce off every touch of the ground, crouch plants them
       };
       this.reset();
     }
@@ -32767,6 +32850,9 @@ void main() {
       this.tether = null;
       this.venting = false;
       this.ventHold = 0;
+      this.planted = false;
+      this.wind = 0;
+      this.contactT = 0;
     }
     teleport(x, y, z) {
       this.pos.x = this.prevPos.x = x;
@@ -32777,6 +32863,48 @@ void main() {
       this.dashT = -1;
       this.tether = null;
       this.venting = false;
+    }
+    /**
+     * Hush swaps places with her dummy (natter.js): she is at (x, y, z) at once and still going
+     * exactly as she was, sliding if she was sliding and falling if she was falling. With `wall`
+     * ({ nx, nz, box }: the face he was stuck to) she arrives on that wall with a fresh wall jump.
+     */
+    swapTo(x, y, z, wall = null) {
+      this.pos.x = this.prevPos.x = x;
+      this.pos.y = this.prevPos.y = y;
+      this.pos.z = this.prevPos.z = z;
+      this.mantle = null;
+      this.dashT = -1;
+      this.dashJumpWindow = false;
+      this.tether = null;
+      this.venting = false;
+      if (wall) {
+        this.leaveGround();
+        this.wallNx = wall.nx;
+        this.wallNz = wall.nz;
+        this.wallBox = wall.box || null;
+        this.wallT = 0;
+        this.wallJumps = 0;
+        this.fatigue = 0;
+        this.lastWallBox = void 0;
+      }
+    }
+    /**
+     * Coil comes down on an enemy (stomp.js): she is thrown back up at `vy` m/s with all her speed
+     * along the ground, and gets her air jump and air dash back.
+     */
+    bounce(vy) {
+      this.vel.y = vy;
+      this.leaveGround();
+      this.slamming = false;
+      this.dashT = -1;
+      this.dashJumpWindow = false;
+      this.airJumpsUsed = 0;
+      this.airDashesUsed = 0;
+      this.downDashUsed = 0;
+      this.wallJumps = 0;
+      this.fatigue = 0;
+      this.lastWallBox = void 0;
     }
     get hspeed() {
       return Math.hypot(this.vel.x, this.vel.z);
@@ -32846,7 +32974,7 @@ void main() {
         if (this.tether) this.vent(inp, 0);
         else this.tryDash(wx, wz, hasInput, fx, fz);
       }
-      this.handleJump(inp, wx, wz, hasInput);
+      this.handleJump(inp, wx, wz, hasInput, dt);
       if (this.dashT >= 0) {
         this.stepDash(dt, inp);
       } else {
@@ -32855,9 +32983,12 @@ void main() {
         if (this.onGround) {
           if (this.sliding) {
             this.slidePhysics(dt, wx, wz, hasInput);
+          } else if (this.planted) {
+            this.friction(dt * STILTS.PLANT_FRICTION);
+            this.wind = Math.min(1, this.wind + dt / STILTS.WIND);
           } else {
             this.friction(dt);
-            if (hasInput) this.accelerate(wx, wz, run, MOVE.GROUND_ACCEL, dt);
+            if (hasInput) this.accelerate(wx, wz, run * this.mods.groundSpeed, MOVE.GROUND_ACCEL, dt);
           }
         } else {
           if (hasInput) this.airMove(wx, wz, run, dt);
@@ -32961,7 +33092,7 @@ void main() {
       }
     }
     // ------------------------------------------------------------ jumping
-    handleJump(inp, wx, wz, hasInput) {
+    handleJump(inp, wx, wz, hasInput, dt = 0) {
       const v = this.vel;
       if (this.dashT >= 0 && !this.dashAir) {
         const open = this.dashT >= MOVE.DASH_JUMP_OPEN && this.dashT <= MOVE.DASH_JUMP_CLOSE;
@@ -33006,7 +33137,8 @@ void main() {
       if (this.dashT >= 0 && this.dashAir && inp.jumpPressed) this.dashT = -1;
       const canGround = this.onGround || this.airTime < MOVE.COYOTE && !this.jumped;
       if (canGround) {
-        if (this.jumpBuffer > 0 || inp.autoHop && inp.jump) this.groundJump();
+        if (this.mods.stilts && this.onGround) this.stiltJump(inp, wx, wz, hasInput, dt);
+        else if (this.jumpBuffer > 0 || inp.autoHop && inp.jump) this.groundJump();
         return;
       }
       if (!inp.jumpPressed) return;
@@ -33049,6 +33181,45 @@ void main() {
       this.airTime = MOVE.COYOTE;
       this.sliding = false;
       this.emit("jump", { slide: wasSliding, hops: this.hops });
+    }
+    /**
+     * Coil on the ground on her stilts. Planted (crouch held), a jump launches her, higher the
+     * further the springs are wound. Otherwise the springs stay down for STILTS.CONTACT, and then
+     * throw her off the ground: in a jump if one is pressed or held, in a low bounce if not.
+     */
+    stiltJump(inp, wx, wz, hasInput, dt) {
+      if (inp.crouch) {
+        if (this.jumpBuffer > 0) this.launch(wx, wz, hasInput);
+        return;
+      }
+      this.contactT += dt;
+      if (this.contactT < STILTS.CONTACT) return;
+      if (this.jumpBuffer > 0 || inp.autoHop && inp.jump) this.groundJump();
+      else this.hop();
+    }
+    /** The stilts' own bounce off the ground: low, and kept up whatever the keys say. */
+    hop() {
+      const lift = Math.max(0, this.slopeVy()) * 0.6;
+      this.vel.y = STILTS.HOP * this.mods.jump + lift;
+      this.leaveGround();
+      this.jumpBuffer = 0;
+      this.emit("bounce");
+    }
+    /** A jump out of planted stilts: as high as a jump with the springs slack, as a bounce pad wound all the way. */
+    launch(wx, wz, hasInput) {
+      const v = this.vel;
+      const k = this.wind;
+      v.y = lerp2(MOVE.JUMP_SPEED, STILTS.LAUNCH, k) * this.mods.jump;
+      if (hasInput) {
+        const add = MOVE.RUN_SPEED * this.mods.speed * STILTS.LAUNCH_DRIFT;
+        v.x += wx * add;
+        v.z += wz * add;
+      }
+      this.wind = 0;
+      this.planted = false;
+      this.leaveGround();
+      this.jumpBuffer = 0;
+      this.emit("launch", { k });
     }
     findWall() {
       if (this.wallT < 0.12 && (this.wallNx !== 0 || this.wallNz !== 0)) return true;
@@ -33168,7 +33339,7 @@ void main() {
       let exit;
       if (wasAir) {
         exit = clamp2(this.dashPre * 0.85, run * 1.2, this.dashSpeed);
-      } else if (inp.crouch && this.onGround) {
+      } else if (inp.crouch && this.onGround && !this.mods.stilts) {
         exit = this.dashSpeed;
         this.startSlide(MOVE.SLIDE_DELAY_DASH, MOVE.SLIDE_FRICTION_LATE_DASH);
       } else {
@@ -33198,6 +33369,14 @@ void main() {
       this.slideLate = late;
     }
     updateCrouch(inp) {
+      if (this.mods.stilts) {
+        this.sliding = false;
+        this.crouching = false;
+        this.height = MOVE.HEIGHT;
+        this.planted = !!inp.crouch && this.onGround;
+        if (!this.planted) this.wind = 0;
+        return;
+      }
       const want = inp.crouch;
       if (this.onGround) {
         const v = this.vel;
@@ -33477,6 +33656,7 @@ void main() {
       this.groundN.y = 1;
       this.groundN.z = 0;
       this.groundTime = 0;
+      this.contactT = 0;
       this.resetAir();
       const dx = -m.nx;
       const dz = -m.nz;
@@ -33491,7 +33671,7 @@ void main() {
         this.airTime = MOVE.COYOTE;
         this.jumpBuffer = 0;
         this.emit("superglide");
-      } else if (inp.crouch) {
+      } else if (inp.crouch && !this.mods.stilts) {
         const sp = Math.max(MOVE.MANTLE_GLIDE_SPEED, m.speed);
         v.x = dx * sp;
         v.z = dz * sp;
@@ -33523,7 +33703,7 @@ void main() {
       this.groundN.x = n.x;
       this.groundN.y = n.y;
       this.groundN.z = n.z;
-      if (this.inp && this.inp.crouch) {
+      if (this.inp && this.inp.crouch && !this.mods.stilts) {
         const vn = v.x * n.x + v.y * n.y + v.z * n.z;
         if (vn < 0) {
           v.x -= n.x * vn;
@@ -33534,6 +33714,7 @@ void main() {
       if (this.airTime > 0.12 || impact > 4) this.emit("land", { impact, slam: this.slamming });
       this.slamming = false;
       this.groundTime = 0;
+      this.contactT = 0;
       this.resetAir();
     }
     surf(n, sup, gap) {
@@ -33645,6 +33826,7 @@ void main() {
       if (this.surfing) return "SURF";
       if (this.wallSliding) return "WALL SLIDE";
       if (!this.onGround) return "AIR";
+      if (this.planted) return "PLANT";
       if (this.crouching) return "CROUCH";
       return "RUN";
     }
@@ -39814,6 +39996,87 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
         48,
         true
       );
+      {
+        const W = 16181970;
+        const R = 14169162;
+        this.def(
+          "club",
+          lathe(
+            [
+              [0, -0.36, R, 0],
+              [0.05, -0.355, R, 0],
+              [0.055, -0.33, R, 0],
+              [0.025, -0.3, W, 0],
+              [0.024, -0.12, W, 0],
+              [0.024, -0.12, R, 0],
+              [0.03, -0.08, R, 0],
+              [0.03, -0.08, W, 0],
+              [0.075, 0.06, W, 0],
+              [0.095, 0.18, W, 0],
+              [0.095, 0.18, R, 0.1],
+              [0.09, 0.24, R, 0.1],
+              [0.09, 0.24, W, 0],
+              [0.075, 0.3, W, 0],
+              [0.04, 0.34, R, 0],
+              [0, 0.35, R, 0]
+            ],
+            12
+          ),
+          solid,
+          60,
+          true,
+          line
+        );
+      }
+      {
+        const crack = [[0.2, 0.17], [0.07, 0.07], [0.12, -0.01], [-0.02, -0.08], [0.01, -0.17]];
+        const p = [part(GEO.ico1, 16513264, 0, 0, 0, 0.62, 0.46, 0.22, 0, 0, 0, { shade: [0.85, 1.08] }), part(GEO.cone4, 16513264, -0.16, -0.26, 0, 0.14, 0.22, 0.1, 0, 0, 0.5)];
+        for (const z of [0.112, -0.112]) for (let i = 0; i < crack.length - 1; i++) p.push(along(GEO.box, 1777190, [crack[i][0], crack[i][1], z], [crack[i + 1][0], crack[i + 1][1], z], 0.024, 0.01));
+        const bubble = merge(p, { raw: true });
+        this.def("bubble", bubble, solid, 60, false, line);
+      }
+      this.def(
+        "letter",
+        merge(
+          [
+            part(GEO.box, 16777215, 0, 0.12, 0, 0.22, 0.05, 0.04),
+            part(GEO.box, 16777215, 0, -0.12, 0, 0.22, 0.05, 0.04),
+            part(GEO.box, 16777215, 0, 0, 0, 0.05, 0.3, 0.04, 0, 0, -0.78),
+            part(GEO.cone4, 16777215, 0.15, 0.12, 0, 0.05, 0.1, 0.04, 0, 0, -Math.PI / 2),
+            part(GEO.cone4, 16777215, -0.15, -0.12, 0, 0.05, 0.1, 0.04, 0, 0, Math.PI / 2)
+          ],
+          { raw: true }
+        ),
+        solid,
+        400
+      );
+      {
+        const p = [];
+        const n = 12;
+        const MAT2 = 0.3;
+        for (let i = 0; i < n; i++) {
+          const wedge = new CylinderGeometry(0.94, 0.94, 0.03, 2, 1, false, i / n * Math.PI * 2, Math.PI * 2 / n);
+          p.push(part(wedge, i % 2 ? 16181970 : 14169162, 0, MAT2, 0, 1, 1, 1, 0, 0, 0, { shade: [0.9, 1.05] }));
+        }
+        p.push(part(new TorusGeometry(0.97, 0.05, 5, 24), 13226716, 0, MAT2, 0, 1, 1, 1, Math.PI / 2, 0, 0, { top: 15659766 }));
+        p.push(part(GEO.cyl12, 2763848, 0, MAT2 - 5e-3, 0, 0.32, 0.035, 0.32));
+        for (let i = 0; i < 6; i++) {
+          const a = i / 6 * Math.PI * 2;
+          p.push(part(GEO.box, 9345453, Math.cos(a) * 0.93, MAT2 / 2, Math.sin(a) * 0.93, 0.05, MAT2, 0.05));
+        }
+        this.def("trampoline", merge(p, { raw: true }), solid, 2, true, line);
+      }
+      {
+        const p = [];
+        const bands = 8;
+        for (let i = 0; i < bands; i++) p.push(part(new TorusGeometry(1, 0.06, 5, 4, Math.PI * 2 / bands), i % 2 ? 16181970 : 14169162, 0, 0, 0, 1, 1, 1, 0, 0, i / bands * Math.PI * 2));
+        for (let i = 0; i < 10; i++) {
+          const a = i / 10 * Math.PI * 2;
+          const k = i % 2 ? 0.75 : 1;
+          p.push(part(GEO.cone4, i % 2 ? 16765002 : 16742943, Math.cos(a) * (1.06 + 0.1 * k), Math.sin(a) * (1.06 + 0.1 * k), 0, 0.11, 0.26 * k, 0.11, 0, 0, a - Math.PI / 2, { glow: 2 }));
+        }
+        this.def("hoop", merge(p, { raw: true }), solid, 24, true, line);
+      }
       this.def("zdisc", ringed(0), decal("zdisc", false, 0.62), 300);
       this.def("zring", ringed(0.86), decal("zring", true, 1), 120);
       this.def("zthick", ringed(0.6), decal("zthick", true, 1), 80);
@@ -40310,6 +40573,189 @@ void main() {
     }
   };
 
+  // src/natter.js
+  var _hit = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, box: null };
+  function natterOf(g) {
+    let n = g.natter;
+    if (!n) n = g.natter = { state: "arm", x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wall: null, hp: -1, max: 0, t: 0, lost: 0, talk: 0, face: 0, grace: 0, graceMin: 0, world: null };
+    n.max = Math.max(1, g.stats.maxHp * (g.stats.puppet || 0));
+    if (n.world !== g.world) {
+      n.world = g.world;
+      n.state = "arm";
+      n.wall = null;
+      n.hp = n.max;
+    }
+    if (n.hp < 0) n.hp = n.max;
+    return n;
+  }
+  var isOut = (n) => !!n && (n.state === "fly" || n.state === "set");
+  function decoyOf(g) {
+    if (!(g.stats.puppet > 0)) return null;
+    const n = natterOf(g);
+    return isOut(n) ? n : null;
+  }
+  function shift(g) {
+    const n = natterOf(g);
+    if (n.state === "arm") return throwHim(g, n);
+    if (n.state === "broken") {
+      g.pc.emit("denied");
+      return false;
+    }
+    return swap(g, n);
+  }
+  function throwHim(g, n) {
+    const pc = g.pc;
+    if (pc.stamina < MOVE.DASH_COST) {
+      pc.emit("denied");
+      return false;
+    }
+    pc.stamina -= MOVE.DASH_COST;
+    let dx = pc.wx;
+    let dz = pc.wz;
+    if (!pc.hasInput || Math.hypot(dx, dz) < 0.5) {
+      dx = -Math.sin(g.cam.yaw);
+      dz = -Math.cos(g.cam.yaw);
+    }
+    const p = pc.pos;
+    n.x = p.x + dx * 0.4;
+    n.y = p.y + 1.25;
+    n.z = p.z + dz * 0.4;
+    n.vx = dx * NATTER.SPEED;
+    n.vz = dz * NATTER.SPEED;
+    n.vy = pc.onGround ? NATTER.UP : NATTER.UP_AIR + Math.max(0, pc.vel.y) * 0.5;
+    n.state = "fly";
+    n.wall = null;
+    n.lost = 0;
+    n.talk = 0.5;
+    n.face = Math.atan2(dx, dz);
+    pc.emit("throw", { dx, dz });
+    return true;
+  }
+  function swap(g, n) {
+    const pc = g.pc;
+    const p = pc.pos;
+    const dx = g.world.wrapDx(n.x - p.x);
+    const dz = n.z - p.z;
+    if (Math.hypot(dx, n.y - p.y, dz) > NATTER.RANGE) {
+      pc.emit("denied");
+      return false;
+    }
+    const from = { x: p.x, y: p.y, z: p.z };
+    if (n.wall) pc.swapTo(p.x + dx + n.wall.nx * NATTER.WALL, n.y - MOVE.HEIGHT / 2, n.z + n.wall.nz * NATTER.WALL, n.wall);
+    else pc.swapTo(p.x + dx, n.y - NATTER.SEAT, n.z);
+    home(n);
+    pc.emit("swap", from);
+    return true;
+  }
+  function home(n) {
+    n.state = "arm";
+    n.wall = null;
+    n.lost = 0;
+    n.vx = n.vy = n.vz = 0;
+  }
+  function recall(g) {
+    const n = natterOf(g);
+    if (!isOut(n)) return false;
+    g.fx.burst(n.x, n.y, n.z, 16052198, 10, 3, 0.35, -2, 1.5, 0.25);
+    home(n);
+    return true;
+  }
+  function stepNatter(g, dt) {
+    if (!(g.stats.puppet > 0)) return;
+    const n = natterOf(g);
+    n.talk = Math.max(0, n.talk - dt);
+    n.grace -= dt;
+    n.graceMin -= dt;
+    if (n.state === "arm") {
+      n.hp = Math.min(n.max, n.hp + n.max * NATTER.MEND * dt);
+      return;
+    }
+    if (n.state === "broken") {
+      n.t -= dt;
+      if (n.t <= 0) {
+        n.state = "arm";
+        n.hp = n.max;
+        g.audio.play("pad", 0.4, 1.4);
+      }
+      return;
+    }
+    const w = g.world;
+    if (n.state === "fly") {
+      n.vy -= NATTER.GRAVITY * dt;
+      const sx = n.vx * dt;
+      const sy = n.vy * dt;
+      const sz = n.vz * dt;
+      const len = Math.hypot(sx, sy, sz);
+      if (len > 1e-6 && w.ray(n.x, n.y, n.z, sx / len, sy / len, sz / len, len + NATTER.R, _hit)) {
+        if (_hit.ny > 0.6) {
+          n.x = _hit.x;
+          n.y = _hit.y + NATTER.SEAT;
+          n.z = _hit.z;
+          n.wall = null;
+        } else {
+          const hl = Math.hypot(_hit.nx, _hit.nz) || 1;
+          n.wall = { nx: _hit.nx / hl, nz: _hit.nz / hl, box: _hit.box };
+          n.x = _hit.x + n.wall.nx * NATTER.R;
+          n.y = _hit.y;
+          n.z = _hit.z + n.wall.nz * NATTER.R;
+          n.face = Math.atan2(n.wall.nx, n.wall.nz);
+        }
+        n.state = "set";
+        n.vx = n.vy = n.vz = 0;
+        n.talk = 0.6;
+        g.fx.dust(n.x, n.y - (n.wall ? 0 : NATTER.SEAT), n.z, 5, 0.8, 0.6, 0.4, 0.4);
+        g.audio.play("land", 0.35, 1.5);
+      } else {
+        n.x += sx;
+        n.y += sy;
+        n.z += sz;
+        const floor = w.heightAt(n.x, n.z) + NATTER.SEAT;
+        if (n.y < floor && n.vy < 0) {
+          n.y = floor;
+          n.state = "set";
+          n.vx = n.vy = n.vz = 0;
+        }
+      }
+    }
+    if (n.state === "set" && !n.wall) {
+      const e = g.enemies.nearest(n.x, n.z, NATTER.HECKLE);
+      if (e) {
+        const want = Math.atan2(e.x - n.x, e.z - n.z);
+        const d = Math.atan2(Math.sin(want - n.face), Math.cos(want - n.face));
+        n.face += d * Math.min(1, dt * 8);
+        if (Math.random() < dt * 1.5) n.talk = Math.max(n.talk, 0.45);
+      }
+    }
+    const p = g.pc.pos;
+    if (Math.hypot(w.wrapDx(n.x - p.x), n.y - p.y, n.z - p.z) > NATTER.RANGE) {
+      n.lost += dt;
+      if (n.lost >= NATTER.LOST) recall(g);
+    } else n.lost = 0;
+  }
+  function hurtNatter(g, dmg) {
+    const n = natterOf(g);
+    if (!isOut(n) || g.cheats && g.cheats.god) return false;
+    if (n.grace > 0) {
+      n.grace = Math.max(n.graceMin, n.grace - HURT.PILE_ON);
+      return false;
+    }
+    n.grace = HURT.GRACE;
+    n.graceMin = HURT.FLOOR;
+    n.hp -= dmg;
+    n.talk = Math.max(n.talk, 0.35);
+    g.fx.number(n.x, n.y + 0.7, n.z, dmg, 0, "#ffb08a");
+    if (n.hp <= 0) {
+      n.hp = 0;
+      n.state = "broken";
+      n.t = NATTER.BREAK;
+      n.wall = null;
+      g.fx.burst(n.x, n.y, n.z, 14264440, 18, 6, 0.6, 14, 3, 0.26);
+      g.fx.number(n.x, n.y + 1, n.z, "NATTER IS DOWN", 0, "#ffb08a");
+      g.audio.play("hurt", 0.6, 1.6);
+    } else g.audio.play("hit", 0.4, 1.4);
+    return true;
+  }
+
   // src/combat.js
   var HIT_PAD = 1.2;
   var Projectiles = class {
@@ -40414,6 +40860,12 @@ void main() {
             p.dead = true;
             g.fx.burst(p.x, p.y, p.z, 16732058, 8, 4, 0.3);
           }
+          const n = g.decoy;
+          if (!p.dead && n && Math.hypot(n.x - p.x, n.y - p.y, n.z - p.z) < p.r + NATTER.R) {
+            hurtNatter(g, p.damage);
+            p.dead = true;
+            g.fx.burst(p.x, p.y, p.z, 16732058, 8, 4, 0.3);
+          }
         } else {
           const self2 = this;
           const tryHit = (e) => {
@@ -40495,7 +40947,7 @@ void main() {
         const yaw = Math.atan2(-p.vx, -p.vz);
         const sp = Math.hypot(p.vx, p.vz);
         const pitch = p.kind === "arrow" || p.kind === "bullet" || p.kind === "shank" || p.kind === "dart" || p.kind === "bolt" || p.kind === "lance" ? Math.atan2(p.vy, sp) : 0;
-        if (p.kind === "axe" || p.kind === "dynamite") batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, p.rot, yaw, 0, p.color);
+        if (p.kind === "axe" || p.kind === "dynamite" || p.kind === "club") batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, p.rot, yaw, 0, p.color);
         else if (p.kind === "disc") batch.add("disc", p.x, p.y, p.z, p.scale, p.scale, p.scale, 0, p.rot, 0, p.color);
         else batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, pitch, yaw, p.rot, p.color);
       }
@@ -40869,7 +41321,7 @@ void main() {
     splitting: { name: "Splitting", desc: "Bursts into a pack when it dies.", tint: [0.7, 1.4, 0.7], color: "#63d86b" }
   };
   var AFFIX_IDS = Object.keys(AFFIXES);
-  var _hit = { nx: 0, nz: 0, box: null, depth: 0 };
+  var _hit2 = { nx: 0, nz: 0, box: null, depth: 0 };
   var NEXT_ID = 1;
   var TYPE_IDS = Object.keys(ENEMY_TYPES);
   var BOSS_STATES = ["intro", "chase", "slam", "barrage", "charge", "leap", "meteor"];
@@ -40991,6 +41443,8 @@ void main() {
       e.orbT = 0;
       e.dashHit = 0;
       e.wardT = e.affix === "warded" ? 1 : 0;
+      e.stunT = 0;
+      e.tossed = false;
       e.cs = 0;
       e.ct = 1.5 + Math.random() * 2.5;
       e.cx = 0;
@@ -41086,6 +41540,16 @@ void main() {
         if (e.alive) hash2.insert(e.x, e.z, e);
       }
       const knockDecay = Math.exp(-MELEE.KNOCK_FADE * dt);
+      const dec2 = g.decoy || null;
+      const heckle2 = NATTER.HECKLE * NATTER.HECKLE;
+      const decoy = this._decoy || (this._decoy = { x: 0, y: 0, z: 0 });
+      const still = this._still || (this._still = { x: 0, y: 0, z: 0 });
+      if (dec2) {
+        decoy.x = dec2.x;
+        decoy.y = dec2.y - NATTER.SEAT;
+        decoy.z = dec2.z;
+      }
+      const underfoot2 = g.stats && g.stats.stomp > 0;
       for (let i = this.list.length - 1; i >= 0; i--) {
         const e = this.list[i];
         if (!e.alive) {
@@ -41114,8 +41578,17 @@ void main() {
         e.atkCd -= dt;
         if (e.slowT > 0) e.slowT -= dt;
         if (e.affix === "warded") e.wardT = e.hp > e.maxHp * 0.5 ? 1 : 0;
-        let dx = pl.x - e.x;
-        let dz = pl.z - e.z;
+        const stunned = e.stunT > 0;
+        if (stunned) e.stunT -= dt;
+        let tg = pl;
+        let tv = pv;
+        const onDecoy = !!dec2 && (dec2.x - e.x) * (dec2.x - e.x) + (dec2.z - e.z) * (dec2.z - e.z) < heckle2;
+        if (onDecoy) {
+          tg = decoy;
+          tv = still;
+        }
+        let dx = tg.x - e.x;
+        let dz = tg.z - e.z;
         const d = Math.hypot(dx, dz) || 1e-3;
         dx /= d;
         dz /= d;
@@ -41127,9 +41600,9 @@ void main() {
           continue;
         }
         const sp = e.speed * (e.slowT > 0 ? e.slowMul : 1) * (1 + clamp2((d - 11) / 20, 0, 1) * 0.7);
-        let mvx = dx * sp;
-        let mvz = dz * sp;
-        if (t.ranged) {
+        let mvx = stunned ? 0 : dx * sp;
+        let mvz = stunned ? 0 : dz * sp;
+        if (t.ranged && !stunned) {
           if (d < 9) {
             mvx = -dx * sp * 0.7;
             mvz = -dz * sp * 0.7;
@@ -41141,14 +41614,14 @@ void main() {
           if (e.shootCd <= 0 && d < 26) {
             e.shootCd = 2.6 + Math.random();
             const lead = clamp2(d / 14, 0, 1.2) * 0.6;
-            const tx = pl.x + pv.x * lead - e.x;
-            const ty = pl.y + 1 - (e.y + e.h * 0.8);
-            const tz = pl.z + pv.z * lead - e.z;
+            const tx = tg.x + tv.x * lead - e.x;
+            const ty = tg.y + 1 - (e.y + e.h * 0.8);
+            const tz = tg.z + tv.z * lead - e.z;
             const td = Math.hypot(tx, ty, tz) || 1;
             g.proj.spawn({ kind: "orb", hostile: true, x: e.x, y: e.y + e.h * 0.8, z: e.z, vx: tx / td * 14, vy: ty / td * 14, vz: tz / td * 14, r: 0.5, damage: e.dmg * 1.3, life: 3.5, scale: 0.9 });
           }
         }
-        if (t.charger) {
+        if (t.charger && !stunned) {
           const slow = e.slowT > 0 ? e.slowMul : 1;
           e.ct -= dt;
           if (e.cs === 0) {
@@ -41160,7 +41633,7 @@ void main() {
               mvx = -dz * side * sp * 0.6;
               mvz = dx * side * sp * 0.6;
             }
-            if (e.ct <= 0 && d > 4.5 && d < 26 && Math.abs(pl.y - e.y) < 7) {
+            if (e.ct <= 0 && d > 4.5 && d < 26 && Math.abs(tg.y - e.y) < 7) {
               e.cs = 1;
               e.ct = CHARGE_WINDUP;
               e.cx = dx;
@@ -41170,8 +41643,8 @@ void main() {
             mvx = mvz = 0;
             if (e.ct > 0.28) {
               const lead = clamp2(d / CHARGE_SPEED, 0.05, 0.8);
-              const ax = pl.x + pv.x * lead - e.x;
-              const az = pl.z + pv.z * lead - e.z;
+              const ax = tg.x + tv.x * lead - e.x;
+              const az = tg.z + tv.z * lead - e.z;
               const al = Math.hypot(ax, az) || 1;
               e.cx = ax / al;
               e.cz = az / al;
@@ -41199,8 +41672,8 @@ void main() {
             }
           }
         }
-        if (t.bomb) {
-          if (e.fuse < 0 && d < 2.6 && Math.abs(pl.y - e.y) < 3) e.fuse = 0.55;
+        if (t.bomb && !stunned) {
+          if (e.fuse < 0 && d < 2.6 && Math.abs(tg.y - e.y) < 3) e.fuse = 0.55;
           if (e.fuse >= 0) {
             e.fuse -= dt;
             e.flash = 0.05;
@@ -41238,11 +41711,11 @@ void main() {
         e.yaw = e.cs === 1 || e.cs === 2 ? Math.atan2(e.cx, e.cz) : Math.atan2(dx, dz);
         if (t.fly) {
           const floor = (t.phase ? world.heightAt(e.x, e.z) : world.surfaceAt(e.x, e.z)) + 1.1;
-          const want = Math.max(floor, pl.y + 0.6);
+          const want = Math.max(floor, underfoot2 && !onDecoy ? tg.y - e.h - STILTS.UNDER : tg.y + 0.6);
           e.y += clamp2(want - e.y, -7 * dt, 7 * dt);
           if (e.y < floor) e.y = floor;
         } else {
-          if (world.collideXZ(e, e.r, e.y, e.y + e.h, 0.7, _hit)) e.climbT = 0.25;
+          if (world.collideXZ(e, e.r, e.y, e.y + e.h, 0.7, _hit2)) e.climbT = 0.25;
           const sup = world.supportAt(e.x, e.z, e.r, e.y, 0.7);
           if (e.climbT > 0) {
             e.climbT -= dt;
@@ -41255,10 +41728,13 @@ void main() {
             if (e.y <= sup) {
               e.y = sup;
               e.vy = 0;
+              e.tossed = false;
             }
           }
         }
-        this.touch(e, d);
+        if (stunned) continue;
+        if (onDecoy) this.touchDecoy(e, d, dec2);
+        else this.touch(e, d);
       }
       this.count = this.list.length - this.remotes.size;
     }
@@ -41267,6 +41743,7 @@ void main() {
       const g = this.g;
       const pl = g.pc.pos;
       if (e.atkCd > 0 || e.type.bomb || d >= e.r + MELEE.REACH || pl.y >= e.y + e.h + 0.3 || pl.y + g.pc.height <= e.y - 0.2) return;
+      if (g.stats.stomp > 0 && pl.y >= e.y + e.h) return;
       e.atkCd = 1;
       if (e.cs === 2) {
         g.hurtPlayer(e.dmg * 1.8, e);
@@ -41277,6 +41754,17 @@ void main() {
         e.cs = 3;
         e.ct = 1.2;
       } else g.hurtPlayer(e.dmg, e);
+    }
+    /** Touch damage to Hush's dummy (natter.js) at `n`, from an enemy `d` metres from him on the ground plane. */
+    touchDecoy(e, d, n) {
+      if (e.atkCd > 0 || e.type.bomb || d >= e.r + MELEE.REACH + NATTER.R * 0.5 || n.y - NATTER.R >= e.y + e.h + 0.3 || n.y + NATTER.R <= e.y - 0.2) return;
+      e.atkCd = 1;
+      const charged = e.cs === 2;
+      if (charged) {
+        e.cs = 3;
+        e.ct = 1.2;
+      }
+      hurtNatter(this.g, charged ? e.dmg * 1.8 : e.dmg);
     }
     // ---------------------------------------------------------------- co-op: the partner's enemies
     //
@@ -41534,21 +42022,28 @@ void main() {
       }
       this.remotes.clear();
     }
-    detonate(e) {
+    /**
+     * A bloat goes off. The hero takes `share` of the blast if she is in it (Coil stomping one off
+     * takes part of it), and `w` (a weapon-shaped record) is credited with what it does to the rest
+     * of the horde and with the bloat itself.
+     */
+    detonate(e, share = 1, w = null) {
       const g = this.g;
       const pl = g.pc.pos;
       const R = 3.4 * e.scale;
       g.fx.ring(e.x, e.y + 0.2, e.z, 0.5, R, 0.35, 16756794, "zthick");
       g.fx.burst(e.x, e.y + 0.8, e.z, 16760906, 24, 9, 0.5);
       g.audio.play("boom", 0.7);
-      if (Math.hypot(pl.x - e.x, pl.z - e.z) < R && Math.abs(pl.y - e.y) < R) g.hurtPlayer(e.dmg, null);
+      if (Math.hypot(pl.x - e.x, pl.z - e.z) < R && Math.abs(pl.y - e.y) < R) g.hurtPlayer(e.dmg * share, null);
+      const n = g.decoy;
+      if (n && Math.hypot(n.x - e.x, n.z - e.z) < R && Math.abs(n.y - e.y) < R) hurtNatter(g, e.dmg);
       if (g.coop) g.versus.coop.hazard("b", { x: e.x, y: e.y, z: e.z, r: R, damage: e.dmg });
       this.forRadius(e.x, e.z, R, (o, d) => {
         if (o === e) return;
         const k = d > 0.01 ? 1 / d : 0;
-        g.hitEnemy(o, e.dmg * 1.5, null, (o.x - e.x) * k, (o.z - e.z) * k, 5);
+        g.hitEnemy(o, e.dmg * 1.5, w, (o.x - e.x) * k, (o.z - e.z) * k, 5);
       });
-      g.killEnemy(e, null);
+      g.killEnemy(e, w);
     }
     // ---------------------------------------------------------------- render
     render(dt) {
@@ -42159,6 +42654,14 @@ void main() {
       thorns: 0,
       gore: 0,
       // what the hero's charge does to whatever is in front of him above 14 m/s, grown with his level (gore.js). Snik & Tusk's is 20.
+      stomp: 0,
+      // what landing on an enemy does to it, grown with the hero's level (stomp.js). Coil's is 16; a hero with none has no stilts, and does not stomp.
+      puppet: 0,
+      // the share of the hero's max HP her dummy has (natter.js). Hush's Natter has 0.35; a hero with none dashes when Dash is pressed.
+      airDamage: 0,
+      // +damage while off the ground (Coil gains it every level)
+      groundSpeed: 1,
+      // how fast the hero runs on the ground, as a share of everyone's run (Coil's is 0.9)
       damage: 1,
       crit: 0.05,
       critDmg: 2,
@@ -42462,6 +42965,80 @@ void main() {
         holds: ["blades", "lances"]
       }
     },
+    // Coil is a circus acrobat on curved leaf-spring jumping stilts (`stilts`: playermodel.js builds
+    // them, player.js and stomp.js move her on them). `body` is her leotard, striped across in
+    // `accent`, `legs` her tights and `boots` her boots; `trim` is the juggler's belt with three
+    // clubs hanging from it (`club`, with `clubTip` at the ends), `metal` the stilts' frames,
+    // `spring` their leaf springs and `pad` the rubber feet under them. `plume` is the feather
+    // standing up out of her topknot. `tall` stretches her as it does Aaron, and `lift` stands her
+    // up on the stilts, the way it stands Zip up on skates.
+    {
+      id: "coil",
+      name: "Coil",
+      title: "Stilt Acrobat",
+      weapon: "clubs",
+      ability: "trampoline",
+      blurb: "The horde is her floor. Stomps off enemies; the ground is the slow part. 10% slower on it, and +0.5% damage off it every level.",
+      base: { maxHp: 90, stomp: 16, groundSpeed: 0.9 },
+      perLevel: { airDamage: 5e-3 },
+      look: {
+        head: "plume",
+        body: 14169162,
+        accent: 16181970,
+        trim: 2763848,
+        skin: 15119502,
+        legs: 2763848,
+        boots: 16181970,
+        hair: 2758674,
+        metal: 13226716,
+        spring: 16762938,
+        pad: 2500142,
+        club: 16181970,
+        clubTip: 14169162,
+        plume: 16762938,
+        card: 14169162,
+        stilts: true,
+        lift: 0.42,
+        tall: 1.06,
+        holds: ["clubs"]
+      }
+    },
+    // Hush is a ventriloquist in a velvet tailcoat (`body`, with facings and lining in `trim`) whose
+    // collar stands up over her mouth, so her lips are never seen to move; `linen` is her shirt
+    // front and gloves, `accent` the gold of her buttons. Natter, her dummy, sits on her left arm
+    // (`natter`: playermodel.js builds him, natter.js throws him): `wood` is his carved face and
+    // hands, `suit` his little jacket, `bow` his bow tie, `paint` his painted-on hair and `monocle`
+    // the gold of his eyeglass; `iris` is the colour of her eyes. Dash throws him and Dash again
+    // swaps her to him (natter.js).
+    {
+      id: "hush",
+      name: "Hush",
+      title: "Ventriloquist",
+      weapon: "wisecrack",
+      ability: "punchline",
+      blurb: "Throws her voice. Dash throws Natter, not her, and Dash again puts her where he is. +1% evasion every level.",
+      base: { maxHp: 85, puppet: 0.35 },
+      perLevel: { evasion: 0.01 },
+      look: {
+        head: "bob",
+        body: 5906250,
+        trim: 2756132,
+        skin: 15254704,
+        legs: 1841700,
+        boots: 1315354,
+        accent: 14266970,
+        hair: 1446428,
+        linen: 16052198,
+        wood: 14264440,
+        suit: 3107402,
+        paint: 3809812,
+        monocle: 15910986,
+        bow: 13117759,
+        iris: 8014504,
+        card: 8006244,
+        natter: true
+      }
+    },
     // The hero below starts locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
     // it for free (`test` reads the saved records).
     {
@@ -42558,6 +43135,25 @@ void main() {
         weapon: "lances",
         blurb: "Never on the ground for long. Steers 20% better in the air, and every level his anchor line recharges 0.6% faster.",
         perLevel: { momentum: 0, abilityCd: -6e-3 }
+      }
+    ],
+    coil: [
+      {
+        id: "hooper",
+        title: "Hoop Diver",
+        weapon: "hoop",
+        blurb: "The horde is her floor. Stomps off enemies; the ground is the slow part. 10% slower on it, and everything she throws is 1% bigger every level.",
+        perLevel: { airDamage: 0, size: 0.01 }
+      }
+    ],
+    hush: [
+      {
+        id: "headliner",
+        title: "Headliner",
+        weapon: "spotlight",
+        blurb: "Throws her voice, and Natter takes more of it: half her max HP. Dash throws him, Dash again swaps her to him. Her act runs 1% longer every level.",
+        base: { maxHp: 95, puppet: 0.5 },
+        perLevel: { evasion: 0, duration: 0.01 }
       }
     ],
     dusty: [
@@ -44855,6 +45451,189 @@ void main() {
         g.audio.play("swing", 0.24, 1.35 + k * 0.3);
       }
     },
+    // ------------------------------------------------------------------ Juggling Clubs
+    // Coil's. A club lobbed at each of the nearest enemies comes down on its head and bounces on,
+    // lobbed again at the next enemy close by that it has not hit yet, the way she bounces from head
+    // to head: `bounces` times, and once more if it was thrown while the hero was in the air.
+    // Golden Encore: two more bounces, and an enemy a club kills drops a coin.
+    {
+      id: "clubs",
+      name: "Juggling Clubs",
+      icon: "\u2663",
+      desc: "Lobs a club at each of the nearest enemies. It bounces from head to head, on to a new enemy each time: twice, or three times if thrown while you are in the air. Extra projectiles throw more clubs.",
+      base: { damage: 13, cooldown: 1.25, count: 1, size: 1, knock: 2, bounces: 2 },
+      ups: [U.dmg(3), U.cd(), U.count(0.45), U.size(0.12), { stat: "bounces", add: 1, label: "Bounces", int: true, w: 0.7 }],
+      update(w, g, dt) {
+        if (w.queue > 0) {
+          w.qt -= dt;
+          while (w.queue > 0 && w.qt <= 0) {
+            const e = w.tg[w.qi++ % w.tg.length];
+            w.queue--;
+            w.qt += 0.09;
+            const p = g.pc.pos;
+            if (e && e.alive) this.lob(w, g, p.x, p.y + 1.5, p.z, e, Math.round(w.s.bounces) + (g.pc.onGround ? 0 : 1), /* @__PURE__ */ new Set());
+          }
+        }
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        w.tg = targets(g, n, CLUB_REACH);
+        if (!w.tg[0]) {
+          w.t = 0.15;
+          return;
+        }
+        w.t = cdOf(w, g);
+        w.queue = n;
+        w.qi = 0;
+        w.qt = 0;
+      },
+      /** A club from (x, y, z) in an arc onto enemy `e`'s head, with `left` bounces to go; `hit` holds the enemies it has hit. */
+      lob(w, g, x, y, z, e, left, hit) {
+        const dx = e.x - x;
+        const dy = e.y + e.h - y;
+        const dz = e.z - z;
+        const T2 = (CLUB_ARC + Math.hypot(dx, dz) * CLUB_ARC_M) / g.stats.projSpeed;
+        const size = Math.sqrt(sizeOf(w, g));
+        const pr = g.proj.spawn({
+          kind: "club",
+          x,
+          y,
+          z,
+          vx: dx / T2,
+          vy: (dy + 0.5 * CLUB_GRAV * T2 * T2) / T2,
+          vz: dz / T2,
+          gravity: CLUB_GRAV,
+          r: 0.5 * size,
+          damage: dmgOf(w, g),
+          weapon: w,
+          knock: w.s.knock,
+          life: T2 + 0.6,
+          spin: 15,
+          scale: 1.25 * size,
+          color: w.evo ? 16767082 : 16777215,
+          onHit: (pr2, o) => {
+            hit.add(o.id);
+            if (w.evo && !o.alive && !o.sent) g.pickups.dropGold(o.x, o.y + 0.3, o.z, 1 + g.stage);
+            if (left <= 0) return;
+            const next = g.enemies.nearest(o.x, o.z, CLUB_HOP, (c2) => !hit.has(c2.id));
+            if (next) this.lob(w, g, o.x, o.y + o.h + 0.2, o.z, next, left - 1, hit);
+          }
+        });
+        for (const id of hit) pr.hits.push(id);
+        g.audio.play("swing", 0.16, 1.9 + Math.random() * 0.3);
+      }
+    },
+    // ------------------------------------------------------------------ Wisecrack
+    // Hush's. A cracked speech bubble flung at the nearest enemy bursts where it lands into a spray
+    // of sharp letters, which fly out flat and cut whatever they meet. While Natter is out heckling
+    // (natter.js), he flings them too, at whatever is hunting him, on a clock of his own.
+    // Running Gag: three more letters a bubble, each going on through an enemy, and every enemy a
+    // letter kills mends her.
+    {
+      id: "wisecrack",
+      name: "Wisecrack",
+      icon: "\u275D",
+      desc: "Flings a cracked speech bubble at the nearest enemy, which bursts into sharp letters that cut everything round it. While Natter is out he flings them too, at whatever is hunting him. Extra projectiles fling more bubbles.",
+      base: { damage: 14, cooldown: 1.35, count: 1, size: 1, knock: 2, letters: 5 },
+      ups: [U.dmg(2.8), U.cd(), U.count(0.4), U.size(0.12), { stat: "letters", add: 1, label: "Letters", int: true, w: 0.8 }],
+      update(w, g, dt) {
+        const p = g.pc.pos;
+        if (w.queue > 0) {
+          w.qt -= dt;
+          while (w.queue > 0 && w.qt <= 0) {
+            const e = w.tg[w.qi++ % w.tg.length];
+            w.queue--;
+            w.qt += 0.08;
+            if (e && e.alive) this.fling(w, g, p.x, p.y + 1.6, p.z, e);
+          }
+        }
+        const n = g.decoy;
+        if (n) {
+          w.nt = (w.nt || 0) - dt;
+          if (w.nt <= 0) {
+            const e = g.enemies.nearestPriority(n.x, n.z, NATTER.HECKLE);
+            if (e) {
+              w.nt = cdOf(w, g);
+              n.talk = Math.max(n.talk || 0, 0.4);
+              this.fling(w, g, n.x, n.y + 0.3, n.z, e);
+            } else w.nt = 0.15;
+          }
+        }
+        w.t -= dt;
+        if (w.t > 0) return;
+        const count = countOf(w, g);
+        w.tg = targets(g, count, QUIP_REACH);
+        if (!w.tg[0]) {
+          w.t = 0.15;
+          return;
+        }
+        w.t = cdOf(w, g);
+        w.queue = count;
+        w.qi = 0;
+        w.qt = 0;
+      },
+      /** A bubble from (x, y, z) at enemy `e`. It bursts into letters wherever it ends: in an enemy, on the ground, or out of time. */
+      fling(w, g, x, y, z, e) {
+        const dx = e.x - x;
+        const dy = e.y + e.h * 0.6 - y;
+        const dz = e.z - z;
+        const d = Math.hypot(dx, dy, dz) || 1;
+        const sp = QUIP_SPEED * g.stats.projSpeed;
+        const size = Math.sqrt(sizeOf(w, g));
+        g.proj.spawn({
+          kind: "bubble",
+          x,
+          y,
+          z,
+          vx: dx / d * sp,
+          vy: dy / d * sp,
+          vz: dz / d * sp,
+          r: 0.5 * size,
+          damage: dmgOf(w, g),
+          weapon: w,
+          knock: w.s.knock,
+          life: d / sp + 0.4,
+          spin: 3,
+          scale: 1.2 * size,
+          onExpire: (pr) => this.burst(w, g, pr.x, pr.y, pr.z, pr.hits[0])
+        });
+        g.audio.play("swing", 0.14, 2.2);
+      },
+      /** The bubble bursts at (x, y, z) into letters flying out flat all round; the enemy it hit (by id), if any, is not cut again. */
+      burst(w, g, x, y, z, skip) {
+        const k = Math.round(w.s.letters) + (w.evo ? 3 : 0);
+        const size = Math.sqrt(sizeOf(w, g));
+        const dmg = dmgOf(w, g) * QUIP_LETTER;
+        const sp = QUIP_LETTER_SPEED * g.stats.projSpeed;
+        const ly = Math.max(y, g.world.heightAt(x, z) + 0.6);
+        const a0 = Math.random() * TAU;
+        for (let i = 0; i < k; i++) {
+          const a = a0 + i / k * TAU;
+          const pr = g.proj.spawn({
+            kind: "letter",
+            x,
+            y: ly,
+            z,
+            vx: Math.cos(a) * sp,
+            vz: Math.sin(a) * sp,
+            r: 0.4 * size,
+            damage: dmg,
+            weapon: w,
+            knock: 1.5,
+            pierce: w.evo ? 1 : 0,
+            life: QUIP_LETTER_REACH * size / sp,
+            spin: 9,
+            scale: size,
+            color: QUIP_INK[i % QUIP_INK.length],
+            // Running Gag: a kill mends her
+            onHit: w.evo ? (p2, o) => !o.alive && g.heal(1) : null
+          });
+          if (skip !== void 0) pr.hits.push(skip);
+        }
+        g.fx.burst(x, ly, z, 16052198, 6, 3, 0.25, 0, 1, 0.2);
+        g.audio.play("hit", 0.16, 1.8);
+      }
+    },
     // ================================================================== loadout weapons
     // Each of these is what one hero starts with in its other loadout (data.js: LOADOUTS). None is
     // dealt at a level-up, and each evolves with the same tome as its hero's own weapon.
@@ -45158,6 +45937,46 @@ void main() {
           drawShade(batch, s2.x - Math.sin(s2.yaw) * l, s2.y, s2.z - Math.cos(s2.yaw) * l, s2.yaw, k, -s2.lunge * 0.3, swing, s2.flash, sc);
           batch.add("zring", s2.x, s2.y + 0.14, s2.z, 0.85 * k, 1, 0.85 * k, 0, g.time * 1.5, 0, 9067775);
         }
+      },
+      /**
+       * The title screen, with a hero on show who starts with these (main.js: escortFor): a pool of
+       * shadow opens on the ground beside the hero, a soldier climbs up out of it and stands guard
+       * there, sword lowered, breathing and giving off wisps of shadow. Sent away (another hero or
+       * loadout is picked) it sinks back in. One frame of soldier `s` ({ x, y, z, yaw, t, out }: `t`
+       * is seconds since it was called, `out` seconds since it was sent away, or -1 while it stays):
+       * moves it on by `dt` and draws it. Returns true once it has gone.
+       */
+      showcase(g, s2, dt, batch) {
+        const was = s2.t;
+        s2.t += dt;
+        const up = clamp2((s2.t - GUARD_POOL) / GUARD_CLIMB, 0, 1);
+        let k = 1 - Math.pow(1 - up, 3);
+        let pool = clamp2(s2.t / GUARD_POOL, 0, 1);
+        if (s2.out >= 0) {
+          if (s2.out === 0) g.fx.burst(s2.x, s2.y + 1, s2.z, 8015103, 10, 2.5, 0.5, -4, 1);
+          s2.out += dt;
+          const f2 = 1 - s2.out / GUARD_SINK;
+          if (f2 <= 0) return true;
+          k = Math.min(k, f2 * (2 - f2));
+          pool = Math.min(pool, f2);
+        }
+        if (was <= 0) {
+          g.fx.ring(s2.x, s2.y + 0.15, s2.z, 0.2, 1.6, 0.7, 10116351, "zthick");
+          g.audio.play("shrine", 0.3, 0.6);
+        }
+        if (was < GUARD_POOL && s2.t >= GUARD_POOL && s2.out < 0) {
+          g.fx.burst(s2.x, s2.y + 0.3, s2.z, 8015103, 14, 2.5, 0.8, -5, 1.5);
+          g.audio.play("roar", 0.2, 1.6);
+        }
+        if (k > 0.05 && Math.random() < dt * (up < 1 ? 30 : 4)) {
+          g.fx.puff(s2.x + (Math.random() - 0.5) * 0.6, s2.y + 0.2 + Math.random() * 1.6 * k, s2.z + (Math.random() - 0.5) * 0.6, 5909200, 0, 0.9, 0, 0.6, 0, 0.3);
+        }
+        if (pool > 0) {
+          batch.add("zsoft", s2.x, s2.y + 0.1, s2.z, 1.1 * pool, 1, 1.1 * pool, 0, 0, 0, 1313828);
+          batch.add("zring", s2.x, s2.y + 0.14, s2.z, 0.9 * pool, 1, 0.9 * pool, 0, s2.t * 0.8, 0, 9067775);
+        }
+        if (k > 0.02) drawShade(batch, s2.x, s2.y - (1 - k) * GUARD_DEEP, s2.z, s2.yaw, 1, Math.sin(s2.t * 1.7) * 0.012 - (1 - k) * 0.35, 1);
+        return false;
       }
     },
     // ------------------------------------------------------------------ Shadow Mire
@@ -45870,6 +46689,205 @@ void main() {
           batch.add("dynamite", s2.x, s2.y + 0.09 * k, s2.z, k, k, k, 0, s2.yaw, 0);
         }
       }
+    },
+    // ------------------------------------------------------------------ Fire Hoop
+    // Coil's other act. A burning hoop rolled along the ground at the nearest enemy goes through it
+    // and on through everything in its way, burning each thing it passes once, until it has rolled
+    // its length or met a wall, and topples. Each hoop is kept on the weapon (`w.hoops`, one list per
+    // stage) as { x, y, z, dx, dz, run, max, r, roll, hit, fire, down }.
+    // Ring of Fire: taller hoops that roll half as far again and leave a line of fire behind them.
+    {
+      id: "hoop",
+      name: "Fire Hoop",
+      icon: "\u25EF",
+      desc: "Rolls a burning hoop along the ground at the nearest enemy. It rolls on through everything in its way for 16 m, burning each enemy it passes. Extra projectiles roll more hoops, fanned out.",
+      base: { damage: 17, cooldown: 1.9, count: 1, size: 1, knock: 3 },
+      ups: [U.dmg(4), U.cd(), U.size(0.14), U.count(0.4)],
+      /** The hoops rolling on this stage. A new stage starts with none. */
+      hoops(w, g) {
+        if (w.world !== g.world || !w.rolling) {
+          w.world = g.world;
+          w.rolling = [];
+        }
+        return w.rolling;
+      },
+      update(w, g, dt) {
+        const list = this.hoops(w, g);
+        for (let i = list.length - 1; i >= 0; i--) if (this.roll(list[i], w, g, dt)) list.splice(i, 1);
+        w.t -= dt;
+        if (w.t > 0) return;
+        aim(g, HOOP_REACH, _aim);
+        if (!_aim.e) {
+          w.t = 0.15;
+          return;
+        }
+        w.t = cdOf(w, g);
+        const p = g.pc.pos;
+        const n = countOf(w, g);
+        const r = HOOP_R * Math.sqrt(sizeOf(w, g)) * (w.evo ? 1.25 : 1);
+        const base = Math.atan2(_aim.z, _aim.x);
+        for (let i = 0; i < n; i++) {
+          const a = base + (i - (n - 1) / 2) * HOOP_FAN;
+          const dx = Math.cos(a);
+          const dz = Math.sin(a);
+          const x = p.x + dx * 0.8;
+          const z = p.z + dz * 0.8;
+          list.push({ x, y: g.world.surfaceAt(x, z, p.y + 1), z, dx, dz, run: 0, max: HOOP_LEN * (w.evo ? 1.5 : 1), r, roll: 0, hit: /* @__PURE__ */ new Set(), fire: 0, down: -1 });
+        }
+        if (list.length > 16) list.splice(0, list.length - 16);
+        g.audio.play("swing", 0.3, 0.8);
+      },
+      /** One hoop's frame. Returns true when it has toppled and gone. */
+      roll(h, w, g, dt) {
+        if (h.down >= 0) {
+          h.down += dt;
+          return h.down >= HOOP_TOPPLE;
+        }
+        const step = HOOP_SPEED * g.stats.projSpeed * dt;
+        const nx = h.x + h.dx * step;
+        const nz = h.z + h.dz * step;
+        const ny = g.world.surfaceAt(nx, nz, h.y + 0.8);
+        if (g.world.pointInBox(nx, ny + h.r, nz) || ny > h.y + 0.8) {
+          h.down = 0;
+          return false;
+        }
+        h.x = nx;
+        h.y = ny;
+        h.z = nz;
+        h.run += step;
+        h.roll += step / h.r;
+        const dmg = dmgOf(w, g);
+        g.enemies.forRadius(h.x, h.z, h.r * 0.7, (e) => {
+          if (h.hit.has(e.id) || e.y > h.y + h.r * 2 || e.y + e.h < h.y) return;
+          h.hit.add(e.id);
+          g.hitEnemy(e, dmg, w, h.dx, h.dz, w.s.knock);
+          g.fx.burst(e.x, e.y + e.h * 0.5, e.z, 16752698, 5, 4, 0.3, 4, 1.5, 0.2);
+        });
+        if (w.evo) {
+          h.fire -= step;
+          if (h.fire <= 0) {
+            h.fire = HOOP_FIRE_STEP;
+            g.zones.spawn({ type: "flame", x: h.x, y: h.y, z: h.z, r: 1.1 * Math.sqrt(sizeOf(w, g)), life: HOOP_FIRE_LIFE * g.stats.duration, damage: dmg * 0.22, weapon: w, tick: 0.35 });
+          }
+        }
+        if (Math.random() < dt * 30) {
+          const a = Math.random() * TAU;
+          g.fx.puff(h.x + h.dz * Math.cos(a) * 0.1, h.y + h.r + Math.sin(a) * h.r, h.z - h.dx * Math.cos(a) * 0.1, Math.random() < 0.5 ? 16742943 : 16760906, 0, 1.6, 0, 0.35);
+        }
+        if (h.run >= h.max) h.down = 0;
+        return false;
+      },
+      draw(w, g, batch) {
+        if (!w.rolling || w.world !== g.world) return;
+        for (const h of w.rolling) {
+          const k = h.down >= 0 ? Math.min(1, h.down / HOOP_TOPPLE) : 0;
+          const fall = k * k * (Math.PI / 2);
+          const s2 = h.r * (1 - k * 0.4);
+          batch.add("hoop", h.x, h.y + s2 * Math.cos(fall), h.z, s2, s2, s2, fall, Math.atan2(-h.dz, h.dx), -h.roll, w.evo ? 16769184 : 16777215);
+        }
+      }
+    },
+    // ------------------------------------------------------------------ Spotlight
+    // Hush's other act. A pool of stage light falls on the nearest crowd (on Natter while he is out
+    // heckling: natter.js) and follows it, burning everything that stands in it. Each light is kept
+    // on the weapon (`w.lights`, one list per stage) as { x, y, z, r, t, life, tick, target, tid, look }.
+    // Limelight: a wider light that follows faster, and every enemy that dies in it mends her.
+    {
+      id: "spotlight",
+      name: "Spotlight",
+      icon: "\u2726",
+      desc: "A spotlight falls on the nearest crowd for 3 s and follows it, burning everything in its light. While Natter is out it falls on him. Extra projectiles bring on more lights.",
+      base: { damage: 3.6, cooldown: 3.4, count: 1, size: 1, knock: 0, duration: 3 },
+      ups: [U.dmg(0.9), U.cd(), U.size(0.12), U.count(0.35), { stat: "duration", add: 0.6, label: "Light time" }],
+      /** The lights up on this stage. A new stage starts with none. */
+      lights(w, g) {
+        if (w.world !== g.world || !w.lit) {
+          w.world = g.world;
+          w.lit = [];
+        }
+        return w.lit;
+      },
+      update(w, g, dt) {
+        const list = this.lights(w, g);
+        for (let i = list.length - 1; i >= 0; i--) if (this.step(list[i], w, g, dt)) list.splice(i, 1);
+        w.t -= dt;
+        if (w.t > 0) return;
+        const n = countOf(w, g);
+        const prey = targets(g, n, LIGHT_REACH);
+        if (!prey[0]) {
+          w.t = 0.12;
+          return;
+        }
+        w.t = cdOf(w, g);
+        const r = LIGHT_R * Math.sqrt(sizeOf(w, g)) * (w.evo ? 1.2 : 1);
+        const n0 = g.decoy;
+        for (let i = 0; i < n; i++) {
+          const e = prey[i];
+          const x = i === 0 && n0 ? n0.x : e.x;
+          const z = i === 0 && n0 ? n0.z : e.z;
+          list.push({ x, y: g.world.surfaceAt(x, z, (i === 0 && n0 ? n0.y : e.y) + 1), z, r, t: 0, life: w.s.duration * g.stats.duration, tick: LIGHT_TICK * 0.5, target: i === 0 && n0 ? null : e, tid: e.id, look: 0, natter: i === 0 && !!n0 });
+        }
+        if (list.length > 8) list.splice(0, list.length - 8);
+        g.audio.play("shrine", 0.16, 1.6);
+      },
+      /** One light's frame. Returns true when it has gone out. */
+      step(l, w, g, dt) {
+        l.t += dt;
+        if (l.t >= l.life + LIGHT_FADE) return true;
+        if (l.t > l.life) return false;
+        let tx = l.x;
+        let tz = l.z;
+        const n = l.natter ? g.decoy : null;
+        if (n) {
+          tx = n.x;
+          tz = n.z;
+        } else {
+          l.look -= dt;
+          let e = l.target;
+          if (!e || !e.alive || e.id !== l.tid || l.look <= 0) {
+            e = g.enemies.nearestPriority(l.x, l.z, LIGHT_REACH * 0.6);
+            l.target = e;
+            l.tid = e ? e.id : 0;
+            l.look = 0.5;
+          }
+          if (e) {
+            tx = e.x;
+            tz = e.z;
+          }
+        }
+        const dx = tx - l.x;
+        const dz = tz - l.z;
+        const d = Math.hypot(dx, dz);
+        const sp = (w.evo ? LIGHT_FOLLOW_EVO : LIGHT_FOLLOW) * dt;
+        if (d > 0.05) {
+          const k = Math.min(1, sp / d);
+          l.x += dx * k;
+          l.z += dz * k;
+        }
+        l.y += (g.world.surfaceAt(l.x, l.z, l.y + 2) - l.y) * Math.min(1, dt * 10);
+        l.tick -= dt;
+        if (l.tick > 0) return false;
+        l.tick += LIGHT_TICK;
+        const dmg = dmgOf(w, g);
+        g.enemies.forRadius(l.x, l.z, l.r, (e) => {
+          if (Math.abs(e.y - l.y) > 3) return;
+          g.hitEnemy(e, dmg, w, 0, 0, 0);
+          if (w.evo && !e.alive) g.heal(1);
+        });
+        return false;
+      },
+      draw(w, g, batch) {
+        if (!w.lit || w.world !== g.world) return;
+        for (const l of w.lit) {
+          const on = Math.min(1, l.t / 0.15) * (1 - clamp2((l.t - l.life) / LIGHT_FADE, 0, 1));
+          if (on <= 0.01) continue;
+          const r = l.r;
+          const col2 = w.evo ? 16773296 : 16774876;
+          batch.add("zsoft", l.x, l.y + 0.06, l.z, r * on, 1, r * on, 0, 0, 0, col2);
+          batch.add("zring", l.x, l.y + 0.08, l.z, r, 1, r, 0, l.t * 0.5, 0, col2);
+          batch.add("beam", l.x, l.y, l.z, r * 1.6 * on, LIGHT_TALL, r * 1.6 * on, 0, 0, 0, col2);
+        }
+      }
     }
   ];
   var RIP_RANGE = 14;
@@ -45920,6 +46938,10 @@ void main() {
   var SOLDIER_CLEAVE = 2.2;
   var SOLDIER_MAX = 40;
   var SOLDIER_FLASH = 4;
+  var GUARD_POOL = 0.3;
+  var GUARD_CLIMB = 0.9;
+  var GUARD_SINK = 0.45;
+  var GUARD_DEEP = 2.3;
   var MIRE_REACH = 15;
   var MIRE_R = 3;
   var MIRE_TICK = 0.4;
@@ -45957,6 +46979,32 @@ void main() {
   var DYNA_GRAV = 20;
   var DYNA_FUSE = 0.95;
   var DYNA_BLAST = 3.8;
+  var CLUB_REACH = 24;
+  var CLUB_HOP = 9;
+  var CLUB_GRAV = 30;
+  var CLUB_ARC = 0.32;
+  var CLUB_ARC_M = 0.028;
+  var QUIP_REACH = 26;
+  var QUIP_SPEED = 30;
+  var QUIP_LETTER = 0.55;
+  var QUIP_LETTER_SPEED = 18;
+  var QUIP_LETTER_REACH = 5;
+  var QUIP_INK = [2761792, 13117759, 2761792, 3107402];
+  var HOOP_REACH = 20;
+  var HOOP_R = 0.7;
+  var HOOP_SPEED = 15;
+  var HOOP_LEN = 16;
+  var HOOP_FAN = 0.3;
+  var HOOP_TOPPLE = 0.35;
+  var HOOP_FIRE_STEP = 1.3;
+  var HOOP_FIRE_LIFE = 1.8;
+  var LIGHT_REACH = 18;
+  var LIGHT_R = 2.6;
+  var LIGHT_TICK = 0.35;
+  var LIGHT_FOLLOW = 5;
+  var LIGHT_FOLLOW_EVO = 8;
+  var LIGHT_FADE = 0.3;
+  var LIGHT_TALL = 16;
   var _pt = { x: 0, y: 0, z: 0 };
   function waxStroke(batch, ax, ay, az, bx, by, bz, th, color) {
     const vx = bx - ax;
@@ -45988,6 +47036,8 @@ void main() {
     blowpipe: { tome: "curse", name: "Blightspitter", desc: "Heavier darts and heavier doses, and anything that dies poisoned bursts in a green cloud that poisons everything round it.", mul: { damage: 1.3 } },
     blades: { tome: "ward", name: "Whirlwind", desc: "Heavier, wider cuts, and moving faster than 12 m/s every cut is a full turn that hits everything round you.", mul: { damage: 1.25, size: 1.1 } },
     riptide: { tome: "vigor", name: "Rogue Wave", desc: "A taller, wider wave of ice-cold water that rolls 60% farther and slows everything it hits by half for 2 s.", mul: { damage: 1.2, size: 1.15 } },
+    clubs: { tome: "greed", name: "Golden Encore", desc: "Gilded clubs that hit 20% harder and bounce twice more, and an enemy one knocks out drops a coin.", mul: { damage: 1.2 }, add: { bounces: 2 } },
+    wisecrack: { tome: "mending", name: "Running Gag", desc: "Three more letters to every bubble, each going on through an enemy, and every enemy a letter kills mends you 1 HP.", mul: { damage: 1.2 }, add: { letters: 3 } },
     // the loadout weapons, each with its hero's own weapon's tome
     livewire: { tome: "momentum", name: "Tesla Stride", desc: "+2 chains that lose no power as they jump, and every discharge also crackles round you, shocking everything within 3.5 m.", mul: { damage: 1.2 }, add: { bounces: 2 } },
     slug: { tome: "plating", name: "Breaching Round", desc: "The slug goes through everything in its way, and bursts at the last enemy it goes through, hurting everything round it.", mul: { damage: 1.2 } },
@@ -45997,7 +47047,9 @@ void main() {
     whirlpool: { tome: "vigor", name: "Maelstrom", desc: "A wider whirlpool that ends in a geyser, throwing everything in it far away for four times the damage of a churn.", mul: { damage: 1.25, size: 1.2 } },
     crossbows: { tome: "curse", name: "Hog Wild", desc: "Heavier bolts, and once Tusk is in full rhythm both crossbows shoot every time.", mul: { damage: 1.25 } },
     lances: { tome: "ward", name: "Thunderhead", desc: "Lances fly through everything in their way, cutting it, and blow up at once where they land, in a 30% wider blast.", mul: { damage: 1.2, size: 1.3 } },
-    dynamite: { tome: "focus", name: "Nitro", desc: "Every blast scatters four smaller sticks that go off a moment later, each half as hard.", mul: { damage: 1.2 } }
+    dynamite: { tome: "focus", name: "Nitro", desc: "Every blast scatters four smaller sticks that go off a moment later, each half as hard.", mul: { damage: 1.2 } },
+    hoop: { tome: "greed", name: "Ring of Fire", desc: "Taller hoops that roll half as far again and leave a line of fire behind them.", mul: { damage: 1.2, size: 1.15 } },
+    spotlight: { tome: "mending", name: "Limelight", desc: "A wider light that follows faster, and every enemy that dies in it mends you 1 HP.", mul: { damage: 1.25, size: 1.1 } }
   };
   function makeWeapon(def) {
     return { def, level: 1, s: { ...def.base }, t: 0.3, queue: 0, qt: 0, qi: 0, dealt: 0, kills: 0, evo: null };
@@ -46778,11 +47830,11 @@ void main() {
         let tx = eye.x + eye.dx * TETHER.RANGE;
         let ty = eye.y + eye.dy * TETHER.RANGE;
         let tz = eye.z + eye.dz * TETHER.RANGE;
-        let bites = g.world.ray(eye.x, eye.y, eye.z, eye.dx, eye.dy, eye.dz, TETHER.RANGE, _hit2);
+        let bites = g.world.ray(eye.x, eye.y, eye.z, eye.dx, eye.dy, eye.dz, TETHER.RANGE, _hit3);
         if (bites) {
-          tx = _hit2.x;
-          ty = _hit2.y;
-          tz = _hit2.z;
+          tx = _hit3.x;
+          ty = _hit3.y;
+          tz = _hit3.z;
         }
         let dx = tx - sx;
         let dy = ty - sy;
@@ -46794,10 +47846,10 @@ void main() {
         if (g.world.ray(sx, sy, sz, dx, dy, dz, Math.min(dist - 0.05, TETHER.RANGE), _hit22)) {
           bites = true;
           dist = _hit22.t;
-          Object.assign(_hit2, _hit22);
+          Object.assign(_hit3, _hit22);
         }
         st.tank.steam -= TETHER.SHOT;
-        st.line = { x0: sx, y0: sy, z0: sz, dx, dy, dz, dist: Math.min(dist, TETHER.RANGE), bites, run: 0, bit: false, back: false, x: sx, y: sy, z: sz, nx: bites ? _hit2.nx : 0, ny: bites ? _hit2.ny : 1, nz: bites ? _hit2.nz : 0, hit: /* @__PURE__ */ new Set() };
+        st.line = { x0: sx, y0: sy, z0: sz, dx, dy, dz, dist: Math.min(dist, TETHER.RANGE), bites, run: 0, bit: false, back: false, x: sx, y: sy, z: sz, nx: bites ? _hit3.nx : 0, ny: bites ? _hit3.ny : 1, nz: bites ? _hit3.nz : 0, hit: /* @__PURE__ */ new Set() };
         ab.t = LINE_LIVE;
         g.audio.play("hook", 0.7);
         g.audio.play("steam", 0.3, 1.4);
@@ -46953,8 +48005,124 @@ void main() {
       key: "toss",
       from: BOWS.up,
       shot: "bolt"
-    })
+    }),
+    // ------------------------------------------------------------------ Coil
+    // A trampoline set down under her (`ab.pad`). Whatever walks onto it is thrown into the air,
+    // and again each time it comes down on it: a staircase to stomp up, and a stomp on an enemy
+    // still in the air counts double (stomp.js). It throws Coil back up too, and as it is not the
+    // ground, her stomp chain goes on. The HUD's gauge is her chain's stacks.
+    trampoline: {
+      id: "trampoline",
+      name: "Trampoline",
+      cd: 16,
+      desc: "Puts a trampoline under you for 8 s. Enemies that step on it are thrown into the air, a staircase to stomp up, and a stomp on one counts double. It throws you up too, without ending your stomp chain.",
+      use(g, ab) {
+        const p = g.pc.pos;
+        const r = TRAMP_R * Math.sqrt(g.stats.size);
+        const life = TRAMP_LIFE * g.stats.duration;
+        ab.pad = { x: p.x, y: g.world.surfaceAt(p.x, p.z, p.y + 0.5), z: p.z, r, t: 0, life, give: 0, world: g.world };
+        ab.t = life + 0.1;
+        g.fx.ring(p.x, ab.pad.y + 0.2, p.z, 0.4, r, 0.35, TRAMP_COLOR, "zthick");
+        g.fx.dust(p.x, ab.pad.y + 0.1, p.z, 10, r, 0.6, 0.5, 0.5);
+        g.audio.play("pad", 0.7, 0.8);
+        g.audio.play("slam", 0.3, 1.6);
+      },
+      tick(g, ab, dt) {
+        const pad = ab.pad;
+        if (!pad || pad.world !== g.world) {
+          ab.pad = null;
+          ab.t = 0;
+          return;
+        }
+        pad.t += dt;
+        pad.give = Math.max(0, pad.give - dt * 5);
+        if (pad.t >= pad.life) {
+          g.fx.burst(pad.x, pad.y + 0.3, pad.z, TRAMP_COLOR, 14, 4, 0.4, 6, 1.5, 0.3);
+          ab.pad = null;
+          ab.t = 0;
+          return;
+        }
+        g.enemies.forRadius(pad.x, pad.z, pad.r, (e) => {
+          if (e.boss || e.remote || e.type.fly || e.vy > 0 || e.climbT > 0 || Math.abs(e.y - pad.y) > 0.4) return;
+          e.vy = TRAMP_TOSS * (0.85 + Math.random() * 0.3);
+          e.tossed = true;
+          pad.give = 1;
+          if (Math.random() < 0.4) g.fx.dust(e.x, pad.y + 0.2, e.z, 2, 0.6, 0.5, 0.35, 0.3);
+        });
+      },
+      /** Asked every tick she is on the ground (stomp.js): how fast it throws her up, if she is on it. */
+      spring(g, ab) {
+        const pad = ab.pad;
+        if (!pad || pad.world !== g.world) return 0;
+        const p = g.pc.pos;
+        if (Math.hypot(g.world.wrapDx(p.x - pad.x), p.z - pad.z) > pad.r || Math.abs(p.y - pad.y) > 0.6) return 0;
+        pad.give = 1;
+        g.audio.play("pad", 0.45, 1.2);
+        return TRAMP_BOUNCE;
+      },
+      /** Her stomp chain's stacks (stomp.js), glowing while she is on one. */
+      gauge(g) {
+        return { k: (g.stompStacks || 0) / STILTS.STACKS, live: (g.stompStacks || 0) > 0, low: false };
+      },
+      draw(g, ab, batch) {
+        const pad = ab.pad;
+        if (!pad || pad.world !== g.world) return;
+        const k = Math.min(1, pad.t / 0.2) * Math.min(1, (pad.life - pad.t) / 0.25);
+        batch.add("trampoline", pad.x, pad.y, pad.z, pad.r, Math.max(0.05, k * (1 - pad.give * 0.25)), pad.r, 0, pad.t * 0.3, 0);
+      }
+    },
+    // ------------------------------------------------------------------ Hush
+    // Natter (natter.js) delivers the punchline: everything hunting him, all that is within
+    // NATTER.HECKLE of him, is stunned with laughter and takes a heavy hit, and then he snaps back to
+    // her arm. With him on her arm he tells it to what is close round her instead. Broken, he cannot
+    // tell it at all. The HUD's gauge is his health, and how far he is from mended while broken.
+    punchline: {
+      id: "punchline",
+      name: "Punchline",
+      cd: 12,
+      desc: "Natter delivers the punchline: everything hunting him is stunned with laughter for 2 s and takes a heavy hit, and he snaps back to your arm. On your arm he tells it to what is close round you. Not while he is broken.",
+      use(g, ab) {
+        const n = natterOf(g);
+        if (n.state === "broken") return false;
+        const out = isOut(n);
+        const p = g.pc.pos;
+        const x = out ? n.x : p.x;
+        const y = out ? n.y - NATTER.SEAT : p.y;
+        const z = out ? n.z : p.z;
+        const R = (out ? NATTER.HECKLE : PUNCH_NEAR) * Math.sqrt(g.stats.size);
+        const dmg = power(g, 34, 5.5);
+        const stun = PUNCH_STUN * g.stats.duration;
+        let laughs = 0;
+        g.enemies.forRadius(x, z, R, (e) => {
+          if (Math.abs(e.y - y) > 6) return;
+          if (!e.boss) e.stunT = Math.max(e.stunT || 0, stun);
+          g.hitEnemy(e, dmg, ab.stat, 0, 0, 0);
+          if (e.alive && laughs++ < 8) g.fx.number(e.x, e.y + e.h + 0.5, e.z, HA[laughs % HA.length], 0, "#ffe14a");
+        });
+        n.talk = 0.8;
+        g.fx.ring(x, y + 0.3, z, 0.5, R, 0.45, 16769354, "zthick");
+        g.fx.burst(x, y + 1, z, 16769354, 16, 5, 0.5, -2, 2, 0.3);
+        if (out) recall(g);
+        g.camShake(0.2);
+        g.audio.play("shrine", 0.5, 1.4);
+        g.audio.play("slam", 0.4, 1.3);
+      },
+      /** Natter's health; broken, how far he is from mended. */
+      gauge(g) {
+        const n = natterOf(g);
+        const broken = n.state === "broken";
+        return { k: broken ? 1 - n.t / NATTER.BREAK : n.hp / n.max, live: isOut(n), low: broken };
+      }
+    }
   };
+  var TRAMP_R = 3;
+  var TRAMP_LIFE = 8;
+  var TRAMP_TOSS = 12;
+  var TRAMP_BOUNCE = 14;
+  var TRAMP_COLOR = 14169162;
+  var PUNCH_NEAR = 6;
+  var PUNCH_STUN = 2;
+  var HA = ["HA!", "HAHA", "HA HA!", "HEH", "HAHAHA"];
   var LINE_LIVE = 1e6;
   var STEAM = 15922938;
   var CABLE = 3817290;
@@ -46962,7 +48130,7 @@ void main() {
   var CUT_R = 2.2;
   var CUT_AGAIN = 0.4;
   var _sight = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: -1 };
-  var _hit2 = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, box: null };
+  var _hit3 = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, box: null };
   var _hit22 = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, box: null };
   function gear(g, ab) {
     if (!ab.tank) ab.tank = { steam: TETHER.STEAM };
@@ -47410,6 +48578,81 @@ void main() {
     return n;
   }
 
+  // src/stomp.js
+  function stompRecord() {
+    return { def: { id: "stomp", icon: "\u2913", name: "Stomps" }, level: 0, dealt: 0, kills: 0, passive: true };
+  }
+  function stompDamage(g, fall) {
+    return g.stats.stomp * (1 + g.level * STILTS.LEVEL) * g.damageMul() * clamp2(fall / STILTS.FALL, STILTS.FALL_MIN, STILTS.FALL_MAX);
+  }
+  function bounceOf(e, chain, jump = 1) {
+    return Math.min(STILTS.BOUNCE_MAX, (STILTS.BOUNCE + STILTS.BOUNCE_PER_M * e.h) * (1 + STILTS.CHAIN * Math.min(chain, STILTS.STACKS)) * jump);
+  }
+  function underfoot(g) {
+    const pc = g.pc;
+    if (pc.onGround || pc.vel.y >= 0 || pc.mantle) return null;
+    const p = pc.pos;
+    let best = null;
+    let top = -Infinity;
+    g.enemies.forRadius(p.x, p.z, STILTS.REACH, (e) => {
+      const t = e.y + e.h;
+      if (p.y > t + STILTS.ABOVE || p.y < t - STILTS.BELOW || pc.prevPos.y < t - STILTS.BELOW) return;
+      if (t > top) {
+        top = t;
+        best = e;
+      }
+    });
+    return best;
+  }
+  function stomp(g) {
+    if (!(g.stats.stomp > 0)) return 0;
+    const pc = g.pc;
+    const ab = g.ability;
+    const spring = pc.onGround && ab && ab.def && ab.def.spring ? ab.def.spring(g, ab) : 0;
+    if (spring > 0) {
+      pc.bounce(spring * pc.mods.jump);
+      return 0;
+    }
+    if (pc.onGround) {
+      g.stompChain = 0;
+      g.stompStacks = 0;
+      return 0;
+    }
+    const e = underfoot(g);
+    if (!e) return 0;
+    const p = pc.pos;
+    const fall = -pc.vel.y;
+    const chain = g.stompChain || 0;
+    const twice = e.tossed ? 2 : 1;
+    const top = e.y + e.h;
+    let vy;
+    if (e.type && e.type.bomb && !e.remote && !e.boss && e.alive) {
+      g.enemies.detonate(e, STILTS.BLOAT_HURT, g.stompStat);
+      vy = STILTS.BLOAT_VY * pc.mods.jump;
+      const hs = Math.hypot(pc.vel.x, pc.vel.z);
+      if (hs > 0.5) {
+        pc.vel.x += pc.vel.x / hs * STILTS.BLOAT_PUSH;
+        pc.vel.z += pc.vel.z / hs * STILTS.BLOAT_PUSH;
+      }
+      g.camShake(0.45);
+    } else {
+      g.hitEnemy(e, stompDamage(g, fall) * twice, g.stompStat, 0, 0, 0);
+      vy = bounceOf(e, chain, pc.mods.jump);
+    }
+    p.y = Math.max(p.y, top);
+    pc.bounce(vy);
+    g.stompChain = chain + 1;
+    g.stompStacks = Math.min(STILTS.STACKS, (g.stompStacks || 0) + twice);
+    g.enemies.forRadius(p.x, p.z, STILTS.SAFE_R, (o) => {
+      if (!o.boss) o.atkCd = Math.max(o.atkCd || 0, STILTS.SAFE);
+    });
+    g.fx.ring(p.x, top + 0.05, p.z, 0.3, 1.6 + 0.08 * g.stompStacks, 0.25, twice > 1 ? 16767050 : 16773848, "zthick");
+    g.fx.burst(p.x, top, p.z, 16773848, 6 + 2 * twice, 4, 0.3, 9, 2, 0.22);
+    if (g.stompChain > 1) g.fx.number(p.x, top + 2.6, p.z, `STOMP \xD7${g.stompChain}`, 0, twice > 1 ? "#ffd84a" : "#ffb0c0");
+    g.audio.play("pad", 0.55, 1 + Math.min(chain, STILTS.STACKS) * 0.05);
+    return 1;
+  }
+
   // src/gear.js
   var STEEL = 11845580;
   var EDGE = 15265526;
@@ -47432,10 +48675,12 @@ void main() {
     scribble: { y: 0.46, r: 0.23, halo: 0.78 },
     shaggy: { y: 0.47, r: 0.235, halo: 0.8 },
     goblin: { y: 0.43, r: 0.21, halo: 0.74 },
-    tousled: { y: 0.46, r: 0.225, halo: 0.72 }
+    tousled: { y: 0.46, r: 0.225, halo: 0.72 },
+    plume: { y: 0.44, r: 0.215, halo: 1.02 },
+    bob: { y: 0.45, r: 0.225, halo: 0.74 }
   };
-  var EAR = { brim: 0.22, shaggy: 0.235, goblin: 0.21, tousled: 0.225 };
-  var BACK = { cap: -0.215, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3, tousled: -0.2 };
+  var EAR = { brim: 0.22, shaggy: 0.235, goblin: 0.21, tousled: 0.225, bob: 0.23 };
+  var BACK = { cap: -0.215, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3, tousled: -0.2, plume: -0.19, bob: -0.24 };
   var BELT_BACK = { pomp: -0.31 };
   var SHOULDER = { pomp: 0.065 };
   var _q5 = new Quaternion();
@@ -47787,8 +49032,43 @@ void main() {
       }
       return out;
     },
-    // The loadout weapons (data.js: LOADOUTS). Six of the nine are in their hero's hands already
-    // (look.holds); these are the other three, each worn only by the hero whose loadout it is.
+    // Juggling Clubs: three clubs juggling themselves in a little loop over the right shoulder (Coil
+    // carries hers on her belt: look.holds); evolved, they are gilded and a fourth joins them
+    clubs({ evo }) {
+      const body = evo ? GOLD : 16181970;
+      const band = evo ? 16771488 : 14169162;
+      const n = evo ? 4 : 3;
+      const p = [];
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2;
+        const x = Math.cos(a) * 0.2;
+        const y = Math.sin(a) * 0.2;
+        const r = a + Math.PI / 2 + i * 0.9;
+        const c2 = Math.cos(r);
+        const s2 = Math.sin(r);
+        p.push(
+          P(GEO.cyl, body, x, y, 0, 0.08, 0.17, 0.08, evo ? { glow: 0.4 } : null, 0, 0, r - Math.PI / 2),
+          P(GEO.cyl, band, x + c2 * 0.06, y + s2 * 0.06, 0, 0.085, 0.03, 0.085, null, 0, 0, r - Math.PI / 2),
+          P(GEO.box, body, x - c2 * 0.12, y - s2 * 0.12, 0, 0.022, 0.12, 0.022, null, 0, 0, r - Math.PI / 2),
+          P(GEO.ico, band, x - c2 * 0.19, y - s2 * 0.19, 0, 0.04, 0.04, 0.04)
+        );
+      }
+      return [{ bone: "chest", at: [-0.5, 0.82, -0.02], parts: p, anim: (o, t) => o.rotation.z = -t * 5.2 }];
+    },
+    // Wisecrack: a cracked speech bubble floating off the left side of the head, its tail pointing
+    // at the mouth; evolved, a second little bubble rides beside it and the crack glows
+    wisecrack({ face, evo }) {
+      const h = HEAD[face] || HEAD.cap;
+      const crack = evo ? { glow: 1.4 } : null;
+      const ink2 = evo ? 16765514 : 1777190;
+      const p = [P(GEO.ico1, 16513264, 0, 0, 0, 0.3, 0.22, 0.1, { shade: [0.85, 1.08] }), P(GEO.cone4, 16513264, -0.09, -0.12, 0, 0.06, 0.1, 0.05, null, 0, 0, -0.6)];
+      const split = [[0.1, 0.08], [0.035, 0.035], [0.06, -5e-3], [-0.01, -0.04], [5e-3, -0.085]];
+      for (const z of [0.052, -0.052]) for (let i = 0; i < split.length - 1; i++) p.push(rod(GEO.box, ink2, [split[i][0], split[i][1], z], [split[i + 1][0], split[i + 1][1], z], 0.012, 8e-3, crack));
+      if (evo) p.push(P(GEO.ico1, 16513264, 0.17, 0.12, 0, 0.13, 0.1, 0.06), P(GEO.box, 13117759, 0.17, 0.12, 0.032, 0.06, 0.016, 8e-3, { glow: 0.8 }, 0, 0, -0.7));
+      return [{ bone: "head", at: [0.42, h.y - 0.02, 0.05], rot: [0, -0.35, 0], parts: p, anim: bob(0.03, 2.4) }];
+    },
+    // The loadout weapons (data.js: LOADOUTS). Six of the eleven are in their hero's hands already
+    // (look.holds); these are the other five, each worn only by the hero whose loadout it is.
     // Live Wire (Zip): copper wire wound round the left upper arm, a cell strapped to the outside of
     // it and a spark jumping off its tip; evolved, the wire is gold and the spark white-hot
     livewire({ evo }) {
@@ -47830,6 +49110,40 @@ void main() {
       }
       p.push(P(GEO.box, LEATHER_DK, 0, 0.02, 0.01, 0.14, 0.035, evo ? 0.16 : 0.13), P(GEO.box, 15326400, 0, -0.06, 0.035, 0.11, 0.05, 0.02));
       return [{ bone: "chest", at: [-0.14, 0.1, 0.19], rot: [0.12, 0, 0.18], parts: p, trail: evo ? { at: [0, 0.2, 0], color: 16760928, rate: 3, size: 0.06, rise: 0.8 } : void 0 }];
+    },
+    // Fire Hoop (Coil): a hoop taped in red and white slung across her back on a strap; evolved, it
+    // is alight, flames licking off its rim
+    hoop({ evo, back }) {
+      const p = [];
+      const bands = 8;
+      for (let i = 0; i < bands; i++) {
+        const a = i / bands * Math.PI * 2 + Math.PI / bands;
+        p.push(P(GEO.box, i % 2 ? 16181970 : 14169162, Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0, 0.04, 0.245, 0.04, null, 0, 0, a));
+      }
+      if (evo) {
+        for (let i = 0; i < 6; i++) {
+          const a = i / 6 * Math.PI * 2;
+          p.push(P(GEO.cone4, i % 2 ? 16765002 : 16742943, Math.cos(a) * 0.36, Math.sin(a) * 0.36, 0, 0.05, 0.12, 0.05, { glow: 2.2 }, 0, 0, a - Math.PI / 2));
+        }
+      }
+      return [
+        { bone: "chest", at: [0, 0.28, back - 0.03], rot: [0, 0, 0.4], parts: p, trail: evo ? { at: [0, 0.36, 0], color: 16751164, rate: 3, size: 0.1, rise: 0.7 } : void 0 },
+        { bone: "chest", at: [0, 0.3, (0.17 + back - 0.03) / 2], rot: [0, 0, 0.62], parts: [P(GEO.box, LEATHER_DK, 0, 0, 0, 0.045, 0.7, 0.17 - back + 0.03)] }
+      ];
+    },
+    // Spotlight (Hush): a little brass stage lamp strapped to the outside of the left upper arm,
+    // shining forward; evolved, its lens burns brighter and throws off motes of light
+    spotlight({ evo }) {
+      const lens = { glow: evo ? 2.8 : 1.8 };
+      const p = [
+        P(GEO.box, LEATHER_DK, 0, 0, 0, 0.17, 0.05, 0.17),
+        P(GEO.box, BRASS, 0.11, 0.02, 0, 0.03, 0.08, 0.05),
+        P(GEO.cyl, 2763312, 0.15, 0.02, 0.02, 0.09, 0.16, 0.09, null, Math.PI / 2),
+        P(GEO.cyl, BRASS, 0.15, 0.02, 0.1, 0.105, 0.025, 0.105, null, Math.PI / 2),
+        P(GEO.cyl, evo ? 16773296 : 16774876, 0.15, 0.02, 0.115, 0.085, 0.012, 0.085, lens, Math.PI / 2),
+        P(GEO.box, BRASS, 0.15, 0.08, 0, 0.03, 0.03, 0.06)
+      ];
+      return [{ bone: "armL", at: [0, -0.13, 0], parts: p, trail: evo ? { at: [0.15, 0.02, 0.14], color: 16773296, rate: 2.5, size: 0.06, rise: 0.3 } : void 0 }];
     }
   };
   var bob = (amp, rate) => (o, t, pc) => {
@@ -48211,6 +49525,42 @@ void main() {
             );
           }
           p.push(P(GEO.box, brass, 0, 0.36, 0.205, 0.05, 0.022, 0.03));
+          return p;
+        }
+      }
+    ],
+    coil: [
+      {
+        id: "trapeze",
+        name: "Midnight Trapeze",
+        blurb: "Top of the bill after dark: a navy leotard striped in silver and scattered with sequins, silver springs, and a white plume.",
+        look: { body: 2503790, accent: 14673650, trim: 1382186, legs: 1382186, boots: 14673650, metal: 9345453, spring: 14081769, pad: 1776936, club: 14673650, clubTip: 3823816, plume: 16054527, card: 2503790 },
+        // sequins scattered over the leotard, catching the light
+        torso(c2, base) {
+          const p = base();
+          for (const [x, y, s2] of [[0.12, 0.29, 1], [-0.1, 0.17, 1], [0.05, 0.4, 1], [-0.14, 0.38, 1], [0.15, 0.06, 1], [0.08, 0.28, -1], [-0.12, 0.12, -1], [0.02, 0.4, -1]]) {
+            p.push(P(GEO.oct, 12574975, x, y, s2 * (chestFront(y) + 6e-3), 0.035, 0.035, 0.012, { glow: 1.4 }));
+          }
+          return p;
+        }
+      }
+    ],
+    hush: [
+      {
+        id: "opening",
+        name: "Opening Night",
+        blurb: "First night of the run: a white tailcoat with gold satin facings over a black shirt, a red rose in the buttonhole, platinum hair, and Natter in his best red suit and a gold bow tie.",
+        look: { body: 15525594, trim: 13214282, linen: 1841700, legs: 2762291, boots: 3810328, accent: 15917760, hair: 15327952, iris: 3840634, suit: 11020344, bow: 15910986, wood: 14726282, paint: 1840144, monocle: 14081769, card: 13214282 },
+        // a red rose in the buttonhole on the left lapel, a pale silk square in the breast pocket
+        // on the right, a gold watch chain across the front and a pin at the collar
+        torso(c2, base) {
+          const p = base();
+          const [x, y] = [0.12, 0.42];
+          const z = chestFront(y) + 0.02;
+          p.push(P(GEO.ico, 13117759, x, y, z, 0.06, 0.06, 0.05, { glow: 0.2 }), P(GEO.ico, 9049124, x, y + 4e-3, z + 0.012, 0.03, 0.03, 0.03), P(GEO.box, 3107386, x - 0.015, y - 0.045, z - 6e-3, 0.012, 0.06, 0.012, null, 0, 0, 0.3));
+          p.push(P(GEO.cone4, 16046300, -0.12, 0.4, chestFront(0.4) + 0.01, 0.07, 0.06, 0.016));
+          p.push(bar(16178314, [-0.1, 0.2, chestFront(0.2) + 0.01], [0, 0.16, chestFront(0.16) + 0.012], 0.012, 0.012, { glow: 0.4 }), bar(16178314, [0, 0.16, chestFront(0.16) + 0.012], [0.1, 0.2, chestFront(0.2) + 0.01], 0.012, 0.012, { glow: 0.4 }));
+          p.push(P(GEO.oct, 16774344, 0.13, 0.62, 0.2, 0.035, 0.04, 0.02, { glow: 1 }));
           return p;
         }
       }
@@ -48634,6 +49984,14 @@ void main() {
       p.push(P(GEO.box, tone3(c2.legs, 0.8), 0, 0.09, 0, 0.4, 0.06, 0.27), P(GEO.box, c2.trim, 0.025, 0.04, 0.138, 0.014, 0.08, 0.01), P(GEO.box, c2.trim, -0.025, 0.035, 0.138, 0.014, 0.07, 0.01));
       for (const s2 of [1, -1]) p.push(P(GEO.box, c2.accent, s2 * 0.197, -0.03, 0, 0.012, 0.3, 0.12));
     }
+    if (kind === "plume") {
+      p.push(
+        T(c2.body, 0, 0.055, 0, 0.35, 0.41, 0.13, 0.255, 0.28, { shade: [0.85, 1.05] }),
+        P(GEO.cone4, c2.body, 0, -0.03, 0.118, 0.2, 0.1, 0.03, null, Math.PI),
+        P(GEO.cone4, c2.body, 0, -0.03, -0.118, 0.22, 0.1, 0.03, null, Math.PI),
+        P(GEO.box, c2.accent, 0, 0.075, 0, 0.395, 0.035, 0.285)
+      );
+    }
     return p;
   }
   function torsoParts(c2, kind) {
@@ -48644,7 +50002,7 @@ void main() {
       T(open ? tone3(c2.shirt, 0.92) : c2.body, 0, 0.345, 0, 0.43 - slim, 0.58 - slim * 2, 0.3, 0.28, 0.33, { top: open ? c2.shirt : c2.bodyLt }),
       P(GEO.box, tone3(c2.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15)
     ];
-    if (kind !== "spiky" && kind !== "scribble" && kind !== "shaggy" && kind !== "goblin" && kind !== "tousled") p.push(P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
+    if (kind !== "spiky" && kind !== "scribble" && kind !== "shaggy" && kind !== "goblin" && kind !== "tousled" && kind !== "plume" && kind !== "bob") p.push(P(GEO.box, kind === "cap" ? 3817292 : c2.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 15327942, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
     switch (kind) {
       case "cap":
         p.push(
@@ -48833,6 +50191,47 @@ void main() {
         );
         break;
       }
+      case "plume": {
+        const at = (y) => {
+          const lo = y < 0.195;
+          const k = lo ? y / 0.2 : (y - 0.195) / 0.3;
+          return lo ? [0.38 - slim + 0.05 * k, 0.25 + 0.03 * k] : [0.43 - slim + (0.15 - slim) * k, 0.28 + 0.05 * k];
+        };
+        for (const y of [0.1, 0.22, 0.34, 0.45]) {
+          const [w, d] = at(y);
+          p.push(P(GEO.box, c2.accent, 0, y, 0, w + 8e-3, 0.05, d + 8e-3));
+        }
+        const [w0, d0] = at(0.015);
+        p.push(
+          P(GEO.cyl, 16765514, 0, 0.535, 0, 0.165, 0.03, 0.165, { glow: 0.3 }),
+          P(GEO.box, c2.trim, 0, 0.015, 0, w0 + 0.02, 0.075, d0 + 0.02),
+          P(GEO.oct, 16765514, 0, 0.015, d0 / 2 + 0.016, 0.075, 0.075, 0.025, { glow: 0.5 })
+        );
+        const club = (x, z) => [
+          P(GEO.box, tone3(c2.trim, 1.4), x, 0.015, z, 0.05, 0.085, 0.05),
+          P(GEO.ico, c2.clubTip, x, 0.075, z, 0.045, 0.045, 0.045),
+          P(GEO.box, c2.club, x, -0.01, z, 0.026, 0.12, 0.026),
+          P(GEO.cyl, c2.club, x, -0.19, z, 0.095, 0.24, 0.095, { shade: [0.85, 1.05] }),
+          P(GEO.cyl, c2.clubTip, x, -0.12, z, 0.1, 0.035, 0.1),
+          P(GEO.cone8, c2.clubTip, x, -0.33, z, 0.09, 0.05, 0.09, null, Math.PI)
+        ];
+        p.push(...named("clubs", ...club(-0.245, 0.04), ...club(-0.215, -0.085), ...club(0.245, -0.01)));
+        break;
+      }
+      case "bob": {
+        const front = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * ((y - 0.195) / 0.3)) / 2;
+        const lean = Math.atan(0.025 / 0.3);
+        p.push(
+          P(GEO.box, c2.linen, 0, 0.34, front(0.34) + 3e-3, 0.13, 0.3, 0.012, null, lean),
+          P(GEO.box, c2.linen, 0, 0.47, front(0.47) + 0.014, 0.1, 0.07, 0.03),
+          P(GEO.box, c2.trim, 0.09, 0.37, front(0.37) + 7e-3, 0.065, 0.27, 0.012, null, lean, 0, 0.28),
+          P(GEO.box, c2.trim, -0.09, 0.37, front(0.37) + 7e-3, 0.065, 0.27, 0.012, null, lean, 0, -0.28),
+          P(GEO.box, c2.bodyDk, 0, 0.02, 0, 0.4 - slim, 0.05, 0.27),
+          ...named("collar", T(c2.body, 0, 0.615, -5e-3, 0.34, 0.41, 0.2, 0.34, 0.425, { top: c2.trim, shade: [0.85, 1.05] }), P(GEO.box, c2.trim, 0, 0.6, -0.235, 0.3, 0.16, 0.012))
+        );
+        for (const s2 of [1, -1]) for (const y of [0.13, 0.23]) p.push(P(GEO.box, c2.accent, s2 * 0.085, y, front(y) + 9e-3, 0.032, 0.032, 0.016, { glow: 0.35 }));
+        break;
+      }
     }
     return p;
   }
@@ -49013,6 +50412,80 @@ void main() {
       }
       case "goblin":
         return goblinHeadParts(c2);
+      case "plume": {
+        for (const s2 of [1, -1]) {
+          p.push(
+            P(GEO.box, 16052714, s2 * 0.083, 0.205, 0.166, 0.08, 0.065, 0.02),
+            P(GEO.box, c2.eye, s2 * 0.08, 0.2, 0.174, 0.04, 0.05, 0.012),
+            P(GEO.box, 16777215, s2 * 0.08 + 0.011, 0.214, 0.179, 0.012, 0.012, 6e-3, { glow: 1 }),
+            P(GEO.box, c2.eye, s2 * 0.128, 0.233, 0.169, 0.04, 0.014, 0.014, null, 0, 0, s2 * 0.5),
+            P(GEO.box, c2.hair, s2 * 0.085, 0.262, 0.172, 0.09, 0.018, 0.02, null, 0, 0, s2 * 0.12),
+            P(GEO.box, 15764106, s2 * 0.112, 0.138, 0.166, 0.05, 0.03, 0.012)
+          );
+        }
+        nose();
+        p.push(
+          P(GEO.box, 12071994, 0, 0.082, 0.161, 0.085, 0.022, 0.02),
+          P(GEO.box, c2.hair, 0, 0.21, -0.115, 0.39, 0.34, 0.16),
+          T(c2.hair, 0, 0.4, -0.01, 0.41, 0.36, 0.11, 0.39, 0.33, { shade: [0.86, 1.04] }),
+          P(GEO.box, c2.hair, 0.178, 0.27, -0.02, 0.035, 0.2, 0.28),
+          P(GEO.box, c2.hair, -0.178, 0.27, -0.02, 0.035, 0.2, 0.28),
+          P(GEO.ico, c2.hair, 0, 0.49, -0.05, 0.2, 0.17, 0.2),
+          P(GEO.box, c2.accent, 0, 0.37, -5e-3, 0.425, 0.035, 0.385),
+          P(GEO.oct, c2.plume, 0, 0.37, 0.2, 0.05, 0.065, 0.03, { glow: 0.8 })
+        );
+        const quill = (pts, col2, w) => {
+          for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i];
+            const b = pts[i + 1];
+            p.push(stroke(col2, a, b, w * (1 - i * 0.2), 0.022));
+            const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+            for (const s2 of [1, -1]) p.push(tuft(col2, m, [s2, 0.7, -0.15], 0.07 * (1 - i * 0.15), 0.03));
+          }
+        };
+        quill(
+          [
+            [0, 0.55, -0.05],
+            [5e-3, 0.7, -0.07],
+            [0.01, 0.84, -0.12],
+            [0.01, 0.95, -0.2],
+            [5e-3, 1.02, -0.3]
+          ],
+          c2.plume,
+          0.085
+        );
+        quill(
+          [
+            [-0.04, 0.54, -0.06],
+            [-0.08, 0.66, -0.09],
+            [-0.11, 0.76, -0.15]
+          ],
+          c2.body,
+          0.06
+        );
+        break;
+      }
+      case "bob": {
+        for (const s2 of [1, -1]) {
+          p.push(
+            P(GEO.box, 16052714, s2 * 0.085, 0.2, 0.166, 0.085, 0.055, 0.02),
+            P(GEO.box, c2.iris || 8014504, s2 * 0.083, 0.196, 0.173, 0.045, 0.048, 0.012, { glow: 0.35 }),
+            P(GEO.box, c2.eye, s2 * 0.083, 0.195, 0.178, 0.02, 0.03, 8e-3),
+            P(GEO.box, c2.eye, s2 * 0.085, 0.224, 0.173, 0.1, 0.02, 0.02),
+            P(GEO.box, c2.hair, s2 * 0.088, s2 > 0 ? 0.272 : 0.258, 0.172, 0.095, 0.018, 0.02, null, 0, 0, s2 > 0 ? -0.28 : -0.12)
+          );
+        }
+        nose();
+        p.push(
+          P(GEO.box, c2.hair, 0, 0.21, -0.12, 0.4, 0.36, 0.17),
+          T(c2.hair, 0, 0.405, -0.01, 0.42, 0.38, 0.12, 0.41, 0.36, { shade: [0.86, 1.04] }),
+          P(GEO.box, c2.hair, 0.185, 0.19, -5e-3, 0.05, 0.36, 0.34),
+          P(GEO.box, c2.hair, -0.185, 0.19, -5e-3, 0.05, 0.36, 0.34),
+          P(GEO.box, c2.hair, 0, 0.322, 0.166, 0.37, 0.08, 0.05),
+          P(GEO.box, tone3(c2.hair, 3), 0.06, 0.462, 0.04, 0.13, 0.012, 0.18, { glow: 0.15 })
+        );
+        break;
+      }
     }
     return p;
   }
@@ -49210,6 +50683,8 @@ void main() {
     if (kind === "goblin") return [P(GEO.box, c2.body, 0, -0.025, 0, 0.15, 0.11, 0.16, { top: c2.bodyLt }), P(GEO.box, c2.leather, s2 * 0.02, 0.025, 0, 0.12, 0.03, 0.13, null, 0, 0, s2 * 0.2), T(c2.skin, 0, -0.17, 0, 0.075, 0.095, 0.28, 0.08, 0.1, { shade: [0.9, 1.05] })];
     if (kind === "tousled") return [P(GEO.box, c2.bodyLt, 0, -0.03, 0, 0.17, 0.14, 0.185), T(c2.body, 0, -0.17, 0, 0.115, 0.14, 0.28, 0.12, 0.15)];
     if (kind === "spiky") return [P(GEO.box, c2.body, 0, -0.03, 0, 0.16, 0.14, 0.18, { top: c2.bodyLt }), T(c2.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.15)];
+    if (kind === "plume") return [P(GEO.box, c2.body, 0, -0.025, 0, 0.14, 0.11, 0.15, { top: c2.bodyLt }), T(c2.skin, 0, -0.17, 0, 0.085, 0.1, 0.28, 0.09, 0.105, { shade: [0.9, 1.05] })];
+    if (kind === "bob") return [P(GEO.box, c2.bodyLt, 0, -0.03, 0, 0.16, 0.13, 0.17), T(c2.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.145)];
     const p = [P(GEO.box, c2.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c2.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
     return p;
   }
@@ -49276,6 +50751,10 @@ void main() {
           P(GEO.cone4, tone3(c2.skin, 0.55), 0.035, -0.325, 0.075, 0.02, 0.04, 0.02, null, Math.PI),
           P(GEO.cone4, tone3(c2.skin, 0.55), -0.035, -0.325, 0.075, 0.02, 0.04, 0.02, null, Math.PI)
         ];
+      case "plume":
+        return [T(c2.skin, 0, -0.12, 0, 0.075, 0.09, 0.24, 0.08, 0.095), P(GEO.box, c2.accent, 0, -0.21, 0, 0.1, 0.045, 0.1), P(GEO.box, c2.skin, 0, -0.285, 5e-3, 0.09, 0.1, 0.105, { shade: [0.9, 1.05] })];
+      case "bob":
+        return [T(c2.body, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12), P(GEO.box, c2.linen, 0, -0.215, 0, 0.12, 0.04, 0.12), P(GEO.box, c2.linen, 0, -0.29, 5e-3, 0.1, 0.11, 0.115, { shade: [0.9, 1.05] })];
       case "cap":
       default:
         return [T(c2.skin, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12), P(GEO.box, c2.accent, 0, -0.2, 0, 0.125, 0.05, 0.125), P(GEO.box, 3817292, 0, -0.285, 5e-3, 0.115, 0.11, 0.13)];
@@ -49326,6 +50805,7 @@ void main() {
   }
   function thighParts(c2, kind) {
     if (kind === "scribble") return [T(c2.legs, 0, -0.21, 0, 0.085, 0.095, THIGH, 0.085, 0.095)];
+    if (kind === "plume") return [T(c2.legs, 0, -0.21, 0, 0.12, 0.155, THIGH, 0.13, 0.165, { shade: [0.85, 1.05] })];
     if (kind === "goblin") {
       const p = [T(c2.legs, 0, -0.18, 0, 0.12, 0.15, 0.36, 0.13, 0.17, { shade: [0.85, 1.05] }), P(GEO.box, c2.accent, 0, -0.2, 0.08, 0.09, 0.09, 0.015, null, 0, 0, 0.2)];
       for (const [x, z] of [[0.05, 0.05], [-0.05, 0.05], [0.06, -0.05], [-0.05, -0.06]]) p.push(P(GEO.cone4, c2.legs, x, -0.39, z, 0.06, 0.07, 0.05, null, Math.PI));
@@ -49383,6 +50863,20 @@ void main() {
         P(GEO.box, tone3(c2.boots, 0.55), 0, -0.432, 0.05, 0.162, 0.026, 0.31)
       ];
     }
+    if (kind === "plume") {
+      const m = c2.metal;
+      return [
+        T(tone3(c2.legs, 0.9), 0, -0.15, 0, 0.095, 0.115, 0.3, 0.105, 0.125),
+        T(c2.boots, 0, -0.33, 0, 0.12, 0.135, 0.14, 0.14, 0.15),
+        P(GEO.box, c2.boots, 0, -0.395, 0.05, 0.13, 0.08, 0.26),
+        P(GEO.box, c2.trim, 0, -0.07, 0, 0.15, 0.07, 0.16),
+        P(GEO.box, m, 0, -0.07, 0.083, 0.05, 0.045, 0.02),
+        P(GEO.box, m, 0.08, -0.26, 0.02, 0.022, 0.36, 0.03),
+        P(GEO.box, m, -0.08, -0.26, 0.02, 0.022, 0.36, 0.03),
+        P(GEO.box, m, 0, -0.448, 0.05, 0.17, 0.03, 0.3),
+        P(GEO.box, c2.trim, 0, -0.37, 0.12, 0.15, 0.03, 0.04)
+      ];
+    }
     if (kind === "shaggy") {
       return [
         T(c2.skin, 0, -0.17, 0, 0.11, 0.13, 0.32, 0.12, 0.14),
@@ -49402,9 +50896,9 @@ void main() {
     return p;
   }
   var BODY = { brim: "cap" };
-  var TAIL_AT2 = { tousled: [0.185, 0.01, 0.03], cap: [0, 0.55, -0.15], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
-  var TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8, tousled: 0.75 };
-  var SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06, tousled: 0.02 };
+  var TAIL_AT2 = { tousled: [0.185, 0.01, 0.03], cap: [0, 0.55, -0.15], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17], plume: [0, 0.02, -0.15], bob: [0, 0.06, -0.15] };
+  var TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8, tousled: 0.75, bob: 0.85 };
+  var SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06, tousled: 0.02, plume: 0.05, bob: 0.03 };
   function tailParts2(c2, kind) {
     switch (kind) {
       case "cap":
@@ -49453,7 +50947,100 @@ void main() {
         ];
       case "shaggy":
         return [T(c2.body, 0, -0.075, -8e-3, 0.46, 0.47, 0.15, 0.03, 0.035, { shade: [0.75, 1] })];
+      case "plume":
+        return [
+          P(GEO.box, c2.accent, 0.03, -0.25, -5e-3, 0.05, 0.5, 0.012, { shade: [0.8, 1.05] }, 0, 0, 0.08),
+          P(GEO.box, c2.body, -0.03, -0.22, -5e-3, 0.05, 0.44, 0.012, { shade: [0.8, 1.05] }, 0, 0, -0.08),
+          P(GEO.ico, c2.trim, 0, 0, 0, 0.07, 0.06, 0.05)
+        ];
+      case "bob":
+        return [
+          T(c2.body, 0.068, -0.3, -0.01, 0.13, 0.12, 0.6, 0.03, 0.035, { shade: [0.7, 1.05] }),
+          T(c2.body, -0.068, -0.3, -0.01, 0.13, 0.12, 0.6, 0.03, 0.035, { shade: [0.7, 1.05] }),
+          P(GEO.box, c2.trim, 0.068, -0.29, 0.011, 0.11, 0.56, 0.012),
+          P(GEO.box, c2.trim, -0.068, -0.29, 0.011, 0.11, 0.56, 0.012),
+          P(GEO.cone4, c2.body, 0.068, -0.63, -0.01, 0.13, 0.08, 0.03, null, Math.PI),
+          P(GEO.cone4, c2.body, -0.068, -0.63, -0.01, 0.13, 0.08, 0.03, null, Math.PI)
+        ];
     }
+  }
+  var STILT = { at: [0, -0.1, -0.07], squash: 0.3, bulge: 0.55, flipVy: 13, flipTime: 0.75 };
+  function springParts(c2) {
+    const len = 0.44 + (c2.lift || 0) + STILT.at[1];
+    const top = len - 0.06;
+    const pts = [];
+    for (let i = 0; i <= 9; i++) {
+      const t = i / 9;
+      pts.push([0, -top * t, -0.25 * Math.sin(Math.PI * Math.pow(t, 0.85)) + 0.17 * t]);
+    }
+    const p = [P(GEO.box, c2.metal, 0, -5e-3, 0, 0.085, 0.06, 0.05)];
+    for (let i = 0; i < pts.length - 1; i++) p.push(stroke(c2.spring, pts[i], pts[i + 1], 0.075, 0.032));
+    const fz = pts[pts.length - 1][2] - 0.04;
+    p.push(
+      P(GEO.box, c2.metal, 0, -top + 5e-3, fz + 0.03, 0.09, 0.04, 0.08),
+      P(GEO.box, c2.pad, 0, -len + 0.025, fz, 0.13, 0.05, 0.26, { shade: [0.85, 1.05] }),
+      P(GEO.cyl, c2.pad, 0, -len + 0.025, fz + 0.13, 0.05, 0.13, 0.05, null, 0, 0, Math.PI / 2),
+      P(GEO.box, tone3(c2.pad, 1.6), 0, -len + 3e-3, fz, 0.135, 6e-3, 0.27)
+    );
+    return p;
+  }
+  var NATTER_NECK = [0, 0.25, 5e-3];
+  var NATTER_JAW = [0, 0.045, -0.03];
+  var NATTER_SCALE = 1.2;
+  var NATTER_HOLD = { armL: 0.42, elbL: 1.18, sprL: 0.12 };
+  var NATTER_SEAT = [0, -0.22, 0.065];
+  function natterParts(c2) {
+    const wood = c2.wood || 14264440;
+    const suit = c2.suit || 3107402;
+    const dk = tone3(suit, 0.6);
+    const paint = c2.paint || 3809812;
+    const gold = c2.monocle || 15910986;
+    const bow2 = c2.bow || 13117759;
+    const body = [
+      T(suit, 0, 0.12, 0, 0.2, 0.17, 0.22, 0.13, 0.12, { top: tone3(suit, 1.15) }),
+      P(GEO.box, 16052198, 0, 0.15, 0.062, 0.06, 0.13, 0.012),
+      P(GEO.cone4, bow2, 0.026, 0.212, 0.072, 0.035, 0.045, 0.02, null, 0, 0, -Math.PI / 2),
+      P(GEO.cone4, bow2, -0.026, 0.212, 0.072, 0.035, 0.045, 0.02, null, 0, 0, Math.PI / 2),
+      P(GEO.box, bow2, 0, 0.212, 0.075, 0.02, 0.022, 0.02),
+      P(GEO.box, gold, 0, 0.1, 0.066, 0.02, 0.02, 0.01)
+    ];
+    for (const s2 of [1, -1]) {
+      body.push(
+        // arms hanging limp at his sides, wooden hands
+        P(GEO.box, suit, s2 * 0.115, 0.13, 0, 0.05, 0.15, 0.06, null, 0, 0, s2 * 0.1),
+        P(GEO.box, wood, s2 * 0.125, 0.04, 0.01, 0.045, 0.05, 0.05),
+        // legs over the edge of what he sits on: thighs out in front, shins dangling, big shoes
+        P(GEO.box, dk, s2 * 0.05, 0.02, 0.08, 0.06, 0.05, 0.16),
+        P(GEO.box, dk, s2 * 0.05, -0.08, 0.16, 0.05, 0.18, 0.05),
+        P(GEO.box, 1446938, s2 * 0.05, -0.18, 0.18, 0.065, 0.045, 0.1)
+      );
+    }
+    const head = [
+      T(wood, 0, 0.11, 0, 0.21, 0.22, 0.17, 0.2, 0.21, { shade: [0.9, 1.06] }),
+      // painted hair, parted, a curl standing up at the front
+      P(GEO.box, paint, 0, 0.19, -0.01, 0.225, 0.05, 0.22),
+      P(GEO.box, paint, 0, 0.13, -0.095, 0.225, 0.12, 0.04),
+      P(GEO.box, paint, 0.04, 0.215, 0.07, 0.1, 0.025, 0.1, null, 0.3),
+      // the inside of his mouth, seen when the jaw drops
+      P(GEO.box, 5904928, 0, 0.035, 0.07, 0.14, 0.02, 0.07),
+      P(GEO.box, tone3(wood, 0.92), 0, 0.09, 0.115, 0.03, 0.035, 0.03),
+      // the monocle in his right eye, and its chain
+      P(GEO.torus, gold, -0.05, 0.12, 0.112, 0.09, 0.09, 0.5, { glow: 0.3 }),
+      P(GEO.cyl, 13626111, -0.05, 0.12, 0.111, 0.07, 6e-3, 0.07, { glow: 0.6 }, Math.PI / 2),
+      stroke(gold, [-0.09, 0.105, 0.11], [-0.11, 0, 0.08], 8e-3, 8e-3)
+    ];
+    for (const s2 of [1, -1]) {
+      head.push(
+        // big painted eyes under brows arched high, and red cheeks
+        P(GEO.box, 16777215, s2 * 0.05, 0.12, 0.103, 0.06, 0.055, 0.012),
+        P(GEO.box, 1777190, s2 * 0.05, 0.118, 0.11, 0.024, 0.03, 6e-3),
+        P(GEO.box, paint, s2 * 0.05, 0.165, 0.106, 0.06, 0.014, 8e-3, null, 0, 0, s2 * 0.25),
+        P(GEO.box, 15231594, s2 * 0.078, 0.072, 0.1, 0.035, 0.025, 0.01)
+      );
+    }
+    const jaw = [P(GEO.box, wood, 0, -0.022, 0.06, 0.175, 0.05, 0.13, { shade: [0.85, 1.05] })];
+    for (const s2 of [1, -1]) jaw.push(P(GEO.box, tone3(wood, 0.5), s2 * 0.07, -0.015, 0.126, 6e-3, 0.05, 6e-3));
+    return { body, head, jaw };
   }
   var SLUNG = { armL: 0.9, elbL: 2.75, sprL: 0.25 };
   var SIGN = { at: [0.045, 0.31, 0.32], pole: [0.55, -1, -0.15] };
@@ -49619,6 +51206,17 @@ void main() {
       this.kick = [0, 0];
       this.quiffA = 0;
       this.quiffV = 0;
+      this.stilts = false;
+      this.squash = 0;
+      this.flipT = -1;
+      this.lastVy = 0;
+      this.natter = false;
+      this.puppet = null;
+      this.chatter = 0;
+      this.loose = new Group();
+      this.loose.visible = false;
+      this.looseRig = null;
+      scene.add(this.loose);
       this.group = new Group();
       this.mat = lit({ key: "hero", toon: false, flat: true, ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(0.5, 1.9), post: RIM(0.55, 2.6) + HEADLIGHT(1.2) }) });
       scene.add(this.group);
@@ -49673,13 +51271,22 @@ void main() {
       this.buckT = this.crashT = 99;
       this.goreW = 0;
       for (const k of HOG_POSE) this.hogT[k] = this.hogP[k] = 0;
+      this.stilts = !!look.stilts;
+      this.squash = 0;
+      this.flipT = -1;
+      this.natter = !!look.natter;
+      this.chatter = 0;
       const kind = BODY[face] || (TAIL_AT2[face] ? face : "cap");
       const g = this.group;
       g.scale.setScalar(look.tall || 1);
-      while (g.children.length) {
-        const o = g.children.pop();
-        o.traverse((m) => m.geometry && m.geometry.dispose());
+      for (const grp of [g, this.loose]) {
+        while (grp.children.length) {
+          const o = grp.children.pop();
+          o.traverse((m) => m.geometry && m.geometry.dispose());
+        }
       }
+      this.loose.visible = false;
+      this.looseRig = null;
       const mk = (parts) => this.mesh(parts);
       const dress = (slot, base, s2) => skin && skin[slot] ? skin[slot](c2, base, s2) : base();
       const body = new Group();
@@ -49767,7 +51374,29 @@ void main() {
         hog = this.buildHog(c2, dress);
         g.add(hog.root);
       }
-      this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, board, pipe, hog };
+      let springL = null;
+      let springR = null;
+      if (this.stilts) {
+        const spring = (shin, s2) => {
+          const o = new Group();
+          o.position.fromArray(STILT.at);
+          o.add(mk(dress("spring", () => springParts(c2), s2)));
+          shin.add(o);
+          return o;
+        };
+        springL = spring(shinL, 1);
+        springR = spring(shinR, -1);
+      }
+      let natter = null;
+      if (this.natter) {
+        natter = this.buildNatter(c2);
+        natter.root.position.fromArray(NATTER_SEAT);
+        natter.root.rotation.x = Math.PI / 2;
+        foreL.add(natter.root);
+        this.looseRig = this.buildNatter(c2);
+        this.loose.add(this.looseRig.root);
+      }
+      this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, board, pipe, hog, springL, springR, natter };
       if (this.slung) {
         Object.assign(this.pose, SLUNG);
         armL.rotation.set(-SLUNG.armL, 0, SLUNG.sprL);
@@ -49778,6 +51407,11 @@ void main() {
         armR.rotation.set(-CARRY.armR, 0, -CARRY.sprR);
         foreR.rotation.x = -CARRY.elbR;
         this.placeBoard();
+      }
+      if (this.natter) {
+        Object.assign(this.pose, NATTER_HOLD);
+        armL.rotation.set(-NATTER_HOLD.armL, 0, NATTER_HOLD.sprL);
+        foreL.rotation.x = -NATTER_HOLD.elbL;
       }
       this.tailSwing = TAIL_SWING[kind] || 1;
       chest.rotation.x = this.slouch;
@@ -50030,7 +51664,9 @@ void main() {
         t.splay = 0.06;
         t.head = -t.lean * 0.45 - up * 0.15;
       }
+      if (this.stilts) this.stiltPose(t, pc, st, v, hs, dt);
       if (this.slung) Object.assign(t, SLUNG);
+      if (this.natter && (!this.puppet || this.puppet.state === "arm")) Object.assign(t, NATTER_HOLD);
       if (this.carry) Object.assign(t, riding ? RIDE : CARRY);
       if (this.mount) this.saddled(t);
       if (this.hoist) this.braced(t, st);
@@ -50051,6 +51687,12 @@ void main() {
       r.legR.rotation.set(-p.legR - p.lean, 0, -p.splay);
       r.shinL.rotation.x = p.kneeL;
       r.shinR.rotation.x = p.kneeR;
+      if (r.springL) {
+        const k2 = this.squash;
+        for (const sp of [r.springL, r.springR]) sp.scale.set(1, 1 - STILT.squash * k2, 1 + STILT.bulge * k2);
+        r.body.position.y -= (0.34 + this.lift) * STILT.squash * k2;
+        if (this.flipT >= 0) r.body.rotation.x += Math.PI * 2 * smooth2(clamp2(this.flipT / STILT.flipTime, 0, 1));
+      }
       if (this.sign) {
         const free = SIGN_FREE.has(st) || !!pc.mantle;
         this.signW += ((free ? 0 : 1) - this.signW) * (1 - Math.exp(-14 * dt));
@@ -50090,7 +51732,122 @@ void main() {
       if (r.board) this.placeBoard();
       if (r.hog && this.hoist) this.liftHog(dt, pc, hs, st, v, camYaw);
       else if (r.hog) this.rideHog(dt, pc, hs, st, v, camYaw);
+      if (r.natter) this.moveNatter(dt);
       if (this.gear.length || this.extras.length) this.moveGear(dt, hs);
+    }
+    /**
+     * Coil's pose on her stilts, laid over the one update() has set: long legs close together and
+     * arms out for balance in the air, the knees and springs giving as she comes down, crouched over
+     * them while she winds them. A launch faster than STILT.flipVy throws her into a front flip.
+     */
+    stiltPose(t, pc, st, v, hs, dt) {
+      const planted = st === "PLANT";
+      const ground = planted || st === "RUN";
+      const want = planted ? 0.35 + 0.65 * (pc.wind || 0) : ground ? hs < 0.5 ? 0.2 : 0.55 : 0;
+      this.squash += (want - this.squash) * (1 - Math.exp(-(want > this.squash ? 32 : 14) * dt));
+      if (planted) {
+        t.legL = t.legR = 0.5;
+        t.kneeL = t.kneeR = 0.9;
+        t.lean = 0.35;
+        t.armL = t.armR = 0.5;
+        t.sprL = t.sprR = 0.55;
+        t.elbL = t.elbR = 0.9;
+        t.head = -0.25;
+        t.splay = 0.05;
+        t.drop = 0;
+      } else if (ground) {
+        const go = clamp2(hs / 6, 0, 1);
+        t.legL = t.legR = 0.12 + this.squash * 0.3;
+        t.kneeL = t.kneeR = 0.2 + this.squash * 0.5;
+        t.armL = t.armR = 0.12 + 0.1 * go;
+        t.sprL = t.sprR = 0.22 + 0.7 * go * this.squash;
+        t.elbL = t.elbR = 0.35;
+        t.lean = 0.06 + this.squash * 0.15 + clamp2(hs / 30, 0, 0.2);
+        t.twist = 0;
+        t.drop = 0;
+      } else if (st === "AIR" && !pc.slamming && !pc.mantle) {
+        const up = clamp2(v.y / 9, -1, 1);
+        t.legL = 0.2 + Math.max(0, up) * 0.25;
+        t.legR = -0.08 + Math.max(0, up) * 0.15;
+        t.kneeL = 0.18 + Math.max(0, up) * 0.3;
+        t.kneeR = 0.12;
+        t.armL = t.armR = 0.15;
+        t.sprL = t.sprR = 1.25 - 0.3 * Math.max(0, -up);
+        t.elbL = t.elbR = 0.25;
+        t.lean = clamp2(hs / 30, 0, 0.35);
+        t.splay = 0.04;
+      }
+      if (this.flipT < 0 && st === "AIR" && v.y > STILT.flipVy && this.lastVy <= STILT.flipVy) this.flipT = 0;
+      this.lastVy = v.y;
+      if (this.flipT >= 0) {
+        this.flipT += dt;
+        const k = this.flipT / STILT.flipTime;
+        if (k >= 1 || ground) this.flipT = -1;
+        else {
+          const tuck = Math.sin(Math.PI * k);
+          t.legL = lerp2(t.legL, 1.5, tuck);
+          t.legR = lerp2(t.legR, 1.5, tuck);
+          t.kneeL = lerp2(t.kneeL, 2.1, tuck);
+          t.kneeR = lerp2(t.kneeR, 2.1, tuck);
+          t.armL = lerp2(t.armL, 1.2, tuck);
+          t.armR = lerp2(t.armR, 1.2, tuck);
+          t.sprL = lerp2(t.sprL, 0.3, tuck);
+          t.sprR = lerp2(t.sprR, 0.3, tuck);
+          t.elbL = lerp2(t.elbL, 1.4, tuck);
+          t.elbR = lerp2(t.elbR, 1.4, tuck);
+        }
+      }
+    }
+    /** Natter (natterParts), jointed: { root, head, jaw }. */
+    buildNatter(c2) {
+      const parts = natterParts(c2);
+      const root = new Group();
+      root.add(this.mesh(parts.body));
+      const head = new Group();
+      head.position.fromArray(NATTER_NECK);
+      head.add(this.mesh(parts.head));
+      const jaw = new Group();
+      jaw.position.fromArray(NATTER_JAW);
+      jaw.add(this.mesh(parts.jaw));
+      head.add(jaw);
+      root.add(head);
+      root.scale.setScalar(NATTER_SCALE);
+      return { root, head, jaw };
+    }
+    /**
+     * Natter for this frame: on her arm, looking about and now and then saying something; or out in
+     * the world where the game says he is (natter.js), tumbling as he flies, sat facing what comes
+     * for him or stuck to a wall, his jaw flapping while he talks; or nowhere, while he is broken.
+     */
+    moveNatter(dt) {
+      const r = this.rig;
+      const n = this.puppet;
+      const state = n ? n.state : "arm";
+      const talk = n ? n.talk || 0 : 0;
+      const flap = (on) => on > 0 ? Math.abs(Math.sin(this.time * 21)) * 0.42 : 0;
+      r.natter.root.visible = state === "arm";
+      this.chatter = Math.max(0, this.chatter - dt);
+      if (state === "arm" && Math.random() < dt * 0.25) this.chatter = 0.5 + Math.random() * 0.5;
+      r.natter.head.rotation.y = Math.sin(this.time * 0.7) * 0.35;
+      r.natter.head.rotation.x = Math.sin(this.time * 1.3) * 0.06;
+      r.natter.jaw.rotation.x = flap(Math.max(talk, this.chatter));
+      const L = this.looseRig;
+      const out = !!L && (state === "fly" || state === "set");
+      this.loose.visible = out && this.group.visible;
+      if (!out) return;
+      const lo = this.loose;
+      if (state === "fly") {
+        lo.position.set(n.x, n.y - NATTER.SEAT, n.z);
+        lo.rotation.set(this.time * 9, n.face, 0, "YXZ");
+      } else if (n.wall) {
+        lo.position.set(n.x, n.y - NATTER.SEAT * 0.6, n.z);
+        lo.rotation.set(-0.15, n.face, 0, "YXZ");
+      } else {
+        lo.position.set(n.x, n.y - NATTER.SEAT, n.z);
+        lo.rotation.set(0, n.face, 0, "YXZ");
+      }
+      L.head.rotation.y = Math.sin(this.time * 1.9) * 0.25;
+      L.jaw.rotation.x = flap(talk);
     }
     /**
      * Tusk's pieces (tusk.js), jointed: { root, hide, head, tail, legs: [{ upper, lower, hind }],
@@ -51213,6 +52970,8 @@ void main() {
   var SHANK = f("M12 2.2l1.9 4.3V13h-3.8V6.5z") + f("M10.8 13.9h2.4v4.8h-2.4z");
   var LONGBLADE = f("M12 .8l1.3 2.4V15.4h-2.6V3.2z") + f("M8.6 15.4h6.8v1.7H8.6z") + f("M11.1 17.1h1.8v4.4h-1.8z") + cut("M12 3.6v11", 0.8);
   var CROSSBOW = s("M6 9.2c3.6-2.6 8.4-2.6 12 0", 2.1) + s("M6.4 9.4L12 13l5.6-3.6", 1, 0.75) + f("M10.9 7h2.2v10.6l1.4 3.9h-5l1.4-3.9z") + f("M12 1.8l1.5 3.2h-3z");
+  var CLUB = f("M12 1.8c1.9 0 3 1.7 3 4 0 2.5-1.5 4.6-2.1 7.2h-1.8C10.5 10.4 9 8.3 9 5.8c0-2.3 1.1-4 3-4z") + cut("M9.4 7.2h5.2", 1.2) + f("M11.2 13h1.6v5.6h-1.6z") + c(12, 20, 1.6);
+  var FLICK = f("M12 1c1.3 1.6 2.2 2.9.1 5-2.1-2.1-1.4-3.4-.1-5z");
   var ICONS = {
     // ---------------------------------------------------------------- weapons
     cleaver: f("M8 3h12a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-8.5L8 9.5z") + cutc(17.8, 6.2, 1.1) + s("M9.5 11L4 20.5", 3),
@@ -51235,6 +52994,10 @@ void main() {
     // a long blade from each hand, crossed
     blades: rot(34, LONGBLADE) + rot(-34, LONGBLADE),
     blowpipe: s("M2.5 20.5L14 12", 3.2) + cut("M6.4 18.2l-1.2-1.7M10.2 15.5L9 13.8", 1.2) + c(15.4, 9.7, 1.7, 0.85) + f("M22 3.5l-6 3.4 1.4 1.9z") + s("M18.4 13.6c1.2.5 2.3.2 3-.7M17.6 16.4c1 .4 1.9.1 2.4-.6", 1.2, 0.55),
+    // three juggling clubs fanned out, a band round each
+    clubs: rot(-30, CLUB, 0.7) + rot(30, CLUB, 0.7) + CLUB,
+    // a speech bubble split by a crack, letters flying off it
+    wisecrack: f("M11 3.5C6.3 3.5 2.5 6.3 2.5 10s3.8 6.5 8.5 6.5c.5 0 1 0 1.5-.1l4 3.9-.5-4.8c1.9-1.2 3-3.1 3-5.5 0-3.7-3.8-6.5-8.5-6.5z") + cut("M9.6 4.6l2 2.8-2.4 2 2.4 2.8", 1.4) + f("M19.2 4.8l3.2-1.6-1.4 3.3zM21 11l2.2.4-1.8 1.6z", 0.75),
     // the loadout weapons (data.js: LOADOUTS)
     // a bolt of lightning with the rush of air behind it
     livewire: f("M15 1.5L7.5 12.5H12L10.5 22.5 19.5 9.8h-5z") + s("M1.5 9.5h4.5M3 13.5h3.5M1.5 17.5h5", 2, 0.7),
@@ -51254,6 +53017,10 @@ void main() {
     lances: rot(45, f("M12 1l2.1 4.6H9.9z") + f("M11.3 5.6h1.4v10.2h-1.4z") + f("M9.7 15.8h4.6v4.8H9.7z") + cut("M9.7 18.2h4.6", 1.1)),
     // a stick of dynamite, its fuse lit
     dynamite: rot(-28, f("M9.4 7h5.2v14H9.4z") + cut("M9.4 11.6h5.2M9.4 16.4h5.2", 1.2)) + s("M14.6 6.1c.6-1.8 1.9-2.6 3.5-2.2", 1.5) + f("M19.5 1.5l.6 1.6 1.7.2-1.3 1.1.4 1.7-1.4-.9-1.5.9.4-1.7-1.3-1.1 1.7-.2z"),
+    // a hoop with flames licking off its rim
+    hoop: ring(12, 12, 6.6, 2.6) + rot(0, FLICK) + rot(72, FLICK, 0.8) + rot(144, FLICK) + rot(216, FLICK, 0.8) + rot(288, FLICK),
+    // a stage lamp shining a cone of light down onto a pool
+    spotlight: f("M7.6 2h8.8l-1.2 4.2H8.8z") + f("M9.2 6.6h5.6l5.4 12.4H3.8z", 0.45) + f("M3 20.2c0-1 4-1.8 9-1.8s9 .8 9 1.8-4 1.8-9 1.8-9-.8-9-1.8z"),
     crayon: rot(40, f("M9.6 6.5h4.8v12.5H9.6z") + f("M9.6 6.5L11.2 2h1.6l1.6 4.5z") + cut("M9.6 9.2h4.8M9.6 16.3h4.8", 1.3)) + s("M2.5 21.5c1.4-2.6 2.6.4 4-2s2.6.4 4-2", 1.7, 0.75),
     // ---------------------------------------------------------------- tomes
     might: f("M12 2l2.3 3.2V14H9.7V5.2z") + f("M7 14h10v2.2H7z") + f("M11 16.2h2V20h-2z") + c(12, 21, 1.5),
@@ -51327,6 +53094,12 @@ void main() {
     // the line running off it, with a puff of steam
     anchor: s("M12 20.5c-3.6 0-6.2-2.6-6.8-6.4M12 20.5c3.6 0 6.2-2.6 6.8-6.4", 2.1) + f("M3.6 15.6l1.5-4.1 2.4 3z") + f("M20.4 15.6l-1.5-4.1-2.4 3z") + f("M10.7 18.6h2.6l-1.3 3.6z") + s("M12 7.6v12", 2.4) + ring(12, 5.4, 2, 1.7) + s("M13.5 4.1c2.4-1.9 4.7-2.4 7.7-1.9", 1.5, 0.75) + c(5.4, 5.4, 1.6, 0.5) + c(3.4, 8, 1.1, 0.4),
     tenshadows: f("M12 7.5c3.7 0 6.3 2.4 6.3 6.1 0 3.4-2.4 6-4 7.9h-4.6c-1.6-1.9-4-4.5-4-7.9 0-3.7 2.6-6.1 6.3-6.1z") + s("M6.4 10.2C3.4 9.6 1.9 7 2.5 3.6M17.6 10.2c3-.6 4.5-3.2 3.9-6.6", 2.3) + cutc(9.4, 12.8, 1.1) + cutc(14.6, 12.8, 1.1) + cutc(10.6, 18.6, 0.8) + cutc(13.4, 18.6, 0.8),
+    // a trampoline on its legs, and the way it throws you
+    trampoline: f("M2 14.2c0-1.7 4.5-3 10-3s10 1.3 10 3-4.5 3-10 3-10-1.3-10-3z") + s("M4 16.4V21M20 16.4V21M9 17.6v4.4M15 17.6v4.4", 1.8) + f("M12 1.5l3.6 4.2h-2.4V9.6h-2.4V5.7H8.4z"),
+    // a dummy's head, monocle in, jaw dropped in a laugh
+    punchline: f("M12 2.5c4.2 0 7.2 2.9 7.2 6.9 0 2.2-.9 3.9-2.4 4.9H7.2c-1.5-1-2.4-2.7-2.4-4.9 0-4 3-6.9 7.2-6.9z") + f("M7.6 15.9h8.8l-1.3 4.6H8.9z") + cut("M8.4 9.3h2.2", 1.4) + `<circle cx="15.1" cy="9.1" r="1.8" fill="none" stroke="#0b0e14" stroke-opacity=".72" stroke-width="1.2"/>` + s("M1.8 4.2l2.4 1.4M22.2 4.2l-2.4 1.4M1.5 10.5h2.4M22.5 10.5h-2.4", 1.5, 0.6),
+    // Coil's stomps (stomp.js): coming down hard on a head
+    stomp: f("M10.8 1.8h2.4v8.6h3.4L12 15.8l-4.6-5.4h3.4z") + c(12, 19.6, 2.6) + s("M4.5 18.5l-2-1.2M19.5 18.5l2-1.2M5 22h14", 1.6, 0.6),
     // ---------------------------------------------------------------- shared
     shard: f("M12 1.8l6.2 7.2L12 22.2 5.8 9z") + cut("M5.8 9h12.4M12 1.8v20.4", 1.2),
     lock: '<rect x="5" y="10.5" width="14" height="11" rx="2.2"/>' + s("M8 10.5V7.6a4 4 0 0 1 8 0v2.9", 2.3) + cutc(12, 15.6, 1.7),
@@ -54443,6 +56216,7 @@ void main() {
       const ws = g.run.weapons.slice();
       if (g.ability.def && g.ability.stat.dealt > 0) ws.push(g.ability.stat);
       if (g.goreStat && g.goreStat.dealt > 0) ws.push(g.goreStat);
+      if (g.stompStat && g.stompStat.dealt > 0) ws.push(g.stompStat);
       ws.sort((a, b) => b.dealt - a.dealt);
       const total = ws.reduce((n, w) => n + w.dealt, 0) || 1;
       return ws.map((w) => `<tr><td>${icon(w.def.id, w.def.icon)}${esc(w.ability || w.passive ? w.def.name : weaponName(w))} <span style="color:var(--dim)">${w.ability ? "ability" : w.passive ? "passive" : "lv " + w.level}</span></td><td>${Math.round(w.dealt).toLocaleString()} dmg \xB7 ${Math.round(w.dealt / total * 100)}%</td></tr>`).join("");
@@ -56212,11 +57986,13 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
   var BOON_ICON = { damage: "might", attackSpeed: "haste", count: "volley", size: "reach", crit: "focus", maxHp: "vitality", regen: "mending", shield: "ward", armor: "plating", moveSpeed: "swift", luck: "fortune", xp: "insight", pickup: "pull", staminaRegen: "vigor", jump: "spring" };
   var POWER_ICON = { magnet: "pull", blast: "mines", tonic: "mending", frenzy: "haste" };
   var TITLE = { fov: 40, dist: 4.7, eye: 0.58, aim: 1.2, shift: 0.17, turn: 0.42 };
+  var ESCORT = { side: 1.25, back: 0.9, turn: 0.25 };
   var TIPS = [
-    [5, (k) => [`${k("dash")}: dash`, "Costs one stamina bar (under the crosshair)."]],
+    // Hush's Dash throws her dummy instead (natter.js), and Coil's stilts never slide (stomp.js)
+    [5, (k, g) => g.stats.puppet > 0 ? [`${k("dash")}: throw Natter`, `Costs one stamina bar. ${k("dash")} again puts you where he is. Everything near him hunts him.`] : [`${k("dash")}: dash`, "Costs one stamina bar (under the crosshair)."]],
     [10, (k, g) => g.ability.def ? [`${k("ability")}: ${g.ability.def.name}`, g.ability.def.desc] : null],
-    [14, (k) => ["Dash jump", `Dash, then press ${k("jump")} when the bars glow blue.`]],
-    [24, (k) => ["Slide", `Hold ${k("crouch")} when you are fast or on a slope. Jump out of it to keep the speed.`]],
+    [14, (k, g) => g.stats.puppet > 0 ? null : ["Dash jump", `Dash, then press ${k("jump")} when the bars glow blue.`]],
+    [24, (k, g) => g.stats.stomp > 0 ? ["Stilts", `Come down on enemies to stomp them and bounce higher. Hold ${k("crouch")} to plant the stilts and wind them, then ${k("jump")} to launch.`] : ["Slide", `Hold ${k("crouch")} when you are fast or on a slope. Jump out of it to keep the speed.`]],
     [36, (k) => ["Air strafe", `In the air, hold ${k("left")} or ${k("right")} and turn the camera the same way to gain speed.`]],
     [48, (k) => ["Walls and ledges", `${k("jump")} next to a wall kicks off it. Push into a ledge to climb it.`]],
     [62, () => ["Rally shrines", "Run or fly through a blue hoop for a permanent boon, then race the clock to the next one for better boons. Chests cost gold."]],
@@ -56525,6 +58301,11 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.seeded = null;
       this.ability = makeAbility(character.ability);
       this.goreStat = goreRecord();
+      this.stompStat = stompRecord();
+      this.stompChain = 0;
+      this.stompStacks = 0;
+      this.natter = null;
+      this.decoy = null;
       this.overdriveT = 0;
       for (const b of ["damage", "attackSpeed", "count", "size", "crit", "maxHp", "regen", "shield", "armor", "moveSpeed", "luck", "xp", "pickup", "staminaRegen", "jump"]) this.run.boons[b] = 0;
       this.level = 1;
@@ -56566,6 +58347,34 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.pc.teleport(spot.x, spot.y, spot.z);
       this.pc.onGround = true;
       if (intro) this.model.playIntro();
+      this.escortFor(ch, spot);
+    }
+    /**
+     * What stands beside the hero on the title screen, if the weapon it starts with has something to
+     * show there (weapons.js: showcase; Shadow Soldiers raise a soldier to stand guard). One already
+     * there for the same weapon stays put (a skin was changed, or the hero picked again); any other is
+     * sent away, and sinks out of sight as the new one rises. They are drawn by sync.
+     */
+    escortFor(ch, spot) {
+      const def = WEAPON_BY_ID[ch.weapon];
+      const list = this.escorts || (this.escorts = []);
+      let kept = false;
+      for (const s2 of list) {
+        if (s2.out >= 0) continue;
+        if (s2.def === def) kept = true;
+        else s2.out = 0;
+      }
+      if (kept || !def || !def.showcase) return;
+      const E = ESCORT;
+      const place2 = (side) => {
+        const x = spot.x + Math.cos(spot.az) * side * E.side - Math.sin(spot.az) * E.back;
+        const z = spot.z - Math.sin(spot.az) * side * E.side - Math.cos(spot.az) * E.back;
+        return { x, y: this.world.surfaceAt(x, z, spot.y + 1.5), z, side };
+      };
+      const clear = (p2) => Math.abs(p2.y - spot.y) < 0.5 && !this.world.pointInBox(p2.x, p2.y + 1, p2.z, 0.4);
+      let p = place2(-1);
+      if (!clear(p) && clear(place2(1))) p = place2(1);
+      list.push({ def, x: p.x, y: p.y, z: p.z, yaw: spot.az + Math.PI - p.side * E.turn, t: 0, out: -1 });
     }
     /** A run left from the pause menu still pays out what it earned. */
     bankRun() {
@@ -57194,6 +59003,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       m.dragStart = s2.dragStart;
       m.uphill = s2.uphill;
       m.airAccel = s2.airAccel;
+      m.groundSpeed = s2.groundSpeed;
+      m.stilts = s2.stomp > 0;
       this.hooks = {};
       for (const it of this.run.items) if (it.def.hook) this.hooks[it.def.hook] = it.count;
     }
@@ -57202,8 +59013,9 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
     }
     damageMul() {
       const s2 = this.stats;
-      const air = this.hooks.airDamage && !this.pc.onGround ? 1 + 0.2 * this.hooks.airDamage : 1;
-      return s2.damage * (1 + s2.momentum * this.speedOver()) * (1 + this.hopStacks * 0.04) * air;
+      const air = this.pc.onGround ? 1 : (1 + 0.2 * (this.hooks.airDamage || 0)) * (1 + (s2.airDamage || 0));
+      const stomps = 1 + (this.stompStacks || 0) * STILTS.STACK_DMG;
+      return s2.damage * (1 + s2.momentum * this.speedOver()) * (1 + this.hopStacks * 0.04) * air * stomps;
     }
     attackSpeedMul() {
       const s2 = this.stats;
@@ -57884,11 +59696,16 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         noclipStep(pc, ti, this.cam.pitch, dt);
         return;
       }
+      if (ti.dashPressed && this.stats.puppet > 0) {
+        ti.dashPressed = false;
+        shift(this);
+      }
       pc.step(dt, ti);
       if (pc.events.length) {
         for (const e of pc.events) this.moveEvent(e);
         pc.events.length = 0;
       }
+      if (this.stats.stomp > 0 && !this.downed) stomp(this);
     }
     moveEvent(e) {
       const pc = this.pc;
@@ -57967,6 +59784,24 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
           au.play("pad", 0.8);
           fx.ring(p.x, p.y + 0.2, p.z, 0.5, 3, 0.35, 3530952);
           break;
+        case "bounce":
+          au.play("jump", 0.22, 1.5);
+          fx.dust(p.x, p.y + 0.06, p.z, 2, 0.8, 0.4, 0.35, 0.3);
+          break;
+        case "launch":
+          au.play("pad", 0.5 + e.k * 0.4, 0.85 + e.k * 0.3);
+          fx.dust(p.x, p.y + 0.08, p.z, 6 + Math.round(e.k * 8), 1.6, 0.9, 0.5, 0.5);
+          if (e.k > 0.25) fx.ring(p.x, p.y + 0.15, p.z, 0.4, 1.5 + e.k * 2, 0.3, 16762938);
+          if (e.k >= 1) fx.number(p.x, p.y + 2.6, p.z, "LAUNCH", 0, "#ffc83a");
+          break;
+        case "throw":
+          au.play("swing", 0.5, 1.25);
+          break;
+        case "swap": {
+          au.play("dash", 0.6, 1.45);
+          for (const [x, y, z] of [[e.x, e.y, e.z], [p.x, p.y, p.z]]) fx.burst(x, y + 1, z, 9063034, 12, 3, 0.4, -2, 1.5, 0.32);
+          break;
+        }
         case "denied":
           au.play("denied", 0.5);
           break;
@@ -58038,6 +59873,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       if (this.haloRun) this.haloUpdate();
       if (this.practice) this.practiceUpdate(dt);
       else if (!this.cheats.noSpawn && !(this.vsMode && this.versus.safe) && !down) this.director.update(dt);
+      if (s2.puppet > 0) stepNatter(this, dt);
+      this.decoy = decoyOf(this);
       this.enemies.update(dt);
       if (!down) for (const w of this.run.weapons) w.def.update(w, this, dt);
       this.proj.update(dt);
@@ -58097,12 +59934,12 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       cam.lookAt(this.cam.target);
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const shift = w >= 900 ? T2.shift : 0;
-      const key = `${w}x${h}:${shift}`;
+      const shift2 = w >= 900 ? T2.shift : 0;
+      const key = `${w}x${h}:${shift2}`;
       if (this.titleView !== key || cam.fov !== T2.fov) {
         this.titleView = key;
         cam.fov = T2.fov;
-        cam.setViewOffset(w, h, -shift * w, 0, w, h);
+        cam.setViewOffset(w, h, -shift2 * w, 0, w, h);
         SHARED.uNear.value.set(2.6, 4.3);
       }
     }
@@ -58198,9 +60035,11 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.model.perch = this.state !== "title" && !this.downed ? this.ability.perch || this.ability.toss || 0 : 0;
       this.model.loosed(this.state === "title" ? null : this.run.weapons.find((w) => w.def.id === "crossbows"));
       this.model.line = this.state !== "title" && !this.downed ? pc.tether : null;
+      this.model.puppet = this.state !== "title" ? this.natter : null;
       if (this.state === "title") this.titleShot(dt, px2, py2, pz2);
       else {
         this.model.stopIntro();
+        this.escorts = null;
         this.model.update(dt, pc, px2, py2, pz2, this.cam.yaw);
         this.cam.update(dt, px2, py2, pz2, pc.crouching, pc.hspeed, this.world);
       }
@@ -58237,6 +60076,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         if (this.world.ring) for (const p of this.world.pylons) batch.add("beam", p.x, p.y, p.z, 2.4, 90, 2.4, 0, 0, 0, HALO_BEAM);
         for (const w of this.run.weapons) if (w.def.draw) w.def.draw(w, this, batch);
         if (this.ability.def && this.ability.def.draw) this.ability.def.draw(this, this.ability, batch);
+      } else if (this.escorts) {
+        for (let i = this.escorts.length - 1; i >= 0; i--) if (this.escorts[i].def.showcase(this, this.escorts[i], dt, batch)) this.escorts.splice(i, 1);
       }
       this.fx.update(dt, this.camera);
       batch.end();

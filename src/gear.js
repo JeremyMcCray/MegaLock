@@ -36,13 +36,15 @@ const HEAD = {
   shaggy: { y: 0.47, r: 0.235, halo: 0.8 },
   goblin: { y: 0.43, r: 0.21, halo: 0.74 },
   tousled: { y: 0.46, r: 0.225, halo: 0.72 },
+  plume: { y: 0.44, r: 0.215, halo: 1.02 },
+  bob: { y: 0.45, r: 0.225, halo: 0.74 },
 };
 // Head space, by headgear: how far out from the middle of the head the right ear is, under
 // whatever covers it, for something tucked behind it.
-const EAR = { brim: 0.22, shaggy: 0.235, goblin: 0.21, tousled: 0.225 };
+const EAR = { brim: 0.22, shaggy: 0.235, goblin: 0.21, tousled: 0.225, bob: 0.23 };
 // Chest space, by outfit: how far back the gear on the back has to sit to clear what is already
 // there (scarf, quiver, jacket), and the same for the small of the back.
-const BACK = { cap: -0.215, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3, tousled: -0.2 };
+const BACK = { cap: -0.215, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3, tousled: -0.2, plume: -0.19, bob: -0.24 };
 const BELT_BACK = { pomp: -0.31 };
 // Upper-arm space, by outfit: the top of the shoulder (a greaser's are built up).
 const SHOULDER = { pomp: 0.065 };
@@ -430,8 +432,47 @@ const BUILD = {
     return out;
   },
 
-  // The loadout weapons (data.js: LOADOUTS). Six of the nine are in their hero's hands already
-  // (look.holds); these are the other three, each worn only by the hero whose loadout it is.
+  // Juggling Clubs: three clubs juggling themselves in a little loop over the right shoulder (Coil
+  // carries hers on her belt: look.holds); evolved, they are gilded and a fourth joins them
+  clubs({ evo }) {
+    const body = evo ? GOLD : 0xf6ead2;
+    const band = evo ? 0xffe9a0 : 0xd8344a;
+    const n = evo ? 4 : 3;
+    const p = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const x = Math.cos(a) * 0.2;
+      const y = Math.sin(a) * 0.2;
+      // each lies along the loop, tumbling as it goes round
+      const r = a + Math.PI / 2 + i * 0.9;
+      const c = Math.cos(r);
+      const s = Math.sin(r);
+      p.push(
+        P(GEO.cyl, body, x, y, 0, 0.08, 0.17, 0.08, evo ? { glow: 0.4 } : null, 0, 0, r - Math.PI / 2),
+        P(GEO.cyl, band, x + c * 0.06, y + s * 0.06, 0, 0.085, 0.03, 0.085, null, 0, 0, r - Math.PI / 2),
+        P(GEO.box, body, x - c * 0.12, y - s * 0.12, 0, 0.022, 0.12, 0.022, null, 0, 0, r - Math.PI / 2),
+        P(GEO.ico, band, x - c * 0.19, y - s * 0.19, 0, 0.04, 0.04, 0.04),
+      );
+    }
+    return [{ bone: 'chest', at: [-0.5, 0.82, -0.02], parts: p, anim: (o, t) => (o.rotation.z = -t * 5.2) }];
+  },
+
+  // Wisecrack: a cracked speech bubble floating off the left side of the head, its tail pointing
+  // at the mouth; evolved, a second little bubble rides beside it and the crack glows
+  wisecrack({ face, evo }) {
+    const h = HEAD[face] || HEAD.cap;
+    const crack = evo ? { glow: 1.4 } : null;
+    const ink = evo ? 0xffd24a : 0x1b1e26;
+    const p = [P(GEO.ico1, 0xfbf8f0, 0, 0, 0, 0.3, 0.22, 0.1, { shade: [0.85, 1.08] }), P(GEO.cone4, 0xfbf8f0, -0.09, -0.12, 0, 0.06, 0.1, 0.05, null, 0, 0, -0.6)];
+    // the crack, one jagged split down across it, on both faces
+    const split = [[0.1, 0.08], [0.035, 0.035], [0.06, -0.005], [-0.01, -0.04], [0.005, -0.085]];
+    for (const z of [0.052, -0.052]) for (let i = 0; i < split.length - 1; i++) p.push(rod(GEO.box, ink, [split[i][0], split[i][1], z], [split[i + 1][0], split[i + 1][1], z], 0.012, 0.008, crack));
+    if (evo) p.push(P(GEO.ico1, 0xfbf8f0, 0.17, 0.12, 0, 0.13, 0.1, 0.06), P(GEO.box, 0xc8293f, 0.17, 0.12, 0.032, 0.06, 0.016, 0.008, { glow: 0.8 }, 0, 0, -0.7));
+    return [{ bone: 'head', at: [0.42, h.y - 0.02, 0.05], rot: [0, -0.35, 0], parts: p, anim: bob(0.03, 2.4) }];
+  },
+
+  // The loadout weapons (data.js: LOADOUTS). Six of the eleven are in their hero's hands already
+  // (look.holds); these are the other five, each worn only by the hero whose loadout it is.
 
   // Live Wire (Zip): copper wire wound round the left upper arm, a cell strapped to the outside of
   // it and a spark jumping off its tip; evolved, the wire is gold and the spark white-hot
@@ -476,6 +517,42 @@ const BUILD = {
     }
     p.push(P(GEO.box, LEATHER_DK, 0, 0.02, 0.01, 0.14, 0.035, evo ? 0.16 : 0.13), P(GEO.box, 0xe9dcc0, 0, -0.06, 0.035, 0.11, 0.05, 0.02));
     return [{ bone: 'chest', at: [-0.14, 0.1, 0.19], rot: [0.12, 0, 0.18], parts: p, trail: evo ? { at: [0, 0.2, 0], color: 0xffc060, rate: 3, size: 0.06, rise: 0.8 } : undefined }];
+  },
+
+  // Fire Hoop (Coil): a hoop taped in red and white slung across her back on a strap; evolved, it
+  // is alight, flames licking off its rim
+  hoop({ evo, back }) {
+    const p = [];
+    const bands = 8;
+    for (let i = 0; i < bands; i++) {
+      const a = (i / bands) * Math.PI * 2 + Math.PI / bands;
+      p.push(P(GEO.box, i % 2 ? 0xf6ead2 : 0xd8344a, Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0, 0.04, 0.245, 0.04, null, 0, 0, a));
+    }
+    if (evo) {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        p.push(P(GEO.cone4, i % 2 ? 0xffd04a : 0xff7a1f, Math.cos(a) * 0.36, Math.sin(a) * 0.36, 0, 0.05, 0.12, 0.05, { glow: 2.2 }, 0, 0, a - Math.PI / 2));
+      }
+    }
+    return [
+      { bone: 'chest', at: [0, 0.28, back - 0.03], rot: [0, 0, 0.4], parts: p, trail: evo ? { at: [0, 0.36, 0], color: 0xff9a3c, rate: 3, size: 0.1, rise: 0.7 } : undefined },
+      { bone: 'chest', at: [0, 0.3, (0.17 + back - 0.03) / 2], rot: [0, 0, 0.62], parts: [P(GEO.box, LEATHER_DK, 0, 0, 0, 0.045, 0.7, 0.17 - back + 0.03)] },
+    ];
+  },
+
+  // Spotlight (Hush): a little brass stage lamp strapped to the outside of the left upper arm,
+  // shining forward; evolved, its lens burns brighter and throws off motes of light
+  spotlight({ evo }) {
+    const lens = { glow: evo ? 2.8 : 1.8 };
+    const p = [
+      P(GEO.box, LEATHER_DK, 0, 0, 0, 0.17, 0.05, 0.17),
+      P(GEO.box, BRASS, 0.11, 0.02, 0, 0.03, 0.08, 0.05),
+      P(GEO.cyl, 0x2a2a30, 0.15, 0.02, 0.02, 0.09, 0.16, 0.09, null, Math.PI / 2),
+      P(GEO.cyl, BRASS, 0.15, 0.02, 0.1, 0.105, 0.025, 0.105, null, Math.PI / 2),
+      P(GEO.cyl, evo ? 0xfff0b0 : 0xfff6dc, 0.15, 0.02, 0.115, 0.085, 0.012, 0.085, lens, Math.PI / 2),
+      P(GEO.box, BRASS, 0.15, 0.08, 0.0, 0.03, 0.03, 0.06),
+    ];
+    return [{ bone: 'armL', at: [0, -0.13, 0], parts: p, trail: evo ? { at: [0.15, 0.02, 0.14], color: 0xfff0b0, rate: 2.5, size: 0.06, rise: 0.3 } : undefined }];
   },
 };
 

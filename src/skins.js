@@ -402,6 +402,44 @@ export const SKINS = {
       },
     },
   ],
+
+  coil: [
+    {
+      id: 'trapeze',
+      name: 'Midnight Trapeze',
+      blurb: 'Top of the bill after dark: a navy leotard striped in silver and scattered with sequins, silver springs, and a white plume.',
+      look: { body: 0x26346e, accent: 0xdfe6f2, trim: 0x15172a, legs: 0x15172a, boots: 0xdfe6f2, metal: 0x8e99ad, spring: 0xd6dee9, pad: 0x1b1d28, club: 0xdfe6f2, clubTip: 0x3a58c8, plume: 0xf4f8ff, card: 0x26346e },
+      // sequins scattered over the leotard, catching the light
+      torso(c, base) {
+        const p = base();
+        for (const [x, y, s] of [[0.12, 0.29, 1], [-0.1, 0.17, 1], [0.05, 0.4, 1], [-0.14, 0.38, 1], [0.15, 0.06, 1], [0.08, 0.28, -1], [-0.12, 0.12, -1], [0.02, 0.4, -1]]) {
+          p.push(P(GEO.oct, 0xbfe0ff, x, y, s * (chestFront(y) + 0.006), 0.035, 0.035, 0.012, { glow: 1.4 }));
+        }
+        return p;
+      },
+    },
+  ],
+
+  hush: [
+    {
+      id: 'opening',
+      name: 'Opening Night',
+      blurb: 'First night of the run: a white tailcoat with gold satin facings over a black shirt, a red rose in the buttonhole, platinum hair, and Natter in his best red suit and a gold bow tie.',
+      look: { body: 0xece6da, trim: 0xc9a24a, linen: 0x1c1a24, legs: 0x2a2633, boots: 0x3a2418, accent: 0xf2e2c0, hair: 0xe9e2d0, iris: 0x3a9a7a, suit: 0xa82838, bow: 0xf2c84a, wood: 0xe0b48a, paint: 0x1c1410, monocle: 0xd6dee9, card: 0xc9a24a },
+      // a red rose in the buttonhole on the left lapel, a pale silk square in the breast pocket
+      // on the right, a gold watch chain across the front and a pin at the collar
+      torso(c, base) {
+        const p = base();
+        const [x, y] = [0.12, 0.42];
+        const z = chestFront(y) + 0.02;
+        p.push(P(GEO.ico, 0xc8293f, x, y, z, 0.06, 0.06, 0.05, { glow: 0.2 }), P(GEO.ico, 0x8a1424, x, y + 0.004, z + 0.012, 0.03, 0.03, 0.03), P(GEO.box, 0x2f6a3a, x - 0.015, y - 0.045, z - 0.006, 0.012, 0.06, 0.012, null, 0, 0, 0.3));
+        p.push(P(GEO.cone4, 0xf4d8dc, -0.12, 0.4, chestFront(0.4) + 0.01, 0.07, 0.06, 0.016));
+        p.push(bar(0xf6dc8a, [-0.1, 0.2, chestFront(0.2) + 0.01], [0.0, 0.16, chestFront(0.16) + 0.012], 0.012, 0.012, { glow: 0.4 }), bar(0xf6dc8a, [0.0, 0.16, chestFront(0.16) + 0.012], [0.1, 0.2, chestFront(0.2) + 0.01], 0.012, 0.012, { glow: 0.4 }));
+        p.push(P(GEO.oct, 0xfff4c8, 0.13, 0.62, 0.2, 0.035, 0.04, 0.02, { glow: 1 }));
+        return p;
+      },
+    },
+  ],
 };
 
 /** Hero `heroId`'s skin `id`, or null for the hero's own look (an unknown or empty id). */

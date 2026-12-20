@@ -2,6 +2,8 @@
 // Both are plain pooled objects drawn through FX.batch each frame.
 
 import { clamp } from './util.js';
+import { NATTER } from './config.js';
+import { hurtNatter } from './natter.js';
 
 const HIT_PAD = 1.2; // extra query radius so big enemies are found
 
@@ -114,6 +116,13 @@ export class Projectiles {
           p.dead = true;
           g.fx.burst(p.x, p.y, p.z, 0xff4f9a, 8, 4, 0.3);
         }
+        // Hush's dummy is in the way of what is spat at him (natter.js)
+        const n = g.decoy;
+        if (!p.dead && n && Math.hypot(n.x - p.x, n.y - p.y, n.z - p.z) < p.r + NATTER.R) {
+          hurtNatter(g, p.damage);
+          p.dead = true;
+          g.fx.burst(p.x, p.y, p.z, 0xff4f9a, 8, 4, 0.3);
+        }
       } else {
         const self = this;
         const tryHit = (e) => {
@@ -200,8 +209,8 @@ export class Projectiles {
       const yaw = Math.atan2(-p.vx, -p.vz);
       const sp = Math.hypot(p.vx, p.vz);
       const pitch = p.kind === 'arrow' || p.kind === 'bullet' || p.kind === 'shank' || p.kind === 'dart' || p.kind === 'bolt' || p.kind === 'lance' ? Math.atan2(p.vy, sp) : 0;
-      // an axe and a stick of dynamite tumble end over end
-      if (p.kind === 'axe' || p.kind === 'dynamite') batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, p.rot, yaw, 0, p.color);
+      // an axe, a stick of dynamite and a juggling club tumble end over end
+      if (p.kind === 'axe' || p.kind === 'dynamite' || p.kind === 'club') batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, p.rot, yaw, 0, p.color);
       else if (p.kind === 'disc') batch.add('disc', p.x, p.y, p.z, p.scale, p.scale, p.scale, 0, p.rot, 0, p.color);
       else batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, pitch, yaw, p.rot, p.color);
     }

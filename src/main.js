@@ -2,7 +2,7 @@
 // the movement controller, enemies, weapons, pickups and UI together.
 
 import * as THREE from 'three';
-import { GAME, COOP, HURT, THREAT, THREAT_DEFAULT, threatIndex, threatOf } from './config.js';
+import { GAME, COOP, HURT, THREAT, THREAT_DEFAULT, STILTS, threatIndex, threatOf } from './config.js';
 import { World, THEMES, makePracticeWorld } from './world.js';
 import { PlayerController } from './player.js';
 import { SceneBuilder, Lighting, ChaseCamera } from './scene.js';
@@ -19,6 +19,8 @@ import { CHARACTERS, TOMES, TOME_BY_ID, PROJECTILE_CARD, RARITIES, rollRarity, r
 import { defaultMeta, normalizeMeta, metaStats, metaPerks, shardsFor, heroUnlocked, unlockByFeats, buyUpgrade, refundAll, buyHero } from './meta.js';
 import { makeAbility } from './abilities.js';
 import { gore, goreRecord } from './gore.js';
+import { stomp, stompRecord } from './stomp.js';
+import { shift, stepNatter, decoyOf } from './natter.js';
 import { PlayerModel } from './playermodel.js';
 import { skinOf, normalizeSkins } from './skins.js';
 import { Audio } from './audio.js';
@@ -53,13 +55,17 @@ const BOON_ICON = { damage: 'might', attackSpeed: 'haste', count: 'volley', size
 const POWER_ICON = { magnet: 'pull', blast: 'mines', tonic: 'mending', frenzy: 'haste' };
 // title screen camera: a low lens looking up at the hero, who stands right of centre
 const TITLE = { fov: 40, dist: 4.7, eye: 0.58, aim: 1.2, shift: 0.17, turn: 0.42 };
+// Where something a hero's weapon stands beside it on the title screen goes (escortFor): this far
+// to one side of the hero across the frame and this far behind it (m), turned this far in toward it (radians)
+const ESCORT = { side: 1.25, back: 0.9, turn: 0.25 };
 // Shown one at a time early in the first stage, until the player has finished a few runs.
 // `k(action)` gives the name of the key currently bound to an action.
 const TIPS = [
-  [5, (k) => [`${k('dash')}: dash`, 'Costs one stamina bar (under the crosshair).']],
+  // Hush's Dash throws her dummy instead (natter.js), and Coil's stilts never slide (stomp.js)
+  [5, (k, g) => (g.stats.puppet > 0 ? [`${k('dash')}: throw Natter`, `Costs one stamina bar. ${k('dash')} again puts you where he is. Everything near him hunts him.`] : [`${k('dash')}: dash`, 'Costs one stamina bar (under the crosshair).'])],
   [10, (k, g) => (g.ability.def ? [`${k('ability')}: ${g.ability.def.name}`, g.ability.def.desc] : null)],
-  [14, (k) => ['Dash jump', `Dash, then press ${k('jump')} when the bars glow blue.`]],
-  [24, (k) => ['Slide', `Hold ${k('crouch')} when you are fast or on a slope. Jump out of it to keep the speed.`]],
+  [14, (k, g) => (g.stats.puppet > 0 ? null : ['Dash jump', `Dash, then press ${k('jump')} when the bars glow blue.`])],
+  [24, (k, g) => (g.stats.stomp > 0 ? ['Stilts', `Come down on enemies to stomp them and bounce higher. Hold ${k('crouch')} to plant the stilts and wind them, then ${k('jump')} to launch.`] : ['Slide', `Hold ${k('crouch')} when you are fast or on a slope. Jump out of it to keep the speed.`])],
   [36, (k) => ['Air strafe', `In the air, hold ${k('left')} or ${k('right')} and turn the camera the same way to gain speed.`]],
   [48, (k) => ['Walls and ledges', `${k('jump')} next to a wall kicks off it. Push into a ledge to climb it.`]],
   [62, () => ['Rally shrines', 'Run or fly through a blue hoop for a permanent boon, then race the clock to the next one for better boons. Chests cost gold.']],
@@ -404,6 +410,11 @@ class Game {
     this.seeded = null; // the seed, dice and score of a seeded run (seeded.js); null in any other
     this.ability = makeAbility(character.ability);
     this.goreStat = goreRecord(); // what Tusk's charge has done (gore.js), for the damage table
+    this.stompStat = stompRecord(); // and Coil's stomps (stomp.js)
+    this.stompChain = 0; // stomps in the chain she is on, and the stacks of damage it has built
+    this.stompStacks = 0;
+    this.natter = null; // Hush's dummy (natter.js), made when first asked for
+    this.decoy = null; // and where he is heckling from this frame, if he is out
     this.overdriveT = 0;
     for (const b of ['damage', 'attackSpeed', 'count', 'size', 'crit', 'maxHp', 'regen', 'shield', 'armor', 'moveSpeed', 'luck', 'xp', 'pickup', 'staminaRegen', 'jump']) this.run.boons[b] = 0;
     this.level = 1;
@@ -446,6 +457,38 @@ class Game {
     this.pc.teleport(spot.x, spot.y, spot.z);
     this.pc.onGround = true;
     if (intro) this.model.playIntro();
+    this.escortFor(ch, spot);
+  }
+
+  /**
+   * What stands beside the hero on the title screen, if the weapon it starts with has something to
+   * show there (weapons.js: showcase; Shadow Soldiers raise a soldier to stand guard). One already
+   * there for the same weapon stays put (a skin was changed, or the hero picked again); any other is
+   * sent away, and sinks out of sight as the new one rises. They are drawn by sync.
+   */
+  escortFor(ch, spot) {
+    const def = WEAPON_BY_ID[ch.weapon];
+    const list = this.escorts || (this.escorts = []);
+    let kept = false;
+    for (const s of list) {
+      if (s.out >= 0) continue;
+      if (s.def === def) kept = true;
+      else s.out = 0;
+    }
+    if (kept || !def || !def.showcase) return;
+    // at the hero's shoulder on the open side of the frame (the camera's left, toward the menu) and
+    // a step behind, so the hero stays in front; on the other side if that ground is blocked or uneven
+    const E = ESCORT;
+    const place = (side) => {
+      const x = spot.x + Math.cos(spot.az) * side * E.side - Math.sin(spot.az) * E.back;
+      const z = spot.z - Math.sin(spot.az) * side * E.side - Math.cos(spot.az) * E.back;
+      return { x, y: this.world.surfaceAt(x, z, spot.y + 1.5), z, side };
+    };
+    const clear = (p) => Math.abs(p.y - spot.y) < 0.5 && !this.world.pointInBox(p.x, p.y + 1, p.z, 0.4);
+    let p = place(-1);
+    if (!clear(p) && clear(place(1))) p = place(1);
+    // facing the lens, turned a little in toward the hero
+    list.push({ def, x: p.x, y: p.y, z: p.z, yaw: spot.az + Math.PI - p.side * E.turn, t: 0, out: -1 });
   }
 
   /** A run left from the pause menu still pays out what it earned. */
@@ -1149,6 +1192,8 @@ class Game {
     m.dragStart = s.dragStart;
     m.uphill = s.uphill;
     m.airAccel = s.airAccel;
+    m.groundSpeed = s.groundSpeed;
+    m.stilts = s.stomp > 0; // a hero who stomps is on stilts (Coil)
     this.hooks = {};
     for (const it of this.run.items) if (it.def.hook) this.hooks[it.def.hook] = it.count;
   }
@@ -1159,8 +1204,11 @@ class Game {
 
   damageMul() {
     const s = this.stats;
-    const air = this.hooks.airDamage && !this.pc.onGround ? 1 + 0.2 * this.hooks.airDamage : 1;
-    return s.damage * (1 + s.momentum * this.speedOver()) * (1 + this.hopStacks * 0.04) * air;
+    // Kite Tail, and Coil's own damage off the ground, while off it
+    const air = this.pc.onGround ? 1 : (1 + 0.2 * (this.hooks.airDamage || 0)) * (1 + (s.airDamage || 0));
+    // Coil's stomp chain (stomp.js)
+    const stomps = 1 + (this.stompStacks || 0) * STILTS.STACK_DMG;
+    return s.damage * (1 + s.momentum * this.speedOver()) * (1 + this.hopStacks * 0.04) * air * stomps;
   }
 
   attackSpeedMul() {
@@ -1890,11 +1938,18 @@ class Game {
       noclipStep(pc, ti, this.cam.pitch, dt);
       return;
     }
+    // Hush's Dash throws her dummy, or swaps her to him (natter.js): it never dashes her
+    if (ti.dashPressed && this.stats.puppet > 0) {
+      ti.dashPressed = false;
+      shift(this);
+    }
     pc.step(dt, ti);
     if (pc.events.length) {
       for (const e of pc.events) this.moveEvent(e);
       pc.events.length = 0;
     }
+    // Coil coming down on an enemy, or on her trampoline (stomp.js)
+    if (this.stats.stomp > 0 && !this.downed) stomp(this);
   }
 
   moveEvent(e) {
@@ -1974,6 +2029,28 @@ class Game {
         au.play('pad', 0.8);
         fx.ring(p.x, p.y + 0.2, p.z, 0.5, 3, 0.35, 0x35e0c8);
         break;
+      case 'bounce':
+        // Coil's stilts throwing her off the ground again: a soft twang and a puff of dust
+        au.play('jump', 0.22, 1.5);
+        fx.dust(p.x, p.y + 0.06, p.z, 2, 0.8, 0.4, 0.35, 0.3);
+        break;
+      case 'launch':
+        // and out of wound springs
+        au.play('pad', 0.5 + e.k * 0.4, 0.85 + e.k * 0.3);
+        fx.dust(p.x, p.y + 0.08, p.z, 6 + Math.round(e.k * 8), 1.6, 0.9, 0.5, 0.5);
+        if (e.k > 0.25) fx.ring(p.x, p.y + 0.15, p.z, 0.4, 1.5 + e.k * 2, 0.3, 0xffc83a);
+        if (e.k >= 1) fx.number(p.x, p.y + 2.6, p.z, 'LAUNCH', 0, '#ffc83a');
+        break;
+      case 'throw':
+        // Hush throws Natter (natter.js)
+        au.play('swing', 0.5, 1.25);
+        break;
+      case 'swap': {
+        // and swaps to him: a puff of smoke where she was and where she is
+        au.play('dash', 0.6, 1.45);
+        for (const [x, y, z] of [[e.x, e.y, e.z], [p.x, p.y, p.z]]) fx.burst(x, y + 1, z, 0x8a4a7a, 12, 3, 0.4, -2, 1.5, 0.32);
+        break;
+      }
       case 'denied':
         au.play('denied', 0.5);
         break;
@@ -2057,6 +2134,9 @@ class Game {
     if (this.haloRun) this.haloUpdate();
     if (this.practice) this.practiceUpdate(dt);
     else if (!this.cheats.noSpawn && !(this.vsMode && this.versus.safe) && !down) this.director.update(dt);
+    // Hush's dummy: his flight and mending, and where he heckles from, for the horde to hunt (natter.js)
+    if (s.puppet > 0) stepNatter(this, dt);
+    this.decoy = decoyOf(this);
     this.enemies.update(dt);
     if (!down) for (const w of this.run.weapons) w.def.update(w, this, dt);
     this.proj.update(dt);
@@ -2236,9 +2316,12 @@ class Game {
     this.model.loosed(this.state === 'title' ? null : this.run.weapons.find((w) => w.def.id === 'crossbows'));
     // Aaron on his anchor line: where it is bitten in
     this.model.line = this.state !== 'title' && !this.downed ? pc.tether : null;
+    // Hush's dummy, off her arm or not (natter.js)
+    this.model.puppet = this.state !== 'title' ? this.natter : null;
     if (this.state === 'title') this.titleShot(dt, px, py, pz);
     else {
       this.model.stopIntro(); // a flourish is for the title screen
+      this.escorts = null; // and so is what stands beside the hero (escortFor): the next title screen raises it afresh
       this.model.update(dt, pc, px, py, pz, this.cam.yaw);
       this.cam.update(dt, px, py, pz, pc.crouching, pc.hspeed, this.world);
     }
@@ -2281,6 +2364,9 @@ class Game {
       if (this.world.ring) for (const p of this.world.pylons) batch.add('beam', p.x, p.y, p.z, 2.4, 90, 2.4, 0, 0, 0, HALO_BEAM);
       for (const w of this.run.weapons) if (w.def.draw) w.def.draw(w, this, batch);
       if (this.ability.def && this.ability.def.draw) this.ability.def.draw(this, this.ability, batch);
+    } else if (this.escorts) {
+      // what stands beside the hero on the title screen (escortFor), until it has sunk out of sight
+      for (let i = this.escorts.length - 1; i >= 0; i--) if (this.escorts[i].def.showcase(this, this.escorts[i], dt, batch)) this.escorts.splice(i, 1);
     }
     this.fx.update(dt, this.camera);
     batch.end();
