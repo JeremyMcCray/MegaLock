@@ -1,6 +1,7 @@
 // Headless checks for the systems that are plain data and logic: permanent upgrades, hero unlocks,
-// weapon evolutions, the stat sheet, key bindings, the practice course, the card tray's queue, and
-// the two newest heroes' weapons and abilities.
+// weapon evolutions, the stat sheet, key bindings, the practice course, the card tray's queue, the
+// shrine circuit, golden statues, the skins kept in the save, and the weapons and abilities of
+// Shank, Jinwoo, Megumi, Scrawl, Kai and Snik & Tusk.
 // Run with: npm test
 
 import { META_UPGRADES, metaCost, metaSpent, defaultMeta, normalizeMeta, metaStats, metaPerks, buyUpgrade, refundAll, shardsFor, heroUnlocked, unlockByFeats, buyHero } from '../src/meta.js';
@@ -17,13 +18,9 @@ import { Projectiles } from '../src/combat.js';
 import { normalizeSkins } from '../src/skins.js';
 import { dosed, MOUTH } from '../src/venom.js';
 import { GORE, gore, goring, goreRecord } from '../src/gore.js';
+import { suite } from '../tools/lib/suite.mjs';
 
-let failed = 0;
-const results = [];
-function check(name, cond, detail) {
-  results.push({ name, ok: !!cond, detail });
-  if (!cond) failed++;
-}
+const { check, done } = suite();
 const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, tomes: [], boons: {}, items: [], ...extra });
 
 // ---------------------------------------------------------------- permanent upgrades
@@ -628,7 +625,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   }
 }
 
-// ---------------------------------------------------------------- Shank, Jinwoo, Megumi, Scrawl and Kai: their weapons and abilities
+// ---------------------------------------------------------------- Shank, Jinwoo, Megumi, Scrawl, Kai and Snik & Tusk: their weapons and abilities
 {
   let ids = 0;
   const foe = (x, z, o = {}) => ({ id: ++ids, x, y: 0, z, r: 0.5, h: 1.6, alive: true, boss: false, elite: false, ...o });
@@ -1632,6 +1629,4 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('and back on the title screen the hero is not red any more', g.state === 'title' && red === false, `state ${g.state}, red ${red}`);
 }
 
-for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);
-console.log(`\n${results.length - failed}/${results.length} passed`);
-process.exit(failed ? 1 : 0);
+done();

@@ -16,18 +16,14 @@ import { CHARACTERS, baseStats } from '../src/data.js';
 import { defaultMeta, buyUpgrade } from '../src/meta.js';
 import { newCheats } from '../src/dev.js';
 import { SpatialHash, mulberry32 } from '../src/util.js';
+import { suite } from '../tools/lib/suite.mjs';
 
 const hadWindow = globalThis.window;
 globalThis.window = { addEventListener() {} }; // main.js waits for the page before it starts
 const { Game } = await import('../src/main.js');
 globalThis.window = hadWindow;
 
-let failed = 0;
-const results = [];
-function check(name, cond, detail) {
-  results.push({ name, ok: !!cond, detail });
-  if (!cond) failed++;
-}
+const { check, done } = suite();
 
 // ---------------------------------------------------------------- two stand-in games
 
@@ -352,11 +348,10 @@ const fellBoss = (T) => {
   const zones = A.zones.list.length;
   B.zones.spawn({ type: 'telegraph', x: p.x + 30, y: p.y, z: p.z, r: 3.6, life: 1, damage: 5 });
   B.zones.spawn({ type: 'shock', x: p.x + 30, y: p.y, z: p.z, r: 2, speed: 17, maxR: 46, life: 9, damage: 5 });
-  B.zones.spawn({ type: 'telegraph', friendly: true, x: p.x + 30, y: p.y, z: p.z, r: 3, life: 1, damage: 5 });
   B.zones.spawn({ type: 'flame', x: p.x + 30, y: p.y, z: p.z, r: 3, life: 1, damage: 5, tick: 0.3 });
   la.pump();
   const got = A.zones.list.slice(zones);
-  check('blast circles and shockwaves are there for both', got.length === 2 && got[0].type === 'telegraph' && got[0].r === 3.6 && got[1].type === 'shock' && got[1].speed === 17 && got[1].maxR === 46 && B.zones.list.length === 4);
+  check('blast circles and shockwaves are there for both', got.length === 2 && got[0].type === 'telegraph' && got[0].r === 3.6 && got[1].type === 'shock' && got[1].speed === 17 && got[1].maxR === 46 && B.zones.list.length === 3);
   run(1.2);
 
   // a bloat going off next to both heroes, and an enemy that walks into the wrong one
@@ -790,6 +785,4 @@ const fellBoss = (T) => {
   check('and the rival sees how far round the other is', B.versus.rival.hl === 1 && A.versus.rival.hl >= 0 && A.versus.rival.hl < 0.05);
 }
 
-for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);
-console.log(`\n${results.length - failed}/${results.length} passed`);
-process.exit(failed ? 1 : 0);
+done();

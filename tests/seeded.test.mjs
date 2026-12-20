@@ -43,18 +43,14 @@ import { CHARACTERS, CHARACTER_BY_ID, baseStats, computeStats } from '../src/dat
 import { defaultMeta, buyUpgrade } from '../src/meta.js';
 import { newCheats } from '../src/dev.js';
 import { SpatialHash, mulberry32 } from '../src/util.js';
+import { suite } from '../tools/lib/suite.mjs';
 
 const hadWindow = globalThis.window;
 globalThis.window = { addEventListener() {} }; // main.js waits for the page before it starts
 const { Game } = await import('../src/main.js');
 globalThis.window = hadWindow;
 
-let failed = 0;
-const results = [];
-function check(name, cond, detail) {
-  results.push({ name, ok: !!cond, detail });
-  if (!cond) failed++;
-}
+const { check, done } = suite();
 const throws = (fn) => {
   try {
     fn();
@@ -489,6 +485,4 @@ const siteList = (w) => w.sites.map((s) => `${s.type}:${s.x.toFixed(2)}:${s.z.to
   check('and restarts as the course', A.practice && A.seeded === null);
 }
 
-for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);
-console.log(`\n${results.length - failed}/${results.length} passed`);
-process.exit(failed ? 1 : 0);
+done();

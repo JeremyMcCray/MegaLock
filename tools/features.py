@@ -96,8 +96,9 @@ with sync_playwright() as p:
     pg.close()
 
     # ---- C. evolutions: every weapon, in groups of four
-    ids = ['cleaver','sixgun','ember','stormrod','halo','orbit','hatchet','afterburn','frost','longbow','mines','chakram']
-    for gi in range(0, 13, 4):
+    ids = ['cleaver','sixgun','ember','stormrod','halo','orbit','hatchet','afterburn','frost','longbow','mines','chakram',
+           'shotgun','daggers','dogs','crayon','riptide','blowpipe','blades']
+    for gi in range(0, len(ids), 4):
         grp = ids[gi:gi+4]
         pg = page(); start(pg, 'zip')
         st = pg.evaluate("""(grp) => { const g = window.MEGALOCK, run = g.run;
@@ -139,7 +140,7 @@ with sync_playwright() as p:
         pg = page(); start(pg, ch, "g.run.boons.maxHp += 400; g.applyStats(true); window.__uses = 0; const u = g.ability.def.use; g.ability.def = { ...g.ability.def, use: (a, b) => { const r = u(a, b); if (r !== false) window.__uses++; return r; } };")
         r = run(pg, 75)
         uses = pg.evaluate("() => [window.__uses, window.MEGALOCK.ability.cd, document.getElementById('ability').className, document.getElementById('abkey').textContent]")
-        if ch in ('dusty', 'shank', 'jinwoo', 'megumi', 'scrawl', 'kai', 'snik', 'aaron'): shot(pg, 'd_' + ch)
+        if ch != 'zip': shot(pg, 'd_' + ch)
         dmg = int(r['ability'].split(' ')[1][:-3])
         needs_dmg = ch not in ('zip',)
         check(f'{ch}: {r["ability"]}, used {uses[0]}x', r['state'] != 'dead' and uses[0] >= 2 and (dmg > 0 or not needs_dmg), f'key {uses[3]} lvl {r["level"]} kills {r["kills"]}')
@@ -167,7 +168,7 @@ with sync_playwright() as p:
     check('seven minutes in: the director sends lancers', st['lancers'] > 0 or r['kills'] > 100, json.dumps(st) + ' ' + r['log'][-1])
     # ---- G. death screen pays shards
     before = pg.evaluate("() => window.MEGALOCK.save.meta.shards")
-    pg.evaluate("() => { const g = window.MEGALOCK; g.run.revives = 0; g.hp = 1; g.guardT = 0; g.pc.iframes = 0; for (let i = 0; i < 20 && g.state !== 'dead'; i++) { g.hurtT = 0; g.hurtPlayer(99999, null); g.step(1/60); } }")
+    pg.evaluate("() => { const g = window.MEGALOCK; g.run.revives = 0; g.hp = 1; for (let i = 0; i < 20 && g.state !== 'dead'; i++) { g.hurtCd = 0; g.invulnT = 0; g.hurtPlayer(99999, null); g.step(1/60); } }")
     pg.wait_for_timeout(150); pg.screenshot(path=str(out / 'g_dead.png'))
     st = pg.evaluate("() => { const g = window.MEGALOCK; return { state: g.state, shards: g.save.meta.shards, reward: document.getElementById('end-reward').innerText, rec: g.save.records }; }")
     check('dying pays shards and shows them', st['state'] == 'dead' and st['shards'] > before and str(st['shards'] - before) in st['reward'], json.dumps(st))

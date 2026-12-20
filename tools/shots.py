@@ -11,12 +11,11 @@ out = pathlib.Path(tempfile.gettempdir()) / 'megalock_shots'; out.mkdir(parents=
 PRE = """
 async (char) => { const g = window.MEGALOCK; g.frame = () => {}; await new Promise(r => setTimeout(r, 60)); g.startRun(char || 'zip');
   window.sim = (secs, fn) => { const dt = 1/60; for (let t = 0; t < secs; t += dt) { if (g.state === 'choice') { g.ui.pick(0); continue; } if (g.ui.tray) g.ui.trayPick(0); if (fn) fn(t); g.step(dt); } g.draw(); };
-  window.give = (...ids) => { for (const id of ids) { const d = g.run.weapons.find(w => w.def.id === id); if (!d) { const mod = g.constructor; } } };
 }
 """
 SCENES = {
   # name: (character, js)
-  'weapons_a': ('zip', "const g=MEGALOCK; const W=g.run.weapons; g.run.boons.maxHp=5000; g.applyStats(true); g.stageTime=200; sim(14, t => { g.input.keys.add('KeyW'); g.cam.yaw += 0.01; }); g.cam.pitch=-0.45;  sim(0.5);"),
+  'weapons_a': ('zip', "const g=MEGALOCK; g.run.boons.maxHp=5000; g.applyStats(true); g.stageTime=200; sim(14, t => { g.input.keys.add('KeyW'); g.cam.yaw += 0.01; }); g.cam.pitch=-0.45;  sim(0.5);"),
   'levelup': ('kai', "const g=MEGALOCK; g.gainXp(40); g.step(1/60); g.draw();"),
   'pause': ('jinwoo', "const g=MEGALOCK; sim(3, t => g.input.keys.add('KeyW')); g.noLock=false; g.pause(); g.draw();"),
   'boss': ('zip', "const g=MEGALOCK; g.run.boons.maxHp=9000; g.applyStats(true); const o=g.objects.gate; g.pc.teleport(o.x+3,o.y+0.2,o.z); g.objects.update(0.01); g.summonBoss(o); g.cam.yaw=Math.atan2(-(g.enemies.boss.x-g.pc.pos.x), -(g.enemies.boss.z-g.pc.pos.z)); sim(5.2, t => { const b=g.enemies.boss; if(b) g.cam.yaw=Math.atan2(-(b.x-g.pc.pos.x), -(b.z-g.pc.pos.z)); g.input.keys.add('KeyS'); });"),

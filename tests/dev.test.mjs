@@ -9,13 +9,9 @@ import { makePracticeWorld } from '../src/world.js';
 import { PlayerController } from '../src/player.js';
 import { GAME } from '../src/config.js';
 import { mulberry32 } from '../src/util.js';
+import { suite } from '../tools/lib/suite.mjs';
 
-let failed = 0;
-const results = [];
-function check(name, cond, detail) {
-  results.push({ name, ok: !!cond, detail });
-  if (!cond) failed++;
-}
+const { check, done } = suite();
 
 function fakeGame(hero = 'zip') {
   const world = makePracticeWorld();
@@ -226,6 +222,4 @@ function fakeGame(hero = 'zip') {
   check('leaving noclip underground puts the hero back on the surface', p.y >= g.world.heightAt(p.x, p.z) && pc.vel.x === 0 && pc.prevPos.y === p.y, `${(p.y - g.world.heightAt(p.x, p.z)).toFixed(2)} m above`);
 }
 
-for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);
-console.log(`\n${results.length - failed}/${results.length} passed`);
-process.exit(failed ? 1 : 0);
+done();

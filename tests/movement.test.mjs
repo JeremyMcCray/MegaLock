@@ -5,15 +5,10 @@
 import { PlayerController } from '../src/player.js';
 import { makeTestWorld } from '../src/world.js';
 import { MOVE as M, GAME } from '../src/config.js';
+import { suite } from '../tools/lib/suite.mjs';
 
 const DT = GAME.TICK;
-let failed = 0;
-const results = [];
-
-function check(name, cond, detail) {
-  results.push({ name, ok: !!cond, detail });
-  if (!cond) failed++;
-}
+const { check, done } = suite();
 
 function make(x = -8, z = 0, yaw = -Math.PI / 2) {
   // yaw -PI/2 faces +X
@@ -490,6 +485,4 @@ function run(pc, inp, sec, each) {
   check('jump pad launches', apex > 5, `apex ${apex.toFixed(2)} m`);
 }
 
-for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);
-console.log(`\n${results.length - failed}/${results.length} passed`);
-process.exit(failed ? 1 : 0);
+done();

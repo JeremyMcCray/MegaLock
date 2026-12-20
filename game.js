@@ -32021,9 +32021,6 @@ void main() {
       this.rnd = mulberry32(seed * 7919 + 13);
     }
     // ---------------------------------------------------------------- terrain
-    hIndex(i, j) {
-      return j * this.n + i;
-    }
     /** Height of the terrain mesh at (x, z). Matches the render mesh triangle for triangle. */
     heightAt(x, z) {
       const c2 = this.cell;
@@ -40318,12 +40315,11 @@ void main() {
     /**
      * type: 'flame' | 'mine' | 'bomblet' | 'shock' | 'telegraph'
      * common: x,y,z, r, life, damage, weapon, tick
-     * A `telegraph` with `friendly` set hurts enemies instead of the player when it goes off.
      */
     spawn(o) {
       const z = { t: 0, tickT: 0, armed: false, r0: o.r, ...o };
       this.list.push(z);
-      if ((z.type === "shock" || z.type === "telegraph" && !z.friendly) && !o.echo && this.g.coop) this.g.versus.coop.hazard("z", z);
+      if ((z.type === "shock" || z.type === "telegraph") && !o.echo && this.g.coop) this.g.versus.coop.hazard("z", z);
       return z;
     }
     count(type) {
@@ -40390,13 +40386,7 @@ void main() {
             g.fx.burst(z.x, z.y + 0.5, z.z, 16742972, 22, 9, 0.5);
             g.audio.play("boom", 0.7);
             g.camShake(0.25);
-            if (z.friendly) {
-              g.enemies.forRadius(z.x, z.z, z.r, (e, d) => {
-                const k = d > 0.01 ? 1 / d : 0;
-                g.hitEnemy(e, z.damage, z.weapon, (e.x - z.x) * k, (e.z - z.z) * k, 7);
-              });
-            } else if (Math.hypot(pl.x - z.x, pl.z - z.z) < z.r && pl.y - z.y < 3.2) g.hurtPlayer(z.damage, null);
-            if (z.onBlast) z.onBlast(z);
+            if (Math.hypot(pl.x - z.x, pl.z - z.z) < z.r && pl.y - z.y < 3.2) g.hurtPlayer(z.damage, null);
           }
         }
         if (dead) this.list.splice(i, 1);
@@ -40422,9 +40412,8 @@ void main() {
           batch.add("zring", z.x, y + 0.5, z.z, z.r * 0.985, 1, z.r * 0.985, 0, 0, 0, colorScale(16752714, f2));
         } else if (z.type === "telegraph") {
           const k = clamp2(z.t / (z.t + z.life), 0, 1);
-          const col2 = z.friendly ? 16753210 : 16726843;
-          batch.add("zring", z.x, y, z.z, z.r, 1, z.r, 0, 0, 0, col2);
-          batch.add("zsoft", z.x, y, z.z, z.r * k, 1, z.r * k, 0, 0, 0, col2);
+          batch.add("zring", z.x, y, z.z, z.r, 1, z.r, 0, 0, 0, 16726843);
+          batch.add("zsoft", z.x, y, z.z, z.r * k, 1, z.r * k, 0, 0, 0, 16726843);
         }
       }
     }

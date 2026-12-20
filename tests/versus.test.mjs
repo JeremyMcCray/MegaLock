@@ -13,13 +13,9 @@ import { defaultMeta, buyUpgrade } from '../src/meta.js';
 import { ACTIONS, defaultBinds } from '../src/input.js';
 import { newCheats } from '../src/dev.js';
 import { mulberry32 } from '../src/util.js';
+import { suite } from '../tools/lib/suite.mjs';
 
-let failed = 0;
-const results = [];
-function check(name, cond, detail) {
-  results.push({ name, ok: !!cond, detail });
-  if (!cond) failed++;
-}
+const { check, done } = suite();
 
 // ---------------------------------------------------------------- who takes a round
 {
@@ -1096,6 +1092,4 @@ function table() {
   check('nothing hurts once the run is over', fall.hp === 50);
 }
 
-for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);
-console.log(`\n${results.length - failed}/${results.length} passed`);
-process.exit(failed ? 1 : 0);
+done();

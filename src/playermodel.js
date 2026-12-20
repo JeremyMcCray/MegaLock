@@ -969,10 +969,10 @@ function shinParts(c, kind) {
   return p;
 }
 
-// where the cape, scarf or coat-tails hang from (chest space), and what they are
-// the newer heroes wear their own heads over one of the existing outfits; a head that has none
-// of its own is dressed as Zip
+// a head with no outfit of its own is worn over another's (Dusty's brim over Zip's jacket); a head
+// in neither table is dressed as Zip
 const BODY = { brim: 'cap' };
+// where the cape, scarf or coat-tails hang from (chest space), and what they are
 const TAIL_AT = { tousled: [0.185, 0.01, 0.03], cap: [0, 0.55, -0.15], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17] };
 // how far the tail swings with speed and falls: a short jacket's hem only flips up a little
 const TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8, tousled: 0.75 };

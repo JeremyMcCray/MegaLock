@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import * as THREE from 'three';
 import { render, gather, frameOf, boundsOf, writePng, sheet as tile } from './lib/raster.mjs';
+import { listSubjects } from './lib/subjects.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -179,7 +180,8 @@ for (const grp of groups) {
     const { Batch } = await import('../src/fx.js');
     const b = await timed('batch', () => new Batch(new THREE.Group()));
     const tiles = [];
-    for (const k of ['gem', 'coin', 'power', 'bullet', 'fire', 'axe', 'arrow', 'shank', 'shade', 'wolf', 'wolfpale', 'ox', 'nue', 'wax', 'scuff', 'wave', 'icicle', 'dart', 'disc', 'mine', 'stone', 'seed', 'orb', 'boulder']) {
+    // the same models tools/photo.mjs offers as fx:<id>
+    for (const k of (await listSubjects()).fx) {
       const m = b.kinds[k].mesh;
       tiles.push({ name: k, items: [{ geometry: m.geometry, unlit: !!m.material.isMeshBasicMaterial }] });
     }

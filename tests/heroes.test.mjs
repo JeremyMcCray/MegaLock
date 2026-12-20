@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import * as THREE from 'three';
 import { suite, makeGame, Bot, CHARACTERS } from '../tools/lib/headless.mjs';
 import { checkHero } from '../tools/lib/herocheck.mjs';
 import { render, gather, encodePng, label } from '../tools/lib/raster.mjs';
@@ -52,6 +53,11 @@ for (const ch of CHARACTERS) {
     }
   }
   check('one of every kind of subject builds', !bad.length, bad.join('; '));
+  // a model taken out of the game must come off the list too, or `photo.mjs fx` and `modelshots.mjs fx` stop on it
+  const { Batch } = await import('../src/fx.js');
+  const kinds = new Batch(new THREE.Group()).kinds;
+  const gone = (await expand('fx')).map((s) => s.slice(3)).filter((id) => !kinds[id]);
+  check('every fx subject is a model the game still has', !gone.length, gone.join(', '));
   let refused = '';
   try {
     await build('hero:nobody');
@@ -86,6 +92,7 @@ for (const ch of CHARACTERS) {
   const dry = spawnSync(process.execPath, [path.join(ROOT, 'tools/hero.mjs'), 'new', 'zed', '--name', 'Zed', '--json'], { encoding: 'utf8' });
   const plan = dry.status === 0 ? JSON.parse(dry.stdout) : null;
   check('the scaffold says where a new hero goes, and writes nothing unasked', plan && !plan.written && plan.places.map((p) => p.file).join() === 'src/data.js,src/abilities.js,src/icons.js' && !fs.readFileSync(path.join(ROOT, 'src/data.js'), 'utf8').includes("id: 'zed'"), dry.stderr);
+  check('a new hero goes in before the locked ones', !CHARACTERS.some((c) => c.unlock) || (plan && plan.places[0].where === 'CHARACTERS, before the locked heroes'), plan && plan.places[0].where);
   const taken = spawnSync(process.execPath, [path.join(ROOT, 'tools/hero.mjs'), 'new', 'kai'], { encoding: 'utf8' });
   check('it refuses a hero that exists', taken.status === 1 && /already a hero/.test(taken.stderr));
 

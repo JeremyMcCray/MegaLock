@@ -128,10 +128,6 @@ export class World {
 
   // ---------------------------------------------------------------- terrain
 
-  hIndex(i, j) {
-    return j * this.n + i;
-  }
-
   /** Height of the terrain mesh at (x, z). Matches the render mesh triangle for triangle. */
   heightAt(x, z) {
     const c = this.cell;

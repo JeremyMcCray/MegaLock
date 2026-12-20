@@ -19,18 +19,14 @@ import { newCheats } from '../src/dev.js';
 import { SpatialHash, mulberry32 } from '../src/util.js';
 import { SceneBuilder } from '../src/scene.js';
 import { buildRing, ringFrame } from '../src/haloscene.js';
+import { suite } from '../tools/lib/suite.mjs';
 
 const hadWindow = globalThis.window;
 globalThis.window = { addEventListener() {} }; // main.js waits for the page before it starts
 const { Game } = await import('../src/main.js');
 globalThis.window = hadWindow;
 
-let failed = 0;
-const results = [];
-function check(name, cond, detail) {
-  results.push({ name, ok: !!cond, detail });
-  if (!cond) failed++;
-}
+const { check, done } = suite();
 
 const L = HALO.L;
 const DT = GAME.TICK;
@@ -500,6 +496,4 @@ function makeGame() {
   setRing(0);
 }
 
-for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail && !r.ok ? '  (' + r.detail + ')' : r.detail ? '  [' + r.detail + ']' : ''}`);
-console.log(`\n${results.length - failed}/${results.length} passed`);
-if (failed) process.exit(1);
+done();

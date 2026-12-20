@@ -1,4 +1,4 @@
-// Projectiles (player and hostile) and ground zones (flames, mines, boss shockwaves).
+// Projectiles (player and hostile) and ground zones (flames, mines, boss shockwaves and blast circles).
 // Both are plain pooled objects drawn through FX.batch each frame.
 
 import { clamp } from './util.js';
@@ -219,13 +219,12 @@ export class Zones {
   /**
    * type: 'flame' | 'mine' | 'bomblet' | 'shock' | 'telegraph'
    * common: x,y,z, r, life, damage, weapon, tick
-   * A `telegraph` with `friendly` set hurts enemies instead of the player when it goes off.
    */
   spawn(o) {
     const z = { t: 0, tickT: 0, armed: false, r0: o.r, ...o };
     this.list.push(z);
     // co-op: shockwaves and blast circles are there for both players
-    if ((z.type === 'shock' || (z.type === 'telegraph' && !z.friendly)) && !o.echo && this.g.coop) this.g.versus.coop.hazard('z', z);
+    if ((z.type === 'shock' || z.type === 'telegraph') && !o.echo && this.g.coop) this.g.versus.coop.hazard('z', z);
     return z;
   }
 
@@ -299,13 +298,7 @@ export class Zones {
           g.fx.burst(z.x, z.y + 0.5, z.z, 0xff7a3c, 22, 9, 0.5);
           g.audio.play('boom', 0.7);
           g.camShake(0.25);
-          if (z.friendly) {
-            g.enemies.forRadius(z.x, z.z, z.r, (e, d) => {
-              const k = d > 0.01 ? 1 / d : 0;
-              g.hitEnemy(e, z.damage, z.weapon, (e.x - z.x) * k, (e.z - z.z) * k, 7);
-            });
-          } else if (Math.hypot(pl.x - z.x, pl.z - z.z) < z.r && pl.y - z.y < 3.2) g.hurtPlayer(z.damage, null);
-          if (z.onBlast) z.onBlast(z);
+          if (Math.hypot(pl.x - z.x, pl.z - z.z) < z.r && pl.y - z.y < 3.2) g.hurtPlayer(z.damage, null);
         }
       }
       if (dead) this.list.splice(i, 1);
@@ -332,9 +325,8 @@ export class Zones {
         batch.add('zring', z.x, y + 0.5, z.z, z.r * 0.985, 1, z.r * 0.985, 0, 0, 0, colorScale(0xffa04a, f));
       } else if (z.type === 'telegraph') {
         const k = clamp(z.t / (z.t + z.life), 0, 1);
-        const col = z.friendly ? 0xffa23a : 0xff3b3b;
-        batch.add('zring', z.x, y, z.z, z.r, 1, z.r, 0, 0, 0, col);
-        batch.add('zsoft', z.x, y, z.z, z.r * k, 1, z.r * k, 0, 0, 0, col);
+        batch.add('zring', z.x, y, z.z, z.r, 1, z.r, 0, 0, 0, 0xff3b3b);
+        batch.add('zsoft', z.x, y, z.z, z.r * k, 1, z.r * k, 0, 0, 0, 0xff3b3b);
       }
     }
   }

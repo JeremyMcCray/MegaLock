@@ -11,18 +11,14 @@ import { defaultMeta, shardsFor } from '../src/meta.js';
 import { newCheats } from '../src/dev.js';
 import { makeTestWorld } from '../src/world.js';
 import { SpatialHash } from '../src/util.js';
+import { suite } from '../tools/lib/suite.mjs';
 
 const hadWindow = globalThis.window;
 globalThis.window = { addEventListener() {} }; // main.js waits for the page before it starts
 const { Game } = await import('../src/main.js');
 globalThis.window = hadWindow;
 
-let failed = 0;
-const results = [];
-function check(name, cond, detail) {
-  results.push({ name, ok: !!cond, detail });
-  if (!cond) failed++;
-}
+const { check, done } = suite();
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 const noop = () => {};
 const sink = (own = {}) => new Proxy(own, { get: (t, k) => (k in t ? t[k] : noop) });
@@ -360,6 +356,4 @@ function fixedDice(fn) {
   check('lowering the level never takes back what a run has earned', firstGain > 0 && twice.finishRecords(false).gain === 0 && twice.save.meta.shards === firstGain);
 }
 
-for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);
-console.log(`\n${results.length - failed}/${results.length} passed`);
-process.exit(failed ? 1 : 0);
+done();

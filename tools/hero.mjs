@@ -176,7 +176,7 @@ if (cmd === 'sim') {
     console.log(`${pad('hero', 9)}${lpad('dps', 6)}${lpad('weapon', 8)}${lpad('ability', 8)}${lpad('uses', 6)}${lpad('kills', 7)}${lpad('level', 7)}${lpad('hurt/min', 10)}${lpad(opts.mortal ? 'died' : 'downs', 7)}${lpad('top m/s', 9)}  problems`);
     for (const r of rows.sort((a, b) => b.dps - a.dps)) console.log(`${pad(r.hero, 9)}${lpad(r.dps, 6)}${lpad(r.weaponDps, 8)}${lpad(r.abilityDps, 8)}${lpad(r.abilityUses, 6)}${lpad(r.kills, 7)}${lpad(r.level, 7)}${lpad(r.hurtPerMin, 10)}${lpad(opts.mortal ? r.died : r.downs, 7)}${lpad(r.topSpeed, 9)}  ${[...r.errors, ...r.drawFaults].slice(0, 2).join('; ') || '-'}`);
     console.log('\nThe bot takes random cards, so weapons it picks up add to dps; weapon is the starting weapon alone.');
-    if (style === 'kite') console.log('Kiting keeps the horde at arm’s length, which undersells melee (Rook’s cleaver): compare with --style stand too.');
+    if (style === 'kite') console.log('Kiting keeps the horde at arm’s length, which undersells melee (Aaron’s blades, Shank’s shotgun): compare with --style stand too.');
   }
   process.exit(rows.some((r) => r.errors.length || r.drawFaults.length) ? 1 : 0);
 }
@@ -252,10 +252,18 @@ if (cmd === 'new') {
   {
     const f = 'src/data.js';
     const t = src(f);
-    const mark = t.indexOf('  // The three below start locked.');
-    const at = mark >= 0 ? mark : t.indexOf('];\nexport const CHARACTER_BY_ID');
+    // the locked heroes come last: a new one goes before the first of them, above the comment on it
+    const locked = CHARACTERS.find((c) => c.unlock);
+    const idAt = locked ? t.indexOf(`\n    id: '${locked.id}',`) : -1;
+    let mark = idAt >= 0 ? t.lastIndexOf('\n  {', idAt) + 1 : -1;
+    while (mark > 0) {
+      const prev = t.lastIndexOf('\n', mark - 2) + 1;
+      if (!t.startsWith('  //', prev)) break;
+      mark = prev;
+    }
+    const at = mark > 0 ? mark : t.indexOf('];\nexport const CHARACTER_BY_ID');
     if (at < 0) fail(`cannot find where CHARACTERS ends in ${f}`);
-    places.push({ file: f, at, text: dataText, where: mark >= 0 ? 'CHARACTERS, before the locked heroes' : 'the end of CHARACTERS' });
+    places.push({ file: f, at, text: dataText, where: mark > 0 ? 'CHARACTERS, before the locked heroes' : 'the end of CHARACTERS' });
   }
   {
     const f = 'src/abilities.js';
@@ -281,7 +289,7 @@ if (cmd === 'new') {
     `Balance: node tools/hero.mjs sim ${id} ${like.id} --secs 180`,
     ...(knownHead ? [] : [`"${head}" is a new head: add it to headParts and TAIL_AT (src/playermodel.js) and HEAD, BACK (src/gear.js)`]),
     weapon === like.weapon && !opts.weapon ? `They use ${like.name}'s weapon (${weapon}). A weapon of their own: WEAPONS + EVOLUTIONS (src/weapons.js), BUILD (src/gear.js), ICONS (src/icons.js)` : '',
-    'tests/systems.test.mjs counts the open heroes ("three heroes start locked, eleven open"): add one',
+    `tests/systems.test.mjs counts the heroes open from the start (${CHARACTERS.filter((c) => !c.unlock).length} now): add one`,
     'README.md: the hero list under Play; npm run build; npm test',
   ].filter(Boolean);
 

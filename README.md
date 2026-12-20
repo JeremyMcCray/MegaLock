@@ -68,15 +68,15 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
   Sixgun in a holster on the hip, the Storm Rod as a crown of lightning, Heavy Blast as a double
   barrel slung across the back, the Longbow over it, Hatchets crossed through the belt, Trip Mines
   strapped to the thighs, Shadow Fang as knives in the boots, Afterburn as jets on the heels that
-  burn as you run, Frost Nova as a pauldron of ice, Orbit Stones circling the waist,
-  a Halo over the head, the Cleaver at the hip, the Ember Wand
-  through the belt, the Chakram between the shoulder blades, Divine Dogs as a wolf of shadow
-  curled on the right shoulder, Wax Scrawl as a crayon tucked behind the right ear, Riptide as
-  a band of seawater round the left wrist with a little wave curling off it, Spit Darts as a
-  bracer of poison darts round the right forearm and Twin Blades as a sheathed blade down the back
-  of each thigh. An evolved weapon is worn in a grander form.
-  Shank's shotgun, Jinwoo's daggers, Scrawl's crayon, Snik's blowpipe and Aaron's blades are
-  already in their hands, and Megumi's wolves already in his shadow, so those six are not worn twice. A co-op partner or a rival is drawn wearing theirs.
+  burn as you run, Frost Nova as a pauldron of ice, Orbit Stones circling the waist, a Halo over the
+  head, the Cleaver at the hip, the Ember Wand through the belt, the Chakram between the shoulder
+  blades, Divine Dogs as a wolf of shadow curled on the right shoulder, Wax Scrawl as a crayon
+  tucked behind the right ear, Riptide as a band of seawater round the left wrist with a little wave
+  curling off it, Spit Darts as a bracer of poison darts round the right forearm and Twin Blades as
+  a sheathed blade down the back of each thigh. An evolved weapon is worn in a grander form. Shank's
+  shotgun, Jinwoo's daggers, Scrawl's crayon, Snik's blowpipe and Aaron's blades are already in
+  their hands, and Megumi's wolves already in his shadow, so those six are not worn twice. A co-op
+  partner or a rival is drawn wearing theirs.
 - **Banish.** With level-up cards in the tray, press B and then the number of a new weapon or tome:
   it is never offered again this run and you get three fresh cards. B again cancels. One banish and
   three rerolls per run to start with.
@@ -148,55 +148,65 @@ Three things about the horde hold at every level:
   damage, speed and so on, plus extra rerolls and banishes, starting gold, more shards per run and
   one revive per run. Refund all gives every shard back, so nothing bought there is a mistake.
 - **Heroes.** Nine in all. Eight are open from the start: Zip, Shank (a shotgun up close, a fan of
-  ricocheting shanks), Jinwoo (twin daggers, shadow soldiers raised where enemies fell), Megumi
-  (a pair of shadow wolves that lunge out of his shadow to bite whatever is close, and Ten Shadows:
-  an ox, a wolf and a great owl that rise from it and charge in straight lines through the crowd),
-  Scrawl, Kai Frost, Snik & Tusk and Aaron Hunter. Megumi keeps his hands locked together in a sign in front of him, letting
-  go only to slide, climb or ride a slope. Scrawl is a doodle come off a page of a notebook: a
-  sheet of ruled paper for a chest, stick-thin ink limbs, a scribble for hair and a wax crayon in
-  his fist. He scribbles jagged lines of crayon out through the nearest enemy, cutting everything
-  along them, and his Fight Cloud is a scuffle cloud with arms and legs flailing out of it that
-  tumbles after the horde, dragging in and pummelling whatever it catches. Kai is a surfer with
-  frost-white hair swept to one side, an open ice-blue jacket over a bare chest, torn board shorts,
-  bare feet and a jagged crystal surfboard tucked under his right arm. Riptide sends a wave rolling
-  out in a straight line at the nearest enemy, hitting everything in its way and pushing it back.
-  Cold Snap sends out a frozen wave of its own, and for 6 s every wave freezes into a trail of ice
-  behind it: enemies on the ice are chilled and hurt, and on it Kai moves 35% faster and his
-  slides barely slow. When the time is up the ice melts. A slide on the ice faster than 17.5 m/s
-  keeps it freezing under him wherever he goes, and none of it melts, until he drops below that
-  speed; all that time a frozen wave rides at the nose of his board, hitting and chilling whatever
-  it reaches and throwing it aside. Faster than 17.5 m/s his slides lose nothing to friction, and
-  his soft speed cap starts at 17.6 m/s rather than everyone else's 14, so on the flat a slide that
-  fast never ends. A hill pulls his slides back half as hard as anyone's going up it and just as
-  hard down it, so he rides hills like waves. There, on the ice and down any slope he surfs, he
-  drops the board under his feet and rides it. Snik & Tusk are two: a small, hunched goblin in a
-  hood of leather patches,
-  his ears out to the sides as long as his head is wide and a bone blowpipe at his lips, perched
-  in the saddle of a bulky boar with oversized curved tusks and a bristly mohawk down his spine.
-  Tusk goes where you steer, facing the way he runs (or backing up, if that is toward the camera),
-  and Snik turns in the saddle to aim. Faster than 14 m/s Tusk charges: he puts his head down, his
-  tusks glow hot and stream sparks, and whatever is just in front of him is gored, thrown aside
-  and too dazed to hit back for half a second. A gore does 20 damage at 14 m/s, more the faster
-  he goes, and grows with his level as thorns do; each enemy is gored once a pass. Spit Darts is a volley of poison darts, one at each of the
-  nearest enemies in mid range: each stings, and its poison hurts again every half second for
-  3 s, up to four doses in one enemy. Hog Launch: Tusk bucks and kicks Snik high into the air,
-  and for 3 s he spins up there raining lobbed poison darts on every enemy below, then crashes
-  back into the saddle, throwing back whatever is close. Aaron Hunter is a tall, lean soldier with
-  short, messy dark-brown hair and big green eyes, in a light-brown military jacket cropped at the
-  ribs with crossed swords on a shield sewn on its back and over his heart, white trousers, a brown
-  sash and tall leather boots, a long blade in each hand and the gear of his anchor line on his
-  hips. Twin Blades cut twice at the nearest enemy, and the faster he is moving the harder and
-  farther they cut: twice as hard at 20 m/s. Anchor Line shoots an anchor where the crosshair
-  points, up to 60 m away, spearing whatever it passes. It bites into the wall, roof or ground it
-  hits and the line winds him in toward it at 11 m/s, swinging, until the ability key is pressed
-  again; then he flies on with all the speed he had. The line takes in any slack as he goes, so it
-  is never longer than he is from the anchor. While he is on the line, Dash vents steam from the gear instead of dashing: a burst on the press and a steady jet while it is held, the way he steers
-  (forward is where the camera looks, up or down with it) or on along his swing with no key held.
-  The steam bar under the stamina bars pays for each shot and every burst. It refills while he is
-  off the line, and with every kill. Flying fast past enemies on the line cuts them, and on it he
-  goes no faster than 28 m/s. Dusty opens by a deed (beat a boss) or can be bought with shards
-  from the title screen. Pick Shank there (or click him again) and he tucks the
-  shotgun into his belt, runs a comb through his pompadour and draws it again with a spin.
+  ricocheting shanks), Jinwoo (twin daggers, shadow soldiers raised where enemies fell), Megumi (a
+  pair of shadow wolves that lunge out of his shadow to bite whatever is close, and Ten Shadows: an
+  ox, a wolf and a great owl that rise from it and charge in straight lines through the crowd),
+  Scrawl, Kai Frost, Snik & Tusk and Aaron Hunter. Dusty opens by a deed (beat a boss) or can be
+  bought with shards from the title screen.
+
+  Pick Shank there (or click him again) and he tucks the shotgun into his belt, runs a comb through
+  his pompadour and draws it again with a spin.
+
+  Megumi keeps his hands locked together in a sign in front of him, letting go only to slide, climb
+  or ride a slope.
+
+  Scrawl is a doodle come off a page of a notebook: a sheet of ruled paper for a chest, stick-thin
+  ink limbs, a scribble for hair and a wax crayon in his fist. He scribbles jagged lines of crayon
+  out through the nearest enemy, cutting everything along them, and his Fight Cloud is a scuffle
+  cloud with arms and legs flailing out of it that tumbles after the horde, dragging in and
+  pummelling whatever it catches.
+
+  Kai is a surfer with frost-white hair swept to one side, an open ice-blue jacket over a bare
+  chest, torn board shorts, bare feet and a jagged crystal surfboard tucked under his right arm.
+  Riptide sends a wave rolling out in a straight line at the nearest enemy, hitting everything in
+  its way and pushing it back. Cold Snap sends out a frozen wave of its own, and for 6 s every wave
+  freezes into a trail of ice behind it: enemies on the ice are chilled and hurt, and on it Kai
+  moves 35% faster and his slides barely slow. When the time is up the ice melts. A slide on the ice
+  faster than 17.5 m/s keeps it freezing under him wherever he goes, and none of it melts, until he
+  drops below that speed; all that time a frozen wave rides at the nose of his board, hitting and
+  chilling whatever it reaches and throwing it aside. Faster than 17.5 m/s his slides lose nothing
+  to friction, and his soft speed cap starts at 17.6 m/s rather than everyone else's 14, so on the
+  flat a slide that fast never ends. A hill pulls his slides back half as hard as anyone's going up
+  it and just as hard down it, so he rides hills like waves. There, on the ice and down any slope he
+  surfs, he drops the board under his feet and rides it.
+
+  Snik & Tusk are two: a small, hunched goblin in a hood of leather patches, his ears out to the
+  sides as long as his head is wide and a bone blowpipe at his lips, perched in the saddle of a
+  bulky boar with oversized curved tusks and a bristly mohawk down his spine. Tusk goes where you
+  steer, facing the way he runs (or backing up, if that is toward the camera), and Snik turns in the
+  saddle to aim. Faster than 14 m/s Tusk charges: he puts his head down, his tusks glow hot and
+  stream sparks, and whatever is just in front of him is gored, thrown aside and too dazed to hit
+  back for half a second. A gore does 20 damage at 14 m/s, more the faster he goes, and grows with
+  his level as thorns do; each enemy is gored once a pass. Spit Darts is a volley of poison darts,
+  one at each of the nearest enemies in mid range: each stings, and its poison hurts again every
+  half second for 3 s, up to four doses in one enemy. Hog Launch: Tusk bucks and kicks Snik high
+  into the air, and for 3 s he spins up there raining lobbed poison darts on every enemy below, then
+  crashes back into the saddle, throwing back whatever is close.
+
+  Aaron Hunter is a tall, lean soldier with short, messy dark-brown hair and big green eyes, in a
+  light-brown military jacket cropped at the ribs with crossed swords on a shield sewn on its back
+  and over his heart, white trousers, a brown sash and tall leather boots, a long blade in each hand
+  and the gear of his anchor line on his hips. Twin Blades cut twice at the nearest enemy, and the
+  faster he is moving the harder and farther they cut: twice as hard at 20 m/s. Anchor Line shoots
+  an anchor where the crosshair points, up to 60 m away, spearing whatever it passes. It bites into
+  the wall, roof or ground it hits and the line winds him in toward it at 11 m/s, swinging, until
+  the ability key is pressed again; then he flies on with all the speed he had. The line takes in
+  any slack as he goes, so it is never longer than he is from the anchor. While he is on the line,
+  Dash vents steam from the gear instead of dashing: a burst on the press and a steady jet while it
+  is held, the way he steers (forward is where the camera looks, up or down with it) or on along his
+  swing with no key held. The steam bar under the stamina bars pays for each shot and every burst.
+  It refills while he is off the line, and with every kill. Flying fast past enemies on the line
+  cuts them, and on it he goes no faster than 28 m/s.
 - **Skins.** Every hero has a second look to wear. Pick it from the row of buttons under the
   hero's name on the title screen (Classic is the hero's own), or under Your hero in the
   multiplayer lobby. A skin is only a look: the weapon, the ability, the stats and what the hero
@@ -305,7 +315,7 @@ There the game says so after about twenty seconds, and there is no fallback.
 To try it alone, open the game in two windows of the same browser, open the Multiplayer screen in
 both and press **Link windows** in both.
 
-**The lobby.** Each player picks a hero (all ten are open here) and presses Ready. The host, who
+**The lobby.** Each player picks a hero (all nine are open here) and presses Ready. The host, who
 opened the match, picks the mode and the world: **Craters**, the usual stages, or **Halo World**,
 the same stages on the inside of a giant ring (see Halo World above). A new lobby starts on
 craters. A match starts when both are ready, after a three second count.
@@ -406,33 +416,7 @@ player.
 npm install        # three + esbuild
 npm run build      # bundles src/main.js -> game.js (what index.html loads)
 npm run watch      # rebuild on change
-npm test           # 52 scripted movement checks, then 290 checks of upgrades, unlocks, evolutions,
-                   # stats, key bindings, held keys, the practice course, the card tray's
-                   # queue, the shrine circuit, golden statues, the skins kept in the save and the newest heroes' weapons and abilities, then 60 checks of
-                   # the dev toolkit's commands, then 199 checks of versus (two stand-in games
-                   # linked in memory play a full Seed Race and a full Horde War; who wins a
-                   # round, shared cards and maps, match codes, the skin each wears, a rival who leaves or goes
-                   # quiet, the host's pick of craters or Halo World's rings), then 92 checks of the art: every model sculpts
-                   # into sound geometry within its triangle budget, the hero wears what it holds,
-                   # every hero in every skin stays in budget and stands on the ground, a skin changes
-                   # only the look, every material finds its patch points in the three.js shaders, then 146 checks of co-op (two
-                   # stand-in games share a horde and a boss, go down and get each other up,
-                   # take the portal together, wipe, and carry on alone when one leaves; then
-                   # co-op, a Seed Race and a Horde War on Halo World's rings: a partner a lap
-                   # away by the count stands beside you, and one lap raises one shrine for both),
-                   # then 58 checks of how the horde scales (the threat levels, the
-                   # director's clock and curves, a crowd wearing down the grace after a
-                   # blow, what a level pays), then 110 checks of seeded runs (the dice and
-                   # maps a seed fixes, the score, challenge codes made and read, the boards
-                   # in the save, and two stand-in games playing one seed and passing a code
-                   # from one to the other), then a 30-point audit of every hero and checks of the
-                   # toolkit below (tests/heroes.test.mjs), then 49 checks of Aaron's anchor line: the
-                   # rope, the slack it takes in, the steam Dash vents on it, the anchor aimed down the crosshair and let go
-                   # of, the steam tank, the ray it is aimed with on a crater and a ring, and Twin
-                   # Blades at speed (tests/anchor.test.mjs), then 5 checks of Tusk's charge in
-                   # the whole game: Snik through a line of grubs and one of brutes at 18 m/s,
-                   # and nothing at 12 m/s or as another hero (tests/gore.test.mjs)
-                   # (node, no browser)
+npm test           # every check below, in node, no browser: over a thousand, in about ten seconds
 node tests/fuzz.test.mjs 16 300     # random-input fuzz on 16 generated maps, 300 s each
 node tools/photo.mjs hero:kai --view all   # pictures on a blank background (see Toolkit for agents below)
 node tools/hero.mjs check                  # is every hero wired in everywhere it has to be?
@@ -455,6 +439,23 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 
 `game.js` is a build product checked in so the game runs by double-click. After editing anything in
 `src/`, run `npm run build`.
+
+**What `npm test` checks.** Each file also runs on its own: `node tests/<name>.test.mjs`.
+
+| File | What it checks |
+|---|---|
+| `tests/movement.test.mjs` | The movement controller, scripted on a small hand-built world |
+| `tests/systems.test.mjs` | Upgrades, unlocks, evolutions, stats, key bindings, held keys, the practice course, the card tray's queue, the shrine circuit, golden statues, the skins kept in the save, and the heroes' weapons and abilities |
+| `tests/dev.test.mjs` | The dev toolkit's commands |
+| `tests/versus.test.mjs` | Versus: two stand-in games linked in memory play a full Seed Race and a full Horde War; who wins a round, shared cards and maps, match codes, the skin each wears, a rival who leaves or goes quiet, the host's pick of craters or Halo World's rings |
+| `tests/art.test.mjs` | The art: every model sculpts into sound geometry within its triangle budget, the hero wears what it holds, every hero in every skin stays in budget and stands on the ground, a skin changes only the look, every material finds its patch points in the three.js shaders |
+| `tests/coop.test.mjs` | Co-op: two stand-in games share a horde and a boss, go down and get each other up, take the portal together, wipe, and carry on alone when one leaves; then co-op, a Seed Race and a Horde War on Halo World's rings (a partner a lap away by the count stands beside you, and one lap raises one shrine for both) |
+| `tests/threat.test.mjs` | How the horde scales: the threat levels, the director's clock and curves, a crowd wearing down the grace after a blow, what a level pays |
+| `tests/seeded.test.mjs` | Seeded runs: the dice and maps a seed fixes, the score, challenge codes made and read, the boards in the save, and two stand-in games playing one seed and passing a code from one to the other |
+| `tests/halo.test.mjs` | Halo World: the ring meets itself at the start line, collision and movement carry on across it lap after lap, a lap raises the boss shrine, and the bend puts the far side of the ring overhead |
+| `tests/heroes.test.mjs` | A 30-point audit of every hero, and the toolkit below |
+| `tests/anchor.test.mjs` | Aaron's anchor line: the rope, the slack it takes in, the steam Dash vents on it, the anchor aimed down the crosshair and let go of, the steam tank, the ray it is aimed with on a crater and a ring, and Twin Blades at speed |
+| `tests/gore.test.mjs` | Tusk's charge in the whole game: Snik through a line of grubs and one of brutes at 18 m/s, and nothing at 12 m/s or as another hero |
 
 ### Toolkit for agents
 
@@ -528,6 +529,9 @@ const r = new Bot(g, { immortal: true }).play(60).report();   // damage, kills, 
 done();
 ```
 
+`suite` on its own is in `tools/lib/suite.mjs`, which loads nothing else, so a test of pure logic
+(the movement controller, the dev commands) can use it without building a game.
+
 ### Layout
 
 | File | What it is |
@@ -550,7 +554,7 @@ done();
 | `src/abilities.js` | The hero abilities, one per character: what each does when used and while it runs. Arise also keeps its shadow soldiers here (`tick` moves them, `draw` shows them, `onKill` notes where enemies fell). An ability that holds on to something until pressed again (Anchor Line) has `release`, which gets the press first whatever the cooldown; `upkeep` runs every frame of a run, and `gauge` puts a bar under the stamina bars (Aaron's steam). The header lists the hooks. |
 | `src/meta.js` | What outlives a run: shards, the Workshop upgrades (`META_UPGRADES`), hero unlocks. Pure logic. |
 | `src/seeded.js` | Seeded runs. Pure logic: seeds, the dice and maps a seed fixes (`seedDice`, `seedWorld`), the score (`SCORE`, `scoreOf`), challenge codes (`encodeChallenge`, `decodeChallenge`; the format is at the top) and the boards kept in the save. The game calls into it from `main.js` (search for `seeded`); the screen is in `ui.js` (`openSeeded`, `endSeeded`). |
-| `src/combat.js` | Projectiles (yours and theirs) and ground zones (flames, mines, groves, bomblets, boss shockwaves). |
+| `src/combat.js` | Projectiles (yours and theirs) and ground zones (flames, mines, bomblets, boss shockwaves and blast circles). |
 | `src/venom.js` | Poison, for Snik's Spit Darts and Hog Launch. Pure logic: a dart leaves a dose that does its damage a little at a time; doses stack, up to `MAX` on one enemy, and each weapon or ability keeps its own, so the damage table credits the right one. |
 | `src/objects.js` | Gems, gold, power-ups, chests, shrines, idol, peddler, pots, golden statues, the boss gate. |
 | `src/data.js` | Rarities, characters (with their ability and how they unlock), tomes, items, shrine boons, golden statue buffs (`STATUE_BUFFS`), stat math, XP curve. |

@@ -4,6 +4,7 @@
 // the mistakes that can be caught without one. Run with: npm test
 
 import * as THREE from 'three';
+import { suite } from '../tools/lib/suite.mjs';
 
 // Note every material as gfx.js patches it. The hook is an ordinary assignment, so it is caught
 // by a setter on the prototype; this has to be in place before the game's modules are loaded.
@@ -33,12 +34,7 @@ const { SKINS } = await import('../src/skins.js');
 const { LOOKS } = await import('../src/look.js');
 const { mulberry32 } = await import('../src/util.js');
 
-let failed = 0;
-const results = [];
-function check(name, cond, detail) {
-  results.push({ name, ok: !!cond, detail });
-  if (!cond) failed++;
-}
+const { check, done } = suite();
 
 // ---------------------------------------------------------------- geometry
 
@@ -882,6 +878,4 @@ let batch;
   check('Minimal graphics swaps creatures and their ink lines to rough models, and back', swapped && grub.geometry === fine && line.geometry === fine, `${trisOf(fine)} -> ${trisOf(rough)}`);
 }
 
-for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  [${r.detail}]` : ''}`);
-console.log(`\n${results.length - failed}/${results.length} passed`);
-process.exit(failed ? 1 : 0);
+done();

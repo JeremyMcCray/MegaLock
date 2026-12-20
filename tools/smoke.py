@@ -25,7 +25,7 @@ async ([char, pre]) => {
   const g = window.MEGALOCK;
   g.frame = () => {};
   await new Promise(r => setTimeout(r, 60));
-  // the locked heroes are opened for this page only, so any of them can be tested
+  // the locked hero is opened for this page only, so any hero can be tested
   for (const c of ['dusty']) if (!g.save.meta.heroes.includes(c)) g.save.meta.heroes.push(c);
   if (char === 'practice') g.startPractice('zip'); else g.startRun(char);
   if (pre) (new Function('g', pre))(g);

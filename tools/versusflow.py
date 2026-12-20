@@ -56,6 +56,9 @@ with sync_playwright() as p:
     J.click('#vs-body [data-hero="dusty"]')
     check('the host sees the hero the joiner picked, a locked one included', until(H, "v.them.hero === 'dusty'") and 'Dusty' in H.inner_text('#vs-body'))
     check('the joiner cannot pick the mode', J.locator('#vs-body [data-mode="war"]').is_disabled())
+    # a lobby opens on co-op: the host picks the race, and the joiner's lobby follows
+    H.click('#vs-body [data-mode="race"]')
+    check('the host picks a Seed Race and the joiner sees it', until(J, "v.mode === 'race'"))
     H.screenshot(path=str(out / 'v_lobby.png'))
     J.click('#vs-ready')
     check('the host is told the joiner is ready', until(H, "v.them.ready") and 'Your rival is ready' in H.inner_text('#vs-body'))

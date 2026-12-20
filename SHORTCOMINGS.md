@@ -8,13 +8,13 @@ fix where there is an obvious one. Ordered by how much it matters.
 
 | Check | Result | What it does not tell you |
 |---|---|---|
-| `npm test`: 38 scripted movement checks on a hand-built test world | All pass | Whether the numbers feel right |
-| `npm test`, second half (`tests/systems.test.mjs`): 127 checks of the Workshop maths, a damaged save, hero unlocks, the evolution table, the stat sheet, default key clashes, card keys against game keys, 90 s of mashed input on the practice course, keys held through a card screen, the card tray's queue (level-ups, reroll, banish, skip, shrine and chest cards in order) run on the real `Game` methods with a stand-in UI, the shrine circuit (par, the rarity floor, the same dice with and without a chain, and legs made, missed and skipped on the real `Interactables` with a stand-in game), and Shank's, Jinwoo's, Megumi's, Scrawl's and Kai's weapons and abilities on a flat stand-in field (what a blast and a cross-slash hit, shanks ricocheting through the real projectile code, soldiers rising, hunting, catching up and running out, wolves biting what is close, beasts charging straight through two enemies each, crayon lines cutting only what they pass over, the tangle at the end of an evolved line, a fight cloud dragging in and pummelling what it catches, waves hitting and shoving what is on their line and nothing past their end, and Cold Snap's ice growing behind the waves, biting what stands on it, speeding Kai up on it and melting, and freezing on under him in stretches that follow the slope while he slides it above 17.5 m/s, gaps where he is higher than a hop, then melting once he slows; Snik's darts going one to each of the nearest enemies, stinging once and poisoning for six half-second ticks, stacking up to four doses, Blightspitter's cloud spreading poison only from what died with it, and Hog Launch throwing him nearly four metres up, raining lobbed darts on every enemy in reach and none beyond, Spit Darts spitting from up there, the crash throwing back what is close and the poison working on after he lands; and, in the movement checks, a 17.5 m/s free slide losing only what the soft speed cap takes, and Kai's never dropping under his 17.6 m/s cap on the flat, and losing half as much as anyone's up a hill and gaining as much down it) | All pass | Anything that needs the game running |
+| `npm test`: 60 scripted movement checks on a hand-built test world | All pass | Whether the numbers feel right |
+| `npm test`, second part (`tests/systems.test.mjs`): 311 checks of the Workshop maths, a damaged save, hero unlocks, the evolution table, the stat sheet, default key clashes, card keys against game keys, 90 s of mashed input on the practice course, keys held through a card screen, the card tray's queue (level-ups, reroll, banish, skip, shrine and chest cards in order) run on the real `Game` methods with a stand-in UI, the shrine circuit (par, the rarity floor, the same dice with and without a chain, and legs made, missed and skipped on the real `Interactables` with a stand-in game), and Shank's, Jinwoo's, Megumi's, Scrawl's and Kai's weapons and abilities on a flat stand-in field (what a blast and a cross-slash hit, shanks ricocheting through the real projectile code, soldiers rising, hunting, catching up and running out, wolves biting what is close, beasts charging straight through two enemies each, crayon lines cutting only what they pass over, the tangle at the end of an evolved line, a fight cloud dragging in and pummelling what it catches, waves hitting and shoving what is on their line and nothing past their end, and Cold Snap's ice growing behind the waves, biting what stands on it, speeding Kai up on it and melting, and freezing on under him in stretches that follow the slope while he slides it above 17.5 m/s, gaps where he is higher than a hop, then melting once he slows; Snik's darts going one to each of the nearest enemies, stinging once and poisoning for six half-second ticks, stacking up to four doses, Blightspitter's cloud spreading poison only from what died with it, and Hog Launch throwing him nearly four metres up, raining lobbed darts on every enemy in reach and none beyond, Spit Darts spitting from up there, the crash throwing back what is close and the poison working on after he lands; and, in the movement checks, a 17.5 m/s free slide losing only what the soft speed cap takes, and Kai's never dropping under his 17.6 m/s cap on the flat, and losing half as much as anyone's up a hill and gaining as much down it) | All pass | Anything that needs the game running |
 | The card tray (level-up, shrine and chest cards offered during play instead of on a screen that stops it) | Its queue passes the node checks above. Its look was checked on static pages built from the real stylesheet and real cards at 960, 1280, 1600 and 1920 wide: it clears the health blade and the build rows. **It has not been run in the game in a browser**, and `features.py`, `bindflow.py`, `realflow.py`, `devflow.py`, `smoke.py` and `shots.py` were edited for it and **not run since**: the results in the rows below are from before the change | Whether the keys, the 250 ms guard on a new set and the tray's place on screen feel right in a fight; whether level-ups with no pause make the run too hard (the old screens were also a breather, and nothing was rebalanced) |
-| `tools/features.py`: 41 checks in headless Chromium. Workshop and hero purchase through the real buttons, banish, prize chest, peddler restock, all 13 evolutions taken through level-up offers and then fought with for 45 s each, all 8 abilities used by the bot over 75 s, lancers charging, the four elite modifiers, death payout, the Workshop revive, the practice course | All pass, no console errors | Whether any of it is fun, fair or readable. "Deals damage" is the bar the evolutions and abilities were held to |
+| `tools/features.py`: 41 checks in headless Chromium. Workshop and hero purchase through the real buttons, banish, prize chest, peddler restock, all 13 evolutions taken through level-up offers and then fought with for 45 s each, all 8 abilities used by the bot over 75 s, lancers charging, the four elite modifiers, death payout, the Workshop revive, the practice course. That run had the first roster: six of its eight heroes and one of its 13 weapons have since been removed. The script now evolves all 19 weapons and uses all nine heroes' abilities, and has not been run since | All pass, no console errors (on the first roster) | Whether any of it is fun, fair or readable. "Deals damage" is the bar the evolutions and abilities were held to |
 | Soak with the new systems: 600 s, three bosses, win screen, on into the second loop | No errors; a weapon evolved through the bot's own picks; 296 shards paid (with heavily boosted health and damage) | |
 | `tests/fuzz.test.mjs 16 300`: random input on 16 generated maps, 80 simulated minutes | No NaN, never under terrain, never inside a box, never outside the map, top speed 39 m/s | Only invariants; it cannot see a jitter, a snag or a bad camera |
-| `tools/smoke.py` bot runs, the first five characters, bots `fight` / `hop` / `walk` / `kite` | No console errors | The bots are crude; they are not a player |
+| `tools/smoke.py` bot runs, the first five characters (of whom only Zip is still in the game), bots `fight` / `hop` / `walk` / `kite` | No console errors | The bots are crude; they are not a player |
 | Soak: 35 simulated minutes on one stage (25 of them in the final swarm, level 563, 246k kills) | No errors, average 1.2 ms per simulated frame | Real GPU cost |
 | Soak: 700 s cycling boss → portal → next stage through three full loops | No errors; win screen and "Keep going" work | |
 | `tests/dev.test.mjs` (third part of `npm test`): 60 checks of the dev toolkit's commands against a stand-in game: cheat switches, which runs are kept out of the save, build edits and their slot limits, spawn caps, teleport, noclip flight | All pass | Anything in the panel itself, the hotkeys, or how a cheat behaves in a live run |
@@ -27,9 +27,10 @@ fix where there is an obvious one. Ordered by how much it matters.
 | `tests/coop.test.mjs` (sixth part of `npm test`): 146 checks of co-op (13 of them the threat level: the host's pick in the lobby, both games starting at it, a change in the middle of a run reaching the partner; 31 on Halo World's rings, section 10b). Two stand-in games joined by an in-memory link, running the real `Game.step`, enemies, director, shots and zones: each game's enemies show on the other; hits, knockback, slows and kills cross over and both players are paid; a kill on both sides at once; hostile shots, warning circles, shockwaves and a bloat's blast reach both; the boss is summoned by either player, runs on the host, leaps, takes turns, dies once and pays both; down, revive, the count draining, both down; the portal with both in, with one in, with one down; a partner who leaves, goes quiet or goes back to the lobby; records and shards; the 1v1 modes still play | All pass | Anything in a browser, anything over a real connection, anything about how it feels: see section 9. **Co-op has never been run in a browser.** The in-memory link delivers every message, in order, within one frame; a real one does not |
 | The co-op screens (the lobby's third mode, the lobby's World picker, the ALLY panel and its note, the lap panel under it on Halo World, the downed pose, the revive ring, the red minimap diamond, the run menu, the BOTH DOWN screen) | The panel code is not reached by any test: the stand-in UI accepts any call. It builds | Everything: how they look, and whether they throw |
 | `tests/seeded.test.mjs` (eighth part of `npm test`): 110 checks of seeded runs. Seeds cleaned and made up; the same seed rolling the same dice and building the same maps, stage after stage and into a loop; the score and that it never falls; challenge codes written and read back for every hero and threat, found inside a message or a saved file, with every single wrong character caught; the boards in the save (a best, a worse run, rivals, a damaged save, old boards dropped). Then two stand-in games on the real `Game` methods play one seed: the Workshop left out, a locked hero open, the same level-up cards, boons and prize chest, the same next stage, the clock bonus, death and the board, a code carried from one to the other, the ladder of scores to pass, a restart, a run left from the pause menu, a dev run with no score, an ordinary run afterwards untouched | All pass | Anything in a browser: see section 10. Whether the score rewards the right things |
+| The rest of `npm test`: `tests/art.test.mjs` (fifth part, 92 checks: see the skins row below), `tests/halo.test.mjs` (93, section 10b), `tests/heroes.test.mjs` (26: every hero through the audit `node tools/hero.mjs check` runs, then the agents' toolkit: pictures, the stand-in game and its bot, and a hero made by the scaffold in a scratch copy of the game), `tests/anchor.test.mjs` (49: Aaron's anchor line, the steam Dash vents on it, the ray it is aimed with, and Twin Blades at speed) and `tests/gore.test.mjs` (5: Tusk's charge in the whole game) | All pass | Anything in a browser: how the anchor line, the steam and the charge look and feel in play |
 | The seeded run screens (the title button, the Seeded run screen, the score panel in play, the score box on the end screen) | The real `UI` class and the real `Game` methods were run once in node against a page built by jsdom from the real `index.html`: 56 checks through real clicks, typing and key events. Typing a seed with the rest of the screen redrawing under it, the hero and threat pickers, a bad code and a good one, a challenge file opened, the panel's lines while behind and ahead, the pause menu's locked threat, the end screen's lines for a first score, a rival beaten and a worse run, Copy against a stand-in clipboard, Save as file as far as the text and the file name handed to the browser. That script was not kept | **Never seen in a browser.** jsdom lays nothing out: how any of it looks, at any window size, is unknown. The real clipboard and the real download from a page opened from disk (`file://`) were not tried |
 | The skins (`src/skins.js`): the nine figures, and the row of skin buttons on the title screen's nameplate and under Your hero in the multiplayer lobby | Every hero in every skin passes the art checks in `npm test` (sound geometry, the faceted style, inside its triangle budget with its four heaviest evolved weapons (10,000; Snik & Tusk 50,000), standing on the ground, holding what the hero holds). The figures were judged from `tools/modelshots.mjs skins` sheets, standing still, front and back, bare and with a crown, a halo and three weapons on the back. The buttons: the real `UI` class and the real `Game` methods were run once in node against a page built by jsdom from the real `index.html`, 15 checks through real clicks (a pick kept per hero and shown with the flourish, a locked hero dressed ahead, the lobby sending the skin, the partner's skin named, a ready player's buttons shut). That script was not kept | **Never seen in a browser or in motion.** How the button row looks beside the hero, at any window size; the figures running, sliding and riding: Zip on his wheels and Megumi on geta. Below 900 px wide the nameplate is hidden, and the title screen's skin buttons with it |
-| `tools/realflow.py`: real clicks, key events, pointer lock, pause/resume, level-up by key and click, in headless Chromium | Works | Other browsers; a real mouse |
+| `tools/realflow.py`: real clicks, key events, pointer lock, pause/resume, level-up cards by key, in headless Chromium | Works | Other browsers; a real mouse |
 | `tools/bindflow.py`: key bindings through the real panel (add, replace, remove, take from another action, mouse button, wheel, Esc cancel, reload, reset), in headless Chromium | 34 checks pass | Fullscreen keyboard lock; side mouse buttons; other browsers |
 | Screenshots of title, play, level-up, pause, boss, final swarm, all three stages | Looked at, fixed what was wrong | Motion, animation, sound |
 | Visual pass: the same scenes on a real graphics card (RTX 3070 Ti, headless Chromium, D3D11), every graphics level | No console or shader errors; 1.7 ms per frame on High and 0.8 ms on Low at 1920×1080 at the start of a run | Weaker cards; the frame rate deep in a horde; how it looks in motion |
@@ -40,7 +41,7 @@ fix where there is an obvious one. Ordered by how much it matters.
 - **No human has played it.** Nobody has held a mouse on this. Every tuned constant, every balance
   number and the camera are untested by feel. This is the single biggest gap.
 - **The second pass (Workshop, evolutions, abilities, banish, lancers, elite modifiers, practice
-  course, three new heroes) has the same gap, and more of it.** Every number in it was chosen
+  course, a locked hero) has the same gap, and more of it.** Every number in it was chosen
   without playing. The checks prove the features work as written, not that they are balanced, and
   nobody has watched an ability, an evolved weapon or a lancer's charge in motion.
 - **The dev toolkit's panel has never been opened in a browser.** `src/dev.js` builds, its
@@ -79,7 +80,7 @@ fix where there is an obvious one. Ordered by how much it matters.
 All numbers come from bot runs. What the bots showed, so you have a baseline:
 
 - The `fight` bot (walks into gems, leans away from enemies, dashes when crowded) with a 125 HP
-  character reaches level 24 and dies around 5:40 on stage 1. With an 85 HP character it dies near
+  character (Rook, since removed) reaches level 24 and dies around 5:40 on stage 1. With an 85 HP character it dies near
   2:50. A bot that just walks in a circle dies faster. Real players dodge better, but stage 1 may
   still be too hard, or far too easy for someone who can chain movement.
 - Boss fight: summoned at 5:00 the stage 1 boss has about 5100 HP, and that bot (given extra
@@ -145,7 +146,7 @@ Specific suspects:
 - **Shards and the Workshop** (`src/meta.js`). `shardsFor` paid 55 for an eight minute death
   on stage 1 and 296 for the one win measured (a bot with boosted health and damage, ten minutes);
   upgrades cost 15 to 50 for a first level (300 for the revive) and 55% more each level; the
-  heroes cost 120, 250 and 400. Every upgrade together is 5,040 shards, 5,810 with the heroes. All
+  locked hero, Dusty, costs 120. Every upgrade together is 5,040 shards, 5,160 with him. All
   guesses. A full Workshop is +40 HP, +20% damage, +15% attack speed, +15% armour and a revive,
   on top of a game whose base difficulty was never measured with a person, so it may make runs
   trivial or make the first runs feel like a grind toward a required power level.
@@ -154,7 +155,7 @@ Specific suspects:
   dealt very different amounts, but those runs mixed four weapons at a time and say little.
   Suspects: Corona burns for 2% of max HP per tick, which scales with the Workshop and Vitality
   with no cap; Galebow pierces everything.
-- **Abilities** (`src/abilities.js`). Cooldowns of 12 to 22 s and damage that grows with hero
+- **Abilities** (`src/abilities.js`). Cooldowns of 12 to 22 s (Anchor Line's 1.5 s aside) and damage that grows with hero
   level are first guesses, not weighed against each other in play. Overdrive deals no
   damage by design, so its worth cannot be read from a number at all.
 - **Shank and Jinwoo** (`data.js`, `weapons.js`, `abilities.js`, `playermodel.js`) have never been
@@ -167,8 +168,7 @@ Specific suspects:
   guess: Heavy Blast 28 damage every 1.4 s over 8 m, falling to 35% at the end of its reach;
   Shadow Fang two cuts of 6 every 0.5 s over 3 m; Sticken 'Em six shanks of 20 + 3 a level with
   four ricochets each on 14 s; Arise five soldiers cutting for 7 + 1.3 a level every 0.55 s for
-  10 s on 22 s. Both abilities add the run's extra projectiles to their count, which no other
-  ability does.
+  10 s on 22 s. Both abilities add the run's extra projectiles to their count.
 - **Megumi** (`data.js`, `weapons.js`, `abilities.js`, `fx.js`, `gear.js`, `playermodel.js`) has
   never been played or seen in a browser, and `tools/features.py` has not been run with him. The
   node checks prove what Divine Dogs and Ten Shadows hit, and that his hands meet in front of his
@@ -245,7 +245,7 @@ Specific suspects:
   or rival drawn as Kai rides his board down slopes he surfs and above 17.5 m/s (the figure works
   that out from the speed it is sent) but never on his ice: whether he is on it is not sent.
 - **Snik & Tusk** (`data.js`, `venom.js`, `weapons.js`, `abilities.js`, `combat.js`, `fx.js`,
-  `gear.js`, `icons.js`, `skins.js`, `tusk.js`, `playermodel.js`, one hook in `main.js`) have never
+  `gear.js`, `icons.js`, `skins.js`, `tusk.js`, `gore.js`, `playermodel.js`, and hooks in `main.js` for the launch and the charge) have never
   been played or seen in a browser, and `tools/features.py` has not been run with them. The node
   checks prove what Spit Darts and Hog Launch hit and poison, that the boar stands on all four
   hooves, swings all four legs at a run and faces the way he goes, and that Snik stays in the
@@ -261,8 +261,14 @@ Specific suspects:
   and a 2.6 m cloud of poison from anything that dies with it); Hog Launch 3.8 m up for 3 s
   (longer with duration), 12 darts of 6 + 0.6 a level every 0.25 s at the least-poisoned enemies
   within 13 m, each a dose of 3 + 0.35 a level every 0.5 s for 3 s, and a crash of 18 + 3 a level
-  over 3.5 m with a knockback of 10, on 18 s. Their bonuses are 120 HP, 8 thorns and 1% more
-  duration a level, which stretches the poison and the time in the air.
+  over 3.5 m with a knockback of 10, on 18 s. Their bonuses are 120 HP, 8 thorns, a gore of 20 and
+  1% more duration a level, which stretches the poison and the time in the air.
+- **Tusk's charge** (`gore.js`): faster than 14 m/s the boar gores whatever is in a 1.2 m lane just
+  ahead of him, 20 at 14 m/s and more the faster he goes, growing with his level as thorns do, once
+  an enemy a pass, throwing it aside and dazing it for half a second. It passes its node checks
+  (`tests/gore.test.mjs`, and the glow on the tusks in `tests/art.test.mjs`) and has never been
+  seen or felt: the head going down, the glowing tusks and their sparks, and whether 14 m/s comes
+  too easily or too seldom are all unknown. Every number is a first guess (`GORE`).
 - **Snik's darts and poison** go through nothing that a shot would not: the rain is lobbed up to
   about 10 m, above the top of the screen, and comes down steeply, so a roof can catch it. Poison is kept by the weapon or ability that dealt it, not on
   the enemy, so two sources' doses stack separately; the green bubbles are its only sign on the
@@ -357,7 +363,7 @@ hop, mantle, mantle glide. These are **not** there or are knowingly different:
 | Soft speed cap | Not Source: quadratic drag above 14 m/s (`DRAG_START`, `DRAG_K`). Settles near 32 m/s on a 20° slope. | `step` |
 | Stamina regen | 3.5 s per bar instead of 4.5 s. | `STAMINA_REGEN` |
 | Tick rate | Physics is fixed at 120 Hz. Air-strafe gain depends on tick rate, so this differs from Deadlock's. | `GAME.TICK` |
-| Per-hero differences | None. Deadlock heroes differ in dash speed, stamina, move speed. | `config.js` |
+| Per-hero differences | Few: Zip has a fourth stamina bar, Aaron steers 20% better in the air and has the anchor line (`TETHER`), and Kai's slides follow rules of their own (section 4). Deadlock heroes differ in dash speed, stamina, move speed. | `config.js`, `data.js` |
 | Slide threshold | `SLIDE_SLOPE_NY` (about 5.7°) counts most of the rolling terrain as "a ramp", so crouch starts a slide almost anywhere, even from a standstill. May feel wrong; raise the angle or require downhill motion. | `updateCrouch` |
 | Slide generic late friction | 1.6 is a guess; only the post-dash (3.19) and post-dash-jump (0.69) values are sourced. | `config.js` |
 
@@ -386,9 +392,9 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
 
 ## 4. Megabonk features missing or thinned out
 
-- **Content volume:** 14 characters, 19 weapons (each with one evolution), 22 tomes, 31 items,
+- **Content volume:** 9 characters, 19 weapons (each with one evolution), 21 tomes, 31 items,
   8 enemy types, 3 bosses. Megabonk has roughly 20 characters and 29 weapons.
-- **Meta-progression is thin.** There are shards, 16 Workshop upgrades and two heroes to unlock
+- **Meta-progression is thin.** There are shards, 16 Workshop upgrades and one hero to unlock
   (`src/meta.js`). There are no quests, no weapon or item unlocks (every weapon, tome and item is
   in the pool from the first run), nothing to earn by beating a threat level beyond its shards
   (no record of the highest one won, no unlock tied to it), no leaderboard, and banish works only
@@ -396,8 +402,10 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
   it does not recognise.
 - **Characters** differ by starting weapon, a few base stats, per-level growth and one active
   ability. Dusty wears Zip's body under a new head (`BODY` in
-  `playermodel.js`); Shank, Jinwoo, Megumi, Scrawl and Kai have bodies of their own, and Snik
-  rides a boar of his own (`tusk.js`). Movement is identical for all nine, except that Kai's ice speeds him up while he is on it and his slides
+  `playermodel.js`); Shank, Jinwoo, Megumi, Scrawl, Kai and Aaron have bodies of their own, and
+  Snik rides a boar of his own (`tusk.js`). Movement is the same for all nine except for Zip's
+  fourth stamina bar, Aaron's anchor line and 20% better air control, and Kai: his ice speeds him
+  up while he is on it and his slides
   lose nothing to friction above 17.5 m/s, his soft speed cap starts at 17.6 m/s instead of 14, and
   a hill pulls his slides back half as hard going up it.
 - **Weapons** have one evolution each and no other synergies. Evolved weapons keep levelling with
@@ -465,7 +473,7 @@ crouched, trimping off kicker ramps. The fuzz run exercises them without checkin
   walked through it in tests, but nobody has tried to clear the dash-jump gaps or the chimney by
   hand, so a station may be too easy, too hard or awkwardly spaced. It has no goals, timers or
   ghosts, and its only guidance is one toast per station.
-- The title screen's hero list is a two-column grid of ten. The cards were made smaller (36 pixel
+- The title screen's hero list is a two-column grid of nine. The cards were made smaller (36 pixel
   badges, 17 pixel names) so that five rows take the height four did, by arithmetic: it has not
   been looked at in a browser, at 720 pixels of height or any other. An eleventh hero would need
   the layout revisited.
