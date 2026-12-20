@@ -62,7 +62,7 @@ const ESCORT = { side: 1.25, back: 0.9, turn: 0.25 };
 // `k(action)` gives the name of the key currently bound to an action.
 const TIPS = [
   // Hush's Dash throws her dummy instead (natter.js), and Coil's stilts never slide (stomp.js)
-  [5, (k, g) => (g.stats.puppet > 0 ? [`${k('dash')}: throw Natter`, `Costs one stamina bar. ${k('dash')} again puts you where he is. Everything near him hunts him.`] : [`${k('dash')}: dash`, 'Costs one stamina bar (under the crosshair).'])],
+  [5, (k, g) => (g.stats.puppet > 0 ? [`${k('dash')}: throw Natter`, `Thrown where you look, for one stamina bar. ${k('dash')} again puts you where he is. Everything near him hunts him.`] : [`${k('dash')}: dash`, 'Costs one stamina bar (under the crosshair).'])],
   [10, (k, g) => (g.ability.def ? [`${k('ability')}: ${g.ability.def.name}`, g.ability.def.desc] : null)],
   [14, (k, g) => (g.stats.puppet > 0 ? null : ['Dash jump', `Dash, then press ${k('jump')} when the bars glow blue.`])],
   [24, (k, g) => (g.stats.stomp > 0 ? ['Stilts', `Come down on enemies to stomp them and bounce higher. Hold ${k('crouch')} to plant the stilts and wind them, then ${k('jump')} to launch.`] : ['Slide', `Hold ${k('crouch')} when you are fast or on a slope. Jump out of it to keep the speed.`])],

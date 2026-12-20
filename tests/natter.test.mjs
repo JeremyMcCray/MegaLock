@@ -104,6 +104,38 @@ const at = (n) => ({ x: n.x, y: n.y, z: n.z });
     high = Math.max(high, h.natter.y);
   }
   check('thrown from a jump he goes higher', high - base > peak - from.y + 0.5, `${f2(high - base)} m over her feet, against ${f2(peak - from.y)} m from the ground`);
+
+  // where the camera looks, not where the keys go: her speed is added on top (the running throws
+  // below), so it is his speed less hers that has to point the camera's way
+  const s = await play();
+  s.input.keys.add('right'); // strafing across the way the camera faces
+  s.input.keys.add('back');
+  step(s, 10);
+  const sMove = { x: s.pc.vel.x, z: s.pc.vel.z };
+  dash(s);
+  const rel = { x: s.natter.vx - sMove.x * N.CARRY, z: s.natter.vz - sMove.z * N.CARRY };
+  check(
+    'strafing and backing off, he is still thrown where the camera looks, her drift on top',
+    sMove.x > 2 && sMove.z > 2 && rel.z < -10 && Math.abs(rel.x) < 0.05,
+    `she was going ${f2(sMove.x)}, ${f2(sMove.z)} m/s; he left at ${f2(s.natter.vx)}, ${f2(s.natter.vz)}, which is ${f2(rel.x)}, ${f2(rel.z)} on top of hers`,
+  );
+
+  // and up or down with it
+  const lob = async (pitch) => {
+    const q = await play();
+    q.cam.pitch = pitch;
+    const qFrom = { ...q.pc.pos };
+    let top = q.pc.pos.y;
+    dash(q);
+    for (let i = 0; i < 180 && q.natter.state === 'fly'; i++) {
+      q.frameStep(FRAME);
+      top = Math.max(top, q.natter.y);
+    }
+    return { d: flat(q.natter, qFrom), top: top - qFrom.y };
+  };
+  const down = await lob(-0.7);
+  const up = await lob(0.15);
+  check('looking up lobs him higher and further; looking down drops him short', up.top > peak - from.y + 1 && up.d > d + 1 && down.d < d - 4, `down ${f2(down.d)} m, level ${f2(d)} m, up ${f2(up.d)} m (${f2(up.top)} m high)`);
 }
 
 // ------------------------------------------------------------------ the swap
@@ -198,28 +230,42 @@ const at = (n) => ({ x: n.x, y: n.y, z: n.z });
 }
 
 {
-  // throw, swap, throw, swap, running
+  // throw, swap, throw, swap, running. Thrown from standing he flies `reach` in `flight` seconds;
+  // running, he takes her speed with him (NATTER.CARRY), so over the same flight he goes her speed
+  // times `flight` further.
   const one = await play();
   const start = { ...one.pc.pos };
-  throwHim(one);
+  dash(one);
+  let frames = 1; // he flies in the frame he is thrown, too
+  for (; frames < 120 && one.natter.state === 'fly'; frames++) one.frameStep(FRAME);
   const reach = flat(one.natter, start);
+  const flight = frames * FRAME;
 
   const g = await play();
   g.input.keys.add('forward');
   step(g, 30); // up to running speed
   const from = { ...g.pc.pos };
   const kept = [];
+  const throws = [];
   for (let k = 0; k < 2; k++) {
+    const at0 = { ...g.pc.pos };
+    const speed = g.pc.hspeed;
     throwHim(g);
+    throws.push([flat(g.natter, at0), reach + speed * N.CARRY * flight]);
     const before = g.pc.hspeed;
     dash(g);
     kept.push([before, g.pc.hspeed]);
   }
   const d = flat(g.pc.pos, from);
   check(
-    'throw, swap, throw, swap carries her twice as far as one throw (about 24 m by design)',
-    near(d, 2 * reach, 1),
-    `${f2(d)} m; one throw goes ${f2(reach)} m`,
+    'running, he goes further: as far as from standing, plus her speed over his flight',
+    throws.every(([got, want]) => near(got, want, 0.6) && got > reach + 3),
+    `${throws.map(([got, want]) => `${f2(got)} m (${f2(want)} wanted)`).join(', ')}; ${f2(reach)} m from standing, in ${f2(flight)} s`,
+  );
+  check(
+    'throw, swap, throw, swap carries her as far as the two throws together',
+    near(d, throws[0][0] + throws[1][0], 0.5),
+    `${f2(d)} m; the throws went ${throws.map(([got]) => f2(got)).join(' and ')} m`,
   );
   check('and she keeps her running speed through each swap', kept.every(([a, b]) => a > MOVE.RUN_SPEED * 0.9 && near(a, b, 0.1)), kept.map(([a, b]) => `${f2(a)} -> ${f2(b)}`).join(', '));
 }

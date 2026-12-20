@@ -31756,12 +31756,16 @@ void main() {
     // ...and on along the way she is going
   };
   var NATTER = {
-    SPEED: 16,
-    // m/s along the ground he is thrown at...
-    UP: 6,
-    // ...and up, from the ground: he comes down about 12 m away on the flat...
-    UP_AIR: 10,
-    // ...higher from a jump, with half of her own rise on top
+    SPEED: 17.1,
+    // m/s he is thrown at, where the camera looks but tipped up by...
+    LIFT: 0.58,
+    // ...this (rad): at the camera's resting tilt (scene.js, about 0.22 down) he goes 16 m/s along and 6 up, and comes down about 12 m away on the flat. Look up to lob him higher and a little further, down to drop him short...
+    STEEP: 1.2,
+    // ...but never steeper than this (rad), so looking straight up never drops him back on her
+    UP_AIR: 4,
+    // m/s more up from a jump, with half of her own rise on top
+    CARRY: 1,
+    // of her own speed along the ground he takes with him: all of it, as anything thrown would
     GRAVITY: 20.3,
     // m/s² he falls at
     RANGE: 40,
@@ -40610,24 +40614,22 @@ void main() {
       return false;
     }
     pc.stamina -= MOVE.DASH_COST;
-    let dx = pc.wx;
-    let dz = pc.wz;
-    if (!pc.hasInput || Math.hypot(dx, dz) < 0.5) {
-      dx = -Math.sin(g.cam.yaw);
-      dz = -Math.cos(g.cam.yaw);
-    }
+    const dx = -Math.sin(g.cam.yaw);
+    const dz = -Math.cos(g.cam.yaw);
+    const up = Math.min(NATTER.STEEP, (g.cam.pitch || 0) + NATTER.LIFT);
+    const along3 = NATTER.SPEED * Math.cos(up);
     const p = pc.pos;
     n.x = p.x + dx * 0.4;
     n.y = p.y + 1.25;
     n.z = p.z + dz * 0.4;
-    n.vx = dx * NATTER.SPEED;
-    n.vz = dz * NATTER.SPEED;
-    n.vy = pc.onGround ? NATTER.UP : NATTER.UP_AIR + Math.max(0, pc.vel.y) * 0.5;
+    n.vx = dx * along3 + pc.vel.x * NATTER.CARRY;
+    n.vz = dz * along3 + pc.vel.z * NATTER.CARRY;
+    n.vy = NATTER.SPEED * Math.sin(up) + (pc.onGround ? 0 : NATTER.UP_AIR + Math.max(0, pc.vel.y) * 0.5);
     n.state = "fly";
     n.wall = null;
     n.lost = 0;
     n.talk = 0.5;
-    n.face = Math.atan2(dx, dz);
+    n.face = Math.atan2(n.vx, n.vz);
     pc.emit("throw", { dx, dz });
     return true;
   }
@@ -57989,7 +57991,7 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
   var ESCORT = { side: 1.25, back: 0.9, turn: 0.25 };
   var TIPS = [
     // Hush's Dash throws her dummy instead (natter.js), and Coil's stilts never slide (stomp.js)
-    [5, (k, g) => g.stats.puppet > 0 ? [`${k("dash")}: throw Natter`, `Costs one stamina bar. ${k("dash")} again puts you where he is. Everything near him hunts him.`] : [`${k("dash")}: dash`, "Costs one stamina bar (under the crosshair)."]],
+    [5, (k, g) => g.stats.puppet > 0 ? [`${k("dash")}: throw Natter`, `Thrown where you look, for one stamina bar. ${k("dash")} again puts you where he is. Everything near him hunts him.`] : [`${k("dash")}: dash`, "Costs one stamina bar (under the crosshair)."]],
     [10, (k, g) => g.ability.def ? [`${k("ability")}: ${g.ability.def.name}`, g.ability.def.desc] : null],
     [14, (k, g) => g.stats.puppet > 0 ? null : ["Dash jump", `Dash, then press ${k("jump")} when the bars glow blue.`]],
     [24, (k, g) => g.stats.stomp > 0 ? ["Stilts", `Come down on enemies to stomp them and bounce higher. Hold ${k("crouch")} to plant the stilts and wind them, then ${k("jump")} to launch.`] : ["Slide", `Hold ${k("crouch")} when you are fast or on a slope. Jump out of it to keep the speed.`]],

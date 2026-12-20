@@ -241,11 +241,12 @@ Three things about the horde hold at every level:
 
   Hush is a ventriloquist in a plum velvet tailcoat with a collar that stands up over her mouth, so
   nobody ever sees her lips move, and Natter, a wooden dummy with a hinged jaw and a monocle, on her
-  left arm. Dash throws Natter instead of her, 12 m the way she is heading (higher from a jump), for
-  a bar of stamina; he sticks to the first wall he hits. Dash again, free, puts her where he is, up
+  left arm. Dash throws Natter instead of her, where the camera looks, for a bar of stamina: about
+  12 m from standing, further and higher looking up, shorter looking down, higher from a jump, and
+  her own speed goes with him, so running throws him further. He sticks to the first wall he hits. Dash again, free, puts her where he is, up
   to 40 m away, still going exactly as she was (out of a slide she arrives sliding, falling she keeps
   falling), and him back on her arm; swapped to him on a wall, she is on it with a fresh wall jump.
-  Throw, swap, throw, swap carries her 24 m at full speed. While he is out, everything within 10 m of
+  Throw, swap, throw, swap at a run carries her about 36 m. While he is out, everything within 10 m of
   him (but a boss) hunts him instead of her and hits him; he has 35% of her max HP, and if he breaks
   he is back on her arm 8 s later, with no dash until then. Wisecrack flings a cracked speech bubble
   at the nearest enemy that bursts into sharp letters, and Natter flings them too while he is out,
@@ -536,7 +537,7 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `tests/gore.test.mjs` | Tusk's charge in the whole game: Snik through a line of grubs and one of brutes at 18 m/s, and nothing at 12 m/s or as another hero |
 | `tests/loadouts.test.mjs` | The nine loadout weapons, each doing what its card says, plain and evolved (an arc that jumps, a slug through a line, a shadow soldier cast again on a crit, and one standing guard beside Jinwoo on the title screen, pools and circles and whirlpools, crossbows that take turns and speed up, a lance that sticks, a fuse that burns); every kind of run started in a loadout; and every loadout weapon, plain and evolved, in a bot run |
 | `tests/stilts.test.mjs` | Coil on her stilts in the whole game: the bounce she cannot stop, no slide, planting and winding, the launch, speed lost to the ground; stomps on a grub, a brute and a skitter (each higher), a chain building to ten stacks and the ground ending it, a bloat going off under her; the trampoline throwing a grub and her, double stomps on what it threw; wisps hovering under her feet; clubs bouncing from head to head; and Zip, who still slides and does not stomp |
-| `tests/natter.test.mjs` | Hush and Natter in the whole game: Dash throwing him (about 12 m, higher from a jump, stuck to a wall), the swap keeping her velocity (falling, sliding, onto a wall with a wall jump), throw-swap twice covering two throws, what is near him hunting and hitting him, his breaking and mending, his coming back when she is out of range, Punchline stunning and hurting what hunts him, Wisecrack from his mouth; and Zip, who still dashes |
+| `tests/natter.test.mjs` | Hush and Natter in the whole game: Dash throwing him (about 12 m where the camera looks, whatever keys are held, up or down with it, higher from a jump, further with her running speed on top, stuck to a wall), the swap keeping her velocity (falling, sliding, onto a wall with a wall jump), throw-swap twice covering two throws, what is near him hunting and hitting him, his breaking and mending, his coming back when she is out of range, Punchline stunning and hurting what hunts him, Wisecrack from his mouth; and Zip, who still dashes |
 
 ### Toolkit for agents
 

@@ -178,9 +178,11 @@ export const STILTS = {
 // and him back on her arm. While he is out everything near him hunts him; if he breaks she has no
 // dash until he is back. All [TUNED], none of it by play.
 export const NATTER = {
-  SPEED: 16, // m/s along the ground he is thrown at...
-  UP: 6, // ...and up, from the ground: he comes down about 12 m away on the flat...
-  UP_AIR: 10, // ...higher from a jump, with half of her own rise on top
+  SPEED: 17.1, // m/s he is thrown at, where the camera looks but tipped up by...
+  LIFT: 0.58, // ...this (rad): at the camera's resting tilt (scene.js, about 0.22 down) he goes 16 m/s along and 6 up, and comes down about 12 m away on the flat. Look up to lob him higher and a little further, down to drop him short...
+  STEEP: 1.2, // ...but never steeper than this (rad), so looking straight up never drops him back on her
+  UP_AIR: 4, // m/s more up from a jump, with half of her own rise on top
+  CARRY: 1, // of her own speed along the ground he takes with him: all of it, as anything thrown would
   GRAVITY: 20.3, // m/s² he falls at
   RANGE: 40, // m apart the two of them can swap at most
   LOST: 2, // s she can be further than RANGE from him before he hops back to her arm on his own

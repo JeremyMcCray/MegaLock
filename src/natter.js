@@ -1,6 +1,7 @@
 // Hush's dummy, Natter (data.js: the `puppet` stat is his share of her max HP; config.js: NATTER).
-// He sits on her left arm until Dash throws him, for a bar of stamina as a dash would cost: along
-// the way she is heading, higher if she throws him from a jump. He sticks to the first wall he
+// He sits on her left arm until Dash throws him, for a bar of stamina as a dash would cost: where
+// the camera looks, up or down with it, higher still from a jump, and with her own speed on top
+// (running throws him further, backing off shorter). He sticks to the first wall he
 // hits, or sits where he comes down. Dash again, free, puts her where he is, still going exactly
 // as she was, and him back on her arm. While he is out he heckles: everything within
 // NATTER.HECKLE of him hunts him instead of her (enemies.js reads `g.decoy`) and hits him instead
@@ -55,7 +56,11 @@ export function shift(g) {
   return swap(g, n);
 }
 
-/** Throw him off her arm along the keys held (where the camera looks with none), as a dash goes. */
+/**
+ * Throw him off her arm where the camera looks, whatever keys are held: the way it faces is his
+ * way, and the way it tips up or down tips his arc with it (NATTER.LIFT, NATTER.STEEP). He leaves
+ * with her own speed on top (NATTER.CARRY), so running throws him further and backing off shorter.
+ */
 function throwHim(g, n) {
   const pc = g.pc;
   if (pc.stamina < MOVE.DASH_COST) {
@@ -63,24 +68,22 @@ function throwHim(g, n) {
     return false;
   }
   pc.stamina -= MOVE.DASH_COST;
-  let dx = pc.wx;
-  let dz = pc.wz;
-  if (!pc.hasInput || Math.hypot(dx, dz) < 0.5) {
-    dx = -Math.sin(g.cam.yaw);
-    dz = -Math.cos(g.cam.yaw);
-  }
+  const dx = -Math.sin(g.cam.yaw);
+  const dz = -Math.cos(g.cam.yaw);
+  const up = Math.min(N.STEEP, (g.cam.pitch || 0) + N.LIFT);
+  const along = N.SPEED * Math.cos(up);
   const p = pc.pos;
   n.x = p.x + dx * 0.4;
   n.y = p.y + 1.25;
   n.z = p.z + dz * 0.4;
-  n.vx = dx * N.SPEED;
-  n.vz = dz * N.SPEED;
-  n.vy = pc.onGround ? N.UP : N.UP_AIR + Math.max(0, pc.vel.y) * 0.5;
+  n.vx = dx * along + pc.vel.x * N.CARRY;
+  n.vz = dz * along + pc.vel.z * N.CARRY;
+  n.vy = N.SPEED * Math.sin(up) + (pc.onGround ? 0 : N.UP_AIR + Math.max(0, pc.vel.y) * 0.5);
   n.state = 'fly';
   n.wall = null;
   n.lost = 0;
   n.talk = 0.5;
-  n.face = Math.atan2(dx, dz);
+  n.face = Math.atan2(n.vx, n.vz); // the way he flies, which her speed may bend off the camera's
   pc.emit('throw', { dx, dz });
   return true;
 }
