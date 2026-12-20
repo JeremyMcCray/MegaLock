@@ -203,11 +203,49 @@ export async function checkHero(ch, opts = {}) {
     const evo = EVOLUTIONS[lw.id];
     const tome = (EVOLUTIONS[ch.weapon] || {}).tome;
     ok('loadout', !!evo && evo.tome === tome, `${who}: evolves with the ${tome} tome, as ${ch.weapon} does`, `src/weapons.js: EVOLUTIONS.${lw.id} (tome: '${tome}')`);
-    const inHand = (L.holds || []).includes(lw.id);
-    ok('loadout', inHand || GEAR_IDS.includes(lw.id), inHand ? `${who}: the weapon is in the hands (look.holds)` : `${who}: the weapon has gear to wear`, 'src/gear.js: BUILD, or list it in look.holds if the figure already carries it');
+    const dressed = heroAs(ch, lo.id);
+    const inHand = (dressed.look.holds || []).includes(lw.id);
+    ok('loadout', inHand || GEAR_IDS.includes(lw.id), inHand ? `${who}: the weapon is in the hands (look.holds)` : `${who}: the weapon has gear to wear`, 'src/gear.js: BUILD, or list it (in the loadout\'s look.holds, if it has a look) if the figure already carries it');
+    if (lo.ability) {
+      // an ability of its own: as a hero's is, and no one else's
+      const la = ABILITIES[lo.ability];
+      const mine = [...CHARACTERS.map((c) => c.ability), ...Object.values(LOADOUTS).flat().map((l) => l.ability)].filter((id) => id === lo.ability).length;
+      ok('loadout', !!la && la.id === lo.ability && la.name && la.desc && la.cd > 0 && typeof la.use === 'function' && hasIcon(lo.ability) && mine === 1, `${who}: its ability "${lo.ability}" is whole (id, name, desc, cd, use(), an icon) and no one else's`, 'src/abilities.js: ABILITIES and src/icons.js: ICONS');
+    }
+    if (lo.look) {
+      // built another way: the same checks as the hero's own figure, in each skin, and every pose
+      for (const skin of ['', ...(SKINS[ch.id] || []).map((s) => s.id)]) {
+        const as = skin ? `${who}/${skin}` : who;
+        try {
+          const pm = new PlayerModel(new THREE.Group());
+          pm.setCharacter(dressed, skin);
+          const tris = Math.round(trisOf(gather(pm.group)));
+          ok('loadout', tris <= budget, `${as}: ${tris} of ${budget} triangles`, 'tests/art.test.mjs: HERO_TRIS / TRIS_OF (ask before raising a budget)');
+          pm.wear([]);
+          const low = boundsOf(gather(pm.group)).min.y;
+          ok('loadout', Math.abs(low) <= 0.02, `${as} stands on the ground (lowest point ${low.toFixed(3)} m)`, 'the soles should meet y = 0: see photo.mjs --view front --pitch 2');
+        } catch (e) {
+          ok('loadout', false, `${as} builds`, `${e.message}\n${(e.stack || '').split('\n')[1]}`);
+        }
+      }
+      const bent = [];
+      for (const pose in POSES) {
+        try {
+          const pm = new PlayerModel(new THREE.Group());
+          pm.setCharacter(dressed);
+          posePlayer(pm, pose, 1.5, {}, true);
+          pm.group.traverse((o) => {
+            if (!bent.includes(pose) && !finite(o.matrixWorld)) bent.push(pose);
+          });
+        } catch (e) {
+          bent.push(`${pose} (threw ${e.message})`);
+        }
+      }
+      ok('loadout', !bent.length, `${who}: every pose (${Object.keys(POSES).length}) updates cleanly`, `broken: ${bent.join(', ')}`);
+    }
     try {
       const pm = new PlayerModel(new THREE.Group());
-      pm.setCharacter(heroAs(ch, lo.id));
+      pm.setCharacter(dressed);
       const worn = pm.gear.map((p) => p.id);
       ok('loadout', inHand ? !worn.length : worn.length && worn.every((id) => id === lw.id), `${who}: the figure is dressed for it (${worn.length ? worn[0] : 'nothing worn'})`, 'playermodel.js setCharacter dresses the hero in its weapon (kit)');
     } catch (e) {

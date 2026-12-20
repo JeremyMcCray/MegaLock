@@ -281,6 +281,8 @@ export const CHARACTERS = [
   // his tusks, `snout` and `hoof` the rest of him, and `saddle` the leather he wears; `venom` is
   // the green of the poison. The game moves the boar: Snik only sits on him, and spits. Faster than
   // 14 m/s Tusk gores whatever is in front of him (`gore`, gore.js), and his tusks glow with it.
+  // In their other loadout it is the other way round (`hoist`, LOADOUTS below): Snik walks, holding
+  // Tusk up over his head, and Tusk shoots a crossbow from each forehoof.
   {
     id: 'snik',
     name: 'Snik & Tusk',
@@ -366,7 +368,7 @@ export const CHARACTER_BY_ID = Object.fromEntries(CHARACTERS.map((c) => [c.id, c
 
 // Loadouts: another way to play a hero, picked on the title screen beside the skins (the hero's own
 // way is its "Classic" loadout, id ''). A loadout starts the hero with a weapon of its own, and its
-// stats lean another way. The ability, the look and the figure stay the hero's.
+// stats lean another way. The ability and the figure stay the hero's unless the loadout says otherwise.
 //   id        kept in the save and sent to a co-op partner or rival, so never change one
 //   title     in place of the hero's title on its card and nameplate
 //   weapon    the weapon it starts with (weapons.js). A loadout's weapon is the hero's alone: it is
@@ -374,8 +376,12 @@ export const CHARACTER_BY_ID = Object.fromEntries(CHARACTERS.map((c) => [c.id, c
 //   blurb     in place of the hero's blurb: what the stats below do
 //   base, perLevel   laid over the hero's own, stat by stat. A stat put back to its base value (or
 //             to 0 in perLevel) takes away what the hero has there.
+//   ability   (optional) in place of the hero's own (abilities.js)
+//   look      (optional) laid over the hero's look, key by key, and under a skin's: the same hero
+//             built another way (Snik carrying Tusk instead of riding him, Jinwoo with no daggers
+//             in his hands and his arms folded)
 // A weapon the figure already holds in its hands (Shank's shotgun fires the slugs) is listed in the
-// hero's `look.holds`, so it is not worn as well.
+// hero's `look.holds` (or the loadout's), so it is not worn as well.
 export const LOADOUTS = {
   zip: [
     {
@@ -403,6 +409,9 @@ export const LOADOUTS = {
       blurb: 'Strikes from the edge of the fight. Starts with 15% crit chance; +0.4% crit chance every level.',
       base: { crit: 0.15 },
       perLevel: { critDmg: 0, crit: 0.004 },
+      // his soldiers do the fighting, so his hands are empty and his arms folded (playermodel.js:
+      // FOLD). Daggers picked up in a run are worn in his boots, as on anyone else.
+      look: { fold: true, holds: ['soldiers'] },
     },
   ],
   megumi: [
@@ -437,11 +446,13 @@ export const LOADOUTS = {
   snik: [
     {
       id: 'bog',
-      title: 'Bog Raider',
-      weapon: 'puffball',
-      blurb: 'A goblin with a grudge on a boar with a temper. Tougher but not prickly; above 14 m/s Tusk gores whatever is in front of him, and spores spread 1% wider every level.',
-      base: { maxHp: 130, thorns: 0 },
-      perLevel: { duration: 0, size: 0.01 },
+      title: 'Boar Bearer',
+      weapon: 'crossbows',
+      ability: 'hogtoss',
+      blurb: 'A goblin with a grudge holding up a boar with a temper. Tougher but not prickly, and no charge; Tusk shoots 0.8% faster every level.',
+      base: { maxHp: 130, thorns: 0, gore: 0 },
+      perLevel: { duration: 0, attackSpeed: 0.008 },
+      look: { mount: false, hoist: true, holds: ['crossbows'] },
     },
   ],
   aaron: [
@@ -483,10 +494,10 @@ export const LOADOUT_WEAPONS = new Set(Object.values(LOADOUTS).flatMap((list) =>
 
 const _dressed = new Map();
 /**
- * Hero `ch` played its loadout `id` way: the same hero (id, look, ability) with the loadout's
- * title, weapon, blurb and stats in place of its own. `loadout` names the loadout and `classic` is
- * the hero as written. The hero itself for '' or a loadout it does not have. The same object
- * comes back every time, so it can be compared and kept.
+ * Hero `ch` played its loadout `id` way: the same hero with the loadout's title, weapon, blurb and
+ * stats in place of its own, and its ability and look if it has them. `loadout` names the
+ * loadout and `classic` is the hero as written. The hero itself for '' or a loadout it does not
+ * have. The same object comes back every time, so it can be compared and kept.
  */
 export function heroAs(ch, id) {
   const lo = ch && loadoutOf(ch.id, id);
@@ -502,6 +513,7 @@ export function heroAs(ch, id) {
       blurb: lo.blurb,
       base: { ...ch.base, ...lo.base },
       perLevel: { ...ch.perLevel, ...lo.perLevel },
+      look: lo.look ? { ...ch.look, ...lo.look } : ch.look,
       loadout: lo.id,
       classic: ch,
     });

@@ -359,3 +359,44 @@ export function lowerLegParts(c, hind) {
   }
   return p;
 }
+
+// Tusk's crossbows, for when Snik holds him up (data.js: look.hoist), one in each forehoof. Each in
+// its own space: the hoof's grip at the origin, pointing +Z, the stock running back under the
+// foreleg and the bow out in front, a bolt laid on. MUZZLE is the point of the bolt.
+export const MUZZLE = [0, 0.1, 0.6];
+
+/** A crossbow: a stock of dark wood bound in brass, a bow of horn swept back, its string drawn, and a bolt on it. */
+export function crossbowParts(c) {
+  const wood = tone(c.saddle, 0.85);
+  const dk = tone(c.saddle, 0.6);
+  const horn = c.tusk;
+  const brass = 0xc9a24a;
+  const steel = 0x8a8f99;
+  const y = 0.05;
+  const by = y + 0.03; // the bow and string, along the top of the stock
+  const [, my, mz] = MUZZLE;
+  const p = [
+    // the stock, thick at the butt, and the trigger under it
+    P(GEO.box, wood, 0, y, 0.12, 0.07, 0.07, 0.6, { shade: [0.85, 1.1] }),
+    P(GEO.box, dk, 0, y - 0.015, -0.17, 0.085, 0.11, 0.16, { shade: [0.8, 1.05] }),
+    P(GEO.box, steel, 0, y - 0.07, -0.03, 0.016, 0.07, 0.022, null, 0.35),
+    P(GEO.box, brass, 0, y, 0.32, 0.08, 0.08, 0.025),
+    P(GEO.box, brass, 0, y, -0.06, 0.08, 0.08, 0.025),
+    // the bow across the nose, swept back, with its tips bound, and the string drawn back to the nut
+    rod(GEO.cyl6, horn, [0.012, by, 0.4], [0.28, by, 0.31], 0.042, 0.032, { shade: [0.85, 1.08] }),
+    rod(GEO.cyl6, horn, [-0.012, by, 0.4], [-0.28, by, 0.31], 0.042, 0.032, { shade: [0.85, 1.08] }),
+    P(GEO.box, dk, 0.275, by, 0.31, 0.03, 0.045, 0.03),
+    P(GEO.box, dk, -0.275, by, 0.31, 0.03, 0.045, 0.03),
+    rod(GEO.box, 0xe9dcbc, [0.27, by, 0.31], [0, by + 0.012, 0.06], 0.008, 0.008),
+    rod(GEO.box, 0xe9dcbc, [-0.27, by, 0.31], [0, by + 0.012, 0.06], 0.008, 0.008),
+    // a steel stirrup at the nose, to set his hoof in when he winds it
+    rod(GEO.box, steel, [0.045, y - 0.01, 0.42], [0.045, y - 0.01, 0.5], 0.014, 0.014),
+    rod(GEO.box, steel, [-0.045, y - 0.01, 0.42], [-0.045, y - 0.01, 0.5], 0.014, 0.014),
+    P(GEO.box, steel, 0, y - 0.01, 0.5, 0.104, 0.014, 0.014),
+    // the bolt laid on: shaft, a heavy steel head and a red flight
+    rod(GEO.box, tone(c.saddle, 1.3), [0, my, 0.06], [0, my, mz - 0.07], 0.02, 0.02),
+    blade(steel, [0, my, mz - 0.08], [0, 0, 1], 0.08, 0.04, 0.04),
+    P(GEO.box, c.accent, 0, my + 0.025, 0.1, 0.006, 0.04, 0.08),
+  ];
+  return p;
+}

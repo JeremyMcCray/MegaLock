@@ -27,7 +27,7 @@ const { PlayerModel, PIPE } = await import('../src/playermodel.js');
 const TUSK = await import('../src/tusk.js');
 const { goring } = await import('../src/gore.js');
 const { GEAR_IDS } = await import('../src/gear.js');
-const { WEAPONS, WEAPON_BY_ID, makeWeapon, evolveWeapon } = await import('../src/weapons.js');
+const { WEAPONS, WEAPON_BY_ID, makeWeapon, evolveWeapon, BOWS } = await import('../src/weapons.js');
 const { geoFor } = await import('../src/objects.js');
 const { CHARACTERS, CHARACTER_BY_ID, LOADOUTS, heroAs } = await import('../src/data.js');
 const { SKINS } = await import('../src/skins.js');
@@ -220,6 +220,46 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
     check('the other heroes keep their hands apart and stand straight', other.gap > 0.5 && other.chestTip === 0, fmt(other));
   }
 
+  // Jinwoo as Shadow Hunter has no daggers: his soldiers do the fighting, and he stands with his
+  // arms folded, letting go where he needs his hands
+  {
+    const classic = CHARACTER_BY_ID.jinwoo;
+    const hunter = heroAs(classic, 'hunter');
+    const arms = (ch, state, speed = 0) => {
+      const pm = new PlayerModel(new THREE.Group());
+      pm.setCharacter(ch);
+      const pc = { vel: { x: 0, y: state === 'AIR' ? 3 : 0, z: -speed }, state, mantle: null, slamming: false, groundN: { x: 0, y: 1, z: 0 }, wallNx: 1, wallNz: 0 };
+      for (let i = 0; i < 90; i++) pm.update(1 / 60, pc, 0, 0, 0, Math.PI);
+      // facing +Z in the world, the model's own front: its left is +X
+      pm.group.rotation.y = 0;
+      pm.group.updateMatrixWorld(true);
+      const r = pm.rig;
+      const chest = r.chest.localToWorld(new THREE.Vector3(0, 0.3, 0));
+      const L = r.foreL.localToWorld(new THREE.Vector3(0, -0.29, 0));
+      const R = r.foreR.localToWorld(new THREE.Vector3(0, -0.29, 0));
+      const arm = r.foreR.children[0].geometry;
+      arm.computeBoundingBox();
+      return { L, R, ahead: Math.min(L.z, R.z) - chest.z, stretch: r.foreL.scale.y, blade: arm.boundingBox.max.z, pm };
+    };
+    const folded = (a) => a.L.x < -0.05 && a.R.x > 0.05 && a.L.y > a.R.y && a.ahead > 0.1;
+    const apart = (a) => a.L.x > 0.2 && a.R.x < -0.2 && Math.abs(a.stretch - 1) < 0.01;
+    const fmt = (a) => `left fist x ${a.L.x.toFixed(2)}, right ${a.R.x.toFixed(2)}, ahead ${a.ahead.toFixed(2)}`;
+    const stand = arms(hunter, 'RUN');
+    const run = arms(hunter, 'RUN', 8);
+    const air = arms(hunter, 'AIR', 6);
+    const slide = arms(hunter, 'SLIDE', 12);
+    const mantle = arms(hunter, 'MANTLE');
+    const own = arms(classic, 'RUN');
+    check('Shadow Hunter has no dagger in his fists; Jinwoo in his own way does', stand.blade < 0.1 && own.blade > 0.3, `forearm reaches ${stand.blade.toFixed(2)} forward, ${own.blade.toFixed(2)} with the dagger`);
+    check('he stands with his arms folded, left over right, and keeps them so on the run and in the air', folded(stand) && folded(run) && folded(air), [stand, run, air].map(fmt).join('; '));
+    check('his forearms stretch to reach across while folded', stand.stretch > 1.2, stand.stretch.toFixed(2));
+    check('and he lets go to slide and to climb, his forearms their own length again', apart(slide) && apart(mantle), `${fmt(slide)}; ${fmt(mantle)}`);
+    check('Jinwoo in his own way keeps his arms apart, his forearms their own length', apart(own), fmt(own));
+    stand.pm.wear(['soldiers', 'daggers']);
+    own.pm.wear(['daggers']);
+    check('daggers picked up in a run are worn in his boots, as he has none in hand', stand.pm.gear.some((p) => p.id === 'daggers') && !own.pm.gear.length);
+  }
+
   // Scrawl carries his crayon in his right fist, tip out in front, and is drawn thin in the limbs
   {
     // every hero stood in the same pose: a moment into a run, turned to face the same way
@@ -362,6 +402,86 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
     for (let i = 0; i < 60; i++) fly.update(1 / 60, still, 0, 0, 0, 0);
     const turn = Math.atan2(Math.sin(fly.rig.body.rotation.y), Math.cos(fly.rig.body.rotation.y));
     check('and comes back down into the saddle facing forward', Math.abs(at(fly, fly.rig.body).y - saddle(fly).y - 0.055) < 0.03 && Math.abs(turn) < 0.05, `${(at(fly, fly.rig.body).y - saddle(fly).y).toFixed(3)} over it, turned ${turn.toFixed(2)}`);
+  }
+
+  // In their other loadout Snik carries Tusk (look.hoist): on his own feet, holding the boar up over
+  // his head in both hands, Tusk with a crossbow in each forehoof, turned to aim where the camera
+  // looks; a crossbow that shoots kicks back, and Hog Toss throws Tusk up and catches him again
+  {
+    const bearer = heroAs(CHARACTER_BY_ID.snik, 'bog');
+    const build = () => {
+      const pm = new PlayerModel(new THREE.Group());
+      pm.setCharacter(bearer);
+      return pm;
+    };
+    const mover = (state, vx = 0, vz = 0) => ({ vel: { x: vx, y: 0, z: vz }, state, mantle: null, slamming: false, groundN: { x: 0, y: 1, z: 0 }, wallNx: 1, wallNz: 0 });
+    const at = (pm, o, x = 0, y = 0, z = 0) => {
+      pm.group.updateMatrixWorld(true);
+      return o.localToWorld(new THREE.Vector3(x, y, z));
+    };
+    const belly = (pm) => at(pm, pm.rig.hog.hide, 0, -0.27, 0);
+    const fists = (pm) => [pm.rig.foreL, pm.rig.foreR].map((f) => at(pm, f, 0, -0.29, 0));
+    const muzzles = (pm) => pm.rig.hog.legs.filter((L) => L.bow).map((L) => at(pm, L.bow, ...TUSK.MUZZLE));
+    const pm = build();
+    const r = pm.rig;
+    const box = new THREE.Box3().setFromObject(pm.group, true);
+    const head = new THREE.Box3().setFromObject(r.head, true);
+    check('Snik & Tusk’s other loadout carries the boar instead of riding him: no saddle to sit in, no blowpipe', pm.hoist && !pm.mount && r.hog && !r.pipe, `hoist ${pm.hoist}, mount ${pm.mount}`);
+    check('Snik stands on his own feet', Math.abs(box.min.y) < 0.02, `lowest point ${box.min.y.toFixed(3)}`);
+    const [fl, fr] = fists(pm);
+    check('Tusk lies over his head, his belly just clear of it, and both fists are up under him', belly(pm).y > head.max.y - 0.03 && belly(pm).y < head.max.y + 0.12 && [fl, fr].every((f) => f.y > belly(pm).y - 0.1 && Math.abs(f.x) > 0.15 && Math.abs(f.x) < 0.4), `belly ${belly(pm).y.toFixed(2)}, head ${head.max.y.toFixed(2)}, fists ${fl.y.toFixed(2)} ${fr.y.toFixed(2)}`);
+    const tall = new THREE.Box3().setFromObject(build().group, true);
+    check('together they are no more than a head taller than they are mounted', tall.max.y < 2.5, `${tall.max.y.toFixed(2)} tall`);
+    // the crossbows: one in each forehoof, pointing ahead, where the bolts leave from (weapons.js: BOWS)
+    const mz = muzzles(pm);
+    const near = mz.length === 2 && mz.every((m, i) => Math.abs(m.y - BOWS.up) < 0.08 && Math.abs(Math.abs(m.x) - BOWS.side) < 0.06 && Math.sign(m.x) === (i ? -1 : 1) && Math.abs(m.z - BOWS.ahead) < 0.1);
+    check('Tusk holds a crossbow in each forehoof, the bolts on them where the game shoots them from', near, mz.map((m) => `${m.x.toFixed(2)},${m.y.toFixed(2)},${m.z.toFixed(2)}`).join(' '));
+    const point = r.hog.legs.filter((L) => L.bow).map((L) => new THREE.Vector3(0, 0, 1).applyQuaternion(L.bow.getWorldQuaternion(new THREE.Quaternion())));
+    const out = point.map((d) => (Math.atan2(d.x, d.z) * 180) / Math.PI);
+    check('and they point ahead, turned 25° out to either side, level', out.length === 2 && Math.abs(out[0] - 25) < 2 && Math.abs(out[1] + 25) < 2 && point.every((d) => Math.abs(d.y) < 0.03), out.map((a) => a.toFixed(1) + '°').join(' '));
+    // he turns to aim: flat out sideways Snik faces the way he runs, and Tusk turns to the camera
+    const side = build();
+    for (let i = 0; i < 60; i++) side.update(1 / 60, mover('RUN', 16, 0), 0, 0, 0, 0);
+    const facing = Math.atan2(Math.sin(side.yaw + Math.PI / 2), Math.cos(side.yaw + Math.PI / 2));
+    const aim = side.rig.hog.root.rotation.y;
+    const off = Math.atan2(Math.sin(aim - (0 - side.yaw)), Math.cos(aim - (0 - side.yaw)));
+    check('flat out sideways, Snik faces the way he runs and Tusk turns on his hands to the front', Math.abs(facing) < 0.1 && Math.abs(off) < 0.1, `yaw ${side.yaw.toFixed(2)}, Tusk ${aim.toFixed(2)}`);
+    // and keeps his footing at a run, Tusk up on his hands the while
+    const run = build();
+    let lift = 0;
+    let feet = Infinity;
+    for (let i = 0; i < 90; i++) {
+      run.update(1 / 60, mover('RUN', 0, -8), 0, 0, 0, 0);
+      if (i > 20) {
+        lift = Math.max(lift, Math.max(...fists(run).map((f) => Math.abs(f.y - belly(run).y))));
+        feet = Math.min(feet, Math.min(at(run, run.rig.shinL, 0, -0.42, 0).y, at(run, run.rig.shinR, 0, -0.42, 0).y));
+      }
+    }
+    check('at a run his hands stay on Tusk and his feet come down on the ground', lift < 0.2 && Math.abs(feet) < 0.1, `fists ${lift.toFixed(3)} off him, lowest foot ${feet.toFixed(3)}`);
+    // a crossbow that shoots kicks its foreleg back, the other does not
+    const kick = build();
+    for (let i = 0; i < 20; i++) kick.update(1 / 60, mover('RUN'), 0, 0, 0, 0);
+    kick.loosed({ fired: [1, 0] });
+    kick.update(1 / 60, mover('RUN'), 0, 0, 0, 0);
+    kick.update(1 / 60, mover('RUN'), 0, 0, 0, 0);
+    const [left, right] = kick.rig.hog.legs;
+    check('the crossbow that shoots kicks its foreleg back', left.upper.rotation.x > right.upper.rotation.x + 0.05, `${left.upper.rotation.x.toFixed(2)} against ${right.upper.rotation.x.toFixed(2)}`);
+    // his tusks never light up: he is not charging anything up there
+    const fast = build();
+    for (let i = 0; i < 40; i++) fast.update(1 / 60, mover('RUN', 0, -16), 0, 0, 0, 0);
+    check('held up, Tusk’s tusks stay cold however fast Snik runs', !fast.rig.hog.hot.visible);
+    // Hog Toss: Tusk up as high as the game says, nose down, while Snik reaches after him; then back on his hands
+    const toss = build();
+    const still = mover('RUN');
+    for (let i = 0; i < 10; i++) toss.update(1 / 60, still, 0, 0, 0, 0);
+    const rest = belly(toss).y;
+    toss.perch = 3.8;
+    for (let i = 0; i < 60; i++) toss.update(1 / 60, still, 0, 0, 0, 0);
+    const up = toss.rig.hog.root.position.y - fists(toss)[0].y;
+    check('Hog Toss throws Tusk up off Snik’s hands, nose down at the horde', up > 3.7 && toss.rig.hog.root.rotation.x > 0.8, `${up.toFixed(2)} m up, nose down ${toss.rig.hog.root.rotation.x.toFixed(2)}`);
+    toss.perch = 0;
+    for (let i = 0; i < 60; i++) toss.update(1 / 60, still, 0, 0, 0, 0);
+    check('and he comes back down onto them', Math.abs(belly(toss).y - rest) < 0.05 && Math.abs(toss.rig.hog.root.rotation.x) < 0.05, `${(belly(toss).y - rest).toFixed(3)} from where he was`);
   }
 
   // Kai carries his board under his right arm, and rides it on his ice and down the slopes he surfs
@@ -541,7 +661,7 @@ const budgetOf = (ch) => TRIS_OF[ch.id] || HERO_TRIS;
   };
   // a loadout's weapon is carried only by its own hero (data.js: LOADOUTS): one already in that
   // hero's hands needs nothing to wear
-  const ownerOf = Object.fromEntries(Object.entries(LOADOUTS).flatMap(([hero, list]) => list.map((l) => [l.weapon, CHARACTER_BY_ID[hero]])));
+  const ownerOf = Object.fromEntries(Object.entries(LOADOUTS).flatMap(([hero, list]) => list.map((l) => [l.weapon, heroAs(CHARACTER_BY_ID[hero], l.id)])));
   const inHand = (id) => ownerOf[id] && (ownerOf[id].look.holds || []).includes(id);
   const missing = WEAPONS.filter((w) => !GEAR_IDS.includes(w.id) && !inHand(w.id)).map((w) => w.id);
   check('every weapon has something to wear, but a loadout’s weapon already in its hero’s hands', !missing.length, missing.join(', '));

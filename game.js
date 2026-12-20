@@ -39632,6 +39632,25 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
         solid,
         480
       );
+      {
+        const flight = (a) => part(GEO.box, 12601906, -Math.sin(a) * 0.045, Math.cos(a) * 0.045, 0.17, 0.012, 0.075, 0.15, 0, 0, a);
+        this.def(
+          "bolt",
+          merge(
+            [
+              part(GEO.cone4, 15002354, 0, 0, -0.33, 0.085, 0.17, 0.085, -Math.PI / 2, 0, Math.PI / 4, { glow: 0.5 }),
+              part(GEO.box, 9080729, 0, 0, -0.225, 0.06, 0.06, 0.05),
+              part(GEO.box, 6964264, 0, 0, -0.02, 0.04, 0.04, 0.42),
+              flight(0),
+              flight(Math.PI * 2 / 3),
+              flight(-Math.PI * 2 / 3)
+            ],
+            { raw: true }
+          ),
+          solid,
+          320
+        );
+      }
       const wave = sculpt(
         [
           [1926324, 0.1, -0.6, 0.3],
@@ -39673,24 +39692,6 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
         ),
         solid,
         220
-      );
-      this.def("spore", lump(16777215, 0.46, 9, [0.82, 1.08]), solid, 120, false, line);
-      this.def(
-        "pod",
-        sculpt(
-          [
-            ell(15260852, 0, 0, 0, 0.26, 0.22, 0.26, { detail: true, shade: [0.8, 1.1] }),
-            ell(9071162, 0.12, 0.1, 0.12, 0.05, 0.04, 0.05, { detail: true, level: 0 }),
-            ell(9071162, -0.14, 0.06, 0.08, 0.04, 0.035, 0.04, { detail: true, level: 0 }),
-            ell(9071162, 0.02, 0.12, -0.16, 0.045, 0.04, 0.045, { detail: true, level: 0 }),
-            ell(10276698, 0, 0.2, 0, 0.07, 0.06, 0.07, { detail: true, glow: 0.8 })
-          ],
-          { detailLevel: 1 }
-        ),
-        solid,
-        24,
-        true,
-        line
       );
       {
         const steel2 = 13226716;
@@ -40371,7 +40372,7 @@ void main() {
         const p = this.list[i];
         const yaw = Math.atan2(-p.vx, -p.vz);
         const sp = Math.hypot(p.vx, p.vz);
-        const pitch = p.kind === "arrow" || p.kind === "bullet" || p.kind === "shank" || p.kind === "dart" || p.kind === "lance" ? Math.atan2(p.vy, sp) : 0;
+        const pitch = p.kind === "arrow" || p.kind === "bullet" || p.kind === "shank" || p.kind === "dart" || p.kind === "bolt" || p.kind === "lance" ? Math.atan2(p.vy, sp) : 0;
         if (p.kind === "axe" || p.kind === "dynamite") batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, p.rot, yaw, 0, p.color);
         else if (p.kind === "disc") batch.add("disc", p.x, p.y, p.z, p.scale, p.scale, p.scale, 0, p.rot, 0, p.color);
         else batch.add(p.kind, p.x, p.y, p.z, p.scale, p.scale, p.scale, pitch, yaw, p.rot, p.color);
@@ -42271,6 +42272,8 @@ void main() {
     // his tusks, `snout` and `hoof` the rest of him, and `saddle` the leather he wears; `venom` is
     // the green of the poison. The game moves the boar: Snik only sits on him, and spits. Faster than
     // 14 m/s Tusk gores whatever is in front of him (`gore`, gore.js), and his tusks glow with it.
+    // In their other loadout it is the other way round (`hoist`, LOADOUTS below): Snik walks, holding
+    // Tusk up over his head, and Tusk shoots a crossbow from each forehoof.
     {
       id: "snik",
       name: "Snik & Tusk",
@@ -42379,7 +42382,10 @@ void main() {
         weapon: "soldiers",
         blurb: "Strikes from the edge of the fight. Starts with 15% crit chance; +0.4% crit chance every level.",
         base: { crit: 0.15 },
-        perLevel: { critDmg: 0, crit: 4e-3 }
+        perLevel: { critDmg: 0, crit: 4e-3 },
+        // his soldiers do the fighting, so his hands are empty and his arms folded (playermodel.js:
+        // FOLD). Daggers picked up in a run are worn in his boots, as on anyone else.
+        look: { fold: true, holds: ["soldiers"] }
       }
     ],
     megumi: [
@@ -42414,11 +42420,13 @@ void main() {
     snik: [
       {
         id: "bog",
-        title: "Bog Raider",
-        weapon: "puffball",
-        blurb: "A goblin with a grudge on a boar with a temper. Tougher but not prickly; above 14 m/s Tusk gores whatever is in front of him, and spores spread 1% wider every level.",
-        base: { maxHp: 130, thorns: 0 },
-        perLevel: { duration: 0, size: 0.01 }
+        title: "Boar Bearer",
+        weapon: "crossbows",
+        ability: "hogtoss",
+        blurb: "A goblin with a grudge holding up a boar with a temper. Tougher but not prickly, and no charge; Tusk shoots 0.8% faster every level.",
+        base: { maxHp: 130, thorns: 0, gore: 0 },
+        perLevel: { duration: 0, attackSpeed: 8e-3 },
+        look: { mount: false, hoist: true, holds: ["crossbows"] }
       }
     ],
     aaron: [
@@ -42466,6 +42474,7 @@ void main() {
         blurb: lo.blurb,
         base: { ...ch.base, ...lo.base },
         perLevel: { ...ch.perLevel, ...lo.perLevel },
+        look: lo.look ? { ...ch.look, ...lo.look } : ch.look,
         loadout: lo.id,
         classic: ch
       });
@@ -45352,118 +45361,92 @@ void main() {
         }
       }
     },
-    // ------------------------------------------------------------------ Puffball
-    // Snik's other ammunition. A puffball blown from the pipe in a lob; where it lands it bursts in
-    // a cloud of spores that hangs there, and everything in the cloud takes a dose of poison every
-    // tick (venom.js), so the longer it stays the more it carries. Each cloud is kept on the weapon
-    // (`w.puffs`, one list per stage) as { x, y, z, r, t, life, tick, small, seed }.
-    // Rot Bloom: heavier spores, and anything that dies with them in it bursts in a small cloud.
+    // ------------------------------------------------------------------ Twin Crossbows
+    // Snik & Tusk's other way round: Snik holds Tusk up over his head, and Tusk shoots a crossbow from
+    // each forehoof (playermodel.js holds them where BOWS says). The two take turns (`w.side`: 1 the
+    // left, -1 the right), a bolt at the nearest enemy each time. While there is something to shoot
+    // Tusk gets into a rhythm (`w.rhythm`, 0..1, BOW_RAMP bolts to the top) and shoots up to BOW_FAST
+    // times as fast; with nothing in reach he falls out of it again over BOW_COOL seconds.
+    // Hog Wild: heavier bolts, and in full rhythm both crossbows shoot every time.
     {
-      id: "puffball",
-      name: "Puffball",
-      icon: "\u2741",
-      desc: "Blows a puffball over the nearest crowd. It bursts where it lands into a cloud of spores that hangs there for 3.5 s, poisoning everything in it every half second; the longer an enemy stays in it, the more poison it carries. Extra projectiles blow another at the next enemy.",
-      base: { damage: 2.3, cooldown: 2.2, count: 1, size: 1, knock: 0, duration: 3.5 },
-      ups: [U.dmg(0.6), U.cd(), U.size(0.12), U.count(0.4), { stat: "duration", add: 0.6, label: "Cloud time" }],
-      reach: (w, g) => SPORE_REACH * Math.sqrt(sizeOf(w, g)),
-      /** The clouds on this stage. A new stage starts with none. */
-      clouds(w, g) {
-        if (w.world !== g.world || !w.puffs) {
-          w.world = g.world;
-          w.puffs = [];
-        }
-        return w.puffs;
-      },
+      id: "crossbows",
+      name: "Twin Crossbows",
+      icon: "\u2916",
+      desc: "Tusk shoots his two crossbows in turn, a bolt at the nearest enemy each time, out to long range. While there is something to shoot he gets into a rhythm: each bolt comes a little sooner than the last, up to twice as fast. Extra projectiles shoot more bolts at a time.",
+      base: { damage: 6.5, cooldown: 0.6, count: 1, size: 1, knock: 1.5 },
+      ups: [U.dmg(1.3), U.cd(), U.count(0.4), U.size(0.12)],
+      reach: (w, g) => BOW_REACH * Math.sqrt(sizeOf(w, g)),
       update(w, g, dt) {
-        tickVenom(g, w, w, dt, w.evo ? (e) => this.bloom(w, g, e) : null);
-        const clouds = this.clouds(w, g);
-        for (let i = clouds.length - 1; i >= 0; i--) if (this.step(clouds[i], w, g, dt)) clouds.splice(i, 1);
+        if (w.idle) w.rhythm = Math.max(0, (w.rhythm || 0) - dt / BOW_COOL);
+        if (w.queue > 0) {
+          w.qt -= dt;
+          while (w.queue > 0 && w.qt <= 0) {
+            const e = w.tg[w.qi++];
+            w.queue--;
+            w.qt += BOW_GAP;
+            if (!e || !e.alive) continue;
+            if (w.both) {
+              this.loose(w, g, e, 1);
+              this.loose(w, g, e, -1);
+            } else {
+              this.loose(w, g, e, w.side || 1);
+              w.side = -(w.side || 1);
+            }
+          }
+        }
         w.t -= dt;
         if (w.t > 0) return;
         const n = countOf(w, g);
-        const prey = targets(g, n, this.reach(w, g));
-        if (!prey[0]) {
-          w.t = 0.15;
+        const tg = targets(g, n, this.reach(w, g));
+        w.idle = !tg[0];
+        if (w.idle) {
+          w.t = 0.12;
           return;
         }
-        w.t = cdOf(w, g);
+        const rhythm = w.rhythm || 0;
+        w.t = cdOf(w, g) / (1 + (BOW_FAST - 1) * rhythm);
+        w.both = !!w.evo && rhythm >= 1;
+        w.rhythm = Math.min(1, rhythm + 1 / BOW_RAMP);
+        w.tg = tg;
+        w.queue = n;
+        w.qi = 0;
+        w.qt = 0;
+      },
+      /** One bolt from the crossbow on `side` (1 Tusk's left, -1 his right) at the middle of enemy `e`. */
+      loose(w, g, e, side) {
         const p = g.pc.pos;
-        const sy = p.y + MOUTH + perchOf(g);
-        for (let i = 0; i < n; i++) {
-          const e = prey[i];
-          const again = prey.indexOf(e) < i;
-          const a = Math.random() * TAU;
-          const tx = e.x + (again ? Math.cos(a) * 3 : 0);
-          const tz = e.z + (again ? Math.sin(a) * 3 : 0);
-          const dx = tx - p.x;
-          const dz = tz - p.z;
-          const d = Math.hypot(dx, dz) || 1;
-          const T2 = clamp2(d / 15, 0.45, 0.95) / g.stats.projSpeed;
-          const ty = g.world.surfaceAt(tx, tz, e.y + 1);
-          g.proj.spawn({
-            kind: "pod",
-            x: p.x + dx / d * 0.4,
-            y: sy,
-            z: p.z + dz / d * 0.4,
-            vx: dx / T2,
-            vy: (ty - sy + 0.5 * SPORE_GRAV * T2 * T2) / T2,
-            vz: dz / T2,
-            gravity: SPORE_GRAV,
-            r: 0.3,
-            damage: 0,
-            weapon: w,
-            pierce: Infinity,
-            life: T2 + 1,
-            spin: 6,
-            scale: w.evo ? 1.25 : 1,
-            onExpire: (pr) => this.burst(w, g, pr.x, pr.y, pr.z, false)
-          });
-        }
-        g.audio.play("swing", 0.12, 1.6);
-      },
-      /** A puffball bursts at (x, y, z) into a cloud; `small` is Rot Bloom's, out of something that died. */
-      burst(w, g, x, y, z, small) {
-        const clouds = this.clouds(w, g);
-        if (clouds.length >= 16) clouds.shift();
-        const r = SPORE_R * Math.sqrt(sizeOf(w, g)) * (small ? 0.6 : 1);
-        const gy = g.world.surfaceAt(x, z, y + 0.5);
-        clouds.push({ x, y: gy, z, r, t: 0, life: (small ? 1.5 : w.s.duration) * g.stats.duration, tick: 0, small, seed: Math.random() * TAU });
-        g.fx.burst(x, gy + 0.6, z, GREEN, small ? 6 : 12, 3, 0.4, 1, 1.5, 0.3);
-        g.audio.play("frost", 0.1, 0.5);
-      },
-      /** One cloud's frame. Returns true when it has blown away. */
-      step(c2, w, g, dt) {
-        c2.t += dt;
-        if (c2.t >= c2.life + SPORE_FADE) return true;
-        if (c2.t > c2.life) return false;
-        c2.tick -= dt;
-        if (c2.tick > 0) return false;
-        c2.tick += TICK;
-        const dmg = dmgOf(w, g);
-        g.enemies.forRadius(c2.x, c2.z, c2.r, (e) => {
-          if (e.y + e.h < c2.y - 0.5 || e.y > c2.y + 2.6) return;
-          dose(g, w, e, dmg, SPORE_LINGER);
+        let fx = e.x - p.x;
+        let fz = e.z - p.z;
+        const f2 = Math.hypot(fx, fz) || 1;
+        fx /= f2;
+        fz /= f2;
+        const sx = p.x + fx * BOWS.ahead + fz * side * BOWS.side;
+        const sy = p.y + BOWS.up + tossOf(g);
+        const sz = p.z + fz * BOWS.ahead - fx * side * BOWS.side;
+        const dx = e.x - sx;
+        const dy = e.y + e.h * 0.55 - sy;
+        const dz = e.z - sz;
+        const d = Math.hypot(dx, dy, dz) || 1;
+        const sp = BOW_SPEED * g.stats.projSpeed;
+        g.proj.spawn({
+          kind: "bolt",
+          x: sx,
+          y: sy,
+          z: sz,
+          vx: dx / d * sp,
+          vy: dy / d * sp,
+          vz: dz / d * sp,
+          r: 0.4 * Math.sqrt(sizeOf(w, g)),
+          damage: dmgOf(w, g),
+          weapon: w,
+          knock: w.s.knock,
+          life: d / sp + 0.35,
+          scale: w.evo ? 1.25 : 1,
+          color: w.evo ? 16769712 : 16777215
         });
-        return false;
-      },
-      /** Rot Bloom: something died with spores in it, and bursts in a cloud of its own. */
-      bloom(w, g, e) {
-        this.burst(w, g, e.x, e.y, e.z, true);
-      },
-      draw(w, g, batch) {
-        if (!w.puffs || w.world !== g.world) return;
-        for (const c2 of w.puffs) {
-          const open = Math.min(1, c2.t / 0.3) * (1 - clamp2((c2.t - c2.life) / SPORE_FADE, 0, 1));
-          if (open <= 0.01) continue;
-          batch.add("zsoft", c2.x, c2.y + 0.06, c2.z, c2.r * open, 1, c2.r * open, 0, 0, 0, 2771474);
-          const n = c2.small ? 4 : 7;
-          for (let i = 0; i < n; i++) {
-            const a = c2.seed + i / n * TAU + c2.t * 0.5 * (i % 2 ? 1 : -1);
-            const rr = c2.r * (i ? 0.55 : 0);
-            const s2 = c2.r * (i ? 0.42 : 0.55) * open * (0.9 + 0.1 * Math.sin(c2.t * 3 + i));
-            batch.add("spore", c2.x + Math.cos(a) * rr, c2.y + 0.5 + (i ? 0.15 * Math.sin(c2.t * 2 + i) : 0.4), c2.z + Math.sin(a) * rr, s2, s2 * 0.8, s2, 0, a, 0, i % 3 ? 10276698 : 12902522);
-          }
-        }
+        if (!w.fired) w.fired = [0, 0];
+        w.fired[side > 0 ? 0 : 1]++;
+        g.audio.play("swing", 0.13, 1.9 + Math.random() * 0.3);
       }
     },
     // ------------------------------------------------------------------ Blast Lances
@@ -45822,11 +45805,14 @@ void main() {
   var POOL_TICK = 0.35;
   var POOL_SPIN = 4.5;
   var POOL_BREAK = 0.3;
-  var SPORE_REACH = 17;
-  var SPORE_GRAV = 18;
-  var SPORE_R = 3;
-  var SPORE_LINGER = 1.5;
-  var SPORE_FADE = 0.4;
+  var BOW_REACH = 20;
+  var BOW_SPEED = 62;
+  var BOW_RAMP = 8;
+  var BOW_FAST = 2;
+  var BOW_COOL = 1.2;
+  var BOW_GAP = 0.06;
+  var BOWS = { up: 1.8, side: 0.63, ahead: 1.55 };
+  var tossOf = (g) => g.ability && g.ability.toss || 0;
   var LANCE_REACH = 28;
   var LANCE_SPEED = 60;
   var LANCE_FUSE = 0.45;
@@ -45874,7 +45860,7 @@ void main() {
     mire: { tome: "barbs", name: "Abyssal Mire", desc: "Wider pools that drag everything in them toward the middle and slow it by 70%.", mul: { damage: 1.25, size: 1.15 } },
     circle: { tome: "insight", name: "Magic Circle", desc: "Bigger, bolder circles, and a star drawn inside as each one closes that cuts everything again.", mul: { damage: 1.25, size: 1.15 } },
     whirlpool: { tome: "vigor", name: "Maelstrom", desc: "A wider whirlpool that ends in a geyser, throwing everything in it far away for four times the damage of a churn.", mul: { damage: 1.25, size: 1.2 } },
-    puffball: { tome: "curse", name: "Rot Bloom", desc: "Heavier spores, and anything that dies with them in it bursts in a little cloud of its own.", mul: { damage: 1.3 } },
+    crossbows: { tome: "curse", name: "Hog Wild", desc: "Heavier bolts, and once Tusk is in full rhythm both crossbows shoot every time.", mul: { damage: 1.25 } },
     lances: { tome: "ward", name: "Thunderhead", desc: "Lances fly through everything in their way, cutting it, and blow up at once where they land, in a 30% wider blast.", mul: { damage: 1.2, size: 1.3 } },
     dynamite: { tome: "focus", name: "Nitro", desc: "Every blast scatters four smaller sticks that go off a moment later, each half as hard.", mul: { damage: 1.2 } }
   };
@@ -46807,60 +46793,25 @@ void main() {
       }
     },
     // ------------------------------------------------------------------ Snik & Tusk
-    // Tusk bucks Snik up off his back. How high over the saddle Snik is (`ab.perch`) goes to the
-    // figure (main.js) and to Spit Darts, which spits from up there too (venom.js: perchOf). While he
-    // hangs in the air he rains darts on everything below, the ones with the least poison in them
-    // first; then he crashes back into the saddle. Its poison keeps `ab.t` running after he lands.
-    hoglaunch: {
+    // One of the two throws the other high into the air (hogThrow, below). Tusk bucks Snik up off his
+    // back, Snik spitting darts down from up there; or, in their other loadout (data.js: LOADOUTS),
+    // Snik throws Tusk up out of his hands, and Tusk shoots bolts down.
+    hoglaunch: hogThrow({
       id: "hoglaunch",
       name: "Hog Launch",
-      cd: 18,
       desc: "Tusk bucks Snik high into the air. For 3 s he rains poison darts on every enemy below, then crashes back into the saddle, throwing back everything close. Extra projectiles add darts to the rain.",
-      use(g, ab) {
-        if (ab.flying) return false;
-        ab.flying = true;
-        ab.fly = 0;
-        ab.hang = HOG_HANG * g.stats.duration;
-        ab.beat = HOG_RISE * 0.7;
-        ab.perch = 0;
-        ab.t = Math.max(ab.t, HOG_RISE + ab.hang + HOG_FALL + 0.05);
-        const p = g.pc.pos;
-        g.fx.burst(p.x, p.y + 0.3, p.z, HOG_DIRT, 16, 5, 0.5, 9, 3, 0.4);
-        g.fx.ring(p.x, p.y + 0.15, p.z, 0.4, 2.6, 0.35, HOG_DIRT, "zthick");
-        g.camShake(0.25);
-        g.audio.play("dashjump", 0.8, 0.7);
-        g.audio.play("boom", 0.35, 1.4);
-      },
-      tick(g, ab, dt) {
-        const left = tickVenom(g, ab, ab.stat, dt);
-        if (ab.flying) {
-          ab.fly += dt;
-          const top = HOG_RISE + ab.hang;
-          if (ab.fly < HOG_RISE) ab.perch = HOG_TOP * (1 - (1 - ab.fly / HOG_RISE) ** 2);
-          else if (ab.fly < top) ab.perch = HOG_TOP + Math.sin(Math.PI * (ab.fly - HOG_RISE) / ab.hang) * 0.3;
-          else ab.perch = HOG_TOP * (1 - Math.min(1, (ab.fly - top) / HOG_FALL) ** 2);
-          if (ab.fly >= HOG_RISE * 0.7 && ab.fly < top) {
-            ab.beat -= dt;
-            while (ab.beat <= 0) {
-              ab.beat += HOG_BEAT;
-              rain(g, ab);
-            }
-          }
-          if (ab.fly >= top + HOG_FALL) {
-            ab.flying = false;
-            ab.perch = 0;
-            crash(g, ab);
-          }
-        }
-        if (!ab.flying && left > 0) ab.t = Math.max(ab.t, left + TICK);
-      },
-      draw(g, ab, batch) {
-        if (!ab.flying) return;
-        const p = g.pc.pos;
-        const R = HOG_R * Math.sqrt(g.stats.size) * Math.min(1, ab.fly / HOG_RISE);
-        batch.add("zring", p.x, g.world.surfaceAt(p.x, p.z, p.y + 0.5) + 0.12, p.z, R, 1, R, 0, g.time, 0, GREEN);
-      }
-    }
+      key: "perch",
+      from: MOUTH,
+      shot: "dart"
+    }),
+    hogtoss: hogThrow({
+      id: "hogtoss",
+      name: "Hog Toss",
+      desc: "Snik throws Tusk high into the air. For 3 s he rains poisoned bolts on every enemy below, then crashes back down into Snik\u2019s hands, throwing back everything close. Extra projectiles add bolts to the rain.",
+      key: "toss",
+      from: BOWS.up,
+      shot: "bolt"
+    })
   };
   var LINE_LIVE = 1e6;
   var STEAM = 15922938;
@@ -47115,9 +47066,61 @@ void main() {
   var HOG_POISON = 3;
   var HOG_CRASH_R = 3.5;
   var HOG_DIRT = 9071176;
-  function rain(g, ab) {
+  function hogThrow(o) {
+    return {
+      id: o.id,
+      name: o.name,
+      cd: 18,
+      desc: o.desc,
+      use(g, ab) {
+        if (ab.flying) return false;
+        ab.flying = true;
+        ab.fly = 0;
+        ab.hang = HOG_HANG * g.stats.duration;
+        ab.beat = HOG_RISE * 0.7;
+        ab[o.key] = 0;
+        ab.t = Math.max(ab.t, HOG_RISE + ab.hang + HOG_FALL + 0.05);
+        const p = g.pc.pos;
+        g.fx.burst(p.x, p.y + 0.3, p.z, HOG_DIRT, 16, 5, 0.5, 9, 3, 0.4);
+        g.fx.ring(p.x, p.y + 0.15, p.z, 0.4, 2.6, 0.35, HOG_DIRT, "zthick");
+        g.camShake(0.25);
+        g.audio.play("dashjump", 0.8, 0.7);
+        g.audio.play("boom", 0.35, 1.4);
+      },
+      tick(g, ab, dt) {
+        const left = tickVenom(g, ab, ab.stat, dt);
+        if (ab.flying) {
+          ab.fly += dt;
+          const top = HOG_RISE + ab.hang;
+          if (ab.fly < HOG_RISE) ab[o.key] = HOG_TOP * (1 - (1 - ab.fly / HOG_RISE) ** 2);
+          else if (ab.fly < top) ab[o.key] = HOG_TOP + Math.sin(Math.PI * (ab.fly - HOG_RISE) / ab.hang) * 0.3;
+          else ab[o.key] = HOG_TOP * (1 - Math.min(1, (ab.fly - top) / HOG_FALL) ** 2);
+          if (ab.fly >= HOG_RISE * 0.7 && ab.fly < top) {
+            ab.beat -= dt;
+            while (ab.beat <= 0) {
+              ab.beat += HOG_BEAT;
+              rain(g, ab, o);
+            }
+          }
+          if (ab.fly >= top + HOG_FALL) {
+            ab.flying = false;
+            ab[o.key] = 0;
+            crash(g, ab);
+          }
+        }
+        if (!ab.flying && left > 0) ab.t = Math.max(ab.t, left + TICK);
+      },
+      draw(g, ab, batch) {
+        if (!ab.flying) return;
+        const p = g.pc.pos;
+        const R = HOG_R * Math.sqrt(g.stats.size) * Math.min(1, ab.fly / HOG_RISE);
+        batch.add("zring", p.x, g.world.surfaceAt(p.x, p.z, p.y + 0.5) + 0.12, p.z, R, 1, R, 0, g.time, 0, GREEN);
+      }
+    };
+  }
+  function rain(g, ab, o) {
     const p = g.pc.pos;
-    const sy = p.y + MOUTH + ab.perch;
+    const sy = p.y + o.from + ab[o.key];
     const list = [];
     g.enemies.forRadius(p.x, p.z, HOG_R * Math.sqrt(g.stats.size), (e, d) => list.push({ e, k: dosed(g, ab, e) * 100 + d }));
     if (!list.length) return;
@@ -47135,7 +47138,7 @@ void main() {
       const dy = e.y + e.h * HOG_AIM - sy;
       const dz = e.z - sz;
       const T2 = (HOG_ARC + Math.hypot(dx, dz) * HOG_ARC_M) / g.stats.projSpeed;
-      g.proj.spawn({ kind: "dart", x: sx, y: sy, z: sz, vx: dx / T2, vy: (dy + 0.5 * HOG_FALL_G * T2 * T2) / T2, vz: dz / T2, gravity: HOG_FALL_G, r: 0.35, damage: dmg, weapon: ab.stat, knock: 0.5, life: T2 + 0.4, scale: 1.1, onHit: (pr, o) => dose(g, ab, o, tick, life) });
+      g.proj.spawn({ kind: o.shot, x: sx, y: sy, z: sz, vx: dx / T2, vy: (dy + 0.5 * HOG_FALL_G * T2 * T2) / T2, vz: dz / T2, gravity: HOG_FALL_G, r: 0.35, damage: dmg, weapon: ab.stat, knock: 0.5, life: T2 + 0.4, scale: o.shot === "dart" ? 1.1 : 1, onHit: (pr, hit) => dose(g, ab, hit, tick, life) });
     }
     g.audio.play("swing", 0.18, 2.6 + Math.random() * 0.5);
   }
@@ -48380,6 +48383,41 @@ void main() {
     }
     return p;
   }
+  var MUZZLE = [0, 0.1, 0.6];
+  function crossbowParts(c2) {
+    const wood = tone2(c2.saddle, 0.85);
+    const dk = tone2(c2.saddle, 0.6);
+    const horn = c2.tusk;
+    const brass = 13214282;
+    const steel = 9080729;
+    const y = 0.05;
+    const by = y + 0.03;
+    const [, my, mz] = MUZZLE;
+    const p = [
+      // the stock, thick at the butt, and the trigger under it
+      P(GEO.box, wood, 0, y, 0.12, 0.07, 0.07, 0.6, { shade: [0.85, 1.1] }),
+      P(GEO.box, dk, 0, y - 0.015, -0.17, 0.085, 0.11, 0.16, { shade: [0.8, 1.05] }),
+      P(GEO.box, steel, 0, y - 0.07, -0.03, 0.016, 0.07, 0.022, null, 0.35),
+      P(GEO.box, brass, 0, y, 0.32, 0.08, 0.08, 0.025),
+      P(GEO.box, brass, 0, y, -0.06, 0.08, 0.08, 0.025),
+      // the bow across the nose, swept back, with its tips bound, and the string drawn back to the nut
+      rod2(GEO.cyl6, horn, [0.012, by, 0.4], [0.28, by, 0.31], 0.042, 0.032, { shade: [0.85, 1.08] }),
+      rod2(GEO.cyl6, horn, [-0.012, by, 0.4], [-0.28, by, 0.31], 0.042, 0.032, { shade: [0.85, 1.08] }),
+      P(GEO.box, dk, 0.275, by, 0.31, 0.03, 0.045, 0.03),
+      P(GEO.box, dk, -0.275, by, 0.31, 0.03, 0.045, 0.03),
+      rod2(GEO.box, 15326396, [0.27, by, 0.31], [0, by + 0.012, 0.06], 8e-3, 8e-3),
+      rod2(GEO.box, 15326396, [-0.27, by, 0.31], [0, by + 0.012, 0.06], 8e-3, 8e-3),
+      // a steel stirrup at the nose, to set his hoof in when he winds it
+      rod2(GEO.box, steel, [0.045, y - 0.01, 0.42], [0.045, y - 0.01, 0.5], 0.014, 0.014),
+      rod2(GEO.box, steel, [-0.045, y - 0.01, 0.42], [-0.045, y - 0.01, 0.5], 0.014, 0.014),
+      P(GEO.box, steel, 0, y - 0.01, 0.5, 0.104, 0.014, 0.014),
+      // the bolt laid on: shaft, a heavy steel head and a red flight
+      rod2(GEO.box, tone2(c2.saddle, 1.3), [0, my, 0.06], [0, my, mz - 0.07], 0.02, 0.02),
+      blade(steel, [0, my, mz - 0.08], [0, 0, 1], 0.08, 0.04, 0.04),
+      P(GEO.box, c2.accent, 0, my + 0.025, 0.1, 6e-3, 0.04, 0.08)
+    ];
+    return p;
+  }
 
   // src/playermodel.js
   var HIP = 0.88;
@@ -49032,19 +49070,25 @@ void main() {
     const p = [P(GEO.box, c2.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c2.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
     return p;
   }
-  function foreArmParts(c2, kind) {
+  function foreArmParts(c2, kind, bare) {
     switch (kind) {
       case "pomp":
         return [T(c2.skin, 0, -0.12, 0, 0.115, 0.145, 0.24, 0.115, 0.145), P(GEO.box, c2.trim, 0, -0.2, 0, 0.135, 0.06, 0.135), P(GEO.box, c2.skin, 0, -0.29, 5e-3, 0.12, 0.11, 0.13)];
-      case "fringe":
-        return [
+      case "fringe": {
+        const p = [
           T(c2.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13),
           P(GEO.box, c2.trim, 0, -0.215, 0, 0.14, 0.04, 0.14),
-          P(GEO.box, 1184280, 0, -0.285, 5e-3, 0.115, 0.11, 0.125),
-          P(GEO.box, c2.trim, 0, -0.29, 0.085, 0.13, 0.035, 0.03),
-          P(GEO.cone4, c2.metal, 0, -0.29, 0.25, 0.075, 0.32, 0.03, { glow: 0.35 }, Math.PI / 2),
-          P(GEO.box, c2.accent, 0, -0.29, 0.2, 0.012, 0.036, 0.2, { glow: 1.6 })
+          P(GEO.box, 1184280, 0, -0.285, 5e-3, 0.115, 0.11, 0.125)
         ];
+        if (!bare) {
+          p.push(
+            P(GEO.box, c2.trim, 0, -0.29, 0.085, 0.13, 0.035, 0.03),
+            P(GEO.cone4, c2.metal, 0, -0.29, 0.25, 0.075, 0.32, 0.03, { glow: 0.35 }, Math.PI / 2),
+            P(GEO.box, c2.accent, 0, -0.29, 0.2, 0.012, 0.036, 0.2, { glow: 1.6 })
+          );
+        }
+        return p;
+      }
       case "spiky":
         return [
           T(c2.body, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12),
@@ -49271,6 +49315,15 @@ void main() {
   var SLUNG = { armL: 0.9, elbL: 2.75, sprL: 0.25 };
   var SIGN = { at: [0.045, 0.31, 0.32], pole: [0.55, -1, -0.15] };
   var SIGN_FREE = /* @__PURE__ */ new Set(["MANTLE", "WALL SLIDE", "SLIDE", "SURF"]);
+  var FOLD = {
+    stretch: 1.4,
+    lean: 0.08,
+    tilt: 0.12,
+    hands: [
+      { at: [-0.15, 0.26, 0.26], pole: [0.45, -0.9, 0.05] },
+      { at: [0.15, 0.21, 0.2], pole: [-0.45, -0.9, 0.05] }
+    ]
+  };
   var CARRY = { armR: 0.15, elbR: 0.6, sprR: 0.3 };
   var CARRY_M = new Matrix4().compose(new Vector3(-0.385, 0.11, 0.1), new Quaternion().setFromEuler(new Euler(-0.12, 0, -1.925)), new Vector3(1, 1, 1));
   var RIDE = { lean: 0.22, drop: 0.15, legL: 0.42, legR: 0.42, kneeL: 0.95, kneeR: 0.95, splay: 0.3, armL: 0.2, armR: -0.15, sprL: 1.15, sprR: 1.15, elbL: 0.35, elbR: 0.35, twist: -0.35, head: 0 };
@@ -49285,6 +49338,10 @@ void main() {
   var HOG_POSE = ["pitch", "rise", "roll", "nod", "tail", "u0", "u1", "u2", "u3", "f0", "f1", "f2", "f3"];
   var TROT = [0, Math.PI, Math.PI, 0];
   var GALLOP = [0, 0.55, Math.PI + 0.35, Math.PI + 0.9];
+  var HOIST = { arm: 1.45, hands: [0.38, 1.25, 0.05], seat: -0.04, belly: 0.3, squat: 0.3, hunch: 0.12, lean: [-0.3, 0.45], kick: 0.4, snap: 12, halo: 1.85 };
+  var HOIST_POSE = { pitch: 0, rise: 0, roll: 0, nod: -0.15, tail: 0.7, u0: 1.6, u1: 1.6, u2: -1.2, u3: -1.2, f0: 0.12, f1: 0.12, f2: 0.55, f3: 0.55 };
+  var BOW_HOLD = { splay: 0.44, out: 0.44, cant: 0.5 };
+  var NONE = [0, 0];
   var BELT2 = [-0.1, 0.05, -0.24];
   var POCKET = [-0.17, -0.03, -0.2];
   var TEMPLE = [-0.25, 0.13, 0.09];
@@ -49365,11 +49422,11 @@ void main() {
   var _bq = new Quaternion();
   var _bs = new Vector3();
   var smooth2 = (k) => k * k * (3 - 2 * k);
-  function reach(to, pole, q) {
-    const d = clamp2(to.length(), UPPER - LOWER + 0.05, UPPER + LOWER - 1e-3);
-    const bend = Math.acos(clamp2((d * d - UPPER * UPPER - LOWER * LOWER) / (2 * UPPER * LOWER), -1, 1));
-    const fy = -UPPER - LOWER * Math.cos(bend);
-    const fz = LOWER * Math.sin(bend);
+  function reach(to, pole, q, lower = LOWER) {
+    const d = clamp2(to.length(), Math.abs(UPPER - lower) + 0.05, UPPER + lower - 1e-3);
+    const bend = Math.acos(clamp2((d * d - UPPER * UPPER - lower * lower) / (2 * UPPER * lower), -1, 1));
+    const fy = -UPPER - lower * Math.cos(bend);
+    const fz = lower * Math.sin(bend);
     const fl = Math.hypot(fy, fz);
     _y2.set(0, fy / fl, fz / fl);
     _z2.set(0, -fz / fl, fy / fl);
@@ -49392,6 +49449,8 @@ void main() {
       this.slung = false;
       this.sign = false;
       this.signW = 0;
+      this.fold = false;
+      this.foldW = 0;
       this.slouch = 0;
       this.carry = false;
       this.glide = 0;
@@ -49412,6 +49471,9 @@ void main() {
       this.lastPerch = 0;
       this.buckT = this.crashT = 99;
       this.goreW = 0;
+      this.hoist = false;
+      this.fired = [0, 0];
+      this.kick = [0, 0];
       this.quiffA = 0;
       this.quiffV = 0;
       this.group = new Group();
@@ -49453,6 +49515,7 @@ void main() {
       this.wisp = look.wisp || 0;
       this.slung = !!look.slung;
       this.sign = !!look.sign;
+      this.fold = !!look.fold;
       this.slouch = look.slouch || 0;
       this.carry = !!look.carry;
       this.glide = ch.base && ch.base.freeSlide || 0;
@@ -49460,6 +49523,9 @@ void main() {
       this.rideW = 0;
       this.mount = !!look.mount;
       if (this.mount) this.slouch = MOUNT.hunch;
+      this.hoist = !this.mount && !!look.hoist;
+      if (this.hoist) this.slouch = HOIST.hunch;
+      this.kick[0] = this.kick[1] = 0;
       this.perch = this.lastPerch = this.flyW = this.spin = this.aim = 0;
       this.buckT = this.crashT = 99;
       this.goreW = 0;
@@ -49501,7 +49567,7 @@ void main() {
         shoulder.add(mk(dress("upperArm", () => upperArmParts(c2, kind, s2), s2)));
         const fore = new Group();
         fore.position.y = -0.3;
-        fore.add(mk(dress("foreArm", () => foreArmParts(c2, kind), s2)));
+        fore.add(mk(dress("foreArm", () => foreArmParts(c2, kind, this.fold), s2)));
         shoulder.add(fore);
         chest.add(shoulder);
         return [shoulder, fore];
@@ -49544,15 +49610,17 @@ void main() {
       }
       let pipe = null;
       let hog = null;
-      if (this.mount) {
+      if (this.mount || this.hoist) {
         body.scale.setScalar(MOUNT.scale);
         head.scale.setScalar(MOUNT.head);
         head.position.z = MOUNT.neck;
-        armL.scale.setScalar(MOUNT.arm);
-        armR.scale.setScalar(MOUNT.arm);
-        pipe = new Group();
-        pipe.add(mk(dress("pipe", () => pipeParts(c2))));
-        head.add(pipe);
+        armL.scale.setScalar(this.hoist ? HOIST.arm : MOUNT.arm);
+        armR.scale.setScalar(this.hoist ? HOIST.arm : MOUNT.arm);
+        if (this.mount) {
+          pipe = new Group();
+          pipe.add(mk(dress("pipe", () => pipeParts(c2))));
+          head.add(pipe);
+        }
         hog = this.buildHog(c2, dress);
         g.add(hog.root);
       }
@@ -49573,6 +49641,22 @@ void main() {
       head.rotation.x = -this.slouch * 0.75;
       this.signW = this.sign ? 1 : 0;
       if (this.sign) this.holdSign(1);
+      this.foldW = this.fold ? 1 : 0;
+      if (this.fold) this.foldArms(1);
+      if (this.hoist) {
+        Object.assign(this.hogP, HOIST_POSE);
+        this.aim = this.spin = 0;
+        this.fired[0] = this.fired[1] = 0;
+        const q = this.pose;
+        for (const k of POSE) q[k] = 0;
+        this.braced(q, "RUN");
+        legL.rotation.set(-q.legL, 0, q.splay);
+        legR.rotation.set(-q.legR, 0, -q.splay);
+        shinL.rotation.x = q.kneeL;
+        shinR.rotation.x = q.kneeR;
+        this.poseHog();
+        this.holdUp();
+      }
       if (this.mount) {
         Object.assign(this.pose, SADDLE);
         legL.rotation.set(-SADDLE.legL, 0, SADDLE.splay);
@@ -49625,7 +49709,10 @@ void main() {
         p.obj.traverse((m) => m.geometry && m.geometry.dispose());
       }
       this.gear = [];
-      for (const p of gearPieces(this.worn, this.kind, this.face, this.held)) if (this.rig[p.bone]) this.gear.push(this.hang(p));
+      for (const p of gearPieces(this.worn, this.kind, this.face, this.held)) {
+        if (this.hoist && p.id === "halo") p.at = [p.at[0], HOIST.halo, p.at[2]];
+        if (this.rig[p.bone]) this.gear.push(this.hang(p));
+      }
       return true;
     }
     /**
@@ -49803,6 +49890,7 @@ void main() {
       if (this.slung) Object.assign(t, SLUNG);
       if (this.carry) Object.assign(t, riding ? RIDE : CARRY);
       if (this.mount) this.saddled(t);
+      if (this.hoist) this.braced(t, st);
       this.rideW += ((riding ? 1 : 0) - this.rideW) * (1 - Math.exp(-10 * dt));
       const rw = smooth2(this.rideW);
       const k = 1 - Math.exp(-18 * dt);
@@ -49824,6 +49912,13 @@ void main() {
         const free = SIGN_FREE.has(st) || !!pc.mantle;
         this.signW += ((free ? 0 : 1) - this.signW) * (1 - Math.exp(-14 * dt));
         if (this.signW > 2e-3) this.holdSign(this.signW);
+      }
+      if (this.fold) {
+        const free = SIGN_FREE.has(st) || !!pc.mantle;
+        this.foldW += ((free ? 0 : 1) - this.foldW) * (1 - Math.exp(-14 * dt));
+        this.foldArms(this.foldW);
+        r.chest.rotation.x -= FOLD.lean * this.foldW;
+        r.head.rotation.z = FOLD.tilt * this.foldW;
       }
       r.tail.rotation.x = Math.max(0.05, (p.tail + Math.sin(this.time * 9) * 0.05 * clamp2(hs / 8, 0, 1.4)) * this.tailSwing - p.lean);
       if (r.quiff) {
@@ -49850,7 +49945,8 @@ void main() {
         this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + this.lift + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
       }
       if (r.board) this.placeBoard();
-      if (r.hog) this.rideHog(dt, pc, hs, st, v, camYaw);
+      if (r.hog && this.hoist) this.liftHog(dt, pc, hs, st, v, camYaw);
+      else if (r.hog) this.rideHog(dt, pc, hs, st, v, camYaw);
       if (this.gear.length || this.extras.length) this.moveGear(dt, hs);
     }
     /**
@@ -49888,10 +49984,20 @@ void main() {
           lower.add(piece(hind ? "hindHoof" : "foreHoof", () => lowerLegParts(c2, hind), s2));
           upper.add(lower);
           hide.add(upper);
-          legs.push({ upper, lower, hind });
+          upper.rotation.order = "YXZ";
+          let bow2 = null;
+          if (this.hoist && !hind) {
+            bow2 = new Group();
+            bow2.position.set(0, -L.lower + 0.05, 0.03);
+            bow2.rotation.set(HOIST_POSE.u0 - HOIST_POSE.f0, s2 * (BOW_HOLD.out - BOW_HOLD.splay), s2 * BOW_HOLD.cant);
+            bow2.add(piece("crossbow", () => crossbowParts(c2), s2));
+            lower.add(bow2);
+          }
+          legs.push({ upper, lower, hind, bow: bow2 });
         }
       }
       root.add(hide);
+      root.rotation.order = "YXZ";
       return { root, hide, head, tail, legs, hot };
     }
     /** Snik's own pose in the saddle (or up in the air), laid over the targets `t`. */
@@ -50054,13 +50160,14 @@ void main() {
     poseHog() {
       const h = this.rig.hog;
       const p = this.hogP;
-      h.hide.position.set(HIDE_AT[0], HIDE_AT[1] + p.rise, HIDE_AT[2]);
+      h.hide.position.set(HIDE_AT[0], (this.hoist ? HOIST.belly : HIDE_AT[1]) + p.rise, HIDE_AT[2]);
       h.hide.rotation.set(p.pitch, 0, p.roll);
       h.head.rotation.set(p.nod, 0, 0);
       h.tail.rotation.set(0.25 + p.tail, 0, Math.sin(this.time * 8.5) * (0.3 + 0.15 * Math.min(1, p.tail)));
       for (let i = 0; i < 4; i++) {
         const L = h.legs[i];
         L.upper.rotation.x = -p["u" + i];
+        if (this.hoist && !L.hind) L.upper.rotation.y = (i ? -1 : 1) * BOW_HOLD.splay;
         L.lower.rotation.x = L.hind ? -p["f" + i] : p["f" + i];
       }
     }
@@ -50093,6 +50200,140 @@ void main() {
       }
     }
     /**
+     * Snik's own pose under Tusk (look.hoist), laid over the targets `t`: bent at the knee under the
+     * weight, never leaning far enough to tip him off, and skidding on his feet rather than going
+     * down on his back to slide. His arms are Tusk's (holdUp).
+     */
+    braced(t, st) {
+      if (st === "SLIDE" || st === "SURF") {
+        t.legL = 0.7;
+        t.kneeL = 0.8;
+        t.legR = -0.3;
+        t.kneeR = 0.55;
+        t.splay = 0.18;
+        t.drop = 0.16;
+        t.lean = -0.2;
+        t.head = 0.1;
+        t.twist = 0;
+      }
+      t.lean = clamp2(t.lean, HOIST.lean[0], HOIST.lean[1]);
+      t.twist *= 0.4;
+      if (st === "CROUCH") return;
+      t.legL += HOIST.squat;
+      t.legR += HOIST.squat;
+      t.kneeL += HOIST.squat;
+      t.kneeR += HOIST.squat;
+      t.drop += THIGH * (1 - Math.cos(HOIST.squat));
+    }
+    /**
+     * Tusk's crossbows as the run has them (weapons.js: Twin Crossbows), or null: one that has shot
+     * since the last frame kicks his foreleg back, with a puff off its nose.
+     */
+    loosed(w) {
+      const f2 = w && w.fired || NONE;
+      for (let i = 0; i < 2; i++) {
+        if (f2[i] > this.fired[i] && this.hoist) this.kick[i] = 1;
+        this.fired[i] = f2[i];
+      }
+    }
+    /**
+     * A frame of Snik carrying Tusk (look.hoist): Tusk's pose up on Snik's hands (his hind legs
+     * paddling along to Snik's stride, a foreleg kicking back as its crossbow shoots, his hind legs
+     * flung out when Hog Toss throws him up), turned to aim where the camera looks; then Snik holding
+     * him up (holdUp).
+     */
+    liftHog(dt, pc, hs, st, v, camYaw) {
+      const t = this.hogT;
+      Object.assign(t, HOIST_POSE);
+      const afoot = st === "RUN" || st === "CROUCH";
+      const run = afoot ? clamp2(hs / 7, 0, 1.3) : 0;
+      const sw = Math.sin(this.phase);
+      t.u2 += sw * 0.35 * run;
+      t.u3 -= sw * 0.35 * run;
+      t.f2 += Math.max(0, sw) * 0.5 * run;
+      t.f3 += Math.max(0, -sw) * 0.5 * run;
+      t.nod += Math.sin(this.phase * 2) * 0.05 * run;
+      t.tail += Math.min(1, run) * 0.8;
+      if (afoot && run < 0.08) {
+        t.u2 += Math.sin(this.time * 2.3) * 0.15;
+        t.u3 += Math.sin(this.time * 2.3 + 2) * 0.15;
+      } else if (!afoot && st !== "SLIDE" && st !== "SURF") {
+        t.u2 -= 0.3;
+        t.u3 -= 0.3;
+        t.f2 = t.f3 = 0.2;
+      }
+      const shot = [this.kick[0] === 1, this.kick[1] === 1];
+      for (let i = 0; i < 2; i++) {
+        t["u" + i] -= HOIST.kick * this.kick[i];
+        this.kick[i] *= Math.exp(-HOIST.snap * dt);
+      }
+      if (this.perch > 0.02 && this.lastPerch <= 0.02) this.buckT = 0;
+      if (this.perch <= 0.02 && this.lastPerch > 0.02) this.crashT = 0;
+      this.lastPerch = this.perch;
+      this.buckT += dt;
+      this.crashT += dt;
+      this.flyW = smooth2(clamp2(this.perch / 1.2, 0, 1));
+      const fw = this.flyW;
+      t.u2 = lerp2(t.u2, -0.6, fw);
+      t.u3 = lerp2(t.u3, -0.6, fw);
+      t.f2 = lerp2(t.f2, 0.2, fw);
+      t.f3 = lerp2(t.f3, 0.2, fw);
+      t.tail = lerp2(t.tail, 2, fw);
+      const k = 1 - Math.exp(-16 * dt);
+      for (const key of HOG_POSE) this.hogP[key] = lerp2(this.hogP[key], t[key], k);
+      this.poseHog();
+      const want = Math.atan2(Math.sin(camYaw - this.yaw), Math.cos(camYaw - this.yaw));
+      this.aim += Math.atan2(Math.sin(want - this.aim), Math.cos(want - this.aim)) * (1 - Math.exp(-10 * dt));
+      if (fw > 0.5) this.spin += dt * FLY.spin * fw;
+      else this.spin += (Math.round(this.spin / (Math.PI * 2)) * Math.PI * 2 - this.spin) * (1 - Math.exp(-6 * dt));
+      const heave = this.buckT < FLY.buck ? Math.sin(Math.PI * (this.buckT / FLY.buck)) : 0;
+      let jolt = 0;
+      if (this.crashT < FLY.crash) {
+        const c2 = this.crashT / FLY.crash;
+        jolt = Math.sin(Math.PI * Math.min(1, c2 * 1.6)) * (1 - c2);
+      }
+      this.holdUp(jolt, heave);
+      if (!this.fx || !this.group.visible) return;
+      for (let i = 0; i < 2; i++) {
+        if (!shot[i]) continue;
+        const bow2 = this.rig.hog.legs[i].bow;
+        bow2.updateWorldMatrix(true, false);
+        _v3.fromArray(MUZZLE).applyMatrix4(bow2.matrixWorld);
+        this.fx.puff(_v3.x, _v3.y, _v3.z, 15919832, 0, 0.4, 0, 0.2, 0, 0.15);
+      }
+    }
+    /**
+     * Snik holding Tusk up where he is this frame (look.hoist): on his own short legs, squashed as he
+     * catches him (`jolt`, 0..1) or dipping to throw him (`heave`, 0..1), his hands under Tusk's
+     * belly, or reaching up after him while he is in the air; and Tusk on the hands, `perch` metres
+     * over them when thrown, turned to aim.
+     */
+    holdUp(jolt = 0, heave = 0) {
+      const r = this.rig;
+      const p = this.pose;
+      const S = MOUNT.scale;
+      const fw = this.flyW;
+      r.body.position.y = (HIP - p.drop - 0.07 * jolt - 0.06 * heave) * S + this.lift;
+      r.body.scale.set(S * (1 + 0.08 * jolt), S * (1 - 0.15 * jolt), S * (1 + 0.08 * jolt));
+      r.head.rotation.x -= 0.7 * fw;
+      r.body.updateMatrix();
+      r.chest.updateMatrix();
+      const hy = HOIST.hands[1] - 0.1 * jolt + 0.2 * heave;
+      for (const s2 of [1, -1]) {
+        const arm = s2 > 0 ? r.armL : r.armR;
+        const fore = s2 > 0 ? r.foreL : r.foreR;
+        _ka.set(s2 * HOIST.hands[0] * (1 + 0.3 * fw), hy + 0.3 * fw, HOIST.hands[2]).sub(arm.position).divideScalar(HOIST.arm);
+        _pole.set(s2 * 0.9, -0.2, -0.35).normalize();
+        const bend = reach(_ka, _pole, _q8);
+        arm.quaternion.copy(_q8);
+        fore.rotation.x = -bend;
+      }
+      const h = r.hog;
+      _v3.set(0, hy + HOIST.seat, HOIST.hands[2]).applyMatrix4(r.chest.matrix).applyMatrix4(r.body.matrix);
+      h.root.position.set(_v3.x, _v3.y + this.perch, _v3.z);
+      h.root.rotation.set(lerp2(p.lean * 0.35, FLY.pitch, fw), this.aim + this.spin * fw, p.roll * 0.5 * (1 - fw));
+    }
+    /**
      * Kai's board where it is this frame: under his right arm (CARRY), or under his feet (RIDE), or
      * on its way from one to the other as far as `rideW` says, with a hop in the middle.
      */
@@ -50121,6 +50362,25 @@ void main() {
         _ka.set(s2 * SIGN.at[0], SIGN.at[1] + breath, SIGN.at[2]).sub(arm.position);
         _pole.set(s2 * SIGN.pole[0], SIGN.pole[1], SIGN.pole[2]).normalize();
         const bend = reach(_ka, _pole, _q8);
+        arm.quaternion.slerp(_q8, w);
+        fore.rotation.x = lerp2(fore.rotation.x, -bend, w);
+      }
+    }
+    /**
+     * Arms folded across the chest (FOLD), laid over the pose already set by `w` (0..1), as holdSign
+     * does; the forearms stretch as they fold, and are their own length again at 0.
+     */
+    foldArms(w) {
+      const r = this.rig;
+      const breath = Math.sin(this.time * 2.1) * 6e-3;
+      const k = lerp2(1, FOLD.stretch, w);
+      for (let i = 0; i < 2; i++) {
+        const arm = i ? r.armR : r.armL;
+        const fore = i ? r.foreR : r.foreL;
+        const f2 = FOLD.hands[i];
+        fore.scale.y = k;
+        _ka.set(f2.at[0], f2.at[1] + breath, f2.at[2]).sub(arm.position);
+        const bend = reach(_ka, _pole.fromArray(f2.pole).normalize(), _q8, LOWER * k);
         arm.quaternion.slerp(_q8, w);
         fore.rotation.x = lerp2(fore.rotation.x, -bend, w);
       }
@@ -50806,6 +51066,7 @@ void main() {
   var DAGGER = f("M12 1.5l1.9 3.8V14h-3.8V5.3z") + f("M8.2 14h7.6v1.9H8.2z") + f("M11 15.9h2v3.9h-2z") + c(12, 20.8, 1.4);
   var SHANK = f("M12 2.2l1.9 4.3V13h-3.8V6.5z") + f("M10.8 13.9h2.4v4.8h-2.4z");
   var LONGBLADE = f("M12 .8l1.3 2.4V15.4h-2.6V3.2z") + f("M8.6 15.4h6.8v1.7H8.6z") + f("M11.1 17.1h1.8v4.4h-1.8z") + cut("M12 3.6v11", 0.8);
+  var CROSSBOW = s("M6 9.2c3.6-2.6 8.4-2.6 12 0", 2.1) + s("M6.4 9.4L12 13l5.6-3.6", 1, 0.75) + f("M10.9 7h2.2v10.6l1.4 3.9h-5l1.4-3.9z") + f("M12 1.8l1.5 3.2h-3z");
   var ICONS = {
     // ---------------------------------------------------------------- weapons
     cleaver: f("M8 3h12a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-8.5L8 9.5z") + cutc(17.8, 6.2, 1.1) + s("M9.5 11L4 20.5", 3),
@@ -50841,8 +51102,8 @@ void main() {
     circle: s("M12.5 4.2c4.4.2 7.8 3.4 7.6 7.8-.2 4.3-3.8 7.6-8.3 7.4-4.4-.2-7.8-3.6-7.6-7.9.2-4.4 4.2-7.6 8.8-7 1.9.2 3.4 1 4.4 2", 2.2) + c(12, 12, 1.8, 0.7),
     // a whirlpool turning in on itself
     whirlpool: s("M12.3 12.1c.3-.9 1.6-1 2.1-.1.7 1.3-.4 2.9-1.8 3.1-2 .3-3.6-1.5-3.4-3.5.3-2.9 3.4-4.6 6-3.6 3.4 1.2 4.6 5.3 2.8 8.3-2.1 3.6-7 4.5-10.4 2.2C3.9 15.8 3.2 10.4 6.1 6.9 8.4 4 12.2 3 15.6 4", 2),
-    // a cloud of spores, specks drifting off it
-    puffball: c(8, 12.5, 4.2) + c(14.5, 9.5, 5.2) + c(16.8, 15, 3.8) + c(10.5, 16.5, 3.6) + c(4, 6, 1.2, 0.6) + c(20.5, 4, 1, 0.6) + c(21.5, 20, 1.1, 0.6),
+    // two crossbows crossed, each with a bolt on it
+    crossbows: rot(-30, CROSSBOW) + rot(30, CROSSBOW),
     // a lance with the charge strapped to it, about to blow
     lances: rot(45, f("M12 1l2.1 4.6H9.9z") + f("M11.3 5.6h1.4v10.2h-1.4z") + f("M9.7 15.8h4.6v4.8H9.7z") + cut("M9.7 18.2h4.6", 1.1)),
     // a stick of dynamite, its fuse lit
@@ -50913,6 +51174,8 @@ void main() {
     gore: f("M4.5 21C2.8 15 4 9 9 4c-2.4 5.6-2.8 11.2-1.4 17z") + f("M19.5 21c1.7-6 .5-12-4.5-17 2.4 5.6 2.8 11.2 1.4 17z") + s("M12 6v3.5M12 12.5V16", 1.6, 0.55),
     // a goblin flung up off a boar's back, darts raining down from him
     hoglaunch: f("M3 21.5l1.4-3.6c.9-2 2.9-3.2 5.4-3.2h4c2.3 0 4 1.3 4.7 3.4l.9 3.4z") + cutc(15.6, 17.4, 0.8) + s("M18.2 19.6c1.9-.1 3-1.2 3.3-2.9", 1.5) + c(12, 4.6, 2.3) + s("M10 4.2L6.6 2.8M14 4.2l3.4-1.4", 1.5) + s("M5.8 8.8l-1 2.6M12 8.8v2.8M18.2 8.8l1 2.6", 1.7, 0.75),
+    // a boar thrown up out of a goblin's hands, bolts raining down from him
+    hogtoss: f("M3 8.5l1.4-3.6c.9-2 2.9-3.2 5.4-3.2h4c2.3 0 4 1.3 4.7 3.4l.9 3.4z") + cutc(15.6, 4.4, 0.8) + s("M18.2 6.6c1.9-.1 3-1.2 3.3-2.9", 1.5) + c(12, 19.6, 2.3) + s("M10 19.2L6.6 17.8M14 19.2l3.4-1.4", 1.5) + s("M10.4 17.6L9.4 12.6M13.6 17.6l1-5", 1.6) + s("M4.8 11.2l-1.2 3M19.2 11.2l1.2 3", 1.7, 0.75),
     coldsnap: s("M12 1.5v11M7.2 4.3l9.6 5.4M7.2 9.7l9.6-5.4", 1.9) + s("M10.3 2.6L12 4.1l1.7-1.5M10.3 11.4l1.7-1.5 1.7 1.5", 1.3) + f("M1.5 21c2 0 2.5-3.6 5.3-3.6s3.1 3.6 5.2 3.6 2.6-3.6 5.3-3.6 3 3.6 5.2 3.6v1.5h-21z") + s("M1.5 16.2c2 0 2.5-1.8 5.3-1.8s3.1 1.8 5.2 1.8 2.6-1.8 5.3-1.8 3 1.8 5.2 1.8", 1.5, 0.6),
     // a grappling anchor on its line: three barbs swept up from the point, the shaft, the eye, and
     // the line running off it, with a puff of steam
@@ -57786,7 +58049,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       const pz2 = lerp2(pc.prevPos.z, pc.pos.z, a);
       this.model.wear(this.state === "title" ? null : this.run.weapons);
       this.model.ride = this.state !== "title" && !this.downed && !!this.ability.riding;
-      this.model.perch = this.state !== "title" && !this.downed ? this.ability.perch || 0 : 0;
+      this.model.perch = this.state !== "title" && !this.downed ? this.ability.perch || this.ability.toss || 0 : 0;
+      this.model.loosed(this.state === "title" ? null : this.run.weapons.find((w) => w.def.id === "crossbows"));
       this.model.line = this.state !== "title" && !this.downed ? pc.tether : null;
       if (this.state === "title") this.titleShot(dt, px2, py2, pz2);
       else {

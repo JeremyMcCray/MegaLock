@@ -160,6 +160,9 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   const tide = heroAs(kai, 'undertow');
   check('a hero in a loadout is the same hero with its weapon, title and blurb', tide.id === 'kai' && tide.look === kai.look && tide.ability === kai.ability && tide.weapon === 'whirlpool' && tide.title === 'Tide Caller' && tide.blurb === loadoutOf('kai', 'undertow').blurb && tide.loadout === 'undertow' && tide.classic === kai);
   check('and the same object every time', heroAs(kai, 'undertow') === tide && Object.isFrozen(tide));
+  const bearer = heroAs(CHARACTER_BY_ID.snik, 'bog');
+  const rider = CHARACTER_BY_ID.snik;
+  check('a loadout can build its hero another way and give it an ability of its own: Snik carries Tusk, and throws him', bearer.look.hoist && !bearer.look.mount && bearer.look.head === rider.look.head && bearer.ability === 'hogtoss' && rider.look.mount && !rider.look.hoist && rider.ability === 'hoglaunch');
   check('its own way, or a loadout it does not have, is the hero itself', heroAs(kai, '') === kai && heroAs(kai, 'wired') === kai && heroAs(kai, undefined) === kai && !kai.loadout);
   // stats are laid over the hero's own, one by one
   const zip = computeStats(runOf('zip'));
@@ -167,7 +170,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('a loadout changes only the stats it names', wired.staminaMax === zip.staminaMax && wired.maxHp === zip.maxHp && wired.momentum === 0 && zip.momentum > 0 && wired.overclock > 0 && zip.overclock === 0);
   const bog = computeStats({ ...runOf('snik', { level: 11 }), character: heroAs(CHARACTER_BY_ID.snik, 'bog') });
   const snik = computeStats(runOf('snik', { level: 11 }));
-  check('a stat put back to its base value, or to 0 per level, takes away the hero’s own', bog.thorns === 0 && snik.thorns > 0 && bog.duration === 1 && snik.duration > 1 && bog.size > 1 && bog.gore === snik.gore && bog.maxHp === 130);
+  check('a stat put back to its base value, or to 0 per level, takes away the hero’s own', bog.thorns === 0 && snik.thorns > 0 && bog.duration === 1 && snik.duration > 1 && bog.gore === 0 && snik.gore > 0 && bog.attackSpeed > snik.attackSpeed && bog.maxHp === 130);
   check('every hero in every loadout has a finite stat sheet at level 40', all.every((l) => Object.values(computeStats({ ...runOf(l.hero, { level: 40 }), character: heroAs(CHARACTER_BY_ID[l.hero], l.id) })).every((v) => typeof v !== 'number' || Number.isFinite(v))));
 
   const saved = normalizeLoadouts(JSON.parse('{"zip":"wired","shank":"wired","dusty":"nonsense","nobody":"wired","jinwoo":5,"__proto__":{"megumi":"binder"},"kai":"undertow"}'));

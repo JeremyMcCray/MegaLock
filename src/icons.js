@@ -25,6 +25,8 @@ const DAGGER = f('M12 1.5l1.9 3.8V14h-3.8V5.3z') + f('M8.2 14h7.6v1.9H8.2z') + f
 const SHANK = f('M12 2.2l1.9 4.3V13h-3.8V6.5z') + f('M10.8 13.9h2.4v4.8h-2.4z');
 // a long, narrow blade with a square guard and a short grip
 const LONGBLADE = f('M12 .8l1.3 2.4V15.4h-2.6V3.2z') + f('M8.6 15.4h6.8v1.7H8.6z') + f('M11.1 17.1h1.8v4.4h-1.8z') + cut('M12 3.6v11', 0.8);
+// a crossbow seen from above: the stock, the bow across it, its string drawn back and a bolt laid on
+const CROSSBOW = s('M6 9.2c3.6-2.6 8.4-2.6 12 0', 2.1) + s('M6.4 9.4L12 13l5.6-3.6', 1, 0.75) + f('M10.9 7h2.2v10.6l1.4 3.9h-5l1.4-3.9z') + f('M12 1.8l1.5 3.2h-3z');
 
 const ICONS = {
   // ---------------------------------------------------------------- weapons
@@ -72,8 +74,8 @@ const ICONS = {
   circle: s('M12.5 4.2c4.4.2 7.8 3.4 7.6 7.8-.2 4.3-3.8 7.6-8.3 7.4-4.4-.2-7.8-3.6-7.6-7.9.2-4.4 4.2-7.6 8.8-7 1.9.2 3.4 1 4.4 2', 2.2) + c(12, 12, 1.8, 0.7),
   // a whirlpool turning in on itself
   whirlpool: s('M12.3 12.1c.3-.9 1.6-1 2.1-.1.7 1.3-.4 2.9-1.8 3.1-2 .3-3.6-1.5-3.4-3.5.3-2.9 3.4-4.6 6-3.6 3.4 1.2 4.6 5.3 2.8 8.3-2.1 3.6-7 4.5-10.4 2.2C3.9 15.8 3.2 10.4 6.1 6.9 8.4 4 12.2 3 15.6 4', 2),
-  // a cloud of spores, specks drifting off it
-  puffball: c(8, 12.5, 4.2) + c(14.5, 9.5, 5.2) + c(16.8, 15, 3.8) + c(10.5, 16.5, 3.6) + c(4, 6, 1.2, 0.6) + c(20.5, 4, 1, 0.6) + c(21.5, 20, 1.1, 0.6),
+  // two crossbows crossed, each with a bolt on it
+  crossbows: rot(-30, CROSSBOW) + rot(30, CROSSBOW),
   // a lance with the charge strapped to it, about to blow
   lances: rot(45, f('M12 1l2.1 4.6H9.9z') + f('M11.3 5.6h1.4v10.2h-1.4z') + f('M9.7 15.8h4.6v4.8H9.7z') + cut('M9.7 18.2h4.6', 1.1)),
   // a stick of dynamite, its fuse lit
@@ -159,6 +161,15 @@ const ICONS = {
     c(12, 4.6, 2.3) +
     s('M10 4.2L6.6 2.8M14 4.2l3.4-1.4', 1.5) +
     s('M5.8 8.8l-1 2.6M12 8.8v2.8M18.2 8.8l1 2.6', 1.7, 0.75),
+  // a boar thrown up out of a goblin's hands, bolts raining down from him
+  hogtoss:
+    f('M3 8.5l1.4-3.6c.9-2 2.9-3.2 5.4-3.2h4c2.3 0 4 1.3 4.7 3.4l.9 3.4z') +
+    cutc(15.6, 4.4, 0.8) +
+    s('M18.2 6.6c1.9-.1 3-1.2 3.3-2.9', 1.5) +
+    c(12, 19.6, 2.3) +
+    s('M10 19.2L6.6 17.8M14 19.2l3.4-1.4', 1.5) +
+    s('M10.4 17.6L9.4 12.6M13.6 17.6l1-5', 1.6) +
+    s('M4.8 11.2l-1.2 3M19.2 11.2l1.2 3', 1.7, 0.75),
   coldsnap:
     s('M12 1.5v11M7.2 4.3l9.6 5.4M7.2 9.7l9.6-5.4', 1.9) + s('M10.3 2.6L12 4.1l1.7-1.5M10.3 11.4l1.7-1.5 1.7 1.5', 1.3) +
     f('M1.5 21c2 0 2.5-3.6 5.3-3.6s3.1 3.6 5.2 3.6 2.6-3.6 5.3-3.6 3 3.6 5.2 3.6v1.5h-21z') + s('M1.5 16.2c2 0 2.5-1.8 5.3-1.8s3.1 1.8 5.2 1.8 2.6-1.8 5.3-1.8 3 1.8 5.2 1.8', 1.5, 0.6),

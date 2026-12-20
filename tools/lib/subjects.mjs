@@ -100,7 +100,7 @@ export const listSubjects = listOf;
 
 const PROPS = ['chest', 'charge', 'magnet', 'greed', 'challenge', 'idol', 'peddler', 'gate', 'pot', 'statue'];
 // the batch's models (fx.js) worth a picture: the flat ground decals (zring, zdisc...) are left out
-const FX = ['gem', 'coin', 'power', 'bullet', 'fire', 'pointer', 'axe', 'arrow', 'shank', 'shade', 'wolf', 'wolfpale', 'ox', 'nue', 'wax', 'scuff', 'wave', 'icicle', 'dart', 'anchor', 'cable', 'disc', 'mine', 'stone', 'orb', 'boulder', 'thorn', 'spore', 'pod', 'lance', 'dynamite'];
+const FX = ['gem', 'coin', 'power', 'bullet', 'fire', 'pointer', 'axe', 'arrow', 'shank', 'shade', 'wolf', 'wolfpale', 'ox', 'nue', 'wax', 'scuff', 'wave', 'icicle', 'dart', 'anchor', 'cable', 'disc', 'mine', 'stone', 'orb', 'boulder', 'thorn', 'bolt', 'lance', 'dynamite'];
 
 /** Expand a spec that names a group ('heroes', 'skins', 'enemies'...) or 'all:<kind>' into single subjects. */
 export async function expand(spec) {

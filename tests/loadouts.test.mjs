@@ -8,9 +8,10 @@
 
 import { suite, makeGame, Bot } from '../tools/lib/headless.mjs';
 import { CHARACTER_BY_ID, LOADOUTS, computeStats, heroAs } from '../src/data.js';
-import { WEAPON_BY_ID, EVOLUTIONS, makeWeapon, evolveWeapon, weaponName } from '../src/weapons.js';
+import { WEAPON_BY_ID, EVOLUTIONS, makeWeapon, evolveWeapon, weaponName, BOWS } from '../src/weapons.js';
 import { Projectiles } from '../src/combat.js';
 import { dosed } from '../src/venom.js';
+import { makeAbility } from '../src/abilities.js';
 import { defaultSeeded } from '../src/seeded.js';
 
 const { check, done } = suite();
@@ -338,29 +339,77 @@ const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps * Math.max(1, Math.abs
   check('Maelstrom: it ends in a geyser that throws everything in it away', weaponName(w2) === 'Maelstrom' && geyser && geyser.kx > 0.9 && geyser.knock > w2.s.knock * 2);
 }
 
-// ---------------------------------------------------------------- Puffball (Snik & Tusk)
+// ---------------------------------------------------------------- Twin Crossbows (Snik & Tusk)
 {
-  const e = foe(0, -9);
-  const out = foe(8, -9);
-  const g = arena('snik', 'bog', [e, out]);
-  const w = arm('puffball');
-  run(w, g, 1.2);
-  const c = w.puffs[0];
-  check('Puffball: a puffball is lobbed at the nearest enemy and bursts where it lands, in a cloud', w.puffs.length === 1 && Math.hypot(c.x - e.x, c.z - e.z) < 1.5, w.puffs.length ? `${Math.hypot(c.x - e.x, c.z - e.z).toFixed(2)} m off` : 'no cloud');
+  const e = foe(0, -12);
+  const g = arena('snik', 'bog', [e]);
+  const w = arm('crossbows');
+  const shots = [];
+  const spawn = g.proj.spawn.bind(g.proj);
+  g.proj.spawn = (o) => (shots.push({ x: o.x, y: o.y, z: o.z, t: g.time, kind: o.kind }), spawn(o));
+  run(w, g, 0.5);
+  check('Twin Crossbows: Tusk shoots a bolt at the nearest enemy, and it hits', shots.length === 1 && shots[0].kind === 'bolt' && on(g, e).length === 1 && near(on(g, e)[0].dmg, w.s.damage), `${shots.length} bolts, ${on(g, e).length} hits`);
+  // facing the enemy (down -Z), Tusk's left is -X
+  check('from the crossbow in his left forehoof, up over Snik’s head', near(shots[0].x, -BOWS.side) && near(shots[0].y, BOWS.up) && near(shots[0].z, -BOWS.ahead), `${shots[0].x.toFixed(2)}, ${shots[0].y.toFixed(2)}, ${shots[0].z.toFixed(2)}`);
+  run(w, g, 0.4);
+  check('then from the one in his right, and so on in turn', shots.length === 2 && near(shots[1].x, BOWS.side) && w.fired[0] === 1 && w.fired[1] === 1, shots.map((s) => s.x.toFixed(2)).join(' '));
+  run(w, g, 6);
+  const gaps = shots.slice(1).map((s, i) => s.t - shots[i].t);
+  check('while there is something to shoot he gets into a rhythm, shooting up to twice as fast', near(gaps[0], w.s.cooldown, 0.05) && near(gaps[gaps.length - 1], w.s.cooldown / 2, 0.05) && w.rhythm === 1, `${gaps[0].toFixed(2)} s between the first two, ${gaps[gaps.length - 1].toFixed(2)} s at the end`);
+  e.alive = false;
   run(w, g, 1.5);
-  check('the longer an enemy stays in it the more poison it carries', dosed(g, w, e) >= 3 && dosed(g, w, out) === 0, `${dosed(g, w, e)} doses`);
-  check('and the poison hurts it', on(g, e).length >= 3 && !on(g, out).length);
-  run(w, g, 3);
-  check('the cloud thins away', !w.puffs.includes(c));
+  check('with nothing in reach he falls out of it again', w.rhythm === 0, `rhythm ${w.rhythm.toFixed(2)}`);
+  const far = foe(0, -24);
+  const g2 = arena('snik', 'bog', [far]);
+  const w2 = arm('crossbows');
+  run(w2, g2, 1);
+  check('he shoots out to long range, but not past it', !on(g2, far).length && w2.def.reach(w2, g2) >= 20, `reach ${w2.def.reach(w2, g2).toFixed(1)} m`);
+  const two = [foe(0, -8), foe(3, -9)];
+  const g3 = arena('snik', 'bog', two);
+  g3.stats.count = 1;
+  const w3 = arm('crossbows');
+  run(w3, g3, 0.3);
+  check('an extra projectile shoots a second bolt at the next enemy', two.every((x) => on(g3, x).length === 1) && w3.fired[0] === 1 && w3.fired[1] === 1);
+  // Hog Toss throws Tusk up, and he shoots from up there
+  const g4 = arena('snik', 'bog', [foe(0, -12)]);
+  g4.ability = { toss: 3 };
+  let from = 0;
+  const spawn4 = g4.proj.spawn.bind(g4.proj);
+  g4.proj.spawn = (o) => ((from = o.y), spawn4(o));
+  run(arm('crossbows'), g4, 0.1);
+  check('thrown up by Hog Toss, he shoots from where he is', near(from, BOWS.up + 3), `from ${from.toFixed(2)} m`);
 
-  const v = foe(0, -9);
-  const g2 = arena('snik', 'bog', [v]);
-  const w2 = arm('puffball', true);
-  run(w2, g2, 2);
-  const before = w2.puffs.length;
-  v.alive = false; // it dies with spores in it
-  run(w2, g2, 1 / 60);
-  check('Rot Bloom: what dies with spores in it bursts in a cloud of its own', weaponName(w2) === 'Rot Bloom' && w2.puffs.length === before + 1 && w2.puffs[w2.puffs.length - 1].small);
+  // Hog Wild: heavier bolts, and in full rhythm both crossbows shoot at once
+  const e5 = foe(0, -12);
+  const g5 = arena('snik', 'bog', [e5]);
+  const w5 = arm('crossbows', true);
+  run(w5, g5, 6);
+  const before = on(g5, e5).length;
+  const f0 = w5.fired.slice();
+  run(w5, g5, 1);
+  const each = [w5.fired[0] - f0[0], w5.fired[1] - f0[1]];
+  check('Hog Wild: heavier bolts, and in full rhythm both crossbows shoot every time', weaponName(w5) === 'Hog Wild' && w5.s.damage > WEAPON_BY_ID.crossbows.base.damage && each[0] >= 3 && each[0] === each[1] && on(g5, e5).length - before === each[0] * 2, `${each.join(' and ')} bolts in a second`);
+
+  // Hog Toss: Snik throws Tusk up, and Tusk rains poisoned bolts down from up there
+  const crowd = [foe(4, -3), foe(-6, 2), foe(1, 8)];
+  const away = foe(30, 0);
+  const g6 = arena('snik', 'bog', [...crowd, away]);
+  const ab = makeAbility('hogtoss');
+  g6.ability = ab;
+  const rain = [];
+  const spawn6 = g6.proj.spawn.bind(g6.proj);
+  g6.proj.spawn = (o) => (rain.push({ kind: o.kind, y: o.y, toss: ab.toss }), spawn6(o));
+  check('Hog Toss: Snik throws Tusk up', ab.def.use(g6, ab) !== false && ab.flying && ab.def.use(g6, ab) === false);
+  let top = 0;
+  for (let i = 0; i < 300 && ab.t > 0; i++) {
+    ab.t -= 1 / 60;
+    ab.def.tick(g6, ab, 1 / 60);
+    g6.proj.update(1 / 60);
+    top = Math.max(top, ab.toss || 0);
+  }
+  check('nearly four metres over his hands, and Snik stays where he is (Spit Darts would not spit from up there)', top > 3.7 && !ab.perch, `${top.toFixed(2)} m`);
+  check('Tusk rains bolts from his crossbows up there, on every enemy below and nothing out of reach', rain.length > 0 && rain.every((s) => s.kind === 'bolt' && near(s.y, BOWS.up + s.toss, 0.5)) && crowd.every((x) => on(g6, x).length) && !on(g6, away).length, `${rain.length} bolts`);
+  check('poisoned, and he comes back down', !ab.flying && ab.toss === 0 && crowd.some((x) => dosed(g6, ab, x) > 0));
 }
 
 // ---------------------------------------------------------------- Blast Lances (Aaron Hunter)

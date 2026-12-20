@@ -79,7 +79,7 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
   loadout weapons (below), Zip wears Live Wire as copper wire wound round his left upper arm, Kai
   wears Whirlpool as a spiral shell on a cord round his neck, and Dusty wears Dynamite as three
   sticks tucked into the front of his belt; the other six come out of what their hero already
-  holds. A co-op partner or a rival is drawn wearing theirs.
+  holds (Snik & Tusk's two crossbows are in Tusk's forehooves). A co-op partner or a rival is drawn wearing theirs.
 - **Banish.** With level-up cards in the tray, press B and then the number of a new weapon or tome:
   it is never offered again this run and you get three fresh cards. B again cancels. One banish and
   three rerolls per run to start with.
@@ -195,7 +195,11 @@ Three things about the horde hold at every level:
   one at each of the nearest enemies in mid range: each stings, and its poison hurts again every
   half second for 3 s, up to four doses in one enemy. Hog Launch: Tusk bucks and kicks Snik high
   into the air, and for 3 s he spins up there raining lobbed poison darts on every enemy below, then
-  crashes back into the saddle, throwing back whatever is close.
+  crashes back into the saddle, throwing back whatever is close. In their other loadout (Boar
+  Bearer, below) it is the other way round: Snik walks on his own feet, holding Tusk up over his
+  head, and Tusk turns up there to aim and shoots a crossbow from each forehoof. His ability there
+  is Hog Toss: Snik throws Tusk up, and Tusk rains poisoned bolts down for 3 s before dropping back
+  into Snik's hands.
 
   Aaron Hunter is a tall, lean soldier with short, messy dark-brown hair and big green eyes, in a
   light-brown military jacket cropped at the ribs with crossed swords on a shield sewn on its back
@@ -215,9 +219,11 @@ Three things about the horde hold at every level:
   weapon buttons under the hero's name on the title screen, under the skins (the first button is
   the hero's own weapon, **Classic**), or under Your hero in the multiplayer lobby. A loadout
   starts the hero with a weapon of its own, and its stats lean another way; the ability and the
-  look stay the hero's. The pick is kept for each hero in the save, and a co-op partner or rival
-  sees which you play. A loadout's weapon is its hero's alone: no level-up ever offers it, to
-  anyone, and it evolves with the same tome as the hero's own weapon.
+  look stay the hero's, except in Snik & Tusk's, where Snik carries Tusk, and in Jinwoo's, where
+  his soldiers do the fighting and he stands with his arms folded, no daggers in his hands. The
+  pick is kept for each hero in the save, and a co-op partner or rival sees which you play. A
+  loadout's weapon is its hero's alone: no level-up ever offers it, to anyone, and it evolves with
+  the same tome as the hero's own weapon.
 
   | Hero | Loadout | Starts with | How it plays |
   |---|---|---|---|
@@ -227,12 +233,12 @@ Three things about the horde hold at every level:
   | Megumi | Shadow Binder | Shadow Mire | Pools of shadow open under the crowd, and thorns stab up out of them, cutting and slowing whatever stands in them. Everything he casts is 10% bigger, 0.8% bigger again every level, instead of his ability recharging faster. Evolves into Abyssal Mire. |
   | Scrawl | Magic Marker | Crayon Circle | A circle of crayon scribbled round the nearest enemy snaps tight, cutting everything inside it and pulling it in. Starts 15% luckier and learns 1% faster a level, the other way round from his own. Evolves into Magic Circle. |
   | Kai Frost | Tide Caller | Whirlpool | Whirlpools drag the crowd into their middle and churn it, then slap down on what is left: he gathers them where Riptide scatters them. His currents last 20% longer instead of his hits pushing harder; his slides are his own. Evolves into Maelstrom. |
-  | Snik & Tusk | Bog Raider | Puffball | Puffballs lobbed over the crowd burst in clouds of spores, and the longer an enemy stays in one the more poison it carries. 130 HP and no thorns; spores spread 1% wider a level. Tusk still gores. Evolves into Rot Bloom. |
+  | Snik & Tusk | Boar Bearer | Twin Crossbows | Snik carries Tusk over his head, and Tusk shoots his two crossbows in turn at the nearest enemy, out to 20 m, getting into a rhythm while there is something to shoot: each bolt comes a little sooner, up to twice as fast. Hog Toss in place of Hog Launch. 130 HP, no thorns and no charge; attack speed +0.8% a level instead of longer poison. Evolves into Hog Wild (in full rhythm both crossbows shoot at once). |
   | Aaron Hunter | Siege Scout | Blast Lances | The gear on his hips fires lances that stick in the nearest enemy and blow up a moment later, harder the faster he is moving, as his blades are. His anchor line recharges 0.6% faster every level instead of his speed adding to his damage. Evolves into Thunderhead. |
   | Dusty | Prospector | Dynamite | Lit sticks lobbed into the path of the crowd, skipping once and going off when the fuse burns down. +1% damage a level instead of attack speed. Evolves into Nitro. |
 
-  The loadout weapons trade with the heroes' own: the pools and clouds clear a crowd better but
-  hit one big enemy (a boss) far less hard; the slug, soldiers and lances reach farther.
+  The loadout weapons trade with the heroes' own: the pools and whirlpools clear a crowd better but
+  hit one big enemy (a boss) far less hard; the slug, soldiers, bolts and lances reach farther.
 
 - **Skins.** Every hero has a second look to wear. Pick it from the row of buttons under the
   hero's name on the title screen (Classic is the hero's own), or under Your hero in the
@@ -486,7 +492,7 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `tests/heroes.test.mjs` | A 30-point audit of every hero, and the toolkit below |
 | `tests/anchor.test.mjs` | Aaron's anchor line: the rope, the slack it takes in, the steam Dash vents on it, the anchor aimed down the crosshair and let go of, the steam tank, the ray it is aimed with on a crater and a ring, and Twin Blades at speed |
 | `tests/gore.test.mjs` | Tusk's charge in the whole game: Snik through a line of grubs and one of brutes at 18 m/s, and nothing at 12 m/s or as another hero |
-| `tests/loadouts.test.mjs` | The nine loadout weapons, each doing what its card says, plain and evolved (an arc that jumps, a slug through a line, a shadow soldier cast again on a crit, pools and circles and whirlpools and clouds, a lance that sticks, a fuse that burns); every kind of run started in a loadout; and every loadout weapon, plain and evolved, in a bot run |
+| `tests/loadouts.test.mjs` | The nine loadout weapons, each doing what its card says, plain and evolved (an arc that jumps, a slug through a line, a shadow soldier cast again on a crit, pools and circles and whirlpools, crossbows that take turns and speed up, a lance that sticks, a fuse that burns); every kind of run started in a loadout; and every loadout weapon, plain and evolved, in a bot run |
 
 ### Toolkit for agents
 
@@ -590,12 +596,12 @@ done();
 | `src/meta.js` | What outlives a run: shards, the Workshop upgrades (`META_UPGRADES`), hero unlocks. Pure logic. |
 | `src/seeded.js` | Seeded runs. Pure logic: seeds, the dice and maps a seed fixes (`seedDice`, `seedWorld`), the score (`SCORE`, `scoreOf`), challenge codes (`encodeChallenge`, `decodeChallenge`; the format is at the top) and the boards kept in the save. The game calls into it from `main.js` (search for `seeded`); the screen is in `ui.js` (`openSeeded`, `endSeeded`). |
 | `src/combat.js` | Projectiles (yours and theirs) and ground zones (flames, mines, bomblets, boss shockwaves and blast circles). |
-| `src/venom.js` | Poison, for Snik's Spit Darts and Hog Launch. Pure logic: a dart leaves a dose that does its damage a little at a time; doses stack, up to `MAX` on one enemy, and each weapon or ability keeps its own, so the damage table credits the right one. |
+| `src/venom.js` | Poison, for Snik's Spit Darts, Hog Launch and Hog Toss. Pure logic: a dart leaves a dose that does its damage a little at a time; doses stack, up to `MAX` on one enemy, and each weapon or ability keeps its own, so the damage table credits the right one. |
 | `src/objects.js` | Gems, gold, power-ups, chests, shrines, idol, peddler, pots, golden statues, the boss gate. |
 | `src/data.js` | Rarities, characters (with their ability and how they unlock), their loadouts (`LOADOUTS`: the other way to play each hero, and `heroAs`, the hero played that way; which each hero is played in is kept in the save, `main.js`: `loadoutFor`, `setLoadout`), tomes, items, shrine boons, golden statue buffs (`STATUE_BUFFS`), stat math, XP curve. Start here to add a loadout. |
 | `src/fx.js` | Immediate-mode instancing batch (and the models it draws: gems, coins, shots, the axe, arrows), particles, lightning, rings, damage numbers. |
 | `src/playermodel.js` | Procedural hero rig and its pose logic. |
-| `src/tusk.js` | Tusk, the boar Snik rides: body and saddle, head, tail and legs, each piece built round the joint it turns on, and the glow over his tusks while he gores. `playermodel.js` puts them together and moves them. |
+| `src/tusk.js` | Tusk, the boar Snik rides: body and saddle, head, tail and legs, each piece built round the joint it turns on, the glow over his tusks while he gores, and the crossbows he holds when Snik carries him (Boar Bearer). `playermodel.js` puts them together and moves them. |
 | `src/gore.js` | Tusk's charge, for Snik & Tusk (the `gore` stat). Pure logic: faster than 14 m/s the boar gores whatever is in a lane just ahead of him. `goring()` decides both the damage and the glow on his tusks (`playermodel.js`), so the two always agree. |
 | `src/skins.js` | The heroes' skins (`SKINS`): what each is called, the colours it lays over the hero's own look, and the parts it adds to or takes off the figure, piece by piece (a skin names the piece and gets the hero's own parts to change). The header lists what a skin can set. Which skin each hero wears is kept in the save (`main.js`: `skinFor`, `setSkin`). Start here to add a skin. |
 | `src/gear.js` | What the hero wears for each weapon it holds, and where on the figure each piece hangs. |

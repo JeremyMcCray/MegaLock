@@ -764,19 +764,27 @@ function upperArmParts(c, kind, s) {
   return p;
 }
 
-function foreArmParts(c, kind) {
+// `bare`: the hands hold nothing (look.fold)
+function foreArmParts(c, kind, bare) {
   switch (kind) {
     case 'pomp': // the sawn-off in the right hand is a piece of its own (gunParts)
       return [T(c.skin, 0, -0.12, 0, 0.115, 0.145, 0.24, 0.115, 0.145), P(GEO.box, c.trim, 0, -0.2, 0, 0.135, 0.06, 0.135), P(GEO.box, c.skin, 0, -0.29, 0.005, 0.12, 0.11, 0.13)];
-    case 'fringe': // coat sleeves, black gloves, a dagger in each fist
-      return [
+    case 'fringe': {
+      // coat sleeves, black gloves, and a dagger in each fist unless the hands are bare
+      const p = [
         T(c.body, 0, -0.12, 0, 0.11, 0.13, 0.24, 0.11, 0.13),
         P(GEO.box, c.trim, 0, -0.215, 0, 0.14, 0.04, 0.14),
         P(GEO.box, 0x121218, 0, -0.285, 0.005, 0.115, 0.11, 0.125),
-        P(GEO.box, c.trim, 0, -0.29, 0.085, 0.13, 0.035, 0.03),
-        P(GEO.cone4, c.metal, 0, -0.29, 0.25, 0.075, 0.32, 0.03, { glow: 0.35 }, Math.PI / 2),
-        P(GEO.box, c.accent, 0, -0.29, 0.2, 0.012, 0.036, 0.2, { glow: 1.6 }),
       ];
+      if (!bare) {
+        p.push(
+          P(GEO.box, c.trim, 0, -0.29, 0.085, 0.13, 0.035, 0.03),
+          P(GEO.cone4, c.metal, 0, -0.29, 0.25, 0.075, 0.32, 0.03, { glow: 0.35 }, Math.PI / 2),
+          P(GEO.box, c.accent, 0, -0.29, 0.2, 0.012, 0.036, 0.2, { glow: 1.6 }),
+        );
+      }
+      return p;
+    }
     case 'spiky': // jacket sleeves with a brass button at the cuff, and a hand held flat for the sign, thumb up
       return [
         T(c.body, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12),
@@ -1036,6 +1044,21 @@ const SLUNG = { armL: 0.9, elbL: 2.75, sprL: 0.25 };
 // the elbows out and down, and the states where he needs his hands and lets it go
 const SIGN = { at: [0.045, 0.31, 0.32], pole: [0.55, -1, -0.15] };
 const SIGN_FREE = new Set(['MANTLE', 'WALL SLIDE', 'SLIDE', 'SURF']);
+// Arms folded across the chest (look.fold). The figure's forearms are too short for its shoulders
+// to reach across, so while folded they are drawn `stretch` times as long. `hands` is where each
+// fist rests (chest space) and the way its elbow points, [left, right]: the left forearm lies over
+// the right, a little higher, each fist out near the other elbow. He lets go in the same states
+// as the sign. While folded he stands easy: the chest leans back `lean` and the head tips `tilt`
+// toward his right shoulder (radians).
+const FOLD = {
+  stretch: 1.4,
+  lean: 0.08,
+  tilt: 0.12,
+  hands: [
+    { at: [-0.15, 0.26, 0.26], pole: [0.45, -0.9, 0.05] },
+    { at: [0.15, 0.21, 0.2], pole: [-0.45, -0.9, 0.05] },
+  ],
+};
 // Kai's board under his right arm: the arm hangs a little out over it with the hand at its bottom
 // rail, and the board sits on its rail against his side (chest space), nose forward and a little
 // up, the bottom rail kicked out under the hand and its deck to his ribs
@@ -1071,6 +1094,22 @@ const HOG_POSE = ['pitch', 'rise', 'roll', 'nod', 'tail', 'u0', 'u1', 'u2', 'u3'
 // a rolling beat of the hind pair and then the front pair
 const TROT = [0, Math.PI, Math.PI, 0];
 const GALLOP = [0, 0.55, Math.PI + 0.35, Math.PI + 0.9];
+// In Snik & Tusk's other loadout Snik carries Tusk (look.hoist). He walks, the same small goblin as
+// in the saddle but with his arms stretched `arm` times as long, holding Tusk up over his head: his
+// hands at `hands` (chest space, the left one; the right is its mirror) under Tusk's flanks, elbows
+// out, and Tusk's belly resting just over the top of his head, `seat` over the hands (his middle
+// is `belly` over that). Tusk turns up there to aim where the camera looks, any way round. Snik
+// bends his knees forward `squat` under the weight, hunches a little (`hunch`), and keeps his lean
+// within `lean`, so he never tips Tusk off. `kick` is how far a foreleg jerks back when its crossbow shoots
+// (radians) and `snap` how fast it comes back (1/s). Hog Toss throws Tusk up out of his hands (FLY's
+// times). A halo (gear.js) floats `halo` over his head (head space), which is over Tusk.
+const HOIST = { arm: 1.45, hands: [0.38, 1.25, 0.05], seat: -0.04, belly: 0.3, squat: 0.3, hunch: 0.12, lean: [-0.3, 0.45], kick: 0.4, snap: 12, halo: 1.85 };
+// Tusk's pose up there (as HOG_POSE): lying flat, his head up, his forelegs straight out in front
+// and turned out `splay` either way (radians) with a crossbow in each hoof, pointing `out` either
+// way from straight ahead and canted inward `cant`, and his hind legs trailing behind
+const HOIST_POSE = { pitch: 0, rise: 0, roll: 0, nod: -0.15, tail: 0.7, u0: 1.6, u1: 1.6, u2: -1.2, u3: -1.2, f0: 0.12, f1: 0.12, f2: 0.55, f3: 0.55 };
+const BOW_HOLD = { splay: 0.44, out: 0.44, cant: 0.5 };
+const NONE = [0, 0];
 
 // A flourish the hero plays when picked on the title screen (look.intro names it). It moves the
 // right hand through `keys`, easing from each to the next; times are in seconds from the start.
@@ -1170,14 +1209,15 @@ const smooth = (k) => k * k * (3 - 2 * k);
  * Two-bone reach for an arm as it is built here (hanging straight down, bending forward at the
  * elbow): sets `q` to the shoulder's turn that puts the fist at `to` (from the shoulder, in the
  * parent's space) with the elbow out toward `pole`, and returns the elbow's bend. A point out of
- * reach is reached for with the arm straight.
+ * reach is reached for with the arm straight. `lower` is elbow to fist, for a forearm stretched
+ * longer than it is built (FOLD).
  */
-function reach(to, pole, q) {
-  const d = clamp(to.length(), UPPER - LOWER + 0.05, UPPER + LOWER - 0.001);
-  const bend = Math.acos(clamp((d * d - UPPER * UPPER - LOWER * LOWER) / (2 * UPPER * LOWER), -1, 1));
+function reach(to, pole, q, lower = LOWER) {
+  const d = clamp(to.length(), Math.abs(UPPER - lower) + 0.05, UPPER + lower - 0.001);
+  const bend = Math.acos(clamp((d * d - UPPER * UPPER - lower * lower) / (2 * UPPER * lower), -1, 1));
   // the arm's own frame: the elbow's hinge, the line from shoulder to fist, and the side the elbow is on
-  const fy = -UPPER - LOWER * Math.cos(bend);
-  const fz = LOWER * Math.sin(bend);
+  const fy = -UPPER - lower * Math.cos(bend);
+  const fz = lower * Math.sin(bend);
   const fl = Math.hypot(fy, fz);
   _y.set(0, fy / fl, fz / fl);
   _z.set(0, -fz / fl, fy / fl);
@@ -1204,6 +1244,9 @@ export class PlayerModel {
     // Megumi's hand sign: whether the hero holds one, and how far into it the arms are (0..1)
     this.sign = false;
     this.signW = 0;
+    // the same for arms folded across the chest (look.fold)
+    this.fold = false;
+    this.foldW = 0;
     this.slouch = 0;
     // Kai's board: whether the hero carries one, whether the game says he is on his ice, and how
     // far he is from carrying it (0) to riding it (1); past `glide` (m/s) he rides it anyway
@@ -1231,6 +1274,11 @@ export class PlayerModel {
     this.buckT = this.crashT = 99;
     // how far his tusks are alight (0..1): they are while he gores (gore.js)
     this.goreW = 0;
+    // or Snik carrying Tusk (look.hoist), and the bolts Tusk's crossbows have shot, left and right
+    // (weapons.js: Twin Crossbows), and how far each has kicked back
+    this.hoist = false;
+    this.fired = [0, 0];
+    this.kick = [0, 0];
     // the quiff's spring: how far it is lifted (radians, + is up and back) and how fast it is moving
     this.quiffA = 0;
     this.quiffV = 0;
@@ -1279,6 +1327,7 @@ export class PlayerModel {
     this.wisp = look.wisp || 0;
     this.slung = !!look.slung;
     this.sign = !!look.sign;
+    this.fold = !!look.fold;
     this.slouch = look.slouch || 0;
     this.carry = !!look.carry;
     // and the speed past which he is up on it whatever he is doing (his slides stop slowing there)
@@ -1287,6 +1336,9 @@ export class PlayerModel {
     this.rideW = 0;
     this.mount = !!look.mount;
     if (this.mount) this.slouch = MOUNT.hunch;
+    this.hoist = !this.mount && !!look.hoist;
+    if (this.hoist) this.slouch = HOIST.hunch;
+    this.kick[0] = this.kick[1] = 0;
     this.perch = this.lastPerch = this.flyW = this.spin = this.aim = 0;
     this.buckT = this.crashT = 99;
     this.goreW = 0;
@@ -1329,7 +1381,7 @@ export class PlayerModel {
       shoulder.add(mk(dress('upperArm', () => upperArmParts(c, kind, s), s)));
       const fore = new THREE.Group();
       fore.position.y = -0.3;
-      fore.add(mk(dress('foreArm', () => foreArmParts(c, kind), s)));
+      fore.add(mk(dress('foreArm', () => foreArmParts(c, kind, this.fold), s)));
       shoulder.add(fore);
       chest.add(shoulder);
       return [shoulder, fore];
@@ -1372,18 +1424,21 @@ export class PlayerModel {
       board.add(mk(dress('board', () => boardParts(c))));
       g.add(board);
     }
-    // Snik: small, big-headed, long in the arm, the blowpipe at his lips; and the boar under him
+    // Snik: small, big-headed, long in the arm, the blowpipe at his lips; and the boar under him,
+    // or over him, a crossbow in each forehoof
     let pipe = null;
     let hog = null;
-    if (this.mount) {
+    if (this.mount || this.hoist) {
       body.scale.setScalar(MOUNT.scale);
       head.scale.setScalar(MOUNT.head);
       head.position.z = MOUNT.neck;
-      armL.scale.setScalar(MOUNT.arm);
-      armR.scale.setScalar(MOUNT.arm);
-      pipe = new THREE.Group();
-      pipe.add(mk(dress('pipe', () => pipeParts(c))));
-      head.add(pipe);
+      armL.scale.setScalar(this.hoist ? HOIST.arm : MOUNT.arm);
+      armR.scale.setScalar(this.hoist ? HOIST.arm : MOUNT.arm);
+      if (this.mount) {
+        pipe = new THREE.Group();
+        pipe.add(mk(dress('pipe', () => pipeParts(c))));
+        head.add(pipe);
+      }
       hog = this.buildHog(c, dress);
       g.add(hog.root);
     }
@@ -1402,11 +1457,28 @@ export class PlayerModel {
       this.placeBoard();
     }
     this.tailSwing = TAIL_SWING[kind] || 1;
-    // the same for a slouch and a sign: standing that way from the first frame
+    // the same for a slouch, a sign and folded arms: standing that way from the first frame
     chest.rotation.x = this.slouch;
     head.rotation.x = -this.slouch * 0.75;
     this.signW = this.sign ? 1 : 0;
     if (this.sign) this.holdSign(1);
+    this.foldW = this.fold ? 1 : 0;
+    if (this.fold) this.foldArms(1);
+    // or Snik holding him up, standing square
+    if (this.hoist) {
+      Object.assign(this.hogP, HOIST_POSE);
+      this.aim = this.spin = 0;
+      this.fired[0] = this.fired[1] = 0;
+      const q = this.pose;
+      for (const k of POSE) q[k] = 0;
+      this.braced(q, 'RUN');
+      legL.rotation.set(-q.legL, 0, q.splay);
+      legR.rotation.set(-q.legR, 0, -q.splay);
+      shinL.rotation.x = q.kneeL;
+      shinR.rotation.x = q.kneeR;
+      this.poseHog();
+      this.holdUp();
+    }
     // and Snik in the saddle, the boar standing square under him
     if (this.mount) {
       Object.assign(this.pose, SADDLE);
@@ -1464,7 +1536,11 @@ export class PlayerModel {
       p.obj.traverse((m) => m.geometry && m.geometry.dispose());
     }
     this.gear = [];
-    for (const p of gearPieces(this.worn, this.kind, this.face, this.held)) if (this.rig[p.bone]) this.gear.push(this.hang(p));
+    for (const p of gearPieces(this.worn, this.kind, this.face, this.held)) {
+      // carrying Tusk, Snik's halo floats over the boar, not inside him
+      if (this.hoist && p.id === 'halo') p.at = [p.at[0], HOIST.halo, p.at[2]];
+      if (this.rig[p.bone]) this.gear.push(this.hang(p));
+    }
     return true;
   }
 
@@ -1668,6 +1744,8 @@ export class PlayerModel {
     if (this.carry) Object.assign(t, riding ? RIDE : CARRY);
     // Snik stays in the saddle whatever the boar is doing, unless he has been thrown out of it
     if (this.mount) this.saddled(t);
+    // or under Tusk, braced
+    if (this.hoist) this.braced(t, st);
     this.rideW += ((riding ? 1 : 0) - this.rideW) * (1 - Math.exp(-10 * dt));
     const rw = smooth(this.rideW);
 
@@ -1693,6 +1771,14 @@ export class PlayerModel {
       const free = SIGN_FREE.has(st) || !!pc.mantle;
       this.signW += ((free ? 0 : 1) - this.signW) * (1 - Math.exp(-14 * dt));
       if (this.signW > 0.002) this.holdSign(this.signW);
+    }
+    if (this.fold) {
+      // and the arms stay folded, whatever the legs are doing, on the same terms
+      const free = SIGN_FREE.has(st) || !!pc.mantle;
+      this.foldW += ((free ? 0 : 1) - this.foldW) * (1 - Math.exp(-14 * dt));
+      this.foldArms(this.foldW);
+      r.chest.rotation.x -= FOLD.lean * this.foldW;
+      r.head.rotation.z = FOLD.tilt * this.foldW;
     }
     // cloth streams behind with speed and lifts in a fall, but never swings through the back
     r.tail.rotation.x = Math.max(0.05, (p.tail + Math.sin(this.time * 9) * 0.05 * clamp(hs / 8, 0, 1.4)) * this.tailSwing - p.lean);
@@ -1724,7 +1810,8 @@ export class PlayerModel {
       this.fx.puff(x + lx * cy + lz * sy, y + HIP - p.drop + this.lift + 0.72, z - lx * sy + lz * cy, this.wisp, (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4, 0.55, 0, 0.3);
     }
     if (r.board) this.placeBoard();
-    if (r.hog) this.rideHog(dt, pc, hs, st, v, camYaw);
+    if (r.hog && this.hoist) this.liftHog(dt, pc, hs, st, v, camYaw);
+    else if (r.hog) this.rideHog(dt, pc, hs, st, v, camYaw);
     if (this.gear.length || this.extras.length) this.moveGear(dt, hs);
   }
 
@@ -1764,10 +1851,23 @@ export class PlayerModel {
         lower.add(piece(hind ? 'hindHoof' : 'foreHoof', () => TUSK.lowerLegParts(c, hind), s));
         upper.add(lower);
         hide.add(upper);
-        legs.push({ upper, lower, hind });
+        // a foreleg held out in front turns outward after it swings forward
+        upper.rotation.order = 'YXZ';
+        let bow = null;
+        if (this.hoist && !hind) {
+          // the crossbow in the hoof, level while the leg is held out (its swing forward undone),
+          // pointing BOW_HOLD.out to his side of straight ahead, and canted inward
+          bow = new THREE.Group();
+          bow.position.set(0, -L.lower + 0.05, 0.03);
+          bow.rotation.set(HOIST_POSE.u0 - HOIST_POSE.f0, s * (BOW_HOLD.out - BOW_HOLD.splay), s * BOW_HOLD.cant);
+          bow.add(piece('crossbow', () => TUSK.crossbowParts(c), s));
+          lower.add(bow);
+        }
+        legs.push({ upper, lower, hind, bow });
       }
     }
     root.add(hide);
+    root.rotation.order = 'YXZ'; // held up, he turns to aim before he tips
     return { root, hide, head, tail, legs, hot };
   }
 
@@ -1950,7 +2050,7 @@ export class PlayerModel {
   poseHog() {
     const h = this.rig.hog;
     const p = this.hogP;
-    h.hide.position.set(TUSK.HIDE_AT[0], TUSK.HIDE_AT[1] + p.rise, TUSK.HIDE_AT[2]);
+    h.hide.position.set(TUSK.HIDE_AT[0], (this.hoist ? HOIST.belly : TUSK.HIDE_AT[1]) + p.rise, TUSK.HIDE_AT[2]);
     h.hide.rotation.set(p.pitch, 0, p.roll);
     h.head.rotation.set(p.nod, 0, 0);
     // the tail hangs down at rest and lifts up behind him at a run, swishing all the time
@@ -1958,6 +2058,7 @@ export class PlayerModel {
     for (let i = 0; i < 4; i++) {
       const L = h.legs[i];
       L.upper.rotation.x = -p['u' + i];
+      if (this.hoist && !L.hind) L.upper.rotation.y = (i ? -1 : 1) * BOW_HOLD.splay;
       // a foreleg folds back at the knee, a hind leg forward at the hock
       L.lower.rotation.x = L.hind ? -p['f' + i] : p['f' + i];
     }
@@ -1996,6 +2097,158 @@ export class PlayerModel {
   }
 
   /**
+   * Snik's own pose under Tusk (look.hoist), laid over the targets `t`: bent at the knee under the
+   * weight, never leaning far enough to tip him off, and skidding on his feet rather than going
+   * down on his back to slide. His arms are Tusk's (holdUp).
+   */
+  braced(t, st) {
+    if (st === 'SLIDE' || st === 'SURF') {
+      t.legL = 0.7;
+      t.kneeL = 0.8;
+      t.legR = -0.3;
+      t.kneeR = 0.55;
+      t.splay = 0.18;
+      t.drop = 0.16;
+      t.lean = -0.2;
+      t.head = 0.1;
+      t.twist = 0;
+    }
+    t.lean = clamp(t.lean, HOIST.lean[0], HOIST.lean[1]);
+    t.twist *= 0.4;
+    if (st === 'CROUCH') return; // as low as he goes already
+    // knees forward over his feet, the shins as they were, so his feet stay flat on the ground
+    t.legL += HOIST.squat;
+    t.legR += HOIST.squat;
+    t.kneeL += HOIST.squat;
+    t.kneeR += HOIST.squat;
+    t.drop += THIGH * (1 - Math.cos(HOIST.squat));
+  }
+
+  /**
+   * Tusk's crossbows as the run has them (weapons.js: Twin Crossbows), or null: one that has shot
+   * since the last frame kicks his foreleg back, with a puff off its nose.
+   */
+  loosed(w) {
+    const f = (w && w.fired) || NONE;
+    for (let i = 0; i < 2; i++) {
+      if (f[i] > this.fired[i] && this.hoist) this.kick[i] = 1;
+      this.fired[i] = f[i];
+    }
+  }
+
+  /**
+   * A frame of Snik carrying Tusk (look.hoist): Tusk's pose up on Snik's hands (his hind legs
+   * paddling along to Snik's stride, a foreleg kicking back as its crossbow shoots, his hind legs
+   * flung out when Hog Toss throws him up), turned to aim where the camera looks; then Snik holding
+   * him up (holdUp).
+   */
+  liftHog(dt, pc, hs, st, v, camYaw) {
+    const t = this.hogT;
+    Object.assign(t, HOIST_POSE);
+    const afoot = st === 'RUN' || st === 'CROUCH';
+    const run = afoot ? clamp(hs / 7, 0, 1.3) : 0;
+    const sw = Math.sin(this.phase);
+    // his hind legs paddle along to Snik's stride, and his head bobs with it
+    t.u2 += sw * 0.35 * run;
+    t.u3 -= sw * 0.35 * run;
+    t.f2 += Math.max(0, sw) * 0.5 * run;
+    t.f3 += Math.max(0, -sw) * 0.5 * run;
+    t.nod += Math.sin(this.phase * 2) * 0.05 * run;
+    t.tail += Math.min(1, run) * 0.8;
+    if (afoot && run < 0.08) {
+      // held still, he swings his hind legs, one and then the other
+      t.u2 += Math.sin(this.time * 2.3) * 0.15;
+      t.u3 += Math.sin(this.time * 2.3 + 2) * 0.15;
+    } else if (!afoot && st !== 'SLIDE' && st !== 'SURF') {
+      // off the ground, they stream out behind
+      t.u2 -= 0.3;
+      t.u3 -= 0.3;
+      t.f2 = t.f3 = 0.2;
+    }
+    // a crossbow that shoots kicks its foreleg back
+    const shot = [this.kick[0] === 1, this.kick[1] === 1];
+    for (let i = 0; i < 2; i++) {
+      t['u' + i] -= HOIST.kick * this.kick[i];
+      this.kick[i] *= Math.exp(-HOIST.snap * dt);
+    }
+    // Hog Toss: up out of Snik's hands, then back down into them
+    if (this.perch > 0.02 && this.lastPerch <= 0.02) this.buckT = 0;
+    if (this.perch <= 0.02 && this.lastPerch > 0.02) this.crashT = 0;
+    this.lastPerch = this.perch;
+    this.buckT += dt;
+    this.crashT += dt;
+    this.flyW = smooth(clamp(this.perch / 1.2, 0, 1));
+    const fw = this.flyW;
+    // up there, nose down at the horde, his hind legs flung out and his tail up
+    t.u2 = lerp(t.u2, -0.6, fw);
+    t.u3 = lerp(t.u3, -0.6, fw);
+    t.f2 = lerp(t.f2, 0.2, fw);
+    t.f3 = lerp(t.f3, 0.2, fw);
+    t.tail = lerp(t.tail, 2, fw);
+    const k = 1 - Math.exp(-16 * dt);
+    for (const key of HOG_POSE) this.hogP[key] = lerp(this.hogP[key], t[key], k);
+    this.poseHog();
+    // he turns to aim, any way round; up in the air he spins as well, and comes down facing ahead
+    const want = Math.atan2(Math.sin(camYaw - this.yaw), Math.cos(camYaw - this.yaw));
+    this.aim += Math.atan2(Math.sin(want - this.aim), Math.cos(want - this.aim)) * (1 - Math.exp(-10 * dt));
+    if (fw > 0.5) this.spin += dt * FLY.spin * fw;
+    else this.spin += (Math.round(this.spin / (Math.PI * 2)) * Math.PI * 2 - this.spin) * (1 - Math.exp(-6 * dt));
+    // Snik dips and shoves to throw him, and buckles as he catches him
+    const heave = this.buckT < FLY.buck ? Math.sin(Math.PI * (this.buckT / FLY.buck)) : 0;
+    let jolt = 0;
+    if (this.crashT < FLY.crash) {
+      const c = this.crashT / FLY.crash;
+      jolt = Math.sin(Math.PI * Math.min(1, c * 1.6)) * (1 - c);
+    }
+    this.holdUp(jolt, heave);
+    // and a puff off the nose of a crossbow that has just shot
+    if (!this.fx || !this.group.visible) return;
+    for (let i = 0; i < 2; i++) {
+      if (!shot[i]) continue;
+      const bow = this.rig.hog.legs[i].bow;
+      bow.updateWorldMatrix(true, false);
+      _v.fromArray(TUSK.MUZZLE).applyMatrix4(bow.matrixWorld);
+      this.fx.puff(_v.x, _v.y, _v.z, 0xf2ead8, 0, 0.4, 0, 0.2, 0, 0.15);
+    }
+  }
+
+  /**
+   * Snik holding Tusk up where he is this frame (look.hoist): on his own short legs, squashed as he
+   * catches him (`jolt`, 0..1) or dipping to throw him (`heave`, 0..1), his hands under Tusk's
+   * belly, or reaching up after him while he is in the air; and Tusk on the hands, `perch` metres
+   * over them when thrown, turned to aim.
+   */
+  holdUp(jolt = 0, heave = 0) {
+    const r = this.rig;
+    const p = this.pose;
+    const S = MOUNT.scale;
+    const fw = this.flyW;
+    r.body.position.y = (HIP - p.drop - 0.07 * jolt - 0.06 * heave) * S + this.lift;
+    r.body.scale.set(S * (1 + 0.08 * jolt), S * (1 - 0.15 * jolt), S * (1 + 0.08 * jolt));
+    // he looks up after him while he is up there
+    r.head.rotation.x -= 0.7 * fw;
+    r.body.updateMatrix();
+    r.chest.updateMatrix();
+    // the hands: a little lower as the weight comes down on them, shoved up to throw him, and
+    // stretched up and apart after him while he is thrown
+    const hy = HOIST.hands[1] - 0.1 * jolt + 0.2 * heave;
+    for (const s of [1, -1]) {
+      const arm = s > 0 ? r.armL : r.armR;
+      const fore = s > 0 ? r.foreL : r.foreR;
+      _ka.set(s * HOIST.hands[0] * (1 + 0.3 * fw), hy + 0.3 * fw, HOIST.hands[2]).sub(arm.position).divideScalar(HOIST.arm);
+      _pole.set(s * 0.9, -0.2, -0.35).normalize();
+      const bend = reach(_ka, _pole, _q);
+      arm.quaternion.copy(_q);
+      fore.rotation.x = -bend;
+    }
+    // Tusk on them, belly down, tipping a little as Snik leans
+    const h = r.hog;
+    _v.set(0, hy + HOIST.seat, HOIST.hands[2]).applyMatrix4(r.chest.matrix).applyMatrix4(r.body.matrix);
+    h.root.position.set(_v.x, _v.y + this.perch, _v.z);
+    h.root.rotation.set(lerp(p.lean * 0.35, FLY.pitch, fw), this.aim + this.spin * fw, p.roll * 0.5 * (1 - fw));
+  }
+
+  /**
    * Kai's board where it is this frame: under his right arm (CARRY), or under his feet (RIDE), or
    * on its way from one to the other as far as `rideW` says, with a hop in the middle.
    */
@@ -2025,6 +2278,26 @@ export class PlayerModel {
       _ka.set(s * SIGN.at[0], SIGN.at[1] + breath, SIGN.at[2]).sub(arm.position);
       _pole.set(s * SIGN.pole[0], SIGN.pole[1], SIGN.pole[2]).normalize();
       const bend = reach(_ka, _pole, _q);
+      arm.quaternion.slerp(_q, w);
+      fore.rotation.x = lerp(fore.rotation.x, -bend, w);
+    }
+  }
+
+  /**
+   * Arms folded across the chest (FOLD), laid over the pose already set by `w` (0..1), as holdSign
+   * does; the forearms stretch as they fold, and are their own length again at 0.
+   */
+  foldArms(w) {
+    const r = this.rig;
+    const breath = Math.sin(this.time * 2.1) * 0.006;
+    const k = lerp(1, FOLD.stretch, w);
+    for (let i = 0; i < 2; i++) {
+      const arm = i ? r.armR : r.armL;
+      const fore = i ? r.foreR : r.foreL;
+      const f = FOLD.hands[i];
+      fore.scale.y = k;
+      _ka.set(f.at[0], f.at[1] + breath, f.at[2]).sub(arm.position);
+      const bend = reach(_ka, _pole.fromArray(f.pole).normalize(), _q, LOWER * k);
       arm.quaternion.slerp(_q, w);
       fore.rotation.x = lerp(fore.rotation.x, -bend, w);
     }

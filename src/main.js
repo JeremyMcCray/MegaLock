@@ -2230,8 +2230,10 @@ class Game {
     this.model.wear(this.state === 'title' ? null : this.run.weapons);
     // Kai on his ice, up on his board
     this.model.ride = this.state !== 'title' && !this.downed && !!this.ability.riding;
-    // Snik thrown up off Tusk's back (Hog Launch), and how high
-    this.model.perch = this.state !== 'title' && !this.downed ? this.ability.perch || 0 : 0;
+    // Snik thrown up off Tusk's back (Hog Launch), or Tusk up out of Snik's hands (Hog Toss), and how high
+    this.model.perch = this.state !== 'title' && !this.downed ? this.ability.perch || this.ability.toss || 0 : 0;
+    // and the bolts each of Tusk's crossbows has shot, so the one that shoots kicks
+    this.model.loosed(this.state === 'title' ? null : this.run.weapons.find((w) => w.def.id === 'crossbows'));
     // Aaron on his anchor line: where it is bitten in
     this.model.line = this.state !== 'title' && !this.downed ? pc.tether : null;
     if (this.state === 'title') this.titleShot(dt, px, py, pz);

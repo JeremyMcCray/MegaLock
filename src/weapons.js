@@ -3,7 +3,7 @@
 // in through the helpers at the top, so a tome upgrade affects every weapon at once.
 
 import { TAU, clamp } from './util.js';
-import { dose, tickVenom, TICK, GREEN, MOUTH, perchOf } from './venom.js';
+import { dose, tickVenom, GREEN, MOUTH, perchOf } from './venom.js';
 
 const dmgOf = (w, g) => w.s.damage * g.damageMul();
 const cdOf = (w, g) => Math.max(0.06, w.s.cooldown / g.attackSpeedMul()); // floor keeps endless runs from firing every frame
@@ -1848,120 +1848,94 @@ export const WEAPONS = [
       }
     },
   },
-  // ------------------------------------------------------------------ Puffball
-  // Snik's other ammunition. A puffball blown from the pipe in a lob; where it lands it bursts in
-  // a cloud of spores that hangs there, and everything in the cloud takes a dose of poison every
-  // tick (venom.js), so the longer it stays the more it carries. Each cloud is kept on the weapon
-  // (`w.puffs`, one list per stage) as { x, y, z, r, t, life, tick, small, seed }.
-  // Rot Bloom: heavier spores, and anything that dies with them in it bursts in a small cloud.
+  // ------------------------------------------------------------------ Twin Crossbows
+  // Snik & Tusk's other way round: Snik holds Tusk up over his head, and Tusk shoots a crossbow from
+  // each forehoof (playermodel.js holds them where BOWS says). The two take turns (`w.side`: 1 the
+  // left, -1 the right), a bolt at the nearest enemy each time. While there is something to shoot
+  // Tusk gets into a rhythm (`w.rhythm`, 0..1, BOW_RAMP bolts to the top) and shoots up to BOW_FAST
+  // times as fast; with nothing in reach he falls out of it again over BOW_COOL seconds.
+  // Hog Wild: heavier bolts, and in full rhythm both crossbows shoot every time.
   {
-    id: 'puffball',
-    name: 'Puffball',
-    icon: '❁',
-    desc: 'Blows a puffball over the nearest crowd. It bursts where it lands into a cloud of spores that hangs there for 3.5 s, poisoning everything in it every half second; the longer an enemy stays in it, the more poison it carries. Extra projectiles blow another at the next enemy.',
-    base: { damage: 2.3, cooldown: 2.2, count: 1, size: 1, knock: 0, duration: 3.5 },
-    ups: [U.dmg(0.6), U.cd(), U.size(0.12), U.count(0.4), { stat: 'duration', add: 0.6, label: 'Cloud time' }],
-    reach: (w, g) => SPORE_REACH * Math.sqrt(sizeOf(w, g)),
-    /** The clouds on this stage. A new stage starts with none. */
-    clouds(w, g) {
-      if (w.world !== g.world || !w.puffs) {
-        w.world = g.world;
-        w.puffs = [];
-      }
-      return w.puffs;
-    },
+    id: 'crossbows',
+    name: 'Twin Crossbows',
+    icon: '⤖',
+    desc: 'Tusk shoots his two crossbows in turn, a bolt at the nearest enemy each time, out to long range. While there is something to shoot he gets into a rhythm: each bolt comes a little sooner than the last, up to twice as fast. Extra projectiles shoot more bolts at a time.',
+    base: { damage: 6.5, cooldown: 0.6, count: 1, size: 1, knock: 1.5 },
+    ups: [U.dmg(1.3), U.cd(), U.count(0.4), U.size(0.12)],
+    reach: (w, g) => BOW_REACH * Math.sqrt(sizeOf(w, g)),
     update(w, g, dt) {
-      tickVenom(g, w, w, dt, w.evo ? (e) => this.bloom(w, g, e) : null);
-      const clouds = this.clouds(w, g);
-      for (let i = clouds.length - 1; i >= 0; i--) if (this.step(clouds[i], w, g, dt)) clouds.splice(i, 1);
+      if (w.idle) w.rhythm = Math.max(0, (w.rhythm || 0) - dt / BOW_COOL);
+      if (w.queue > 0) {
+        w.qt -= dt;
+        while (w.queue > 0 && w.qt <= 0) {
+          const e = w.tg[w.qi++];
+          w.queue--;
+          w.qt += BOW_GAP;
+          if (!e || !e.alive) continue;
+          if (w.both) {
+            this.loose(w, g, e, 1);
+            this.loose(w, g, e, -1);
+          } else {
+            this.loose(w, g, e, w.side || 1);
+            w.side = -(w.side || 1);
+          }
+        }
+      }
       w.t -= dt;
       if (w.t > 0) return;
       const n = countOf(w, g);
-      const prey = targets(g, n, this.reach(w, g));
-      if (!prey[0]) {
-        w.t = 0.15;
+      const tg = targets(g, n, this.reach(w, g));
+      w.idle = !tg[0];
+      if (w.idle) {
+        w.t = 0.12; // nothing in reach: look again shortly
         return;
       }
-      w.t = cdOf(w, g);
+      const rhythm = w.rhythm || 0;
+      w.t = cdOf(w, g) / (1 + (BOW_FAST - 1) * rhythm);
+      w.both = !!w.evo && rhythm >= 1;
+      w.rhythm = Math.min(1, rhythm + 1 / BOW_RAMP);
+      w.tg = tg;
+      w.queue = n;
+      w.qi = 0;
+      w.qt = 0;
+    },
+    /** One bolt from the crossbow on `side` (1 Tusk's left, -1 his right) at the middle of enemy `e`. */
+    loose(w, g, e, side) {
       const p = g.pc.pos;
-      const sy = p.y + MOUTH + perchOf(g);
-      for (let i = 0; i < n; i++) {
-        const e = prey[i];
-        const again = prey.indexOf(e) < i;
-        const a = Math.random() * TAU;
-        const tx = e.x + (again ? Math.cos(a) * 3 : 0);
-        const tz = e.z + (again ? Math.sin(a) * 3 : 0);
-        // a lob that comes down where it is aimed
-        const dx = tx - p.x;
-        const dz = tz - p.z;
-        const d = Math.hypot(dx, dz) || 1;
-        const T = clamp(d / 15, 0.45, 0.95) / g.stats.projSpeed;
-        const ty = g.world.surfaceAt(tx, tz, e.y + 1);
-        g.proj.spawn({
-          kind: 'pod',
-          x: p.x + (dx / d) * 0.4,
-          y: sy,
-          z: p.z + (dz / d) * 0.4,
-          vx: dx / T,
-          vy: (ty - sy + 0.5 * SPORE_GRAV * T * T) / T,
-          vz: dz / T,
-          gravity: SPORE_GRAV,
-          r: 0.3,
-          damage: 0,
-          weapon: w,
-          pierce: Infinity,
-          life: T + 1,
-          spin: 6,
-          scale: w.evo ? 1.25 : 1,
-          onExpire: (pr) => this.burst(w, g, pr.x, pr.y, pr.z, false),
-        });
-      }
-      g.audio.play('swing', 0.12, 1.6);
-    },
-    /** A puffball bursts at (x, y, z) into a cloud; `small` is Rot Bloom's, out of something that died. */
-    burst(w, g, x, y, z, small) {
-      const clouds = this.clouds(w, g);
-      if (clouds.length >= 16) clouds.shift();
-      const r = SPORE_R * Math.sqrt(sizeOf(w, g)) * (small ? 0.6 : 1);
-      const gy = g.world.surfaceAt(x, z, y + 0.5);
-      clouds.push({ x, y: gy, z, r, t: 0, life: (small ? 1.5 : w.s.duration) * g.stats.duration, tick: 0, small, seed: Math.random() * TAU });
-      g.fx.burst(x, gy + 0.6, z, GREEN, small ? 6 : 12, 3, 0.4, 1, 1.5, 0.3);
-      g.audio.play('frost', 0.1, 0.5);
-    },
-    /** One cloud's frame. Returns true when it has blown away. */
-    step(c, w, g, dt) {
-      c.t += dt;
-      if (c.t >= c.life + SPORE_FADE) return true;
-      if (c.t > c.life) return false;
-      c.tick -= dt;
-      if (c.tick > 0) return false;
-      c.tick += TICK;
-      const dmg = dmgOf(w, g);
-      g.enemies.forRadius(c.x, c.z, c.r, (e) => {
-        if (e.y + e.h < c.y - 0.5 || e.y > c.y + 2.6) return;
-        dose(g, w, e, dmg, SPORE_LINGER);
+      let fx = e.x - p.x;
+      let fz = e.z - p.z;
+      const f = Math.hypot(fx, fz) || 1;
+      fx /= f;
+      fz /= f;
+      // facing the enemy, Tusk's left is (fz, -fx)
+      const sx = p.x + fx * BOWS.ahead + fz * side * BOWS.side;
+      const sy = p.y + BOWS.up + tossOf(g);
+      const sz = p.z + fz * BOWS.ahead - fx * side * BOWS.side;
+      const dx = e.x - sx;
+      const dy = e.y + e.h * 0.55 - sy;
+      const dz = e.z - sz;
+      const d = Math.hypot(dx, dy, dz) || 1;
+      const sp = BOW_SPEED * g.stats.projSpeed;
+      g.proj.spawn({
+        kind: 'bolt',
+        x: sx,
+        y: sy,
+        z: sz,
+        vx: (dx / d) * sp,
+        vy: (dy / d) * sp,
+        vz: (dz / d) * sp,
+        r: 0.4 * Math.sqrt(sizeOf(w, g)),
+        damage: dmgOf(w, g),
+        weapon: w,
+        knock: w.s.knock,
+        life: d / sp + 0.35,
+        scale: w.evo ? 1.25 : 1,
+        color: w.evo ? 0xffe2b0 : 0xffffff,
       });
-      return false;
-    },
-    /** Rot Bloom: something died with spores in it, and bursts in a cloud of its own. */
-    bloom(w, g, e) {
-      this.burst(w, g, e.x, e.y, e.z, true);
-    },
-    draw(w, g, batch) {
-      if (!w.puffs || w.world !== g.world) return;
-      for (const c of w.puffs) {
-        // it billows out, churns, and at the end thins away
-        const open = Math.min(1, c.t / 0.3) * (1 - clamp((c.t - c.life) / SPORE_FADE, 0, 1));
-        if (open <= 0.01) continue;
-        batch.add('zsoft', c.x, c.y + 0.06, c.z, c.r * open, 1, c.r * open, 0, 0, 0, 0x2a4a12);
-        const n = c.small ? 4 : 7;
-        for (let i = 0; i < n; i++) {
-          const a = c.seed + (i / n) * TAU + c.t * 0.5 * (i % 2 ? 1 : -1);
-          const rr = c.r * (i ? 0.55 : 0);
-          const s = c.r * (i ? 0.42 : 0.55) * open * (0.9 + 0.1 * Math.sin(c.t * 3 + i));
-          batch.add('spore', c.x + Math.cos(a) * rr, c.y + 0.5 + (i ? 0.15 * Math.sin(c.t * 2 + i) : 0.4), c.z + Math.sin(a) * rr, s, s * 0.8, s, 0, a, 0, i % 3 ? 0x9ccf5a : 0xc4e07a);
-        }
-      }
+      // bolts shot from each crossbow, left and right, so the figure kicks the one that shot (main.js)
+      if (!w.fired) w.fired = [0, 0];
+      w.fired[side > 0 ? 0 : 1]++;
+      g.audio.play('swing', 0.13, 1.9 + Math.random() * 0.3);
     },
   },
   // ------------------------------------------------------------------ Blast Lances
@@ -2380,14 +2354,20 @@ const POOL_TICK = 0.35;
 const POOL_SPIN = 4.5;
 const POOL_BREAK = 0.3;
 
-// Puffball: how far Snik blows one (m, at size 1), how hard it falls (m/s²), the cloud's radius (m,
-// at size 1), how long a dose of its spores lasts once taken (s; venom.js ticks it every 0.5 s),
-// and how long the cloud takes to thin away
-const SPORE_REACH = 17;
-const SPORE_GRAV = 18;
-const SPORE_R = 3;
-const SPORE_LINGER = 1.5;
-const SPORE_FADE = 0.4;
+// Twin Crossbows: how far Tusk shoots (m, at size 1), how fast a bolt flies (m/s), how many bolts
+// in a row bring him into full rhythm, how much faster he shoots in it (2: twice as fast), how long
+// he takes to fall out of it with nothing to shoot (s), and the time between the bolts of a shot (s)
+const BOW_REACH = 20;
+const BOW_SPEED = 62;
+const BOW_RAMP = 8;
+const BOW_FAST = 2;
+const BOW_COOL = 1.2;
+const BOW_GAP = 0.06;
+// Where Tusk's crossbows are while Snik holds him up, which is where the bolts leave from (m): over
+// the ground, out to either side and ahead of the hero's middle (playermodel.js holds them there)
+export const BOWS = { up: 1.8, side: 0.63, ahead: 1.55 };
+/** How high over Snik's hands Hog Toss has thrown Tusk (abilities.js), or 0. */
+export const tossOf = (g) => (g.ability && g.ability.toss) || 0;
 
 // Blast Lances: how far they reach (m), how fast a lance flies (m/s), the seconds between biting
 // and blowing up, how far the blast reaches (m, at size 1), and how far past its enemy Thunderhead
@@ -2451,7 +2431,7 @@ export const EVOLUTIONS = {
   mire: { tome: 'barbs', name: 'Abyssal Mire', desc: 'Wider pools that drag everything in them toward the middle and slow it by 70%.', mul: { damage: 1.25, size: 1.15 } },
   circle: { tome: 'insight', name: 'Magic Circle', desc: 'Bigger, bolder circles, and a star drawn inside as each one closes that cuts everything again.', mul: { damage: 1.25, size: 1.15 } },
   whirlpool: { tome: 'vigor', name: 'Maelstrom', desc: 'A wider whirlpool that ends in a geyser, throwing everything in it far away for four times the damage of a churn.', mul: { damage: 1.25, size: 1.2 } },
-  puffball: { tome: 'curse', name: 'Rot Bloom', desc: 'Heavier spores, and anything that dies with them in it bursts in a little cloud of its own.', mul: { damage: 1.3 } },
+  crossbows: { tome: 'curse', name: 'Hog Wild', desc: 'Heavier bolts, and once Tusk is in full rhythm both crossbows shoot every time.', mul: { damage: 1.25 } },
   lances: { tome: 'ward', name: 'Thunderhead', desc: 'Lances fly through everything in their way, cutting it, and blow up at once where they land, in a 30% wider blast.', mul: { damage: 1.2, size: 1.3 } },
   dynamite: { tome: 'focus', name: 'Nitro', desc: 'Every blast scatters four smaller sticks that go off a moment later, each half as hard.', mul: { damage: 1.2 } },
 };

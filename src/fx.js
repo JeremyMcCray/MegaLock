@@ -492,6 +492,28 @@ export class Batch {
       solid,
       480,
     );
+    // a bolt from Tusk's crossbows flies point first along -z: a short, thick shaft of dark wood, a
+    // heavy square steel head and three stiff red flights; faceted, like the hero who shoots it.
+    // Tinted per bolt.
+    {
+      const flight = (a) => part(GEO.box, 0xc04a32, -Math.sin(a) * 0.045, Math.cos(a) * 0.045, 0.17, 0.012, 0.075, 0.15, 0, 0, a);
+      this.def(
+        'bolt',
+        merge(
+          [
+            part(GEO.cone4, 0xe4eaf2, 0, 0, -0.33, 0.085, 0.17, 0.085, -Math.PI / 2, 0, Math.PI / 4, { glow: 0.5 }),
+            part(GEO.box, 0x8a8f99, 0, 0, -0.225, 0.06, 0.06, 0.05),
+            part(GEO.box, 0x6a4428, 0, 0, -0.02, 0.04, 0.04, 0.42),
+            flight(0),
+            flight((Math.PI * 2) / 3),
+            flight((-Math.PI * 2) / 3),
+          ],
+          { raw: true },
+        ),
+        solid,
+        320,
+      );
+    }
     // Kai's wave: a curl of water rolling forward (+z) on a flat foot, its back sloping up to a
     // crest that hooks over into a lip of foam hanging down in front of a hollow face; x across
     // (-1..1). It is the same all the way across, so it is sculpted narrow and stretched: the
@@ -543,26 +565,6 @@ export class Batch {
       ),
       solid,
       220,
-    );
-    // a puff of Puffball's spore cloud: a lumpy ball with an ink line round it, tinted per puff
-    this.def('spore', lump(0xffffff, 0.46, 9, [0.82, 1.08]), solid, 120, false, line);
-    // the puffball itself, blown in a lob: a pale, round fungus speckled brown, with a tuft on top
-    this.def(
-      'pod',
-      sculpt(
-        [
-          ell(0xe8dcb4, 0, 0, 0, 0.26, 0.22, 0.26, { detail: true, shade: [0.8, 1.1] }),
-          ell(0x8a6a3a, 0.12, 0.1, 0.12, 0.05, 0.04, 0.05, { detail: true, level: 0 }),
-          ell(0x8a6a3a, -0.14, 0.06, 0.08, 0.04, 0.035, 0.04, { detail: true, level: 0 }),
-          ell(0x8a6a3a, 0.02, 0.12, -0.16, 0.045, 0.04, 0.045, { detail: true, level: 0 }),
-          ell(0x9ccf5a, 0, 0.2, 0, 0.07, 0.06, 0.07, { detail: true, glow: 0.8 }),
-        ],
-        { detailLevel: 1 },
-      ),
-      solid,
-      24,
-      true,
-      line,
     );
     // Blast Lances: a steel lance point first along -z, its blasting charge in a can at the back;
     // faceted, like the hero who fires it. Tinted per lance (the charge blinks before it goes)

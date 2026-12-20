@@ -1,6 +1,6 @@
-// Poison, for Snik's darts (weapons.js: Spit Darts; abilities.js: Hog Launch). A dart leaves a
-// dose in what it hits, and a dose does its damage a little at a time, every TICK seconds, until
-// it wears off. Doses stack on one enemy, up to MAX of them; past that a new dose takes the place
+// Poison, for Snik's darts (weapons.js: Spit Darts; abilities.js: Hog Launch) and the bolts of Hog
+// Toss. A dart leaves a dose in what it hits, and a dose does its damage a little at a time, every
+// TICK seconds, until it wears off. Doses stack on one enemy, up to MAX of them; past that a new dose takes the place
 // of the one with the least left to give. Each source (a weapon, or an ability's damage record)
 // keeps its own doses, so the damage table credits the right one, and a new stage starts with none.
 
