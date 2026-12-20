@@ -3,11 +3,13 @@
 // the camera looks, up or down with it, higher still from a jump, and with her own speed on top
 // (running throws him further, backing off shorter). He sticks to the first wall he
 // hits, or sits where he comes down. Dash again, free, puts her where he is, still going exactly
-// as she was, and him back on her arm. While he is out he heckles: everything within
-// NATTER.HECKLE of him hunts him instead of her (enemies.js reads `g.decoy`) and hits him instead
-// of her. When his health runs out he breaks, and he is back on her arm NATTER.BREAK seconds
-// later; until then she has no dash. Punchline (abilities.js) and Wisecrack (weapons.js) ask where
-// he is. Pure logic: the game calls shift(g) when Dash is pressed and stepNatter(g, dt) every frame.
+// as she was, and him back on her arm. From a throw until she next stands on the ground she feels
+// only NATTER.AIR_DRAG of the air's drag (player.js: `airDrag`). While he is out he heckles:
+// everything within NATTER.HECKLE of him hunts him instead of her (enemies.js reads `g.decoy`)
+// and hits him instead of her. When his health runs out he breaks, and he is back on her arm
+// NATTER.BREAK seconds later; until then she has no dash. Punchline (abilities.js) and Wisecrack
+// (weapons.js) ask where he is. Pure logic: the game calls shift(g) when Dash is pressed and
+// stepNatter(g, dt) every frame.
 //
 // His state is `g.natter`: { state, x, y, z, vx, vy, vz, wall, hp, max, t, lost, talk, face }
 //   state  'arm' on her arm, 'fly' thrown, 'set' sat down or stuck to a wall, 'broken' in pieces
@@ -84,6 +86,7 @@ function throwHim(g, n) {
   n.lost = 0;
   n.talk = 0.5;
   n.face = Math.atan2(n.vx, n.vz); // the way he flies, which her speed may bend off the camera's
+  pc.airDrag = N.AIR_DRAG; // and the air holds her back less until she is next on the ground
   pc.emit('throw', { dx, dz });
   return true;
 }

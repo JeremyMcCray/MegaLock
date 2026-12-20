@@ -270,6 +270,52 @@ const at = (n) => ({ x: n.x, y: n.y, z: n.z });
   check('and she keeps her running speed through each swap', kept.every(([a, b]) => a > MOVE.RUN_SPEED * 0.9 && near(a, b, 0.1)), kept.map(([a, b]) => `${f2(a)} -> ${f2(b)}`).join(', '));
 }
 
+{
+  // the air after a throw: from it until she next stands on the ground, the soft speed cap's drag
+  // bites only NATTER.AIR_DRAG as hard. High up, going 25 m/s with no keys held, nothing but that
+  // drag slows her along the ground, so what she loses over a tenth of a second is all drag.
+  const loss = (g) => {
+    const from = g.pc.hspeed;
+    step(g, 6);
+    return from - g.pc.hspeed;
+  };
+  const fling = (g) => {
+    lift(g, g.pc.pos.x, 60, g.pc.pos.z);
+    g.pc.vel.z = -25;
+  };
+  const plain = await play();
+  fling(plain);
+  plain.frameStep(FRAME);
+  const full = loss(plain);
+
+  const g = await play();
+  fling(g);
+  dash(g); // thrown in mid air
+  const light = loss(g);
+  const pct = Math.round((1 - N.AIR_DRAG) * 100);
+  check(
+    `after throwing Natter, the air holds her back ${pct}% less (NATTER.AIR_DRAG ${N.AIR_DRAG})`,
+    g.natter.state === 'fly' && full > 0.1 && near(light / full, N.AIR_DRAG, 0.01),
+    `lost ${f2(light)} m/s against ${f2(full)} m/s unthrown: ${f2(light / full)} of it`,
+  );
+  dash(g); // swapped to him while he is still flying
+  check('swapped to him in mid air, she still feels less of it', g.natter.state === 'arm' && !g.pc.onGround && g.pc.airDrag === N.AIR_DRAG, `${g.natter.state}, air drag ${g.pc.airDrag}`);
+  for (let i = 0; i < 600 && !g.pc.onGround; i++) g.frameStep(FRAME);
+  const landed = g.pc.onGround && g.pc.airDrag === 1;
+  fling(g);
+  g.frameStep(FRAME);
+  const again = loss(g);
+  check(
+    'once she is down on the ground the next time she is in the air feels all of it',
+    landed && near(again / full, 1, 0.01),
+    `${landed ? 'landed, air drag back to 1' : 'never landed, or air drag still lowered'}; lost ${f2(again)} m/s against ${f2(full)} m/s`,
+  );
+
+  const s = await play();
+  dash(s); // thrown standing on the ground
+  check('thrown standing on the ground, it is over as soon as it starts', s.natter.state === 'fly' && s.pc.onGround && s.pc.airDrag === 1, `on the ground ${s.pc.onGround}, air drag ${s.pc.airDrag}`);
+}
+
 // ------------------------------------------------------------------ the heckle
 {
   const g = await play();

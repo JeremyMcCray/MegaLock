@@ -31782,8 +31782,10 @@ void main() {
     // m: how big he is to what hits him
     SEAT: 0.35,
     // m his middle sits over what he sits on
-    WALL: 0.5
+    WALL: 0.5,
     // m out from a wall she lands when she swaps to him there
+    AIR_DRAG: 0.7
+    // of the soft speed cap's drag (MOVE.DRAG_K) she feels in the air from a throw until she next stands on the ground
   };
   var GAME = {
     TICK: 1 / 120,
@@ -32857,6 +32859,7 @@ void main() {
       this.planted = false;
       this.wind = 0;
       this.contactT = 0;
+      this.airDrag = 1;
     }
     teleport(x, y, z) {
       this.pos.x = this.prevPos.x = x;
@@ -33009,7 +33012,8 @@ void main() {
       const drag = this.tether ? Math.max(this.mods.dragStart, TETHER.DRAG_START) : this.mods.dragStart;
       if (hs > drag) {
         const over = hs - drag;
-        const k = Math.max(0, hs - MOVE.DRAG_K * over * over * dt) / hs;
+        const dk = MOVE.DRAG_K * (this.onGround ? 1 : this.airDrag);
+        const k = Math.max(0, hs - dk * over * over * dt) / hs;
         v.x *= k;
         v.z *= k;
       }
@@ -33023,6 +33027,7 @@ void main() {
       if (this.onGround) {
         this.groundTime += dt;
         this.airTime = 0;
+        this.airDrag = 1;
       } else {
         this.airTime += dt;
       }
@@ -40630,6 +40635,7 @@ void main() {
     n.lost = 0;
     n.talk = 0.5;
     n.face = Math.atan2(n.vx, n.vz);
+    pc.airDrag = NATTER.AIR_DRAG;
     pc.emit("throw", { dx, dz });
     return true;
   }
@@ -46880,14 +46886,15 @@ void main() {
       },
       draw(w, g, batch) {
         if (!w.lit || w.world !== g.world) return;
+        const col2 = w.evo ? LIGHT_COL_EVO : LIGHT_COL;
         for (const l of w.lit) {
           const on = Math.min(1, l.t / 0.15) * (1 - clamp2((l.t - l.life) / LIGHT_FADE, 0, 1));
           if (on <= 0.01) continue;
           const r = l.r;
-          const col2 = w.evo ? 16773296 : 16774876;
-          batch.add("zsoft", l.x, l.y + 0.06, l.z, r * on, 1, r * on, 0, 0, 0, col2);
-          batch.add("zring", l.x, l.y + 0.08, l.z, r, 1, r, 0, l.t * 0.5, 0, col2);
-          batch.add("beam", l.x, l.y, l.z, r * 1.6 * on, LIGHT_TALL, r * 1.6 * on, 0, 0, 0, col2);
+          const shaft = LIGHT_SHAFT * on;
+          batch.add("zsoft", l.x, l.y + 0.06, l.z, r * on, 1, r * on, 0, 0, 0, col2.pool);
+          batch.add("zring", l.x, l.y + 0.08, l.z, r, 1, r, 0, l.t * 0.5, 0, col2.rim);
+          batch.add("beam", l.x, l.y, l.z, shaft, LIGHT_TALL, shaft, 0, 0, 0, col2.beam);
         }
       }
     }
@@ -47006,7 +47013,10 @@ void main() {
   var LIGHT_FOLLOW = 5;
   var LIGHT_FOLLOW_EVO = 8;
   var LIGHT_FADE = 0.3;
-  var LIGHT_TALL = 16;
+  var LIGHT_TALL = 9;
+  var LIGHT_SHAFT = 2.3;
+  var LIGHT_COL = { pool: { r: 0.62, g: 0.57, b: 0.45 }, rim: { r: 0.6, g: 0.55, b: 0.43 }, beam: { r: 0.45, g: 0.41, b: 0.32 } };
+  var LIGHT_COL_EVO = { pool: { r: 0.62, g: 0.54, b: 0.27 }, rim: { r: 0.6, g: 0.52, b: 0.26 }, beam: { r: 0.45, g: 0.39, b: 0.19 } };
   var _pt = { x: 0, y: 0, z: 0 };
   function waxStroke(batch, ax, ay, az, bx, by, bz, th, color) {
     const vx = bx - ax;

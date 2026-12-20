@@ -2685,15 +2685,16 @@ export const WEAPONS = [
     },
     draw(w, g, batch) {
       if (!w.lit || w.world !== g.world) return;
+      const col = w.evo ? LIGHT_COL_EVO : LIGHT_COL;
       for (const l of w.lit) {
         // it snaps on, and dims away at the end
         const on = Math.min(1, l.t / 0.15) * (1 - clamp((l.t - l.life) / LIGHT_FADE, 0, 1));
         if (on <= 0.01) continue;
         const r = l.r;
-        const col = w.evo ? 0xfff0b0 : 0xfff6dc;
-        batch.add('zsoft', l.x, l.y + 0.06, l.z, r * on, 1, r * on, 0, 0, 0, col);
-        batch.add('zring', l.x, l.y + 0.08, l.z, r, 1, r, 0, l.t * 0.5, 0, col);
-        batch.add('beam', l.x, l.y, l.z, r * 1.6 * on, LIGHT_TALL, r * 1.6 * on, 0, 0, 0, col);
+        const shaft = LIGHT_SHAFT * on;
+        batch.add('zsoft', l.x, l.y + 0.06, l.z, r * on, 1, r * on, 0, 0, 0, col.pool);
+        batch.add('zring', l.x, l.y + 0.08, l.z, r, 1, r, 0, l.t * 0.5, 0, col.rim);
+        batch.add('beam', l.x, l.y, l.z, shaft, LIGHT_TALL, shaft, 0, 0, 0, col.beam);
       }
     },
   },
@@ -2888,14 +2889,23 @@ const HOOP_FIRE_LIFE = 1.8;
 
 // Spotlight: how far Hush looks for a crowd to light up (m), the pool's radius (m, at size 1), how
 // often it burns what is in it (s), how fast it follows (m/s; Limelight faster), how long it takes
-// to go out (s), and how tall its beam is drawn (m)
+// to go out (s), and how tall and how wide its beam is drawn (m). The pool shows what burns; the
+// beam only hints that the light falls from above, so it stays short and slim however wide the
+// pool grows, and a stage full of lights does not wall off the view.
 const LIGHT_REACH = 18;
 const LIGHT_R = 2.6;
 const LIGHT_TICK = 0.35;
 const LIGHT_FOLLOW = 5;
 const LIGHT_FOLLOW_EVO = 8;
 const LIGHT_FADE = 0.3;
-const LIGHT_TALL = 16;
+const LIGHT_TALL = 9;
+const LIGHT_SHAFT = 2.3;
+// The light's colours (linear, so they scale brightness directly): warm white, Limelight a deeper
+// gold. The pool and beam stay under the bloom, which starts near 1 once their materials have
+// brightened them, so many lights at once do not glare. The rim marks the edge of the burn and
+// is the one part that blooms a little.
+const LIGHT_COL = { pool: { r: 0.62, g: 0.57, b: 0.45 }, rim: { r: 0.6, g: 0.55, b: 0.43 }, beam: { r: 0.45, g: 0.41, b: 0.32 } };
+const LIGHT_COL_EVO = { pool: { r: 0.62, g: 0.54, b: 0.27 }, rim: { r: 0.6, g: 0.52, b: 0.26 }, beam: { r: 0.45, g: 0.39, b: 0.19 } };
 
 const _pt = { x: 0, y: 0, z: 0 };
 /** One straight stretch of a waxy crayon line from a to b, `th` thick (Crayon Circle). */

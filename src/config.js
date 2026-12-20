@@ -192,6 +192,7 @@ export const NATTER = {
   R: 0.4, // m: how big he is to what hits him
   SEAT: 0.35, // m his middle sits over what he sits on
   WALL: 0.5, // m out from a wall she lands when she swaps to him there
+  AIR_DRAG: 0.7, // of the soft speed cap's drag (MOVE.DRAG_K) she feels in the air from a throw until she next stands on the ground
 };
 
 export const GAME = {

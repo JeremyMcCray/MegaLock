@@ -105,6 +105,9 @@ export class PlayerController {
     this.planted = false;
     this.wind = 0;
     this.contactT = 0;
+    // the share of the soft speed cap's drag the hero feels in the air; Hush throwing her dummy
+    // lowers it (natter.js), and it is back to 1 as soon as she stands on the ground
+    this.airDrag = 1;
   }
 
   teleport(x, y, z) {
@@ -275,12 +278,13 @@ export class PlayerController {
     if (this.tether) this.stepTether(dt, inp);
     else this.venting = false;
 
-    // ---- soft speed cap (it starts later for Kai)
+    // ---- soft speed cap (it starts later for Kai, and bites less in the air after Hush's throw)
     const hs = Math.hypot(v.x, v.z);
     const drag = this.tether ? Math.max(this.mods.dragStart, T.DRAG_START) : this.mods.dragStart;
     if (hs > drag) {
       const over = hs - drag;
-      const k = Math.max(0, hs - M.DRAG_K * over * over * dt) / hs;
+      const dk = M.DRAG_K * (this.onGround ? 1 : this.airDrag);
+      const k = Math.max(0, hs - dk * over * over * dt) / hs;
       v.x *= k;
       v.z *= k;
     }
@@ -296,6 +300,7 @@ export class PlayerController {
     if (this.onGround) {
       this.groundTime += dt;
       this.airTime = 0;
+      this.airDrag = 1;
     } else {
       this.airTime += dt;
     }
