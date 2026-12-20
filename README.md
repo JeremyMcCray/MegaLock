@@ -254,8 +254,9 @@ Three things about the horde hold at every level:
   While he is out, everything within 10 m of
   him (but a boss) hunts him instead of her and hits him; he has 35% of her max HP, and if he breaks
   he is back on her arm 8 s later, with no dash until then. Wisecrack flings a cracked speech bubble
-  at the nearest enemy that bursts into sharp letters, and Natter flings them too while he is out,
-  at whatever is hunting him. Punchline: everything hunting him is stunned with laughter for 2 s and
+  at the nearest enemy that bursts into sharp letters. It is a double act: with Natter on her arm
+  every other bubble comes from his mouth, jaw flapping, and while he is out he flings his own at
+  whatever is hunting him. Punchline: everything hunting him is stunned with laughter for 2 s and
   takes a heavy hit, and he snaps back to her arm (on her arm, he tells it to what is close round
   her). She gains +1% evasion every level. The bar under the stamina bars is Natter's health.
 - **Loadouts.** Every hero has a second way to play, as in Risk of Rain 2. Pick it from the row of
@@ -542,7 +543,7 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `tests/gore.test.mjs` | Tusk's charge in the whole game: Snik through a line of grubs and one of brutes at 18 m/s, and nothing at 12 m/s or as another hero |
 | `tests/loadouts.test.mjs` | The nine loadout weapons, each doing what its card says, plain and evolved (an arc that jumps, a slug through a line, a shadow soldier cast again on a crit, and one standing guard beside Jinwoo on the title screen, pools and circles and whirlpools, crossbows that take turns and speed up, a lance that sticks, a fuse that burns); every kind of run started in a loadout; and every loadout weapon, plain and evolved, in a bot run |
 | `tests/stilts.test.mjs` | Coil on her stilts in the whole game: the bounce she cannot stop, no slide, planting and winding, the launch, speed lost to the ground; stomps on a grub, a brute and a skitter (each higher), a chain building to ten stacks and the ground ending it, a bloat going off under her; the trampoline throwing a grub and her, double stomps on what it threw; wisps hovering under her feet; clubs bouncing from head to head; and Zip, who still slides and does not stomp |
-| `tests/natter.test.mjs` | Hush and Natter in the whole game: Dash throwing him (about 12 m where the camera looks, whatever keys are held, up or down with it, higher from a jump, further with her running speed on top, stuck to a wall), the swap keeping her velocity and adding 4 m/s where the camera faces (falling, sliding, along a wall and not off it, with a wall jump), the show it puts on (a copy of her twirling away the way she spins, her spin out of a puff, the trail of sparks), throw-swap twice covering two throws, 30% less air drag on her from a throw until she is back on the ground, what is near him hunting and hitting him, his breaking and mending, his coming back when she is out of range, Punchline stunning and hurting what hunts him, Wisecrack from his mouth; and Zip, who still dashes |
+| `tests/natter.test.mjs` | Hush and Natter in the whole game: Dash throwing him (about 12 m where the camera looks, whatever keys are held, up or down with it, higher from a jump, further with her running speed on top, stuck to a wall), the swap keeping her velocity and adding 4 m/s where the camera faces (falling, sliding, along a wall and not off it, with a wall jump), the show it puts on (a copy of her twirling away the way she spins, her spin out of a puff, the trail of sparks), throw-swap twice covering two throws, 30% less air drag on her from a throw until she is back on the ground, what is near him hunting and hitting him, his breaking and mending, his coming back when she is out of range, Punchline stunning and hurting what hunts him, Wisecrack from his mouth, out or on her arm taking turns with her; and Zip, who still dashes |
 
 ### Toolkit for agents
 

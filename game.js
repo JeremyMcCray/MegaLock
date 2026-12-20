@@ -45545,26 +45545,26 @@ void main() {
     },
     // ------------------------------------------------------------------ Wisecrack
     // Hush's. A cracked speech bubble flung at the nearest enemy bursts where it lands into a spray
-    // of sharp letters, which fly out flat and cut whatever they meet. While Natter is out heckling
-    // (natter.js), he flings them too, at whatever is hunting him, on a clock of his own.
-    // Running Gag: three more letters a bubble, each going on through an enemy, and every enemy a
-    // letter kills mends her.
+    // of sharp letters, which fly out flat and cut whatever they meet. The act is a double act: with
+    // Natter on her arm the bubbles take turns from her mouth and from his, and his jaw flaps as he
+    // flings. While he is out heckling (natter.js), hers all come from her, and he flings his own at
+    // whatever is hunting him, on a clock of his own. Running Gag: three more letters a bubble, each
+    // going on through an enemy, and every enemy a letter kills mends her.
     {
       id: "wisecrack",
       name: "Wisecrack",
       icon: "\u275D",
-      desc: "Flings a cracked speech bubble at the nearest enemy, which bursts into sharp letters that cut everything round it. While Natter is out he flings them too, at whatever is hunting him. Extra projectiles fling more bubbles.",
+      desc: "Flings a cracked speech bubble at the nearest enemy, which bursts into sharp letters that cut everything round it. Natter takes every other line from her arm; while he is out he flings his own at whatever is hunting him. Extra projectiles fling more bubbles.",
       base: { damage: 14, cooldown: 1.35, count: 1, size: 1, knock: 2, letters: 5 },
       ups: [U.dmg(2.8), U.cd(), U.count(0.4), U.size(0.12), { stat: "letters", add: 1, label: "Letters", int: true, w: 0.8 }],
       update(w, g, dt) {
-        const p = g.pc.pos;
         if (w.queue > 0) {
           w.qt -= dt;
           while (w.queue > 0 && w.qt <= 0) {
             const e = w.tg[w.qi++ % w.tg.length];
             w.queue--;
             w.qt += 0.08;
-            if (e && e.alive) this.fling(w, g, p.x, p.y + 1.6, p.z, e);
+            if (e && e.alive) this.line(w, g, e);
           }
         }
         const n = g.decoy;
@@ -45591,6 +45591,24 @@ void main() {
         w.queue = count;
         w.qi = 0;
         w.qt = 0;
+      },
+      /**
+       * One of her lines at enemy `e`. With Natter on her arm every other one is his, flung from his
+       * mouth (QUIP_DUMMY: where it is, facing the way she does) with his jaw flapping; otherwise, and
+       * for any hero without him, it comes from her.
+       */
+      line(w, g, e) {
+        const p = g.pc.pos;
+        const n = g.stats.puppet > 0 ? g.natter : null;
+        if (n && n.state === "arm") w.his = !w.his;
+        if (!n || n.state !== "arm" || !w.his) {
+          this.fling(w, g, p.x, p.y + QUIP_MOUTH, p.z, e);
+          return;
+        }
+        const fx = -Math.sin(g.cam.yaw);
+        const fz = -Math.cos(g.cam.yaw);
+        n.talk = Math.max(n.talk || 0, 0.4);
+        this.fling(w, g, p.x + fx * QUIP_DUMMY.ahead + fz * QUIP_DUMMY.left, p.y + QUIP_DUMMY.up, p.z + fz * QUIP_DUMMY.ahead - fx * QUIP_DUMMY.left, e);
       },
       /** A bubble from (x, y, z) at enemy `e`. It bursts into letters wherever it ends: in an enemy, on the ground, or out of time. */
       fling(w, g, x, y, z, e) {
@@ -47005,6 +47023,8 @@ void main() {
   var CLUB_GRAV = 30;
   var CLUB_ARC = 0.32;
   var CLUB_ARC_M = 0.028;
+  var QUIP_MOUTH = 1.6;
+  var QUIP_DUMMY = { ahead: 0.3, left: 0.31, up: 1.55 };
   var QUIP_REACH = 26;
   var QUIP_SPEED = 30;
   var QUIP_LETTER = 0.55;

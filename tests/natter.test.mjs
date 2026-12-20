@@ -602,6 +602,33 @@ const at = (n) => ({ x: n.x, y: n.y, z: n.z });
   step(g, 120);
   check('while Natter is out he flings Wisecrack too, from where he is, at what hunts him', from.includes('him') && e.hp < e.maxHp, `bubbles from ${from.join(', ')}`);
 }
+{
+  // on her arm he takes every other line: from his mouth, a little in front of her and to her left
+  // (facing -z, her left is -x), with his jaw flapping, and hers from over her head
+  const g = await play();
+  const w = makeWeapon(WEAPON_BY_ID.wisecrack);
+  g.run.weapons.push(w);
+  const p = g.pc.pos;
+  g.enemies.spawn('grub', p.x, p.z - 12, { hpMul: 50 });
+  const from = [];
+  let talked = false;
+  const spawn = g.proj.spawn.bind(g.proj);
+  g.proj.spawn = (o) => {
+    if (o.kind === 'bubble') {
+      const ahead = p.z - o.z;
+      const left = p.x - o.x;
+      if (near(ahead, 0, 0.05) && near(left, 0, 0.05)) from.push('her');
+      else if (ahead > 0.15 && left > 0.15 && o.y < p.y + 1.6) {
+        from.push('him');
+        talked = talked || g.natter.talk > 0;
+      } else from.push(`(${f2(left)} left, ${f2(ahead)} ahead)`);
+    }
+    return spawn(o);
+  };
+  step(g, 400);
+  const turns = from.length >= 4 && from.every((s, i) => (s === 'her' || s === 'him') && s !== from[i - 1]);
+  check('with Natter on her arm the bubbles take turns from her mouth and his, and his jaw flaps', g.natter.state === 'arm' && turns && talked, `bubbles from ${from.join(', ')}`);
+}
 
 // ------------------------------------------------------------------ a hero with no dummy
 {
