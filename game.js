@@ -40206,7 +40206,7 @@ void main() {
      *       explode (radius), returning (distance before it turns back), spin, scale, color, onExpire,
      *       ramp (damage multiplier applied at each ricochet), leech (HP healed per hit),
      *       onHit (called with the projectile, each enemy it hits and how many times that blow crit,
-     *       after the hit: a dart's poison, a kunai that splits on a crit)
+     *       after the hit: a dart's poison, a lance sticking in what it hit)
      */
     spawn(o) {
       const p = this.pool.pop() || {};
@@ -42191,9 +42191,9 @@ void main() {
     // `look.body` is Shank's jacket, Jinwoo's coat and Megumi's uniform. `shirt` is what is worn under
     // an open jacket, `slung` keeps the left hand up on a jacket carried over that shoulder, and
     // `card` is the colour of the hero's card in the menus where the body colour would not read.
-    // `holds` names weapons the model already has in its hands, so they are not worn on the figure as
-    // well (gear.js). `intro` is the flourish the hero plays when picked on the title screen
-    // (playermodel.js: INTROS).
+    // `holds` names weapons the model already has in its hands (or that have nothing to wear: Jinwoo's
+    // shadow soldiers rise out of the ground), so they are not worn on the figure as well (gear.js).
+    // `intro` is the flourish the hero plays when picked on the title screen (playermodel.js: INTROS).
     {
       id: "shank",
       name: "Shank",
@@ -42214,7 +42214,7 @@ void main() {
       blurb: "Fast, sharp and thin-skinned. Starts with 10% crit chance; +2% crit damage every level.",
       base: { maxHp: 85, crit: 0.1 },
       perLevel: { critDmg: 0.02 },
-      look: { body: 2368047, trim: 4866662, skin: 15125944, head: "fringe", legs: 1512989, boots: 986900, accent: 10116351, hair: 855314, metal: 13225952, card: 3878008, wisp: 6963152, holds: ["daggers", "kunai"] }
+      look: { body: 2368047, trim: 4866662, skin: 15125944, head: "fringe", legs: 1512989, boots: 986900, accent: 10116351, hair: 855314, metal: 13225952, card: 3878008, wisp: 6963152, holds: ["daggers", "soldiers"] }
     },
     // `sign` keeps both hands locked together in front of the chest (playermodel.js: SIGN), with
     // shadow dripping from them in the `wisp` colour; `slouch` tips the chest forward (radians).
@@ -42376,7 +42376,7 @@ void main() {
       {
         id: "hunter",
         title: "Shadow Hunter",
-        weapon: "kunai",
+        weapon: "soldiers",
         blurb: "Strikes from the edge of the fight. Starts with 15% crit chance; +0.4% crit chance every level.",
         base: { crit: 0.15 },
         perLevel: { critDmg: 0, crit: 4e-3 }
@@ -44881,81 +44881,140 @@ void main() {
         g.audio.play("boom", 0.3, 1.3);
       }
     },
-    // ------------------------------------------------------------------ Shadow Kunai
-    // Jinwoo's other blades: thrown, not swung. A kunai that crits splits into KUNAI_SPLIT more
-    // (three once evolved) that fly on from where it struck at whatever is closest, and those can
-    // split again, KUNAI_GENS deep in all.
+    // ------------------------------------------------------------------ Shadow Soldiers
+    // Jinwoo's other blades are not his own. A soldier of shadow rises out of the ground behind each
+    // of the nearest enemies (on its far side from the hero, so it is seen face on), cuts it once and
+    // sinks away again. A soldier whose cut is a critical hit is cast again: a fresh one rises at
+    // whatever is closest to what was cut (the same enemy, if nothing else is near), and cuts with
+    // SOLDIER_KEEP of the crit chance the last cut had. So a crit can be cast again and crit again,
+    // and on a lucky run the chain goes on, each link less likely than the one before.
+    // Each soldier is kept on the weapon (`w.troop`, one list per stage) as
+    //   { e, tid, x, y, z, ox, oz, yaw, t, struck, lunge, chance, gen }
+    // `e` is what it rose for (`tid` its id: enemy records are reused), `ox`/`oz` where it stands
+    // from it, `t` its age in seconds (below 0 it has not risen yet), `chance` the crit chance it
+    // cuts with (null: the hero's own) and `gen` how many soldiers came before it in its chain.
+    // Shadow Legion: heavier cuts, and each one sweeps through everything close round what is cut.
     {
-      id: "kunai",
-      name: "Shadow Kunai",
-      icon: "\u27E1",
-      desc: "Throws a kunai of shadow at each of the nearest enemies in mid range. One that lands a critical hit splits into two more, which fly on at whatever is closest. Extra projectiles throw more kunai.",
+      id: "soldiers",
+      name: "Shadow Soldiers",
+      icon: "\u265F",
+      desc: "A soldier of shadow rises behind each of the nearest enemies in mid range, cuts it and vanishes. One whose cut is a critical hit is cast again at whatever is closest, with three quarters of the crit chance, so a lucky run of crits can chain on and on. Extra projectiles call more soldiers.",
       base: { damage: 5, cooldown: 0.85, count: 2, size: 1, knock: 1 },
       ups: [U.dmg(1.15), U.cd(0.93), U.count(0.45), U.size(0.12)],
-      update(w, g, dt) {
-        if (w.queue > 0) {
-          w.qt -= dt;
-          while (w.queue > 0 && w.qt <= 0) {
-            const e = w.tg[w.qi++];
-            w.queue--;
-            w.qt += 0.06;
-            const p = g.pc.pos;
-            if (e && e.alive) this.throw(w, g, p.x, p.y + 1.2, p.z, e, dmgOf(w, g), 0, w.qi & 1 ? 1 : -1);
-          }
+      reach: (w, g) => SOLDIER_REACH * Math.sqrt(sizeOf(w, g)),
+      /** The soldiers standing on this stage. A new stage starts with none. */
+      squad(w, g) {
+        if (w.world !== g.world || !w.troop) {
+          w.world = g.world;
+          w.troop = [];
         }
+        return w.troop;
+      },
+      update(w, g, dt) {
+        const sq = this.squad(w, g);
+        for (let i = sq.length - 1; i >= 0; i--) if (this.step(sq[i], w, g, dt)) sq.splice(i, 1);
+        if (sq.length > SOLDIER_MAX) sq.splice(0, sq.length - SOLDIER_MAX);
         w.t -= dt;
         if (w.t > 0) return;
         const n = countOf(w, g);
-        const tg = targets(g, n, KUNAI_REACH * Math.sqrt(sizeOf(w, g)));
-        if (!tg[0]) {
+        const prey = targets(g, n, this.reach(w, g));
+        if (!prey[0]) {
           w.t = 0.12;
           return;
         }
         w.t = cdOf(w, g);
-        w.tg = tg;
-        w.queue = n;
-        w.qi = 0;
-        w.qt = 0;
+        const p = g.pc.pos;
+        for (let i = 0; i < n; i++) {
+          const again = prey.slice(0, i).filter((e) => e === prey[i]).length;
+          this.call(w, g, prey[i], p.x, p.z, null, 0, -i * 0.06, again * 2.1);
+        }
       },
-      /** A kunai from (x, y, z) at enemy `e`, `gen` splits deep; `hand` leans it off to one side. */
-      throw(w, g, x, y, z, e, dmg, gen, hand = 0) {
-        const dx = e.x - x;
-        const dy = e.y + e.h * 0.5 - y;
-        const dz = e.z - z;
+      /**
+       * A soldier for enemy `e`, standing on its far side from (fx, fz) (`turn` radians round from
+       * there), that cuts with crit chance `chance` (null: the hero's own); `gen` soldiers came before
+       * it, and `t0` below 0 holds it back.
+       */
+      call(w, g, e, fx, fz, chance, gen, t0 = 0, turn = 0) {
+        const a = (Math.abs(e.x - fx) + Math.abs(e.z - fz) > 0.01 ? Math.atan2(e.z - fz, e.x - fx) : Math.random() * TAU) + turn + (Math.random() - 0.5) * 1.2;
+        const ox = Math.cos(a) * (e.r + SOLDIER_GAP);
+        const oz = Math.sin(a) * (e.r + SOLDIER_GAP);
+        const x = e.x + ox;
+        const z = e.z + oz;
+        this.squad(w, g).push({ e, tid: e.id, x, y: g.world.surfaceAt(x, z, e.y + 1.5), z, ox, oz, yaw: Math.atan2(ox, oz), t: t0, struck: false, lunge: 0, chance, gen });
+      },
+      /** One soldier's frame. Returns true once it has gone. */
+      step(s2, w, g, dt) {
+        const was = s2.t;
+        s2.t += dt;
+        if (s2.t < 0) return false;
+        s2.lunge = Math.max(0, s2.lunge - dt * 5);
+        const e = s2.e;
+        const live = e.alive && e.id === s2.tid;
+        if (!s2.struck) {
+          if (live) {
+            s2.x = e.x + s2.ox;
+            s2.z = e.z + s2.oz;
+            s2.y = g.world.surfaceAt(s2.x, s2.z, e.y + 1.5);
+          }
+          if (was <= 0) {
+            g.fx.ring(s2.x, s2.y + 0.2, s2.z, 0.3, 1.3, 0.3, 10116351, "zthick");
+            g.fx.burst(s2.x, s2.y + 0.3, s2.z, 8015103, 8, 2.5, 0.45, -5, 1.5);
+          }
+          if (s2.t < SOLDIER_RISE) return false;
+          s2.struck = true;
+          s2.lunge = 1;
+          const o = live ? e : g.enemies.nearest(s2.x, s2.z, SOLDIER_GAP + 2);
+          if (o) this.cut(s2, w, g, o);
+          g.fx.slash(s2.x, s2.y + 1, s2.z, s2.yaw, 1.9, s2.gen ? 14732543 : w.evo ? 14268671 : 11832063, s2.gen & 1 ? -0.7 : 0.7);
+          g.audio.play("swing", 0.14, Math.min(2.6, 1.6 + s2.gen * 0.15));
+          return false;
+        }
+        if (s2.t < SOLDIER_RISE + SOLDIER_FADE) return false;
+        g.fx.burst(s2.x, s2.y + 1, s2.z, 8015103, 6, 3, 0.35, -3);
+        return true;
+      },
+      /** Soldier `s` cuts enemy `o`; a crit casts it again. */
+      cut(s2, w, g, o) {
+        const dx = o.x - s2.x;
+        const dz = o.z - s2.z;
         const d = Math.hypot(dx, dz) || 1;
-        const a = Math.atan2(dz, dx) + hand * 0.06;
-        const sp = KUNAI_SPEED * g.stats.projSpeed;
-        const size = Math.sqrt(sizeOf(w, g));
-        g.proj.spawn({
-          kind: "shank",
-          x: x + Math.cos(a) * 0.5,
-          y,
-          z: z + Math.sin(a) * 0.5,
-          vx: Math.cos(a) * sp,
-          vy: dy / d * sp,
-          vz: Math.sin(a) * sp,
-          r: 0.45 * size,
-          damage: dmg,
-          weapon: w,
-          pierce: w.evo ? 1 : 0,
-          knock: w.s.knock,
-          life: d / sp + 0.35,
-          scale: (gen ? 1.05 : 1.3) * size,
-          color: w.evo ? 14268671 : 11832063,
-          onHit: gen < KUNAI_GENS ? (pr, o, crits) => crits && this.split(w, g, o, dmg, gen + 1) : null
+        s2.yaw = Math.atan2(-dx, -dz);
+        const chance = s2.chance === null ? g.stats.crit : s2.chance;
+        const dmg = dmgOf(w, g);
+        const crits = g.hitEnemy(o, dmg, w, dx / d, dz / d, w.s.knock, chance);
+        if (w.evo) {
+          g.enemies.forRadius(o.x, o.z, SOLDIER_CLEAVE * Math.sqrt(sizeOf(w, g)), (e) => {
+            if (e === o || Math.abs(e.y - o.y) > 3) return;
+            const ex = e.x - s2.x;
+            const ez = e.z - s2.z;
+            const k = 1 / (Math.hypot(ex, ez) || 1);
+            g.hitEnemy(e, dmg, w, ex * k, ez * k, w.s.knock, chance);
+          });
+        }
+        if (!crits) return;
+        let next = null;
+        let best = Infinity;
+        g.enemies.forRadius(o.x, o.z, SOLDIER_HOP, (e, de) => {
+          if (e !== o && de < best) {
+            best = de;
+            next = e;
+          }
         });
-        if (!gen) g.audio.play("swing", 0.14, 2.4);
-      },
-      /** A crit: the kunai splits, and the pieces fly on from enemy `o` at whatever is closest. */
-      split(w, g, o, dmg, gen) {
-        const near = [];
-        g.enemies.forRadius(o.x, o.z, KUNAI_HOP, (e, d) => {
-          if (e !== o) near.push({ e, d });
-        });
-        near.sort((a, b) => a.d - b.d);
-        const n = Math.min(near.length, w.evo ? 3 : KUNAI_SPLIT);
-        for (let i = 0; i < n; i++) this.throw(w, g, o.x, o.y + o.h * 0.6, o.z, near[i].e, dmg * KUNAI_KEEP, gen);
+        if (next) this.call(w, g, next, o.x, o.z, chance * SOLDIER_KEEP, s2.gen + 1);
+        else if (o.alive) this.call(w, g, o, s2.x, s2.z, chance * SOLDIER_KEEP, s2.gen + 1);
         g.fx.burst(o.x, o.y + o.h * 0.6, o.z, 11832063, 6, 4, 0.25);
+      },
+      draw(w, g, batch) {
+        if (!w.troop || w.world !== g.world) return;
+        const sc = w.evo ? 1.12 : 1;
+        for (const s2 of w.troop) {
+          if (s2.t < 0) continue;
+          const k = Math.min(1, s2.t / SOLDIER_RISE, (SOLDIER_RISE + SOLDIER_FADE - s2.t) / (SOLDIER_FADE * 0.6));
+          if (k <= 0.02) continue;
+          const l = Math.sin(s2.lunge * Math.PI) * 0.55;
+          batch.add("shade", s2.x - Math.sin(s2.yaw) * l, s2.y - (1 - k) * 0.6 * sc, s2.z - Math.cos(s2.yaw) * l, sc, sc * Math.max(0.05, k), sc, -s2.lunge * 0.3, s2.yaw, 0);
+          batch.add("zring", s2.x, s2.y + 0.14, s2.z, 0.85 * k, 1, 0.85 * k, 0, g.time * 1.5, 0, 9067775);
+        }
       }
     },
     // ------------------------------------------------------------------ Shadow Mire
@@ -45735,12 +45794,14 @@ void main() {
   var SLUG_GAIN = 1.15;
   var SLUG_MAX = 3;
   var SLUG_BURST = 3;
-  var KUNAI_REACH = 18;
-  var KUNAI_SPEED = 42;
-  var KUNAI_SPLIT = 2;
-  var KUNAI_HOP = 9;
-  var KUNAI_KEEP = 0.75;
-  var KUNAI_GENS = 2;
+  var SOLDIER_REACH = 18;
+  var SOLDIER_GAP = 0.9;
+  var SOLDIER_RISE = 0.2;
+  var SOLDIER_FADE = 0.35;
+  var SOLDIER_HOP = 9;
+  var SOLDIER_KEEP = 0.75;
+  var SOLDIER_CLEAVE = 2.2;
+  var SOLDIER_MAX = 40;
   var MIRE_REACH = 15;
   var MIRE_R = 3;
   var MIRE_TICK = 0.4;
@@ -45809,7 +45870,7 @@ void main() {
     // the loadout weapons, each with its hero's own weapon's tome
     livewire: { tome: "momentum", name: "Tesla Stride", desc: "+2 chains that lose no power as they jump, and every discharge also crackles round you, shocking everything within 3.5 m.", mul: { damage: 1.2 }, add: { bounces: 2 } },
     slug: { tome: "plating", name: "Breaching Round", desc: "The slug goes through everything in its way, and bursts at the last enemy it goes through, hurting everything round it.", mul: { damage: 1.2 } },
-    kunai: { tome: "shadow", name: "Night Rain", desc: "Heavier kunai that go through the first enemy they hit, and a crit splits one into three.", mul: { damage: 1.25 } },
+    soldiers: { tome: "shadow", name: "Shadow Legion", desc: "Heavier, bigger soldiers, and each cut sweeps through everything within 2.2 m of the enemy it strikes.", mul: { damage: 1.25 } },
     mire: { tome: "barbs", name: "Abyssal Mire", desc: "Wider pools that drag everything in them toward the middle and slow it by 70%.", mul: { damage: 1.25, size: 1.15 } },
     circle: { tome: "insight", name: "Magic Circle", desc: "Bigger, bolder circles, and a star drawn inside as each one closes that cuts everything again.", mul: { damage: 1.25, size: 1.15 } },
     whirlpool: { tome: "vigor", name: "Maelstrom", desc: "A wider whirlpool that ends in a geyser, throwing everything in it far away for four times the damage of a churn.", mul: { damage: 1.25, size: 1.2 } },
@@ -50745,7 +50806,6 @@ void main() {
   var DAGGER = f("M12 1.5l1.9 3.8V14h-3.8V5.3z") + f("M8.2 14h7.6v1.9H8.2z") + f("M11 15.9h2v3.9h-2z") + c(12, 20.8, 1.4);
   var SHANK = f("M12 2.2l1.9 4.3V13h-3.8V6.5z") + f("M10.8 13.9h2.4v4.8h-2.4z");
   var LONGBLADE = f("M12 .8l1.3 2.4V15.4h-2.6V3.2z") + f("M8.6 15.4h6.8v1.7H8.6z") + f("M11.1 17.1h1.8v4.4h-1.8z") + cut("M12 3.6v11", 0.8);
-  var KUNAI = f("M12 1.5l2.3 6.3L12 13.5 9.7 7.8z") + f("M11 13.5h2v5h-2z") + ring(12, 20.3, 1.5, 1.3);
   var ICONS = {
     // ---------------------------------------------------------------- weapons
     cleaver: f("M8 3h12a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-8.5L8 9.5z") + cutc(17.8, 6.2, 1.1) + s("M9.5 11L4 20.5", 3),
@@ -50773,8 +50833,8 @@ void main() {
     livewire: f("M15 1.5L7.5 12.5H12L10.5 22.5 19.5 9.8h-5z") + s("M1.5 9.5h4.5M3 13.5h3.5M1.5 17.5h5", 2, 0.7),
     // a heavy slug punching through, the streak of its flight behind it
     slug: f("M9 8.6h7.2a3.4 3.4 0 0 1 0 6.8H9z") + cut("M11.4 8.6v6.8", 1.3) + s("M1.5 10h5M3 14h3.5", 2, 0.7) + s("M21.5 6.5l-1.5 2M21.5 17.5l-1.5-2", 1.6, 0.6),
-    // a kunai, and the two it split into
-    kunai: rot(40, KUNAI) + rot(-62, f("M12 3.5l1.4 3.8L12 10.8l-1.4-3.5z"), 0.6) + rot(118, f("M12 3.5l1.4 3.8L12 10.8l-1.4-3.5z"), 0.6),
+    // a horned soldier of shadow, sword held up, and a fainter one behind it: the one cast again
+    soldiers: c(19.3, 6.6, 2.3, 0.45) + f("M16.2 4.9L15.6 2.3 17.4 4zM22.4 4.9L23 2.3 21.2 4zM15.4 19.5l.8-5.9L18 12h2.6l1.8 1.6.8 5.9z", 0.45) + c(12.5, 8, 3.3) + f("M9.6 6L8.4 2.4 11 4.8zM15.4 6l1.2-3.6L14 4.8zM6.6 22l1-6.9 2.4-2.2h5l2.4 2.2 1 6.9z") + cutf("M10.6 7.6h3.8v1.1h-3.8z") + cutc(12.5, 16.6, 1.1) + f("M1.4 3.6l1.4-.5 5.6 11.5-1.2.8z") + s("M5.6 16.6l4-2.8", 1.5) + s("M7.6 15.2L9 17.6", 1.6),
     // a pool of shadow, thorns standing up out of it
     mire: f("M2 19c0-1.9 4.5-3.4 10-3.4s10 1.5 10 3.4-4.5 3.4-10 3.4S2 20.9 2 19z", 0.55) + f("M12 2.5l2.2 15h-4.4zM6.2 8l1.8 9.5H4.6zM17.8 8l1.6 9.5h-3.4z"),
     // a circle scribbled a little more than once round
@@ -56741,14 +56801,17 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       return s2.attackSpeed * (1 + s2.overclock * this.speedOver()) * (this.frenzyT > 0 ? 1.7 : 1);
     }
     // ---------------------------------------------------------------- combat
-    /** Returns how many times the blow crit (0 for none, or for no blow at all). */
-    hitEnemy(e, dmg, w, kx, kz, knock) {
+    /**
+     * Returns how many times the blow crit (0 for none, or for no blow at all). `crit` is the crit
+     * chance it rolls with, the hero's own unless a weapon says otherwise (a Shadow Soldier cast again).
+     */
+    hitEnemy(e, dmg, w, kx, kz, knock, crit = this.stats.crit) {
       if (!e.alive || dmg <= 0) return 0;
       const s2 = this.stats;
       if (e.slowT > 0 && this.run.flags.shatter) dmg *= 1.25;
       if (e.wardT > 0) dmg *= 0.4;
-      let crits = Math.floor(s2.crit);
-      if (Math.random() < s2.crit - crits) crits++;
+      let crits = Math.floor(crit);
+      if (Math.random() < crit - crits) crits++;
       if (crits) dmg *= 1 + (s2.critDmg - 1) * crits;
       if (this.cheats.oneHit) dmg = Math.max(dmg, e.hp);
       if (w) w.dealt += Math.min(dmg, e.hp);

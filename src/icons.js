@@ -25,8 +25,6 @@ const DAGGER = f('M12 1.5l1.9 3.8V14h-3.8V5.3z') + f('M8.2 14h7.6v1.9H8.2z') + f
 const SHANK = f('M12 2.2l1.9 4.3V13h-3.8V6.5z') + f('M10.8 13.9h2.4v4.8h-2.4z');
 // a long, narrow blade with a square guard and a short grip
 const LONGBLADE = f('M12 .8l1.3 2.4V15.4h-2.6V3.2z') + f('M8.6 15.4h6.8v1.7H8.6z') + f('M11.1 17.1h1.8v4.4h-1.8z') + cut('M12 3.6v11', 0.8);
-// a kunai: a leaf of a blade, a short wrapped grip and a ring at the end
-const KUNAI = f('M12 1.5l2.3 6.3L12 13.5 9.7 7.8z') + f('M11 13.5h2v5h-2z') + ring(12, 20.3, 1.5, 1.3);
 
 const ICONS = {
   // ---------------------------------------------------------------- weapons
@@ -57,8 +55,17 @@ const ICONS = {
   livewire: f('M15 1.5L7.5 12.5H12L10.5 22.5 19.5 9.8h-5z') + s('M1.5 9.5h4.5M3 13.5h3.5M1.5 17.5h5', 2, 0.7),
   // a heavy slug punching through, the streak of its flight behind it
   slug: f('M9 8.6h7.2a3.4 3.4 0 0 1 0 6.8H9z') + cut('M11.4 8.6v6.8', 1.3) + s('M1.5 10h5M3 14h3.5', 2, 0.7) + s('M21.5 6.5l-1.5 2M21.5 17.5l-1.5-2', 1.6, 0.6),
-  // a kunai, and the two it split into
-  kunai: rot(40, KUNAI) + rot(-62, f('M12 3.5l1.4 3.8L12 10.8l-1.4-3.5z'), 0.6) + rot(118, f('M12 3.5l1.4 3.8L12 10.8l-1.4-3.5z'), 0.6),
+  // a horned soldier of shadow, sword held up, and a fainter one behind it: the one cast again
+  soldiers:
+    c(19.3, 6.6, 2.3, 0.45) +
+    f('M16.2 4.9L15.6 2.3 17.4 4zM22.4 4.9L23 2.3 21.2 4zM15.4 19.5l.8-5.9L18 12h2.6l1.8 1.6.8 5.9z', 0.45) +
+    c(12.5, 8, 3.3) +
+    f('M9.6 6L8.4 2.4 11 4.8zM15.4 6l1.2-3.6L14 4.8zM6.6 22l1-6.9 2.4-2.2h5l2.4 2.2 1 6.9z') +
+    cutf('M10.6 7.6h3.8v1.1h-3.8z') +
+    cutc(12.5, 16.6, 1.1) +
+    f('M1.4 3.6l1.4-.5 5.6 11.5-1.2.8z') +
+    s('M5.6 16.6l4-2.8', 1.5) +
+    s('M7.6 15.2L9 17.6', 1.6),
   // a pool of shadow, thorns standing up out of it
   mire: f('M2 19c0-1.9 4.5-3.4 10-3.4s10 1.5 10 3.4-4.5 3.4-10 3.4S2 20.9 2 19z', 0.55) + f('M12 2.5l2.2 15h-4.4zM6.2 8l1.8 9.5H4.6zM17.8 8l1.6 9.5h-3.4z'),
   // a circle scribbled a little more than once round

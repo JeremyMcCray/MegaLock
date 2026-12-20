@@ -1170,14 +1170,17 @@ class Game {
 
   // ---------------------------------------------------------------- combat
 
-  /** Returns how many times the blow crit (0 for none, or for no blow at all). */
-  hitEnemy(e, dmg, w, kx, kz, knock) {
+  /**
+   * Returns how many times the blow crit (0 for none, or for no blow at all). `crit` is the crit
+   * chance it rolls with, the hero's own unless a weapon says otherwise (a Shadow Soldier cast again).
+   */
+  hitEnemy(e, dmg, w, kx, kz, knock, crit = this.stats.crit) {
     if (!e.alive || dmg <= 0) return 0;
     const s = this.stats;
     if (e.slowT > 0 && this.run.flags.shatter) dmg *= 1.25; // Absolute Zero
     if (e.wardT > 0) dmg *= 0.4; // a warded elite shrugs most of it off
-    let crits = Math.floor(s.crit);
-    if (Math.random() < s.crit - crits) crits++;
+    let crits = Math.floor(crit);
+    if (Math.random() < crit - crits) crits++;
     if (crits) dmg *= 1 + (s.critDmg - 1) * crits; // crit chance past 100% stacks ("overcrit")
     if (this.cheats.oneHit) dmg = Math.max(dmg, e.hp);
     if (w) w.dealt += Math.min(dmg, e.hp);

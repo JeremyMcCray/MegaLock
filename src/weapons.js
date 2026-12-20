@@ -1355,81 +1355,149 @@ export const WEAPONS = [
       g.audio.play('boom', 0.3, 1.3);
     },
   },
-  // ------------------------------------------------------------------ Shadow Kunai
-  // Jinwoo's other blades: thrown, not swung. A kunai that crits splits into KUNAI_SPLIT more
-  // (three once evolved) that fly on from where it struck at whatever is closest, and those can
-  // split again, KUNAI_GENS deep in all.
+  // ------------------------------------------------------------------ Shadow Soldiers
+  // Jinwoo's other blades are not his own. A soldier of shadow rises out of the ground behind each
+  // of the nearest enemies (on its far side from the hero, so it is seen face on), cuts it once and
+  // sinks away again. A soldier whose cut is a critical hit is cast again: a fresh one rises at
+  // whatever is closest to what was cut (the same enemy, if nothing else is near), and cuts with
+  // SOLDIER_KEEP of the crit chance the last cut had. So a crit can be cast again and crit again,
+  // and on a lucky run the chain goes on, each link less likely than the one before.
+  // Each soldier is kept on the weapon (`w.troop`, one list per stage) as
+  //   { e, tid, x, y, z, ox, oz, yaw, t, struck, lunge, chance, gen }
+  // `e` is what it rose for (`tid` its id: enemy records are reused), `ox`/`oz` where it stands
+  // from it, `t` its age in seconds (below 0 it has not risen yet), `chance` the crit chance it
+  // cuts with (null: the hero's own) and `gen` how many soldiers came before it in its chain.
+  // Shadow Legion: heavier cuts, and each one sweeps through everything close round what is cut.
   {
-    id: 'kunai',
-    name: 'Shadow Kunai',
-    icon: '⟡',
-    desc: 'Throws a kunai of shadow at each of the nearest enemies in mid range. One that lands a critical hit splits into two more, which fly on at whatever is closest. Extra projectiles throw more kunai.',
+    id: 'soldiers',
+    name: 'Shadow Soldiers',
+    icon: '♟',
+    desc: 'A soldier of shadow rises behind each of the nearest enemies in mid range, cuts it and vanishes. One whose cut is a critical hit is cast again at whatever is closest, with three quarters of the crit chance, so a lucky run of crits can chain on and on. Extra projectiles call more soldiers.',
     base: { damage: 5, cooldown: 0.85, count: 2, size: 1, knock: 1 },
     ups: [U.dmg(1.15), U.cd(0.93), U.count(0.45), U.size(0.12)],
-    update(w, g, dt) {
-      if (w.queue > 0) {
-        w.qt -= dt;
-        while (w.queue > 0 && w.qt <= 0) {
-          const e = w.tg[w.qi++];
-          w.queue--;
-          w.qt += 0.06;
-          const p = g.pc.pos;
-          if (e && e.alive) this.throw(w, g, p.x, p.y + 1.2, p.z, e, dmgOf(w, g), 0, w.qi & 1 ? 1 : -1);
-        }
+    reach: (w, g) => SOLDIER_REACH * Math.sqrt(sizeOf(w, g)),
+    /** The soldiers standing on this stage. A new stage starts with none. */
+    squad(w, g) {
+      if (w.world !== g.world || !w.troop) {
+        w.world = g.world;
+        w.troop = [];
       }
+      return w.troop;
+    },
+    update(w, g, dt) {
+      const sq = this.squad(w, g);
+      // a soldier cast again is added to the end of the list, so it first moves next frame
+      for (let i = sq.length - 1; i >= 0; i--) if (this.step(sq[i], w, g, dt)) sq.splice(i, 1);
+      if (sq.length > SOLDIER_MAX) sq.splice(0, sq.length - SOLDIER_MAX);
       w.t -= dt;
       if (w.t > 0) return;
       const n = countOf(w, g);
-      const tg = targets(g, n, KUNAI_REACH * Math.sqrt(sizeOf(w, g)));
-      if (!tg[0]) {
+      const prey = targets(g, n, this.reach(w, g));
+      if (!prey[0]) {
         w.t = 0.12;
         return;
       }
       w.t = cdOf(w, g);
-      w.tg = tg;
-      w.queue = n;
-      w.qi = 0;
-      w.qt = 0;
+      const p = g.pc.pos;
+      // nearest first, each a moment after the one before; once there are more soldiers than
+      // enemies, the rest stand round the enemy a third of a turn from the last
+      for (let i = 0; i < n; i++) {
+        const again = prey.slice(0, i).filter((e) => e === prey[i]).length;
+        this.call(w, g, prey[i], p.x, p.z, null, 0, -i * 0.06, again * 2.1);
+      }
     },
-    /** A kunai from (x, y, z) at enemy `e`, `gen` splits deep; `hand` leans it off to one side. */
-    throw(w, g, x, y, z, e, dmg, gen, hand = 0) {
-      const dx = e.x - x;
-      const dy = e.y + e.h * 0.5 - y;
-      const dz = e.z - z;
+    /**
+     * A soldier for enemy `e`, standing on its far side from (fx, fz) (`turn` radians round from
+     * there), that cuts with crit chance `chance` (null: the hero's own); `gen` soldiers came before
+     * it, and `t0` below 0 holds it back.
+     */
+    call(w, g, e, fx, fz, chance, gen, t0 = 0, turn = 0) {
+      const a = (Math.abs(e.x - fx) + Math.abs(e.z - fz) > 0.01 ? Math.atan2(e.z - fz, e.x - fx) : Math.random() * TAU) + turn + (Math.random() - 0.5) * 1.2;
+      const ox = Math.cos(a) * (e.r + SOLDIER_GAP);
+      const oz = Math.sin(a) * (e.r + SOLDIER_GAP);
+      const x = e.x + ox;
+      const z = e.z + oz;
+      this.squad(w, g).push({ e, tid: e.id, x, y: g.world.surfaceAt(x, z, e.y + 1.5), z, ox, oz, yaw: Math.atan2(ox, oz), t: t0, struck: false, lunge: 0, chance, gen });
+    },
+    /** One soldier's frame. Returns true once it has gone. */
+    step(s, w, g, dt) {
+      const was = s.t;
+      s.t += dt;
+      if (s.t < 0) return false; // not risen yet
+      s.lunge = Math.max(0, s.lunge - dt * 5);
+      const e = s.e;
+      const live = e.alive && e.id === s.tid;
+      if (!s.struck) {
+        // rising, it keeps to its place beside what it rose for
+        if (live) {
+          s.x = e.x + s.ox;
+          s.z = e.z + s.oz;
+          s.y = g.world.surfaceAt(s.x, s.z, e.y + 1.5);
+        }
+        if (was <= 0) {
+          g.fx.ring(s.x, s.y + 0.2, s.z, 0.3, 1.3, 0.3, 0x9a5cff, 'zthick');
+          g.fx.burst(s.x, s.y + 0.3, s.z, 0x7a4cff, 8, 2.5, 0.45, -5, 1.5);
+        }
+        if (s.t < SOLDIER_RISE) return false;
+        s.struck = true;
+        s.lunge = 1;
+        // what it rose for, or if that died meanwhile whatever is closest to it
+        const o = live ? e : g.enemies.nearest(s.x, s.z, SOLDIER_GAP + 2);
+        if (o) this.cut(s, w, g, o);
+        g.fx.slash(s.x, s.y + 1, s.z, s.yaw, 1.9, s.gen ? 0xe0ccff : w.evo ? 0xd9b8ff : 0xb48aff, s.gen & 1 ? -0.7 : 0.7);
+        g.audio.play('swing', 0.14, Math.min(2.6, 1.6 + s.gen * 0.15));
+        return false;
+      }
+      if (s.t < SOLDIER_RISE + SOLDIER_FADE) return false;
+      g.fx.burst(s.x, s.y + 1, s.z, 0x7a4cff, 6, 3, 0.35, -3);
+      return true;
+    },
+    /** Soldier `s` cuts enemy `o`; a crit casts it again. */
+    cut(s, w, g, o) {
+      const dx = o.x - s.x;
+      const dz = o.z - s.z;
       const d = Math.hypot(dx, dz) || 1;
-      const a = Math.atan2(dz, dx) + hand * 0.06;
-      const sp = KUNAI_SPEED * g.stats.projSpeed;
-      const size = Math.sqrt(sizeOf(w, g));
-      g.proj.spawn({
-        kind: 'shank',
-        x: x + Math.cos(a) * 0.5,
-        y,
-        z: z + Math.sin(a) * 0.5,
-        vx: Math.cos(a) * sp,
-        vy: (dy / d) * sp,
-        vz: Math.sin(a) * sp,
-        r: 0.45 * size,
-        damage: dmg,
-        weapon: w,
-        pierce: w.evo ? 1 : 0,
-        knock: w.s.knock,
-        life: d / sp + 0.35,
-        scale: (gen ? 1.05 : 1.3) * size,
-        color: w.evo ? 0xd9b8ff : 0xb48aff,
-        onHit: gen < KUNAI_GENS ? (pr, o, crits) => crits && this.split(w, g, o, dmg, gen + 1) : null,
+      s.yaw = Math.atan2(-dx, -dz);
+      const chance = s.chance === null ? g.stats.crit : s.chance;
+      const dmg = dmgOf(w, g);
+      const crits = g.hitEnemy(o, dmg, w, dx / d, dz / d, w.s.knock, chance);
+      if (w.evo) {
+        // Shadow Legion: the cut sweeps through everything close round what it struck
+        g.enemies.forRadius(o.x, o.z, SOLDIER_CLEAVE * Math.sqrt(sizeOf(w, g)), (e) => {
+          if (e === o || Math.abs(e.y - o.y) > 3) return;
+          const ex = e.x - s.x;
+          const ez = e.z - s.z;
+          const k = 1 / (Math.hypot(ex, ez) || 1);
+          g.hitEnemy(e, dmg, w, ex * k, ez * k, w.s.knock, chance);
+        });
+      }
+      if (!crits) return;
+      // cast again: at whatever else is closest, on its far side from what was cut, or failing that
+      // at the same enemy again from the other side
+      let next = null;
+      let best = Infinity;
+      g.enemies.forRadius(o.x, o.z, SOLDIER_HOP, (e, de) => {
+        if (e !== o && de < best) {
+          best = de;
+          next = e;
+        }
       });
-      if (!gen) g.audio.play('swing', 0.14, 2.4);
-    },
-    /** A crit: the kunai splits, and the pieces fly on from enemy `o` at whatever is closest. */
-    split(w, g, o, dmg, gen) {
-      const near = [];
-      g.enemies.forRadius(o.x, o.z, KUNAI_HOP, (e, d) => {
-        if (e !== o) near.push({ e, d });
-      });
-      near.sort((a, b) => a.d - b.d);
-      const n = Math.min(near.length, w.evo ? 3 : KUNAI_SPLIT);
-      for (let i = 0; i < n; i++) this.throw(w, g, o.x, o.y + o.h * 0.6, o.z, near[i].e, dmg * KUNAI_KEEP, gen);
+      if (next) this.call(w, g, next, o.x, o.z, chance * SOLDIER_KEEP, s.gen + 1);
+      else if (o.alive) this.call(w, g, o, s.x, s.z, chance * SOLDIER_KEEP, s.gen + 1);
       g.fx.burst(o.x, o.y + o.h * 0.6, o.z, 0xb48aff, 6, 4, 0.25);
+    },
+    draw(w, g, batch) {
+      if (!w.troop || w.world !== g.world) return;
+      const sc = w.evo ? 1.12 : 1;
+      for (const s of w.troop) {
+        if (s.t < 0) continue;
+        // it rises out of the ground, holds a moment after its cut, then sinks back in
+        const k = Math.min(1, s.t / SOLDIER_RISE, (SOLDIER_RISE + SOLDIER_FADE - s.t) / (SOLDIER_FADE * 0.6));
+        if (k <= 0.02) continue;
+        const l = Math.sin(s.lunge * Math.PI) * 0.55;
+        batch.add('shade', s.x - Math.sin(s.yaw) * l, s.y - (1 - k) * 0.6 * sc, s.z - Math.cos(s.yaw) * l, sc, sc * Math.max(0.05, k), sc, -s.lunge * 0.3, s.yaw, 0);
+        batch.add('zring', s.x, s.y + 0.14, s.z, 0.85 * k, 1, 0.85 * k, 0, g.time * 1.5, 0, 0x8a5cff);
+      }
     },
   },
   // ------------------------------------------------------------------ Shadow Mire
@@ -2267,15 +2335,18 @@ const SLUG_GAIN = 1.15;
 const SLUG_MAX = 3;
 const SLUG_BURST = 3;
 
-// Shadow Kunai: how far it is thrown (m, at size 1), how fast (m/s), how many pieces a crit splits
-// it into, how far they look for what to fly at (m), what of the damage they keep, and how many
-// times over a kunai can split
-const KUNAI_REACH = 18;
-const KUNAI_SPEED = 42;
-const KUNAI_SPLIT = 2;
-const KUNAI_HOP = 9;
-const KUNAI_KEEP = 0.75;
-const KUNAI_GENS = 2;
+// Shadow Soldiers: how far from the hero a soldier can be called (m, at size 1), how far from an
+// enemy's edge it stands (m), how long it takes to rise and cut (s) and to sink away after (s), how
+// far a soldier cast again looks for what to rise at (m), what of the crit chance it keeps, how far
+// Shadow Legion's cut sweeps round what it strikes (m, at size 1), and the most standing at once
+const SOLDIER_REACH = 18;
+const SOLDIER_GAP = 0.9;
+const SOLDIER_RISE = 0.2;
+const SOLDIER_FADE = 0.35;
+const SOLDIER_HOP = 9;
+const SOLDIER_KEEP = 0.75;
+const SOLDIER_CLEAVE = 2.2;
+const SOLDIER_MAX = 40;
 
 // Shadow Mire: how far away it opens (m, at size 1), the pool's radius (m, at size 1), how often it
 // cuts (s), how many thorns stab out of it and how many times a second each does, how long it takes
@@ -2376,7 +2447,7 @@ export const EVOLUTIONS = {
   // the loadout weapons, each with its hero's own weapon's tome
   livewire: { tome: 'momentum', name: 'Tesla Stride', desc: '+2 chains that lose no power as they jump, and every discharge also crackles round you, shocking everything within 3.5 m.', mul: { damage: 1.2 }, add: { bounces: 2 } },
   slug: { tome: 'plating', name: 'Breaching Round', desc: 'The slug goes through everything in its way, and bursts at the last enemy it goes through, hurting everything round it.', mul: { damage: 1.2 } },
-  kunai: { tome: 'shadow', name: 'Night Rain', desc: 'Heavier kunai that go through the first enemy they hit, and a crit splits one into three.', mul: { damage: 1.25 } },
+  soldiers: { tome: 'shadow', name: 'Shadow Legion', desc: 'Heavier, bigger soldiers, and each cut sweeps through everything within 2.2 m of the enemy it strikes.', mul: { damage: 1.25 } },
   mire: { tome: 'barbs', name: 'Abyssal Mire', desc: 'Wider pools that drag everything in them toward the middle and slow it by 70%.', mul: { damage: 1.25, size: 1.15 } },
   circle: { tome: 'insight', name: 'Magic Circle', desc: 'Bigger, bolder circles, and a star drawn inside as each one closes that cuts everything again.', mul: { damage: 1.25, size: 1.15 } },
   whirlpool: { tome: 'vigor', name: 'Maelstrom', desc: 'A wider whirlpool that ends in a geyser, throwing everything in it far away for four times the damage of a churn.', mul: { damage: 1.25, size: 1.2 } },

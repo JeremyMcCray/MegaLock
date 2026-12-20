@@ -20,7 +20,8 @@ let ids = 0;
 const foe = (x, z, o = {}) => ({ id: ++ids, x, y: 0, z, r: 0.5, h: 1.6, alive: true, boss: false, elite: false, remote: false, mass: 1, kx: 0, kz: 0, slowT: 0, slowMul: 1, speed: 4, ...o });
 /**
  * A flat field with hero `hero` (in loadout `lo`) at its middle, and enemies that only record what
- * hits them. `g.crits` is what every blow returns (how many times it crit).
+ * hits them. `g.crits` is what every blow returns (how many times it crit), or a function that
+ * gives that from the crit chance the blow rolls with.
  */
 function arena(hero, lo, foes) {
   const near = (x, z, range, filter) => {
@@ -52,10 +53,10 @@ function arena(hero, lo, foes) {
     audio: { play() {} },
     fx: { bolt() {}, puff() {}, slash() {}, ring() {}, burst() {} },
     hits: [],
-    hitEnemy(e, dmg, w, kx = 0, kz = 0, knock = 0) {
-      this.hits.push({ e, dmg, w, kx, kz, knock, t: this.time });
+    hitEnemy(e, dmg, w, kx = 0, kz = 0, knock = 0, crit = this.stats.crit) {
+      this.hits.push({ e, dmg, w, kx, kz, knock, crit, t: this.time });
       if (w) w.dealt += dmg;
-      return this.crits;
+      return typeof this.crits === 'function' ? this.crits(crit) : this.crits;
     },
     enemies: {
       boss: null,
@@ -171,35 +172,87 @@ const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps * Math.max(1, Math.abs
   check('and bursts at the last enemy it went through, hurting everything round it', !!burst && Math.hypot(burst.x - last.x, burst.z - last.z) < 0.01 && on(g3, last).length === 2 && on(g3, crowd[crowd.length - 3]).length === 2, burst ? `at z ${burst.z.toFixed(1)}` : 'no burst');
 }
 
-// ---------------------------------------------------------------- Shadow Kunai (Jinwoo)
+// ---------------------------------------------------------------- Shadow Soldiers (Jinwoo)
 {
   const a = foe(-3, -6);
   const b = foe(4, -7);
   const g = arena('jinwoo', 'hunter', [a, b]);
-  const w = arm('kunai');
-  run(w, g, 0.5);
-  check('Shadow Kunai: a kunai at each of the two nearest enemies', on(g, a).length === 1 && on(g, b).length === 1, `${on(g, a).length} and ${on(g, b).length}`);
+  const w = arm('soldiers');
+  run(w, g, 0.35);
+  check('Shadow Soldiers: a soldier rises at each of the two nearest enemies and cuts it once', on(g, a).length === 1 && on(g, b).length === 1, `${on(g, a).length} and ${on(g, b).length}`);
+  const far = w.troop.every((s) => Math.hypot(s.x, s.z) > Math.hypot(s.e.x, s.e.z) + 0.5);
+  check('each one stands on the far side of its enemy from the hero, facing it', w.troop.length === 2 && far);
+  check('the first cut rolls with the hero’s own crit chance', g.hits.every((h) => h.crit === g.stats.crit), g.hits.map((h) => h.crit).join());
+  const batch = [];
+  w.def.draw(w, g, { add: (kind) => batch.push(kind) });
+  check('and it is drawn while it stands', batch.filter((k) => k === 'shade').length === 2, batch.join());
+  run(w, g, 0.4);
+  check('then it sinks away, and that was its only cut', w.troop.length === 0 && g.hits.length === 2, `${w.troop.length} standing, ${g.hits.length} hits`);
 
-  const pack = [foe(0, -6), foe(2, -9), foe(-2, -9), foe(0, -12), foe(3, -12), foe(-3, -12), foe(1, -15)];
-  const g2 = arena('jinwoo', 'hunter', pack);
-  g2.stats.count = -1; // one kunai a throw
-  const w2 = arm('kunai');
-  run(w2, g2, 0.6);
-  check('one that does not crit does not split', g2.hits.length === 1, `${g2.hits.length} hits`);
-  const g3 = arena('jinwoo', 'hunter', pack);
-  g3.stats.count = -1;
-  g3.crits = 1;
-  const w3 = arm('kunai');
-  run(w3, g3, 0.7);
-  check('one that crits splits into two that fly on, and those split again, but no deeper', g3.hits.length === 7, `${g3.hits.length} hits (1 + 2 + 4)`);
-  const split = g3.hits.slice(1);
-  check('the pieces keep three quarters of what they split from', split.slice(0, 2).every((h) => near(h.dmg, w3.s.damage * 0.75)) && split.slice(2).every((h) => near(h.dmg, w3.s.damage * 0.5625)));
-  const g4 = arena('jinwoo', 'hunter', pack);
-  g4.stats.count = -1;
-  g4.crits = 1;
-  const w4 = arm('kunai', true);
-  run(w4, g4, 0.8);
-  check('Night Rain: a crit splits one into three', weaponName(w4) === 'Night Rain' && g4.hits.length > 7, `${g4.hits.length} hits`);
+  const solo = foe(0, -8);
+  const gs = arena('jinwoo', 'hunter', [solo]);
+  gs.stats.count = 1; // three soldiers, one enemy
+  const ws = arm('soldiers');
+  run(ws, gs, 0.15);
+  const turns = ws.troop.map((s) => Math.atan2(s.oz, s.ox));
+  const apart = turns.every((t, i) => turns.every((u, j) => i === j || Math.abs(Math.atan2(Math.sin(t - u), Math.cos(t - u))) > 0.8));
+  check('with more soldiers than enemies, the rest stand round the same enemy, well apart', ws.troop.length === 3 && apart, turns.map((t) => t.toFixed(2)).join());
+
+  const pack = () => [foe(0, -6), foe(2, -9), foe(-2, -9), foe(0, -12), foe(3, -12), foe(-3, -12), foe(1, -15)];
+  /** A field of the pack where Jinwoo calls one soldier at a time, and slowly. */
+  const one = (foes, crit, crits) => {
+    const g = arena('jinwoo', 'hunter', foes);
+    g.stats.count = -1;
+    g.stats.crit = crit;
+    g.crits = crits;
+    g.attackSpeedMul = () => 0.05; // once in 17 s: what follows the first soldier is its chain
+    return g;
+  };
+  const g2 = one(pack(), 0.4, 0);
+  const w2 = arm('soldiers');
+  run(w2, g2, 1.5);
+  check('one that does not crit is not cast again', g2.hits.length === 1, `${g2.hits.length} hits`);
+
+  // a crit for any roll at a chance of 20% or more: 40%, 30%, 22.5% crit, and 16.9% does not
+  const g3 = one(pack(), 0.4, (c) => (c >= 0.2 ? 1 : 0));
+  const w3 = arm('soldiers');
+  run(w3, g3, 1.5);
+  const chances = g3.hits.map((h) => h.crit);
+  check('one that crits is cast again, and again for as long as it crits', g3.hits.length === 4, `${g3.hits.length} hits`);
+  check('each soldier cast again has three quarters of the crit chance of the cut that called it', [0.4, 0.3, 0.225, 0.16875].every((c, i) => near(chances[i], c)), chances.map((c) => c.toFixed(4)).join(', '));
+  check('it rises at whatever is closest to what was cut, not the same enemy again', g3.hits.every((h, i) => !i || h.e !== g3.hits[i - 1].e));
+  check('and cuts as hard as the first', g3.hits.every((h) => near(h.dmg, w3.s.damage)));
+
+  const lone = foe(0, -6);
+  const g4 = one([lone], 0.4, (c) => (c >= 0.2 ? 1 : 0));
+  const w4 = arm('soldiers');
+  run(w4, g4, 1.5);
+  check('with nothing else near, it is cast at the same enemy again', on(g4, lone).length === 4, `${on(g4, lone).length} hits`);
+
+  // overcrit: past 100% a blow can crit more than once, but a soldier is cast again only once
+  const roll = (c) => Math.floor(c) + (Math.random() < c - Math.floor(c) ? 1 : 0);
+  const g5 = one(pack(), 2, roll);
+  const w5 = arm('soldiers');
+  run(w5, g5, 15);
+  const sure = g5.hits.slice(0, 3).every((h) => h.crit >= 1);
+  check('at 200% crit chance the chain still ends: 200%, 150% and 112.5% are sure crits, so 4 cuts or more', g5.hits.length >= 4 && w5.troop.length === 0 && sure, `${g5.hits.length} cuts`);
+
+  const c = foe(0, -6);
+  const by = foe(0.6, -7.2);
+  const g6 = one([c, by], 0.1, 0);
+  const w6 = arm('soldiers');
+  run(w6, g6, 0.1);
+  c.alive = false; // it dies before the soldier cuts
+  run(w6, g6, 0.3);
+  check('a soldier whose enemy dies before it cuts cuts whatever is closest to it instead', on(g6, by).length === 1 && on(g6, c).length === 0, `${on(g6, by).length}`);
+
+  const mid = foe(0, -6);
+  const side = [foe(1.5, -6), foe(-1.5, -6.5)];
+  const out = foe(6, -6);
+  const g7 = one([mid, ...side, out], 0.1, 0);
+  const w7 = arm('soldiers', true);
+  run(w7, g7, 0.5);
+  check('Shadow Legion: the cut sweeps through everything close round the enemy cut, and no farther', weaponName(w7) === 'Shadow Legion' && on(g7, mid).length === 1 && side.every((e) => on(g7, e).length === 1) && !on(g7, out).length, `${g7.hits.length} hits`);
 }
 
 // ---------------------------------------------------------------- Shadow Mire (Megumi)

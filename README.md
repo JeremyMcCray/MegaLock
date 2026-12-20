@@ -223,7 +223,7 @@ Three things about the horde hold at every level:
   |---|---|---|---|
   | Zip | Spark Runner | Live Wire | Running charges him up: every few metres the charge jumps to the nearest enemy as an arc of lightning and on to two more, so the faster he goes the more often it fires. Instead of +0.8% damage he gets +0.8% attack speed per m/s over 8, which shortens the run between arcs too. Evolves into Tesla Stride. |
   | Shank | Slugger | Slug Shot | One heavy slug straight through the nearest enemy and the whole line behind it, out to 30 m, hitting 15% harder for each enemy it goes through. 105 HP instead of 120, and 10% crit chance. Evolves into Breaching Round. |
-  | Jinwoo | Shadow Hunter | Shadow Kunai | Kunai thrown at the nearest enemies in mid range; one that crits splits into two that fly on at whatever is closest, and those can split again. 15% crit chance, and +0.4% crit chance a level instead of crit damage. Evolves into Night Rain. |
+  | Jinwoo | Shadow Hunter | Shadow Soldiers | A soldier of shadow rises behind each of the nearest enemies in mid range, cuts it once and vanishes. One whose cut crits is cast again at whatever is closest, with three quarters of the crit chance, so a lucky run of crits chains on. 15% crit chance, and +0.4% crit chance a level instead of crit damage. Evolves into Shadow Legion. |
   | Megumi | Shadow Binder | Shadow Mire | Pools of shadow open under the crowd, and thorns stab up out of them, cutting and slowing whatever stands in them. Everything he casts is 10% bigger, 0.8% bigger again every level, instead of his ability recharging faster. Evolves into Abyssal Mire. |
   | Scrawl | Magic Marker | Crayon Circle | A circle of crayon scribbled round the nearest enemy snaps tight, cutting everything inside it and pulling it in. Starts 15% luckier and learns 1% faster a level, the other way round from his own. Evolves into Magic Circle. |
   | Kai Frost | Tide Caller | Whirlpool | Whirlpools drag the crowd into their middle and churn it, then slap down on what is left: he gathers them where Riptide scatters them. His currents last 20% longer instead of his hits pushing harder; his slides are his own. Evolves into Maelstrom. |
@@ -232,7 +232,7 @@ Three things about the horde hold at every level:
   | Dusty | Prospector | Dynamite | Lit sticks lobbed into the path of the crowd, skipping once and going off when the fuse burns down. +1% damage a level instead of attack speed. Evolves into Nitro. |
 
   The loadout weapons trade with the heroes' own: the pools and clouds clear a crowd better but
-  hit one big enemy (a boss) far less hard; the slug, kunai and lances reach farther.
+  hit one big enemy (a boss) far less hard; the slug, soldiers and lances reach farther.
 
 - **Skins.** Every hero has a second look to wear. Pick it from the row of buttons under the
   hero's name on the title screen (Classic is the hero's own), or under Your hero in the
@@ -486,7 +486,7 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `tests/heroes.test.mjs` | A 30-point audit of every hero, and the toolkit below |
 | `tests/anchor.test.mjs` | Aaron's anchor line: the rope, the slack it takes in, the steam Dash vents on it, the anchor aimed down the crosshair and let go of, the steam tank, the ray it is aimed with on a crater and a ring, and Twin Blades at speed |
 | `tests/gore.test.mjs` | Tusk's charge in the whole game: Snik through a line of grubs and one of brutes at 18 m/s, and nothing at 12 m/s or as another hero |
-| `tests/loadouts.test.mjs` | The nine loadout weapons, each doing what its card says, plain and evolved (an arc that jumps, a slug through a line, a kunai that splits on a crit, pools and circles and whirlpools and clouds, a lance that sticks, a fuse that burns); every kind of run started in a loadout; and every loadout weapon, plain and evolved, in a bot run |
+| `tests/loadouts.test.mjs` | The nine loadout weapons, each doing what its card says, plain and evolved (an arc that jumps, a slug through a line, a shadow soldier cast again on a crit, pools and circles and whirlpools and clouds, a lance that sticks, a fuse that burns); every kind of run started in a loadout; and every loadout weapon, plain and evolved, in a bot run |
 
 ### Toolkit for agents
 

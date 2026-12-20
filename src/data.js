@@ -201,9 +201,9 @@ export const CHARACTERS = [
   // `look.body` is Shank's jacket, Jinwoo's coat and Megumi's uniform. `shirt` is what is worn under
   // an open jacket, `slung` keeps the left hand up on a jacket carried over that shoulder, and
   // `card` is the colour of the hero's card in the menus where the body colour would not read.
-  // `holds` names weapons the model already has in its hands, so they are not worn on the figure as
-  // well (gear.js). `intro` is the flourish the hero plays when picked on the title screen
-  // (playermodel.js: INTROS).
+  // `holds` names weapons the model already has in its hands (or that have nothing to wear: Jinwoo's
+  // shadow soldiers rise out of the ground), so they are not worn on the figure as well (gear.js).
+  // `intro` is the flourish the hero plays when picked on the title screen (playermodel.js: INTROS).
   {
     id: 'shank',
     name: 'Shank',
@@ -224,7 +224,7 @@ export const CHARACTERS = [
     blurb: 'Fast, sharp and thin-skinned. Starts with 10% crit chance; +2% crit damage every level.',
     base: { maxHp: 85, crit: 0.1 },
     perLevel: { critDmg: 0.02 },
-    look: { body: 0x24222f, trim: 0x4a4266, skin: 0xe6cdb8, head: 'fringe', legs: 0x17161d, boots: 0x0f0f14, accent: 0x9a5cff, hair: 0x0d0d12, metal: 0xc9cfe0, card: 0x3b2c78, wisp: 0x6a3fd0, holds: ['daggers', 'kunai'] },
+    look: { body: 0x24222f, trim: 0x4a4266, skin: 0xe6cdb8, head: 'fringe', legs: 0x17161d, boots: 0x0f0f14, accent: 0x9a5cff, hair: 0x0d0d12, metal: 0xc9cfe0, card: 0x3b2c78, wisp: 0x6a3fd0, holds: ['daggers', 'soldiers'] },
   },
   // `sign` keeps both hands locked together in front of the chest (playermodel.js: SIGN), with
   // shadow dripping from them in the `wisp` colour; `slouch` tips the chest forward (radians).
@@ -399,7 +399,7 @@ export const LOADOUTS = {
     {
       id: 'hunter',
       title: 'Shadow Hunter',
-      weapon: 'kunai',
+      weapon: 'soldiers',
       blurb: 'Strikes from the edge of the fight. Starts with 15% crit chance; +0.4% crit chance every level.',
       base: { crit: 0.15 },
       perLevel: { critDmg: 0, crit: 0.004 },

@@ -24,7 +24,7 @@ export class Projectiles {
    *       explode (radius), returning (distance before it turns back), spin, scale, color, onExpire,
    *       ramp (damage multiplier applied at each ricochet), leech (HP healed per hit),
    *       onHit (called with the projectile, each enemy it hits and how many times that blow crit,
-   *       after the hit: a dart's poison, a kunai that splits on a crit)
+   *       after the hit: a dart's poison, a lance sticking in what it hit)
    */
   spawn(o) {
     const p = this.pool.pop() || {};
