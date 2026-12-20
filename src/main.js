@@ -2045,12 +2045,13 @@ class Game {
         // Hush throws Natter (natter.js)
         au.play('swing', 0.5, 1.25);
         break;
-      case 'swap': {
-        // and swaps to him: a puff of smoke where she was and where she is
-        au.play('dash', 0.6, 1.45);
-        for (const [x, y, z] of [[e.x, e.y, e.z], [p.x, p.y, p.z]]) fx.burst(x, y + 1, z, 0x8a4a7a, 12, 3, 0.4, -2, 1.5, 0.32);
+      case 'swap':
+        // and swaps to him: she twirls away where she was and spins out of a puff where he was
+        // (playermodel.js: swapped draws all of it; natter.js has already given her the boost)
+        au.play('poof', 0.7);
+        au.play('twirl', 0.6);
+        this.model.swapped(e, p);
         break;
-      }
       case 'denied':
         au.play('denied', 0.5);
         break;

@@ -1261,6 +1261,14 @@ const NATTER_SCALE = 1.2;
 // that, the forearm's +z is up and its -y forward)
 const NATTER_HOLD = { armL: 0.42, elbL: 1.18, sprL: 0.12 };
 const NATTER_SEAT = [0, -0.22, 0.065];
+// Her swap to him (swapped). Where she was, the figure she leaves twirls `twirl` turns, faster and
+// faster, drawing in to a thread and then to nothing over `vanish` seconds, and goes up in a puff.
+// Where she arrives she spins out of a puff: `turns` turns, fast at first and slowing to a stop
+// over `spin` seconds, popping up from `pop` of her size to a little past it and back over `grow`
+// seconds, with her free arm flung out (`arm`, a pose) and sparks thrown off as she turns (`sparks`
+// a second at first, fewer as she slows). A trail of sparks, one every `step` metres (`trail` at
+// most), runs from where she was to her. Its colours are her own: her accent, and her coat lit up.
+const SWAP = { vanish: 0.26, twirl: 1.5, spin: 0.5, turns: 1, pop: 0.35, grow: 0.18, arm: { armR: 0.55, sprR: 1.45, elbR: 0.15 }, sparks: 90, step: 1.2, trail: 32 };
 
 function natterParts(c) {
   const wood = c.wood || 0xd9a878;
@@ -1577,6 +1585,14 @@ export class PlayerModel {
     this.loose.visible = false;
     this.looseRig = null;
     scene.add(this.loose);
+    // and her swap to him (swapped): the figure she left behind, twirling away ({ obj, t, yaw, s },
+    // or null), and how long since she arrived where he was, spinning out of it (-1 once she stops);
+    // `tall` is the figure's own scale, which the spin pops up to, and `glint` and `smoke` the colours
+    // of its sparks
+    this.leaving = null;
+    this.swapT = -1;
+    this.tall = 1;
+    this.glint = this.smoke = 0xffffff;
     this.group = new THREE.Group();
     // the hero keeps its faceted build: plain shading, each face lit on its own, no ink line
     this.mat = lit({ key: 'hero', toon: false, flat: true, ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(0.5, 1.9), post: RIM(0.55, 2.6) + HEADLIGHT(1.2) }) });
@@ -1618,6 +1634,10 @@ export class PlayerModel {
     const look = skin ? { ...ch.look, ...skin.look } : ch.look;
     const c = palette(look);
     const face = look.head;
+    this.dropLeaving(); // before the pieces it shares with the figure go
+    this.swapT = -1;
+    this.glint = c.accent;
+    this.smoke = tone(c.body, 1.6);
     this.skin = skin ? skin.id : '';
     this.wisp = look.wisp || 0;
     this.slung = !!look.slung;
@@ -1645,7 +1665,8 @@ export class PlayerModel {
     this.chatter = 0;
     const kind = BODY[face] || (TAIL_AT[face] ? face : 'cap');
     const g = this.group;
-    g.scale.setScalar(look.tall || 1); // a tall hero (Aaron) is the same figure, scaled from the feet
+    this.tall = look.tall || 1;
+    g.scale.setScalar(this.tall); // a tall hero (Aaron) is the same figure, scaled from the feet
     for (const grp of [g, this.loose]) {
       while (grp.children.length) {
         const o = grp.children.pop();
@@ -2078,6 +2099,11 @@ export class PlayerModel {
     if (this.slung) Object.assign(t, SLUNG);
     // nor does Hush lower the arm her dummy sits on, while he sits on it
     if (this.natter && (!this.puppet || this.puppet.state === 'arm')) Object.assign(t, NATTER_HOLD);
+    // spinning out of a swap to him, her free arm is flung out wide, and comes down as she slows
+    if (this.swapT >= 0) {
+      const w = 1 - smooth(clamp(this.swapT / SWAP.spin, 0, 1));
+      for (const key in SWAP.arm) t[key] = lerp(t[key], SWAP.arm[key], w);
+    }
     // nor that arm of the board, unless he is up on it
     if (this.carry) Object.assign(t, riding ? RIDE : CARRY);
     // Snik stays in the saddle whatever the boar is doing, unless he has been thrown out of it
@@ -2140,6 +2166,8 @@ export class PlayerModel {
     }
     this.group.position.set(x, y, z);
     this.group.rotation.y = fy + Math.PI; // model is built facing +Z, yaw 0 looks down -Z
+    if (this.swapT >= 0) this.spinOut(dt, x, y, z);
+    if (this.leaving) this.twirlAway(dt);
     if (this.intro) this.flourish(dt);
     if (this.wisp && this.sign && this.fx && this.group.visible && this.signW > 0.6 && Math.random() < dt * 14) {
       // shadow dripping from the locked hands
@@ -2280,6 +2308,110 @@ export class PlayerModel {
     }
     L.head.rotation.y = Math.sin(this.time * 1.9) * 0.25;
     L.jaw.rotation.x = flap(talk);
+  }
+
+  /**
+   * Hush has just swapped places with Natter (natter.js; main.js calls this on the swap, before the
+   * figure next moves), from `from` to `to` (her feet, each { x, y, z }; without them, as in a
+   * photo, there are no sparks). The figure as it stands, where she was, is left there to twirl
+   * away (twirlAway); a trail of sparks runs from there to her and a puff goes up where she is;
+   * she spins out of it over her next updates (spinOut), and Natter, back on her arm, says ta-da.
+   */
+  swapped(from = null, to = null) {
+    if (!this.rig) return;
+    if (this.leaving) this.vanish(); // the last one, if she is back so soon, goes up in its puff now
+    const obj = this.group.clone(); // the pieces are shared, not copied: nothing to free later
+    // a clone reads its turn back from a quaternion, which can give the same turn as other angles
+    // (y less than PI, x and z flipped): taken as they are, turning y on would turn it backwards
+    obj.rotation.copy(this.group.rotation);
+    this.scene.add(obj);
+    this.leaving = { obj, t: 0, yaw: obj.rotation.y, s: obj.scale.x };
+    this.swapT = 0;
+    this.chatter = Math.max(this.chatter, 0.6);
+    const fx = this.fx;
+    if (!fx || !from || !to) return;
+    const s = this.tall;
+    // the trail: sparks strung from where she was to where she is, the oldest end going out first
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const dz = to.z - from.z;
+    const n = Math.min(SWAP.trail, Math.ceil(Math.hypot(dx, dy, dz) / SWAP.step));
+    for (let i = 0; i <= n; i++) {
+      const k = n ? i / n : 1;
+      const j = () => (Math.random() - 0.5) * 0.3;
+      fx.puff(from.x + dx * k + j(), from.y + dy * k + s + j(), from.z + dz * k + j(), i % 2 ? this.glint : this.smoke, j(), 0.4 + Math.random() * 0.4, j(), 0.15 + 0.35 * k, 0, 0.26);
+    }
+    // a little smoke where she was, at once (the figure left there goes up in more when it is gone)
+    fx.burst(from.x, from.y + s, from.z, this.smoke, 8, 2, 0.3, -1, 0.5, 0.35);
+    // and the puff she comes out of: smoke rising, sparks flung out, dust, and a ring at her feet
+    fx.burst(to.x, to.y + s, to.z, this.smoke, 16, 3.2, 0.45, -1.5, 0.4, 0.45);
+    fx.burst(to.x, to.y + s, to.z, this.glint, 10, 6, 0.4, 6, 2, 0.2);
+    fx.dust(to.x, to.y + 0.1, to.z, 8, 2.2, 1, 0.8, 0.5);
+    fx.ring(to.x, to.y + 0.1, to.z, 0.3, 2.4, 0.3, this.glint);
+  }
+
+  /**
+   * A frame of Hush spinning out of a swap, laid over the rest of update(): SWAP.turns turns about
+   * her feet, fast at first and slowing to a stop over SWAP.spin seconds, as she pops up from
+   * SWAP.pop of her size to a little past it and back, throwing sparks off as she turns.
+   */
+  spinOut(dt, x, y, z) {
+    this.swapT += dt;
+    const k = this.swapT / SWAP.spin;
+    if (k >= 1) {
+      this.swapT = -1;
+      this.group.scale.setScalar(this.tall);
+      return;
+    }
+    // (1 - k)³ of the turns still to go: a steady slowing, with no jolt at the end
+    this.group.rotation.y -= SWAP.turns * Math.PI * 2 * (1 - k) ** 3;
+    // an ease that goes a little past where it is going and comes back
+    const u = Math.min(1, this.swapT / SWAP.grow) - 1;
+    this.group.scale.setScalar(this.tall * (SWAP.pop + (1 - SWAP.pop) * (1 + 2.7 * u ** 3 + 1.7 * u * u)));
+    if (!this.fx || !this.group.visible) return;
+    // sparks off her, the way she turns, and fewer as she slows
+    const slow = (1 - k) ** 2;
+    for (let n = Math.floor(SWAP.sparks * slow * dt + Math.random()); n > 0; n--) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.5 * this.tall;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const fast = 3 + 4 * slow;
+      // turning the way rotation.y grows, a point at (cos a, sin a) goes along (sin a, -cos a)
+      this.fx.puff(x + ca * r, y + (0.8 + Math.random() * 0.7) * this.tall, z + sa * r, Math.random() < 0.6 ? this.glint : this.smoke, sa * fast + ca * 1.5, 0.8 + Math.random(), -ca * fast + sa * 1.5, 0.35, 2, 0.2);
+    }
+  }
+
+  /**
+   * A frame of the figure Hush left behind on a swap: it twirls the way she spins out, faster and
+   * faster, drawing in to a thread and then to nothing over SWAP.vanish seconds, and goes up in a puff.
+   */
+  twirlAway(dt) {
+    const L = this.leaving;
+    L.t += dt;
+    const k = L.t / SWAP.vanish;
+    if (k >= 1) return this.vanish();
+    const o = L.obj;
+    o.rotation.y = L.yaw + SWAP.twirl * Math.PI * 2 * k * k;
+    const thin = L.s * (1 - k) ** 1.5;
+    o.scale.set(thin, L.s * (1 - k ** 5), thin);
+  }
+
+  /** The figure left twirling on a swap is gone: it goes up in a puff where it stood. */
+  vanish() {
+    const { obj, s } = this.leaving;
+    this.dropLeaving();
+    if (!this.fx) return;
+    const p = obj.position;
+    this.fx.burst(p.x, p.y + s, p.z, this.smoke, 14, 2.6, 0.45, -1.5, 0.5, 0.42);
+    this.fx.burst(p.x, p.y + s, p.z, this.glint, 8, 5, 0.35, 6, 2, 0.18);
+  }
+
+  /** Take away the figure left twirling on a swap, if it is still there (with no puff). */
+  dropLeaving() {
+    if (!this.leaving) return;
+    this.scene.remove(this.leaving.obj);
+    this.leaving = null;
   }
 
   /**

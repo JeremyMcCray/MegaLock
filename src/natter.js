@@ -2,9 +2,10 @@
 // He sits on her left arm until Dash throws him, for a bar of stamina as a dash would cost: where
 // the camera looks, up or down with it, higher still from a jump, and with her own speed on top
 // (running throws him further, backing off shorter). He sticks to the first wall he
-// hits, or sits where he comes down. Dash again, free, puts her where he is, still going exactly
-// as she was, and him back on her arm. From a throw until she next stands on the ground she feels
-// only NATTER.AIR_DRAG of the air's drag (player.js: `airDrag`). While he is out he heckles:
+// hits, or sits where he comes down. Dash again, free, puts her where he is, still going as she
+// was with a little more (NATTER.BOOST) along the ground where the camera faces, and him back on
+// her arm (playermodel.js: `swapped` makes a show of it). From a throw until she next stands on
+// the ground she feels only NATTER.AIR_DRAG of the air's drag (player.js: `airDrag`). While he is out he heckles:
 // everything within NATTER.HECKLE of him hunts him instead of her (enemies.js reads `g.decoy`)
 // and hits him instead of her. When his health runs out he breaks, and he is back on her arm
 // NATTER.BREAK seconds later; until then she has no dash. Punchline (abilities.js) and Wisecrack
@@ -91,7 +92,11 @@ function throwHim(g, n) {
   return true;
 }
 
-/** Put her where he is, still going as she was, and him back on her arm. */
+/**
+ * Put her where he is, going as she was plus NATTER.BOOST along the ground where the camera faces,
+ * and him back on her arm. On a wall, only the part of that boost along the wall counts, so it
+ * never pushes her off the wall she arrives on (nor into it).
+ */
 function swap(g, n) {
   const pc = g.pc;
   const p = pc.pos;
@@ -104,6 +109,15 @@ function swap(g, n) {
   const from = { x: p.x, y: p.y, z: p.z };
   if (n.wall) pc.swapTo(p.x + dx + n.wall.nx * N.WALL, n.y - MOVE.HEIGHT / 2, n.z + n.wall.nz * N.WALL, n.wall);
   else pc.swapTo(p.x + dx, n.y - N.SEAT, n.z);
+  let bx = -Math.sin(g.cam.yaw);
+  let bz = -Math.cos(g.cam.yaw);
+  if (n.wall) {
+    const out = bx * n.wall.nx + bz * n.wall.nz;
+    bx -= n.wall.nx * out;
+    bz -= n.wall.nz * out;
+  }
+  pc.vel.x += bx * N.BOOST;
+  pc.vel.z += bz * N.BOOST;
   home(n);
   pc.emit('swap', from);
   return true;

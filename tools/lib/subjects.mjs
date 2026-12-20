@@ -31,6 +31,7 @@ export const POSES = {
   ride: { state: 'SLIDE', speed: 20, set: { ride: true }, about: 'Kai on his board, Snik on a galloping boar' },
   swing: { state: 'SWING', speed: 16, vy: 2, set: { line: { x: 0, y: 12, z: 9 } }, about: 'flying on an anchor line bitten in up ahead (Aaron)' },
   intro: { state: 'RUN', speed: 0, intro: true, about: 'the title-screen flourish, if the hero has one (use --t for how far in)' },
+  swap: { state: 'RUN', speed: 0, swap: true, about: 'Hush spinning out of a swap to Natter (use --t for how far in: it is over by 0.5 s)' },
 };
 
 /** A stand-in for the movement controller: just what PlayerModel.update reads. */
@@ -57,6 +58,7 @@ export function posePlayer(pm, poseId = 'idle', t = 1.5, set = {}, quiet = false
   Object.assign(pm, p.set || {}, set);
   const pc = fakePc(p);
   if (p.intro && !pm.playIntro() && !quiet) console.warn(`  (this hero has no intro; shown idle)`);
+  if (p.swap) pm.swapped();
   const dt = 1 / 60;
   const frames = Math.max(1, Math.round(t / dt));
   for (let i = 0; i < frames; i++) pm.update(dt, pc, 0, 0, 0, Math.PI);

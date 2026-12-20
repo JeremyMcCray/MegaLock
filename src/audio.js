@@ -46,6 +46,9 @@ const DEFS = {
   // a shadow soldier's critical cut (weapons.js, abilities.js): a high, bright ring off the edge,
   // with a hiss of steel at the start
   edge: ['sine', 2600, 2050, 0.34, 0.32, 0.3],
+  // Hush swapping to Natter (natter.js): a soft puff of smoke, and a whistle rising as she spins out of it
+  poof: ['sine', 380, 120, 0.22, 0.5, 0.9],
+  twirl: ['sine', 600, 1800, 0.26, 0.22, 0],
 };
 
 // Short tunes for the rare big moment, played by name through play() like any other sound.

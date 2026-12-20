@@ -244,9 +244,12 @@ Three things about the horde hold at every level:
   left arm. Dash throws Natter instead of her, where the camera looks, for a bar of stamina: about
   12 m from standing, further and higher looking up, shorter looking down, higher from a jump, and
   her own speed goes with him, so running throws him further. He sticks to the first wall he hits. Dash again, free, puts her where he is, up
-  to 40 m away, still going exactly as she was (out of a slide she arrives sliding, falling she keeps
-  falling), and him back on her arm; swapped to him on a wall, she is on it with a fresh wall jump.
-  Throw, swap, throw, swap at a run carries her about 36 m. From a throw until she next stands on
+  to 40 m away, still going as she was (out of a slide she arrives sliding, falling she keeps
+  falling) and 4 m/s faster along the ground where the camera faces, and him back on her arm; swapped
+  to him on a wall, she is on it with a fresh wall jump, and the boost runs along the wall, never off
+  it. She makes a show of it: where she was, a copy of her twirls away to nothing and goes up in a
+  puff, a trail of sparks runs to her, and she spins out of a puff where he was, her free arm flung
+  out, while Natter says ta-da. Throw, swap, throw, swap at a run carries her about 38 m. From a throw until she next stands on
   the ground, the drag that holds back anything faster than 14 m/s in the air is 30% weaker on her.
   While he is out, everything within 10 m of
   him (but a boss) hunts him instead of her and hits him; he has 35% of her max HP, and if he breaks
@@ -539,7 +542,7 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `tests/gore.test.mjs` | Tusk's charge in the whole game: Snik through a line of grubs and one of brutes at 18 m/s, and nothing at 12 m/s or as another hero |
 | `tests/loadouts.test.mjs` | The nine loadout weapons, each doing what its card says, plain and evolved (an arc that jumps, a slug through a line, a shadow soldier cast again on a crit, and one standing guard beside Jinwoo on the title screen, pools and circles and whirlpools, crossbows that take turns and speed up, a lance that sticks, a fuse that burns); every kind of run started in a loadout; and every loadout weapon, plain and evolved, in a bot run |
 | `tests/stilts.test.mjs` | Coil on her stilts in the whole game: the bounce she cannot stop, no slide, planting and winding, the launch, speed lost to the ground; stomps on a grub, a brute and a skitter (each higher), a chain building to ten stacks and the ground ending it, a bloat going off under her; the trampoline throwing a grub and her, double stomps on what it threw; wisps hovering under her feet; clubs bouncing from head to head; and Zip, who still slides and does not stomp |
-| `tests/natter.test.mjs` | Hush and Natter in the whole game: Dash throwing him (about 12 m where the camera looks, whatever keys are held, up or down with it, higher from a jump, further with her running speed on top, stuck to a wall), the swap keeping her velocity (falling, sliding, onto a wall with a wall jump), throw-swap twice covering two throws, 30% less air drag on her from a throw until she is back on the ground, what is near him hunting and hitting him, his breaking and mending, his coming back when she is out of range, Punchline stunning and hurting what hunts him, Wisecrack from his mouth; and Zip, who still dashes |
+| `tests/natter.test.mjs` | Hush and Natter in the whole game: Dash throwing him (about 12 m where the camera looks, whatever keys are held, up or down with it, higher from a jump, further with her running speed on top, stuck to a wall), the swap keeping her velocity and adding 4 m/s where the camera faces (falling, sliding, along a wall and not off it, with a wall jump), the show it puts on (a copy of her twirling away the way she spins, her spin out of a puff, the trail of sparks), throw-swap twice covering two throws, 30% less air drag on her from a throw until she is back on the ground, what is near him hunting and hitting him, his breaking and mending, his coming back when she is out of range, Punchline stunning and hurting what hunts him, Wisecrack from his mouth; and Zip, who still dashes |
 
 ### Toolkit for agents
 
@@ -647,7 +650,7 @@ done();
 | `src/objects.js` | Gems, gold, power-ups, chests, shrines, idol, peddler, pots, golden statues, the boss gate. |
 | `src/data.js` | Rarities, characters (with their ability and how they unlock), their loadouts (`LOADOUTS`: the other way to play each hero, and `heroAs`, the hero played that way; which each hero is played in is kept in the save, `main.js`: `loadoutFor`, `setLoadout`), tomes, items, shrine boons, golden statue buffs (`STATUE_BUFFS`), stat math, XP curve. Start here to add a loadout. |
 | `src/fx.js` | Immediate-mode instancing batch (and the models it draws: gems, coins, shots, the axe, arrows, clubs, speech bubbles and their letters, the trampoline, the fire hoop), particles, lightning, rings, damage numbers. |
-| `src/playermodel.js` | Procedural hero rig and its pose logic. Also Coil's stilts (`springParts`, squashed as they take her weight, and her flip on a big launch) and Natter (`natterParts`: on Hush's arm, and a figure of his own in the world while he is out, `loose`). |
+| `src/playermodel.js` | Procedural hero rig and its pose logic. Also Coil's stilts (`springParts`, squashed as they take her weight, and her flip on a big launch) and Natter (`natterParts`: on Hush's arm, and a figure of his own in the world while he is out, `loose`), and Hush's swap to him (`swapped`: the copy of her left twirling away, and her spin out of a puff). |
 | `src/tusk.js` | Tusk, the boar Snik rides: body and saddle, head, tail and legs, each piece built round the joint it turns on, the glow over his tusks while he gores, and the crossbows he holds when Snik carries him (Boar Bearer). `playermodel.js` puts them together and moves them. |
 | `src/stomp.js` | Coil's stomps (the `stomp` stat). Pure logic: `stomp(g)` runs every tick after the movement controller. Coming down on an enemy hurts it and bounces her off it (`underfoot`, `stompDamage`, `bounceOf`), builds her chain's stacks (`g.stompStacks`, which `damageMul` reads), sets a bloat off under her, and lets the trampoline throw her up without ending the chain. |
 | `src/natter.js` | Hush's dummy, Natter (the `puppet` stat). Pure logic: Dash throws him or swaps her to him (`shift`), he flies, sticks to walls and sits where he lands (`stepNatter`), everything near him hunts him (`decoyOf`, read by `enemies.js` as `g.decoy`), and he takes hits, breaks and mends (`hurtNatter`). His state is `g.natter`; the top of the file lists it. |

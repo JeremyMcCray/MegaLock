@@ -31784,6 +31784,8 @@ void main() {
     // m his middle sits over what he sits on
     WALL: 0.5,
     // m out from a wall she lands when she swaps to him there
+    BOOST: 4,
+    // m/s she gains on a swap, along the ground the way the camera faces (along the wall, on one), on top of what she had
     AIR_DRAG: 0.7
     // of the soft speed cap's drag (MOVE.DRAG_K) she feels in the air from a throw until she next stands on the ground
   };
@@ -32873,7 +32875,8 @@ void main() {
     }
     /**
      * Hush swaps places with her dummy (natter.js): she is at (x, y, z) at once and still going
-     * exactly as she was, sliding if she was sliding and falling if she was falling. With `wall`
+     * exactly as she was, sliding if she was sliding and falling if she was falling (natter.js then
+     * adds a little speed, NATTER.BOOST, the way the camera faces). With `wall`
      * ({ nx, nz, box }: the face he was stuck to) she arrives on that wall with a fresh wall jump.
      */
     swapTo(x, y, z, wall = null) {
@@ -40651,6 +40654,15 @@ void main() {
     const from = { x: p.x, y: p.y, z: p.z };
     if (n.wall) pc.swapTo(p.x + dx + n.wall.nx * NATTER.WALL, n.y - MOVE.HEIGHT / 2, n.z + n.wall.nz * NATTER.WALL, n.wall);
     else pc.swapTo(p.x + dx, n.y - NATTER.SEAT, n.z);
+    let bx = -Math.sin(g.cam.yaw);
+    let bz = -Math.cos(g.cam.yaw);
+    if (n.wall) {
+      const out = bx * n.wall.nx + bz * n.wall.nz;
+      bx -= n.wall.nx * out;
+      bz -= n.wall.nz * out;
+    }
+    pc.vel.x += bx * NATTER.BOOST;
+    pc.vel.z += bz * NATTER.BOOST;
     home(n);
     pc.emit("swap", from);
     return true;
@@ -51001,6 +51013,7 @@ void main() {
   var NATTER_SCALE = 1.2;
   var NATTER_HOLD = { armL: 0.42, elbL: 1.18, sprL: 0.12 };
   var NATTER_SEAT = [0, -0.22, 0.065];
+  var SWAP = { vanish: 0.26, twirl: 1.5, spin: 0.5, turns: 1, pop: 0.35, grow: 0.18, arm: { armR: 0.55, sprR: 1.45, elbR: 0.15 }, sparks: 90, step: 1.2, trail: 32 };
   function natterParts(c2) {
     const wood = c2.wood || 14264440;
     const suit = c2.suit || 3107402;
@@ -51229,6 +51242,10 @@ void main() {
       this.loose.visible = false;
       this.looseRig = null;
       scene.add(this.loose);
+      this.leaving = null;
+      this.swapT = -1;
+      this.tall = 1;
+      this.glint = this.smoke = 16777215;
       this.group = new Group();
       this.mat = lit({ key: "hero", toon: false, flat: true, ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(0.5, 1.9), post: RIM(0.55, 2.6) + HEADLIGHT(1.2) }) });
       scene.add(this.group);
@@ -51264,6 +51281,10 @@ void main() {
       const look = skin ? { ...ch.look, ...skin.look } : ch.look;
       const c2 = palette(look);
       const face = look.head;
+      this.dropLeaving();
+      this.swapT = -1;
+      this.glint = c2.accent;
+      this.smoke = tone3(c2.body, 1.6);
       this.skin = skin ? skin.id : "";
       this.wisp = look.wisp || 0;
       this.slung = !!look.slung;
@@ -51290,7 +51311,8 @@ void main() {
       this.chatter = 0;
       const kind = BODY[face] || (TAIL_AT2[face] ? face : "cap");
       const g = this.group;
-      g.scale.setScalar(look.tall || 1);
+      this.tall = look.tall || 1;
+      g.scale.setScalar(this.tall);
       for (const grp of [g, this.loose]) {
         while (grp.children.length) {
           const o = grp.children.pop();
@@ -51679,6 +51701,10 @@ void main() {
       if (this.stilts) this.stiltPose(t, pc, st, v, hs, dt);
       if (this.slung) Object.assign(t, SLUNG);
       if (this.natter && (!this.puppet || this.puppet.state === "arm")) Object.assign(t, NATTER_HOLD);
+      if (this.swapT >= 0) {
+        const w = 1 - smooth2(clamp2(this.swapT / SWAP.spin, 0, 1));
+        for (const key in SWAP.arm) t[key] = lerp2(t[key], SWAP.arm[key], w);
+      }
       if (this.carry) Object.assign(t, riding ? RIDE : CARRY);
       if (this.mount) this.saddled(t);
       if (this.hoist) this.braced(t, st);
@@ -51729,6 +51755,8 @@ void main() {
       }
       this.group.position.set(x, y, z);
       this.group.rotation.y = fy + Math.PI;
+      if (this.swapT >= 0) this.spinOut(dt, x, y, z);
+      if (this.leaving) this.twirlAway(dt);
       if (this.intro) this.flourish(dt);
       if (this.wisp && this.sign && this.fx && this.group.visible && this.signW > 0.6 && Math.random() < dt * 14) {
         r.chest.updateWorldMatrix(true, false);
@@ -51860,6 +51888,96 @@ void main() {
       }
       L.head.rotation.y = Math.sin(this.time * 1.9) * 0.25;
       L.jaw.rotation.x = flap(talk);
+    }
+    /**
+     * Hush has just swapped places with Natter (natter.js; main.js calls this on the swap, before the
+     * figure next moves), from `from` to `to` (her feet, each { x, y, z }; without them, as in a
+     * photo, there are no sparks). The figure as it stands, where she was, is left there to twirl
+     * away (twirlAway); a trail of sparks runs from there to her and a puff goes up where she is;
+     * she spins out of it over her next updates (spinOut), and Natter, back on her arm, says ta-da.
+     */
+    swapped(from = null, to = null) {
+      if (!this.rig) return;
+      if (this.leaving) this.vanish();
+      const obj = this.group.clone();
+      obj.rotation.copy(this.group.rotation);
+      this.scene.add(obj);
+      this.leaving = { obj, t: 0, yaw: obj.rotation.y, s: obj.scale.x };
+      this.swapT = 0;
+      this.chatter = Math.max(this.chatter, 0.6);
+      const fx = this.fx;
+      if (!fx || !from || !to) return;
+      const s2 = this.tall;
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const dz = to.z - from.z;
+      const n = Math.min(SWAP.trail, Math.ceil(Math.hypot(dx, dy, dz) / SWAP.step));
+      for (let i = 0; i <= n; i++) {
+        const k = n ? i / n : 1;
+        const j = () => (Math.random() - 0.5) * 0.3;
+        fx.puff(from.x + dx * k + j(), from.y + dy * k + s2 + j(), from.z + dz * k + j(), i % 2 ? this.glint : this.smoke, j(), 0.4 + Math.random() * 0.4, j(), 0.15 + 0.35 * k, 0, 0.26);
+      }
+      fx.burst(from.x, from.y + s2, from.z, this.smoke, 8, 2, 0.3, -1, 0.5, 0.35);
+      fx.burst(to.x, to.y + s2, to.z, this.smoke, 16, 3.2, 0.45, -1.5, 0.4, 0.45);
+      fx.burst(to.x, to.y + s2, to.z, this.glint, 10, 6, 0.4, 6, 2, 0.2);
+      fx.dust(to.x, to.y + 0.1, to.z, 8, 2.2, 1, 0.8, 0.5);
+      fx.ring(to.x, to.y + 0.1, to.z, 0.3, 2.4, 0.3, this.glint);
+    }
+    /**
+     * A frame of Hush spinning out of a swap, laid over the rest of update(): SWAP.turns turns about
+     * her feet, fast at first and slowing to a stop over SWAP.spin seconds, as she pops up from
+     * SWAP.pop of her size to a little past it and back, throwing sparks off as she turns.
+     */
+    spinOut(dt, x, y, z) {
+      this.swapT += dt;
+      const k = this.swapT / SWAP.spin;
+      if (k >= 1) {
+        this.swapT = -1;
+        this.group.scale.setScalar(this.tall);
+        return;
+      }
+      this.group.rotation.y -= SWAP.turns * Math.PI * 2 * (1 - k) ** 3;
+      const u = Math.min(1, this.swapT / SWAP.grow) - 1;
+      this.group.scale.setScalar(this.tall * (SWAP.pop + (1 - SWAP.pop) * (1 + 2.7 * u ** 3 + 1.7 * u * u)));
+      if (!this.fx || !this.group.visible) return;
+      const slow = (1 - k) ** 2;
+      for (let n = Math.floor(SWAP.sparks * slow * dt + Math.random()); n > 0; n--) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 0.5 * this.tall;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const fast = 3 + 4 * slow;
+        this.fx.puff(x + ca * r, y + (0.8 + Math.random() * 0.7) * this.tall, z + sa * r, Math.random() < 0.6 ? this.glint : this.smoke, sa * fast + ca * 1.5, 0.8 + Math.random(), -ca * fast + sa * 1.5, 0.35, 2, 0.2);
+      }
+    }
+    /**
+     * A frame of the figure Hush left behind on a swap: it twirls the way she spins out, faster and
+     * faster, drawing in to a thread and then to nothing over SWAP.vanish seconds, and goes up in a puff.
+     */
+    twirlAway(dt) {
+      const L = this.leaving;
+      L.t += dt;
+      const k = L.t / SWAP.vanish;
+      if (k >= 1) return this.vanish();
+      const o = L.obj;
+      o.rotation.y = L.yaw + SWAP.twirl * Math.PI * 2 * k * k;
+      const thin = L.s * (1 - k) ** 1.5;
+      o.scale.set(thin, L.s * (1 - k ** 5), thin);
+    }
+    /** The figure left twirling on a swap is gone: it goes up in a puff where it stood. */
+    vanish() {
+      const { obj, s: s2 } = this.leaving;
+      this.dropLeaving();
+      if (!this.fx) return;
+      const p = obj.position;
+      this.fx.burst(p.x, p.y + s2, p.z, this.smoke, 14, 2.6, 0.45, -1.5, 0.5, 0.42);
+      this.fx.burst(p.x, p.y + s2, p.z, this.glint, 8, 5, 0.35, 6, 2, 0.18);
+    }
+    /** Take away the figure left twirling on a swap, if it is still there (with no puff). */
+    dropLeaving() {
+      if (!this.leaving) return;
+      this.scene.remove(this.leaving.obj);
+      this.leaving = null;
     }
     /**
      * Tusk's pieces (tusk.js), jointed: { root, hide, head, tail, legs: [{ upper, lower, hind }],
@@ -52460,7 +52578,10 @@ void main() {
     firework: ["square", 1600, 380, 0.2, 0.24, 0.85],
     // a shadow soldier's critical cut (weapons.js, abilities.js): a high, bright ring off the edge,
     // with a hiss of steel at the start
-    edge: ["sine", 2600, 2050, 0.34, 0.32, 0.3]
+    edge: ["sine", 2600, 2050, 0.34, 0.32, 0.3],
+    // Hush swapping to Natter (natter.js): a soft puff of smoke, and a whistle rising as she spins out of it
+    poof: ["sine", 380, 120, 0.22, 0.5, 0.9],
+    twirl: ["sine", 600, 1800, 0.26, 0.22, 0]
   };
   var TUNES = {
     // every rally shrine on the stage taken in one chain (objects.js): a quick climb up the chord,
@@ -59809,11 +59930,11 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         case "throw":
           au.play("swing", 0.5, 1.25);
           break;
-        case "swap": {
-          au.play("dash", 0.6, 1.45);
-          for (const [x, y, z] of [[e.x, e.y, e.z], [p.x, p.y, p.z]]) fx.burst(x, y + 1, z, 9063034, 12, 3, 0.4, -2, 1.5, 0.32);
+        case "swap":
+          au.play("poof", 0.7);
+          au.play("twirl", 0.6);
+          this.model.swapped(e, p);
           break;
-        }
         case "denied":
           au.play("denied", 0.5);
           break;

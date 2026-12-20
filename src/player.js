@@ -123,7 +123,8 @@ export class PlayerController {
 
   /**
    * Hush swaps places with her dummy (natter.js): she is at (x, y, z) at once and still going
-   * exactly as she was, sliding if she was sliding and falling if she was falling. With `wall`
+   * exactly as she was, sliding if she was sliding and falling if she was falling (natter.js then
+   * adds a little speed, NATTER.BOOST, the way the camera faces). With `wall`
    * ({ nx, nz, box }: the face he was stuck to) she arrives on that wall with a fresh wall jump.
    */
   swapTo(x, y, z, wall = null) {
