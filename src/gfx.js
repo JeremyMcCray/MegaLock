@@ -31,6 +31,7 @@ export const SHARED = {
   uPlayer: { value: new THREE.Vector3(0, -999, 0) }, // feet position; grass leans away from it
   uPx: { value: 600 }, // screen pixels covered by one metre at one metre: sizes point sprites
   uNear: { value: new THREE.Vector2(0.8, 2.3) }, // ground cover shrinks away between these distances from the lens
+  uInk: { value: 1 }, // how thick the ink outlines are drawn, beside what they are in play
 };
 
 // ------------------------------------------------------------------ noise texture
@@ -346,6 +347,7 @@ uniform float uTime;
 uniform vec3 uWind;
 uniform vec3 uPlayer;
 uniform vec2 uNear;
+uniform float uInk;
 uniform sampler2D uNoise;
 uniform sampler2D uSunCeil;
 uniform vec3 uCeilMap;
@@ -539,6 +541,8 @@ export function glow(o = {}) {
   });
   if (o.color !== undefined) mat.color.set(o.color);
   const power = (o.power === undefined ? 2 : o.power).toFixed(3);
+  mat.userData.power = +power; // for the node previews (tools/lib/filmshot.mjs), which cannot run the shader
+  mat.userData.hazed = o.fog !== false;
   return patch(mat, { ...o, post: `outgoingLight *= ${power};\n${o.post || ''}` }, o.key || 'glow' + autoKey++);
 }
 
@@ -554,7 +558,10 @@ const INK = 0x16111c;
  * it and far things do not lose it. Needs smooth normals.
  * o: width (1 = normal), tint (how much of the surface's own colour the line keeps; needs vertex
  * colours), box (true for unit boxes scaled per instance: corners are pushed diagonally so the
- * line is even on every side), plus the usual vertex and albedo hooks.
+ * line is even on every side), behind (metres: the line is drawn as if it were that much further
+ * off, so a figure made of many pieces covers the lines between them and keeps only the one round
+ * the whole of it), steady (true: this wide whatever SHARED.uInk says), plus the usual vertex and
+ * albedo hooks.
  */
 export function ink(o = {}) {
   const tint = o.tint === undefined ? 0.5 : o.tint;
@@ -573,13 +580,23 @@ export function ink(o = {}) {
     s2_ = max(vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)), vec3(1e-8));
   #endif
   float id_ = length(ringBend((modelMatrix * iw_).xyz) - cameraPosition);
-  transformed += ${dir} * (clamp(id_ * 0.0042, 0.016, 0.11) * ${w} / max(length(modelMatrix[0].xyz), 1e-4));
+  transformed += ${dir} * (clamp(id_ * 0.0042, 0.016, 0.11) * ${w}${o.steady ? '' : ' * uInk'} / max(length(modelMatrix[0].xyz), 1e-4));
 }
 `;
   const c = new THREE.Color(o.color === undefined ? INK : o.color);
   const dark = `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+  const vertexEnd = o.behind
+    ? `{
+  vec4 far_ = projectionMatrix * vec4(mvPosition.xy, mvPosition.z - ${o.behind.toFixed(3)}, 1.0);
+  gl_Position.z = far_.z / far_.w * gl_Position.w;
+}
+`
+    : '';
+  mat.userData.inkW = +w; // for the node previews (tools/lib/filmshot.mjs), which cannot run the shader
+  mat.userData.behind = o.behind || 0;
+  mat.userData.steady = !!o.steady;
   const albedo = (o.albedo || '') + (tint > 0 ? `diffuseColor.rgb = mix(${dark}, diffuseColor.rgb * 0.22, ${tint.toFixed(2)});\n` : `diffuseColor.rgb = ${dark};\n`);
-  return patch(mat, { uniforms: o.uniforms, vertexPars: o.vertexPars, vertex: (o.vertex || '') + push, fragmentPars: o.fragmentPars, albedo }, 'ink:' + (o.key || autoKey++));
+  return patch(mat, { uniforms: o.uniforms, vertexPars: o.vertexPars, vertex: (o.vertex || '') + push, vertexEnd, fragmentPars: o.fragmentPars, albedo }, 'ink:' + (o.key || autoKey++));
 }
 
 /**

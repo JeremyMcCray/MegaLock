@@ -307,6 +307,7 @@ if (cmd === 'new') {
     ...(knownHead ? [] : [`"${head}" is a new head: add it to headParts and TAIL_AT (src/playermodel.js) and HEAD, BACK (src/gear.js)`]),
     weapon === like.weapon && !opts.weapon ? `They use ${like.name}'s weapon (${weapon}). A weapon of their own: WEAPONS + EVOLUTIONS (src/weapons.js), BUILD (src/gear.js), ICONS (src/icons.js)` : '',
     `Another way to play them: an entry in LOADOUTS (src/data.js) with a weapon of its own, which evolves with their weapon's tome (check warns until there is one; see Kai's)`,
+    `A cutscene of their own: src/cine/films/${id}.js, listed in films/index.js (src/cine/README.md is the guide; tests/cine.test.mjs fails until there is one)`,
     `tests/systems.test.mjs counts the heroes open from the start (${CHARACTERS.filter((c) => !c.unlock).length} now): add one`,
     'README.md: the hero list under Play; npm run build; npm test',
   ].filter(Boolean);

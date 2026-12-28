@@ -7,7 +7,10 @@
 import { TAU, clamp } from './util.js';
 import { dose, tickVenom, GREEN, MOUTH, perchOf } from './venom.js';
 import { drawShade } from './fx.js';
-import { NATTER } from './config.js';
+import { NATTER, BEAT } from './config.js';
+import { sew, sewn } from './seam.js';
+import { strand } from './thread.js';
+import { beatNo, bandOf, periodOf, ringOut } from './beat.js';
 
 const dmgOf = (w, g) => w.s.damage * g.damageMul();
 const cdOf = (w, g) => Math.max(0.06, w.s.cooldown / g.attackSpeedMul()); // floor keeps endless runs from firing every frame
@@ -1400,6 +1403,283 @@ export const WEAPONS = [
     },
   },
 
+  // ------------------------------------------------------------------ Needle & Thread
+  // Bobbin's. A needle flies at the nearest enemy and on to the next, and the next, drawing a thread
+  // through each: they are sewn together, and whatever hurts one of them hurts the rest for a share
+  // of it until the thread wears out (seam.js). The seams are kept on the weapon (`w.seams`, one
+  // list per stage); `needle` on a seam is the shot still sewing it.
+  // Red String: two more stitches, and when a sewn enemy dies its thread snaps, cutting the rest.
+  {
+    id: 'needle',
+    name: 'Needle & Thread',
+    icon: '✂',
+    desc: 'Throws a needle that darts through the nearest enemy and on through three more, sewing them together for 4 s. Whatever hurts one of them hurts the others for a quarter as much. Extra projectiles throw more needles.',
+    base: { damage: 15, cooldown: 1.35, count: 1, knock: 0, bounces: 3, share: 0.25 },
+    ups: [U.dmg(3.5), U.cd(), U.count(0.4), { stat: 'bounces', add: 1, label: 'Stitches', int: true, w: 0.7 }, { stat: 'share', add: 0.04, label: 'Shared damage', pct: true, w: 0.7 }],
+    /** The seams on this stage. A new stage starts with none. */
+    list(w, g) {
+      if (w.world !== g.world || !w.seams) {
+        w.world = g.world;
+        w.seams = [];
+      }
+      return w.seams;
+    },
+    update(w, g, dt) {
+      const seams = this.list(w, g);
+      for (let i = seams.length - 1; i >= 0; i--) if (!seams[i].needle && g.time > seams[i].until) seams.splice(i, 1);
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const tg = targets(g, n, NEEDLE_REACH);
+      if (!tg[0]) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const p = g.pc.pos;
+      const sy = p.y + 1.2;
+      for (let i = 0; i < n; i++) {
+        const e = tg[i];
+        const dx = e.x - p.x;
+        const dy = e.y + e.h * 0.5 - sy;
+        const dz = e.z - p.z;
+        const d = Math.hypot(dx, dy, dz) || 1;
+        const sp = NEEDLE_SPEED * g.stats.projSpeed;
+        const seam = { w, part: Math.min(NEEDLE_SHARE_MAX, w.s.share), until: g.time + 2, list: [], snap: w.evo ? dmgOf(w, g) * NEEDLE_SNAP : 0, needle: null };
+        seam.needle = g.proj.spawn({
+          kind: 'needle',
+          x: p.x,
+          y: sy,
+          z: p.z,
+          vx: (dx / d) * sp,
+          vy: (dy / d) * sp,
+          vz: (dz / d) * sp,
+          r: 0.5,
+          damage: dmgOf(w, g),
+          weapon: w,
+          bounces: Math.round(w.s.bounces),
+          knock: w.s.knock,
+          life: 1,
+          scale: w.evo ? 1.35 : 1.1,
+          color: w.evo ? 0xffb8c0 : 0xffffff,
+          onHit: (pr, o) => {
+            if (o.alive) sew(seam, o, g.time + NEEDLE_HOLD * g.stats.duration);
+          },
+          onExpire: () => (seam.needle = null),
+        });
+        seams.push(seam);
+      }
+      if (seams.length > 40) seams.splice(0, seams.length - 40);
+      g.audio.play('bow', 0.3, 1.7);
+    },
+    draw(w, g, batch) {
+      if (!w.seams || w.world !== g.world) return;
+      for (const s of w.seams) {
+        // from each living enemy in the seam to the next, and on to the needle while it is sewing
+        let a = null;
+        const to = (x, y, z) => {
+          if (a) strand(batch, a.x, a.y, a.z, x, y, z, w.evo ? 0.075 : 0.05);
+          a = { x, y, z };
+        };
+        for (const l of s.list) if (sewn(s, l)) to(l.e.x, l.e.y + l.e.h * 0.55, l.e.z);
+        if (s.needle) to(s.needle.x, s.needle.y, s.needle.z);
+      }
+    },
+  },
+
+  // ------------------------------------------------------------------ Earworm
+  // Ruckus's. A note flies to the nearest enemy and the tune sticks in its head: a song. On every
+  // beat (beat.js) everyone with the song in their head is hurt, and once a bar each of them passes
+  // it on to the nearest enemy that has not had it, so it goes through a crowd by doubling until it
+  // has played itself out. When a carrier dies its song moves on to whoever is nearest. An enemy
+  // holds up to WORM_MAX songs at once and never the same one twice. The songs are kept on the
+  // weapon (`w.songs`, one list per stage) as { age (beats played), beats (how many it lasts),
+  // list: [{ e, id, x, y, z (where it last was), born }], ids (every enemy that has had it), hue },
+  // and the notes still in the air in `w.notes`.
+  // Chart Topper: passed on to two at a time, and a carrier that dies goes off in a ring of sound.
+  {
+    id: 'earworm',
+    name: 'Earworm',
+    icon: '♫',
+    desc: 'Plays a catchy note at the nearest enemy. The tune sticks in its head for 12 beats, hurting it on every beat, and every fourth beat everyone who has it passes it on to the enemy nearest them. Extra projectiles play more notes.',
+    base: { damage: 4, cooldown: 2.2, count: 1, size: 1, beats: 12 },
+    ups: [U.dmg(1), U.cd(), U.count(0.4), U.size(0.12), { stat: 'beats', add: 2, label: 'Beats a song lasts', int: true, w: 0.7 }],
+    /** The songs playing on this stage. A new stage starts with none. */
+    list(w, g) {
+      if (w.world !== g.world || !w.songs) {
+        w.world = g.world;
+        w.songs = [];
+        w.notes = [];
+      }
+      return w.songs;
+    },
+    /** How far a song is passed on (m). */
+    pass: (w, g) => WORM_PASS * Math.sqrt(sizeOf(w, g)),
+    /** How many songs each enemy has in its head: a map from the enemy to the count. */
+    heads(songs) {
+      const m = new Map();
+      for (const s of songs) for (const l of s.list) if (l.e.alive && l.e.id === l.id) m.set(l.e, (m.get(l.e) || 0) + 1);
+      return m;
+    },
+    /** The nearest enemy to (x, y, z) within `R` that song `s` can be passed to, or null. */
+    next(g, s, heads, x, y, z, R) {
+      let best = null;
+      let bd = Infinity;
+      g.enemies.forRadius(x, z, R, (e, d) => {
+        if (d >= bd || s.ids.has(e.id) || (heads.get(e) || 0) >= WORM_MAX || Math.abs(e.y - y) > 4) return;
+        best = e;
+        bd = d;
+      });
+      return best;
+    },
+    /** Enemy `e` gets song `s` in its head. */
+    stick(g, s, e, heads) {
+      s.list.push({ e, id: e.id, x: e.x, y: e.y, z: e.z, born: g.time });
+      s.ids.add(e.id);
+      if (heads) heads.set(e, (heads.get(e) || 0) + 1);
+    },
+    update(w, g, dt) {
+      const songs = this.list(w, g);
+      for (let i = w.notes.length - 1; i >= 0; i--) if (this.fly(w, g, w.notes[i], dt)) w.notes.splice(i, 1);
+      // the songs play on the beat
+      const beat = beatNo(g);
+      if (w.beat === undefined || w.beat > beat) w.beat = beat;
+      if (w.beat < beat) {
+        w.beat = beat;
+        this.play(w, g, songs);
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      // a note for each of the nearest enemies, those with fewest songs in their heads first
+      const heads = this.heads(songs);
+      const p = g.pc.pos;
+      const list = [];
+      g.enemies.forRadius(p.x, p.z, WORM_REACH, (e, d) => list.push({ e, d: d * (e.boss ? 0.25 : e.elite ? 0.6 : 1) * (1 + (heads.get(e) || 0)) }));
+      if (!list.length) {
+        w.t = 0.15;
+        return;
+      }
+      list.sort((a, b) => a.d - b.d);
+      w.t = cdOf(w, g);
+      const n = countOf(w, g);
+      for (let i = 0; i < n; i++) {
+        const e = list[i % list.length].e;
+        w.notes.push({ e, id: e.id, x: p.x, y: p.y + 1.5, z: p.z, t: -0.07 * i, hue: (w.cast = (w.cast || 0) + 1) });
+      }
+      g.audio.play('toot', 0.4, 1 + ((w.cast || 0) % 3) * 0.12);
+    },
+    /** One note's frame: it flies to its enemy and sticks. Returns true when it is gone. */
+    fly(w, g, n, dt) {
+      n.t += dt;
+      if (n.t < 0) return false;
+      let e = n.e;
+      if (!e.alive || e.id !== n.id) {
+        // whoever it was meant for has gone: it goes to whoever is nearest
+        e = g.enemies.nearest(n.x, n.z, 8);
+        if (!e) return true;
+        n.e = e;
+        n.id = e.id;
+      }
+      const dx = e.x - n.x;
+      const dy = e.y + e.h * 0.6 - n.y;
+      const dz = e.z - n.z;
+      const d = Math.hypot(dx, dy, dz) || 1;
+      const step = WORM_SPEED * g.stats.projSpeed * dt;
+      if (d > step + e.r) {
+        n.x += (dx / d) * step;
+        n.y += (dy / d) * step;
+        n.z += (dz / d) * step;
+        return n.t > 3;
+      }
+      const { x, y, z } = e;
+      g.hitEnemy(e, dmgOf(w, g), w, 0, 0, 0);
+      const songs = this.list(w, g);
+      const s = { age: 0, beats: Math.max(1, Math.round(w.s.beats * g.stats.duration)), list: [], ids: new Set(), hue: n.hue };
+      // if the note itself killed it, the tune starts in whoever was standing next to it
+      const to = e.alive ? e : this.next(g, s, this.heads(songs), x, y, z, this.pass(w, g));
+      if (to) {
+        this.stick(g, s, to, null);
+        songs.push(s);
+        if (songs.length > WORM_SONGS) songs.shift();
+      }
+      g.fx.burst(x, y + e.h * 0.7, z, WORM_HUES[n.hue % WORM_HUES.length], 5, 3, 0.3, 2, 1.5, 0.18);
+      return true;
+    },
+    /** A beat: every song is a beat older, moves on from the dead, is passed on once a bar, and hurts whoever has it. */
+    play(w, g, songs) {
+      const heads = this.heads(songs);
+      const hurt = new Map();
+      const R = this.pass(w, g);
+      const dmg = dmgOf(w, g);
+      for (let i = songs.length - 1; i >= 0; i--) {
+        const s = songs[i];
+        s.age++;
+        for (let k = s.list.length - 1; k >= 0; k--) {
+          const l = s.list[k];
+          if (l.e.alive && l.e.id === l.id) {
+            l.x = l.e.x;
+            l.y = l.e.y;
+            l.z = l.e.z;
+            continue;
+          }
+          // its carrier has died: the song moves on (Chart Topper: and the carrier goes off)
+          s.list.splice(k, 1);
+          if (w.evo) {
+            ringOut(g, l.x, l.y, l.z, WORM_BURST * Math.sqrt(sizeOf(w, g)), dmg * WORM_BURST_DMG, w, 3, WORM_HUES[s.hue % WORM_HUES.length]);
+            g.audio.play('note', 0.25, 2);
+          }
+          const to = this.next(g, s, heads, l.x, l.y, l.z, R);
+          if (to) this.hop(g, s, l, to, heads);
+        }
+        if (!s.list.length || s.age > s.beats) {
+          songs.splice(i, 1);
+          continue;
+        }
+        if (s.age % BEAT.BAR === 0 && s.age < s.beats) {
+          // once a bar, everyone who has it passes it on
+          const from = s.list.slice();
+          for (const l of from) {
+            for (let c = 0; c < (w.evo ? 2 : 1) && s.list.length < WORM_CROWD; c++) {
+              const to = this.next(g, s, heads, l.x, l.y, l.z, R);
+              if (to) this.hop(g, s, l, to, heads);
+            }
+          }
+        }
+        for (const l of s.list) hurt.set(l.e, (hurt.get(l.e) || 0) + dmg);
+      }
+      for (const [e, d] of hurt) g.hitEnemy(e, d, w, 0, 0, 0);
+    },
+    /** Song `s` goes from carrier `l` (or where it fell) into enemy `to`: a few notes in the air between them. */
+    hop(g, s, l, to, heads) {
+      this.stick(g, s, to, heads);
+      const color = WORM_HUES[s.hue % WORM_HUES.length];
+      for (let i = 1; i <= 3; i++) {
+        const k = i / 4;
+        g.fx.puff(l.x + (to.x - l.x) * k, l.y + 1.4 + Math.sin(k * Math.PI) * 0.8, l.z + (to.z - l.z) * k, color, 0, 0.6, 0, 0.3, 0, 0.2);
+      }
+    },
+    draw(w, g, batch) {
+      if (!w.songs || w.world !== g.world) return;
+      for (const n of w.notes) if (n.t >= 0) batch.add('note', n.x, n.y, n.z, 1.1, 1.1, 1.1, 0, n.t * 9, Math.sin(n.t * 14) * 0.3, WORM_HUES[n.hue % WORM_HUES.length]);
+      // a note over the head of everyone with a song in it, hopping in time
+      const f = bandOf(g).clock % 1;
+      const hop = Math.sin(Math.PI * f) * 0.28;
+      const seen = new Map();
+      for (const s of w.songs) {
+        for (const l of s.list) {
+          const e = l.e;
+          if (!e.alive || e.id !== l.id) continue;
+          const k = seen.get(e) || 0;
+          seen.set(e, k + 1);
+          const a = k * 2.1 + g.time * 1.5;
+          const grow = Math.min(1, (g.time - l.born) / 0.15);
+          const sc = (w.evo ? 0.95 : 0.8) * grow;
+          batch.add('note', e.x + Math.cos(a) * 0.28 * k, e.y + e.h + 0.45 + hop + k * 0.12, e.z + Math.sin(a) * 0.28 * k, sc, sc, sc, 0, g.time * 2 + k, 0, WORM_HUES[s.hue % WORM_HUES.length]);
+        }
+      }
+    },
+  },
+
   // ================================================================== loadout weapons
   // Each of these is what one hero starts with in its other loadout (data.js: LOADOUTS). None is
   // dealt at a level-up, and each evolves with the same tome as its hero's own weapon.
@@ -2745,7 +3025,296 @@ export const WEAPONS = [
       }
     },
   },
+  // ------------------------------------------------------------------ Dressmaker's Pins
+  // Bobbin's other act. Quick volleys of pins at the nearest enemy, each sticking in it. The sixth
+  // stuck in the same one pulls them all out at once, which hurts it badly and whatever is close by
+  // less. What is stuck in what is kept on the weapon (`w.stuck`, by enemy id, one map per stage) as
+  // { e, id, n, until }.
+  // Voodoo Doll: the pins that come out fly on into the enemies round it.
+  {
+    id: 'pins',
+    name: 'Dressmaker’s Pins',
+    icon: '⌖',
+    desc: 'Throws three pins at the nearest enemy, and they stay in. The sixth pin in an enemy pulls them all out at once: five times the damage to it, and twice to everything close round it. Extra projectiles add pins to the volley.',
+    base: { damage: 8, cooldown: 0.8, count: 3, size: 1, knock: 1 },
+    ups: [U.dmg(1.8), U.cd(), U.count(0.45), U.size(0.14)],
+    /** What is stuck in what on this stage. A new stage starts with nothing. */
+    stuck(w, g) {
+      if (w.world !== g.world || !w.pinned) {
+        w.world = g.world;
+        w.pinned = new Map();
+      }
+      return w.pinned;
+    },
+    update(w, g, dt) {
+      const pinned = this.stuck(w, g);
+      for (const [id, s] of pinned) if (!s.e.alive || s.e.id !== id || g.time > s.until) pinned.delete(id);
+      if (w.queue > 0) {
+        w.qt -= dt;
+        while (w.queue > 0 && w.qt <= 0) {
+          w.queue--;
+          w.qt += PIN_GAP;
+          const e = targets(g, 1, PIN_REACH)[0];
+          const p = g.pc.pos;
+          if (e) this.toss(w, g, p.x, p.y + 1.2, p.z, e, true);
+        }
+      }
+      w.t -= dt;
+      if (w.t > 0) return;
+      if (!targets(g, 1, PIN_REACH)[0]) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      w.queue = countOf(w, g);
+      w.qt = 0;
+    },
+    /** A pin from (x, y, z) at enemy `e`. `pops`: it can be the one that pulls them all out. `skip` is the id of an enemy it flies past. */
+    toss(w, g, x, y, z, e, pops, skip) {
+      const dx = e.x - x;
+      const dy = e.y + e.h * 0.55 - y;
+      const dz = e.z - z;
+      const d = Math.hypot(dx, dy, dz) || 1;
+      const sp = PIN_SPEED * g.stats.projSpeed;
+      const pr = g.proj.spawn({
+        kind: 'pin',
+        x,
+        y,
+        z,
+        vx: (dx / d) * sp,
+        vy: (dy / d) * sp,
+        vz: (dz / d) * sp,
+        r: 0.4,
+        damage: dmgOf(w, g),
+        weapon: w,
+        knock: w.s.knock,
+        life: 0.8,
+        scale: 1.2,
+        color: PIN_HEADS[Math.floor(Math.random() * PIN_HEADS.length)],
+        onHit: (_, o) => {
+          if (!o.alive) return;
+          const pinned = this.stuck(w, g);
+          const s = pinned.get(o.id) || { e: o, id: o.id, n: 0, until: 0 };
+          s.n++;
+          s.until = g.time + PIN_HOLD * g.stats.duration;
+          pinned.set(o.id, s);
+          if (pops && s.n >= PIN_POP) this.pop(w, g, s);
+        },
+      });
+      if (skip !== undefined) pr.hits.push(skip);
+      g.audio.play('bow', 0.12, 2);
+    },
+    /** Every pin in an enemy comes out at once. */
+    pop(w, g, s) {
+      this.stuck(w, g).delete(s.id);
+      const e = s.e;
+      const { x, z } = e;
+      const y = e.y + e.h * 0.55;
+      const R = PIN_BURST * Math.sqrt(sizeOf(w, g));
+      const dmg = dmgOf(w, g);
+      g.hitEnemy(e, dmg * PIN_POP_DMG, w, 0, 0, 0);
+      g.enemies.forRadius(x, z, R, (o, d) => {
+        if (o === e || Math.abs(o.y - e.y) > 3) return;
+        const k = d > 0.01 ? 1 / d : 0;
+        g.hitEnemy(o, dmg * PIN_NEAR_DMG, w, (o.x - x) * k, (o.z - z) * k, w.s.knock * 3);
+      });
+      g.fx.burst(x, y, z, 0xffd0d6, 14, 7, 0.35, 6, 2, 0.2);
+      g.fx.ring(x, y, z, 0.3, R, 0.22, 0xff8a98, 'zthick');
+      g.audio.play('swing', 0.4, 1.9);
+      if (!w.evo) return;
+      const near = [];
+      g.enemies.forRadius(x, z, PIN_FLY, (o, d) => o !== e && near.push({ o, d }));
+      near.sort((a, b) => a.d - b.d);
+      for (let i = 0; i < PIN_POP && near.length; i++) this.toss(w, g, x, y, z, near[i % near.length].o, false, s.id);
+    },
+    draw(w, g, batch) {
+      if (!w.pinned || w.world !== g.world) return;
+      for (const s of w.pinned.values()) {
+        const e = s.e;
+        if (!e.alive || e.id !== s.id) continue;
+        for (let i = 0; i < Math.min(s.n, 10); i++) {
+          // stuck in all round it, point in
+          const a = i * 2.4 + s.id;
+          const c = Math.cos(a);
+          const n = Math.sin(a);
+          batch.add('pin', e.x + c * e.r, e.y + e.h * (0.45 + 0.09 * (i % 5)), e.z + n * e.r, 1.2, 1.2, 1.2, -0.25, Math.atan2(c, n), 0, PIN_HEADS[i % PIN_HEADS.length]);
+        }
+      }
+    },
+  },
+  // ------------------------------------------------------------------ Cymbals
+  // Ruckus's other act. A pair of cymbals is thrown out wide, one either side of the nearest enemy,
+  // and they clap together on it: the crash hurts everything round the spot, and on the way in each
+  // cymbal cuts whatever it passes through for less. They take CYM_BEATS beats to meet (beat.js), so
+  // a pair thrown on the beat crashes on it. The pairs in the air are kept on the weapon (`w.pairs`,
+  // one list per stage) as { e, id (the enemy they close on), x0, y0, z0 (where they were thrown
+  // from), tx, ty, tz (where they will meet), gy (the ground there), t, T, hit (what each has cut),
+  // rings, rt (Grand Finale: how many times the crash has still to ring, and when) }.
+  // Grand Finale: the crash rings out twice more, a beat apart, wider each time.
+  {
+    id: 'cymbals',
+    name: 'Cymbals',
+    icon: '◎',
+    desc: 'Throws a pair of cymbals out wide round the nearest enemy. They clap together on it, and the crash hurts everything close; on the way in each cuts what it passes through for a third as much. Extra projectiles throw more pairs.',
+    base: { damage: 22, cooldown: 1.9, count: 1, size: 1, knock: 3 },
+    ups: [U.dmg(5), U.cd(), U.size(0.12), U.count(0.4), U.knock(1)],
+    /** The pairs in the air on this stage. A new stage starts with none. */
+    list(w, g) {
+      if (w.world !== g.world || !w.pairs) {
+        w.world = g.world;
+        w.pairs = [];
+      }
+      return w.pairs;
+    },
+    update(w, g, dt) {
+      const pairs = this.list(w, g);
+      for (let i = pairs.length - 1; i >= 0; i--) if (this.step(pairs[i], w, g, dt)) pairs.splice(i, 1);
+      w.t -= dt;
+      if (w.t > 0) return;
+      const n = countOf(w, g);
+      const tg = targets(g, n, CYM_REACH);
+      if (!tg[0]) {
+        w.t = 0.15;
+        return;
+      }
+      w.t = cdOf(w, g);
+      const p = g.pc.pos;
+      const T = periodOf(g) * CYM_BEATS;
+      for (let i = 0; i < n; i++) {
+        const e = tg[i];
+        // a second pair at the same enemy sets off a moment after the first
+        pairs.push({ e, id: e.id, x0: p.x, y0: p.y + 1.3, z0: p.z, tx: e.x, ty: e.y + e.h * 0.5, tz: e.z, gy: e.y, t: tg.indexOf(e) < i ? -0.1 * i : 0, T, hit: [new Set(), new Set()], done: false, rings: 0, rt: 0 });
+      }
+      if (pairs.length > 24) pairs.splice(0, pairs.length - 24);
+      g.audio.play('swing', 0.3, 1.5);
+    },
+    /** Where cymbal `side` (1 or -1) of pair `v` is, `u` (0..1) of the way through its flight. */
+    at(v, u, side, out) {
+      const dx = v.tx - v.x0;
+      const dz = v.tz - v.z0;
+      const d = Math.hypot(dx, dz) || 1;
+      // out ahead quickly and then in from the sides, so they meet face to face
+      const f = 1 - (1 - u) * (1 - u);
+      const wide = Math.max(CYM_WIDE_MIN, d * CYM_WIDE) * Math.sin(Math.PI * u) * side;
+      out.x = v.x0 + dx * f - (dz / d) * wide;
+      out.z = v.z0 + dz * f + (dx / d) * wide;
+      out.y = v.y0 + (v.ty - v.y0) * f + Math.sin(Math.PI * u) * 0.5;
+      out.yaw = Math.atan2(-dx / d, -dz / d);
+      return out;
+    },
+    /** One pair's frame: they fly in, cutting what they pass, and crash. Returns true when it is over. */
+    step(v, w, g, dt) {
+      const size = sizeOf(w, g);
+      if (v.done) {
+        // Grand Finale: the crash ringing on
+        v.rt -= dt;
+        if (v.rt > 0) return false;
+        v.rt = periodOf(g);
+        const k = CYM_RINGS - v.rings + 1;
+        v.rings--;
+        ringOut(g, v.tx, v.gy, v.tz, CYM_CRASH * Math.sqrt(size) * (1 + CYM_RING_GROW * k), dmgOf(w, g) * CYM_RING_DMG, w, w.s.knock, CYM_COLOR);
+        g.audio.play('crash', 0.3, 1.25);
+        return v.rings <= 0;
+      }
+      v.t += dt;
+      if (v.t < 0) return false;
+      if (v.e.alive && v.e.id === v.id) {
+        // they close on it wherever it goes
+        v.tx = v.e.x;
+        v.ty = v.e.y + v.e.h * 0.5;
+        v.tz = v.e.z;
+        v.gy = v.e.y;
+      }
+      const u = Math.min(1, v.t / v.T);
+      const cut = dmgOf(w, g) * CYM_CUT;
+      for (let s = 0; s < 2; s++) {
+        const c = this.at(v, u, s ? 1 : -1, _cym);
+        g.enemies.forRadius(c.x, c.z, CYM_R * size, (e) => {
+          if (v.hit[s].has(e.id) || Math.abs(e.y + e.h * 0.5 - c.y) > 2.5) return;
+          v.hit[s].add(e.id);
+          g.hitEnemy(e, cut, w, 0, 0, 0);
+        });
+      }
+      if (u < 1) return false;
+      // they meet
+      ringOut(g, v.tx, v.gy, v.tz, CYM_CRASH * Math.sqrt(size), dmgOf(w, g), w, w.s.knock, CYM_COLOR);
+      g.fx.burst(v.tx, v.ty, v.tz, 0xfff0b0, 12, 7, 0.35, 5, 2, 0.2);
+      g.audio.play('crash', 0.45);
+      if (!w.evo) return true;
+      v.done = true;
+      v.rings = CYM_RINGS;
+      v.rt = periodOf(g);
+      return false;
+    },
+    draw(w, g, batch) {
+      if (!w.pairs || w.world !== g.world) return;
+      const sc = (w.evo ? 1.25 : 1) * Math.sqrt(sizeOf(w, g));
+      for (const v of w.pairs) {
+        if (v.done || v.t < 0) continue;
+        const u = Math.min(1, v.t / v.T);
+        for (const side of [1, -1]) {
+          const c = this.at(v, u, side, _cym);
+          batch.add('cymbal', c.x, c.y, c.z, sc, sc, sc, 0, c.yaw, Math.PI / 2 + Math.sin(v.t * 30) * 0.08, w.evo ? 0xfff0c0 : 0xffffff);
+        }
+      }
+    },
+  },
 ];
+
+// Earworm: how far away a note can be sent (m), how fast it flies (m/s), how far a song is passed on
+// (m, at size 1), how many songs one enemy can have in its head, how many enemies one song can be
+// in at once, how many songs play at once, the colours of their notes, and Chart Topper: how far the
+// ring of a carrier that dies reaches (m, at size 1) and what it does (times a beat of the song)
+const WORM_REACH = 22;
+const WORM_SPEED = 34;
+const WORM_PASS = 5;
+const WORM_MAX = 4;
+const WORM_CROWD = 16;
+const WORM_SONGS = 24;
+const WORM_HUES = [0xffd24a, 0xff7ab0, 0x7fe0ff, 0xb6f26a];
+const WORM_BURST = 3;
+const WORM_BURST_DMG = 3;
+
+// Cymbals: how far they are thrown (m), how many beats they take to meet, how wide they swing (of
+// the way to the enemy, and at least so many metres), how close a cymbal cuts (m, at size 1) and for
+// how much of the crash's damage, how far the crash reaches (m, at size 1), and Grand Finale: how
+// many more times it rings, what each ring does (of the crash) and how much wider each is
+const CYM_REACH = 20;
+const CYM_BEATS = 2;
+const CYM_WIDE = 0.4;
+const CYM_WIDE_MIN = 2.2;
+const CYM_R = 0.95;
+const CYM_CUT = 0.34;
+const CYM_CRASH = 2.7;
+const CYM_RINGS = 2;
+const CYM_RING_DMG = 0.6;
+const CYM_RING_GROW = 0.35;
+const CYM_COLOR = 0xffe08a;
+const _cym = { x: 0, y: 0, z: 0, yaw: 0 };
+
+// Needle & Thread: how far Bobbin throws it (m), how fast it flies (m/s), how long what it sews
+// together stays sewn after the last stitch (s, at duration 1), the most of a blow a seam passes on
+// however far it is upgraded, and what Red String does to the rest when one dies (times the needle's damage)
+const NEEDLE_REACH = 24;
+const NEEDLE_SPEED = 48;
+const NEEDLE_HOLD = 4;
+const NEEDLE_SHARE_MAX = 0.6;
+const NEEDLE_SNAP = 0.8;
+
+// Dressmaker's Pins: how far they are thrown (m), how fast (m/s), the time between the pins of a
+// volley (s), how long they stay in (s, at duration 1), how many it takes to pull them all out, what
+// that does to the enemy they were in and to those round it (times a pin's damage), how far round
+// (m, at size 1), how far Voodoo Doll's fly on, and the colours of their heads
+const PIN_REACH = 22;
+const PIN_SPEED = 55;
+const PIN_GAP = 0.05;
+const PIN_HOLD = 6;
+const PIN_POP = 6;
+const PIN_POP_DMG = 5;
+const PIN_NEAR_DMG = 2;
+const PIN_BURST = 2.4;
+const PIN_FLY = 9;
+const PIN_HEADS = [0xff5a6e, 0xffd24a, 0x5ad0c8, 0xf4f0e6];
 
 // Riptide: how far a wave rolls (m, at size 1), how fast (m/s), half its width (m, at size 1), and
 // how long it takes to crash once it has run its course
@@ -2975,7 +3544,7 @@ export const WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 // Evolutions. A weapon at EVO_LEVEL whose run also holds the paired tome is offered its evolved
 // form at the next level-up. `mul` and `add` change its stats once; what else changes is in each
 // weapon's update(), behind `w.evo`. `flag` is set on run.flags for effects outside the weapon.
-// No two weapons dealt at level-ups want the same tome. A loadout's weapon (the last eleven) wants
+// No two weapons dealt at level-ups want the same tome. A loadout's weapon (the last thirteen) wants
 // the tome of the hero's own weapon: the two are one hero's two ways with the same thing.
 export const EVO_LEVEL = 7;
 export const EVOLUTIONS = {
@@ -3000,6 +3569,8 @@ export const EVOLUTIONS = {
   riptide: { tome: 'vigor', name: 'Rogue Wave', desc: 'A taller, wider wave of ice-cold water that rolls 60% farther and slows everything it hits by half for 2 s.', mul: { damage: 1.2, size: 1.15 } },
   clubs: { tome: 'greed', name: 'Golden Encore', desc: 'Gilded clubs that hit 20% harder and bounce twice more, and an enemy one knocks out drops a coin.', mul: { damage: 1.2 }, add: { bounces: 2 } },
   wisecrack: { tome: 'mending', name: 'Running Gag', desc: 'Three more letters to every bubble, each going on through an enemy, and every enemy a letter kills mends you 1 HP.', mul: { damage: 1.2 }, add: { letters: 3 } },
+  earworm: { tome: 'echo', name: 'Chart Topper', desc: 'A catchier tune: everyone who has it passes it on to two at a time, and an enemy that dies with it in its head goes off in a ring of sound.', mul: { damage: 1.25 } },
+  needle: { tome: 'throng', name: 'Red String', desc: 'Two more stitches to every needle, and when a sewn enemy dies its thread snaps, cutting everything it was sewn to.', mul: { damage: 1.25 }, add: { bounces: 2 } },
   // the loadout weapons, each with its hero's own weapon's tome
   livewire: { tome: 'momentum', name: 'Tesla Stride', desc: '+2 chains that lose no power as they jump, and every discharge also crackles round you, shocking everything within 3.5 m.', mul: { damage: 1.2 }, add: { bounces: 2 } },
   slug: { tome: 'plating', name: 'Breaching Round', desc: 'The slug goes through everything in its way, and bursts at the last enemy it goes through, hurting everything round it.', mul: { damage: 1.2 } },
@@ -3011,6 +3582,8 @@ export const EVOLUTIONS = {
   lances: { tome: 'ward', name: 'Thunderhead', desc: 'Lances fly through everything in their way, cutting it, and blow up at once where they land, in a 30% wider blast.', mul: { damage: 1.2, size: 1.3 } },
   dynamite: { tome: 'focus', name: 'Nitro', desc: 'Every blast scatters four smaller sticks that go off a moment later, each half as hard.', mul: { damage: 1.2 } },
   hoop: { tome: 'greed', name: 'Ring of Fire', desc: 'Taller hoops that roll half as far again and leave a line of fire behind them.', mul: { damage: 1.2, size: 1.15 } },
+  pins: { tome: 'throng', name: 'Voodoo Doll', desc: 'Heavier pins, and when they come out of an enemy they fly on and stick in the ones round it.', mul: { damage: 1.25 } },
+  cymbals: { tome: 'echo', name: 'Grand Finale', desc: 'Bigger cymbals, and the crash rings out twice more, a beat apart and wider each time.', mul: { damage: 1.2, size: 1.1 } },
   spotlight: { tome: 'mending', name: 'Limelight', desc: 'A wider light that follows faster, and every enemy that dies in it mends you 1 HP.', mul: { damage: 1.25, size: 1.1 } },
 };
 

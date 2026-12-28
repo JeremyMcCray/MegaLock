@@ -89,7 +89,7 @@ const PATTERNS = {
 
 function decal(kind, additive, opacity = 1, flat = false) {
   const base = flat ? DECAL_FLAT : DECAL;
-  return glow({
+  const mat = glow({
     key: 'decal-' + kind,
     vertexColors: false,
     transparent: true,
@@ -103,6 +103,8 @@ function decal(kind, additive, opacity = 1, flat = false) {
       post: additive ? `outgoingLight *= dk * ${opacity.toFixed(2)};\n` : 'outgoingLight *= 0.8 + 0.5 * dk;\n',
     }),
   });
+  mat.userData.decal = { kind, opacity }; // for the node previews (tools/lib/filmshot.mjs), which cannot run the shader
+  return mat;
 }
 
 /**
@@ -766,6 +768,57 @@ export class Batch {
       ),
       solid,
       400,
+    );
+    // Bobbin's thread (thread.js, seam.js): one straight stretch of it, a unit box along z that glows
+    // enough to follow across the grass. Tinted per stretch
+    this.def('thread', merge([part(GEO.box, 0xffffff, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.9, shade: [0.85, 1.05] })], { raw: true }), solid, 900);
+    // her needle flies point first along -z: a long sliver of steel, its eye at the back
+    this.def(
+      'needle',
+      merge(
+        [
+          part(GEO.cone4, 0xeef3f8, 0, 0, -0.42, 0.07, 0.4, 0.07, -Math.PI / 2, 0, 0, { glow: 0.8 }),
+          part(GEO.box, 0xd3dbe4, 0, 0, 0.02, 0.06, 0.06, 0.5, 0, 0, 0, { glow: 0.4 }),
+          part(GEO.torus, 0xd3dbe4, 0, 0, 0.36, 0.13, 0.22, 0.4, Math.PI / 2, 0, 0, { glow: 0.4 }),
+        ],
+        { raw: true },
+      ),
+      solid,
+      48,
+    );
+    // and a dressmaker's pin, the same way round: a thin shaft with a round head, tinted per pin
+    this.def('pin', merge([part(GEO.box, 0xd3dbe4, 0, 0, -0.06, 0.022, 0.022, 0.34, 0, 0, 0, { glow: 0.4 }), part(GEO.ico, 0xffffff, 0, 0, 0.14, 0.11, 0.11, 0.11, 0, 0, 0, { glow: 0.7 })], { raw: true }), solid, 320);
+    // a note of music (Earworm), upright and facing z: a round head leaning on its stem, and a flag
+    // off the top of it. Tinted per note
+    this.def(
+      'note',
+      merge(
+        [
+          part(GEO.ico1, 0xffffff, -0.075, -0.17, 0, 0.27, 0.2, 0.2, 0, 0, 0.45, { glow: 0.9 }),
+          part(GEO.box, 0xffffff, 0.035, 0.05, 0, 0.04, 0.44, 0.04, 0, 0, 0, { glow: 0.9 }),
+          part(GEO.box, 0xffffff, 0.115, 0.215, 0, 0.19, 0.07, 0.04, 0, 0, -0.5, { glow: 0.9 }),
+          part(GEO.box, 0xffffff, 0.1, 0.1, 0, 0.15, 0.055, 0.04, 0, 0, -0.5, { glow: 0.9 }),
+        ],
+        { raw: true },
+      ),
+      solid,
+      360,
+    );
+    // one of Ruckus's cymbals, a metre across and lying flat: hammered brass, a raised bell in the
+    // middle and a leather strap through it
+    this.def(
+      'cymbal',
+      merge(
+        [
+          part(GEO.cyl12, 0xe2b23e, 0, 0, 0, 1, 0.035, 1, 0, 0, 0, { glow: 0.45, shade: [0.9, 1.15] }),
+          part(GEO.cyl12, 0xf3cf6a, 0, 0.03, 0, 0.62, 0.03, 0.62, 0, 0, 0, { glow: 0.5 }),
+          part(GEO.cyl12, 0xffe08a, 0, 0.06, 0, 0.3, 0.06, 0.3, 0, 0, 0, { glow: 0.6 }),
+          part(GEO.box, 0x5a3a22, 0, 0.11, 0, 0.07, 0.06, 0.16),
+        ],
+        { raw: true },
+      ),
+      solid,
+      56,
     );
     // Coil's trampoline, a metre across at its rim and its feet on the origin: a mat striped red
     // and cream on a steel rim, standing on six short legs. Scaled to its size on the ground

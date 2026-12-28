@@ -1,2 +1,4 @@
 node_modules/
 __pycache__/
+# the videos tools/short.py makes
+/shorts/

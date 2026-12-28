@@ -334,6 +334,10 @@ export class Bot {
     if (g.stats.gore > 0) rows.push({ name: g.goreStat.def.name, id: 'gore', level: '', dealt: Math.round(g.goreStat.dealt), kills: g.goreStat.kills });
     // and one who stomps (stomp.js)
     if (g.stats.stomp > 0) rows.push({ name: g.stompStat.def.name, id: 'stomp', level: '', dealt: Math.round(g.stompStat.dealt), kills: g.stompStat.kills });
+    // and one who trails a thread (thread.js)
+    if (g.stats.thread > 0) rows.push({ name: g.loopStat.def.name, id: 'loop', level: '', dealt: Math.round(g.loopStat.dealt), kills: g.loopStat.kills });
+    // and one who plays to a beat (beat.js)
+    if (g.stats.beat > 0) rows.push({ name: g.noteStat.def.name, id: 'note', level: '', dealt: Math.round(g.noteStat.dealt), kills: g.noteStat.kills });
     const dealt = rows.reduce((a, r) => a + r.dealt, 0);
     const nums = g.batch.faults;
     return {

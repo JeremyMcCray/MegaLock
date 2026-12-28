@@ -196,6 +196,62 @@ export const NATTER = {
   AIR_DRAG: 0.7, // of the soft speed cap's drag (MOVE.DRAG_K) she feels in the air from a throw until she next stands on the ground
 };
 
+// Bobbin's thread (thread.js; data.js: the `thread` stat is what a loop does). She pays it out behind
+// her as she goes; crossing it pulls the loop she has drawn tight on everything inside, and
+// Drawstring (abilities.js) reels her in to its far end to close the shape. All [TUNED], none of it
+// by play.
+export const THREAD = {
+  LENGTH: 46, // m of it, at size 1: enough for a ring 14 m across
+  LIFE: 9, // s before it comes undone, at duration 1
+  STEP: 0.7, // m between its points (a stitch)
+  SNAP: 8, // m moved between two points that can only be a teleport, which cuts it
+  TOUCH: 0.9, // m from the line that counts as crossing it: a near miss closes the loop too
+  MIN_RUN: 8, // m of thread the smallest loop takes...
+  MIN_AREA: 9, // ...and the ground it has to go round (m²), so running back along the line is no loop
+  PAD: 0.3, // m outside the line that is still caught
+  TALL: 5, // m over and under the line's ground that is
+  LEVEL: 0.1, // a loop's damage grows by this much of itself every hero level
+  CROWD: 0.05, // and by this much for every enemy in it past the first...
+  CROWD_MAX: 20, // ...up to this many
+  BIND: 1.6, // s what it catches is bound for...
+  BIND_SLOW: 0.35, // ...going at this share of its speed
+  DRAG: 0.7, // of the way to the middle a loop drags what weighs 1...
+  DRAG_MAX: 5, // ...but no more than this far (m)
+  STAMINA: 0.5, // of a stamina bar a loop that catches something gives back
+  CINCH: 0.3, // s it takes to pull tight on screen
+  // Drawstring
+  REEL_MIN: 9, // m of thread that have to be out to pull on
+  REEL: 38, // m/s she is reeled in at
+  REEL_TIME: 1.3, // s that takes at most
+  REEL_EXIT: 15, // m/s she leaves it at
+  REEL_MUL: 1.25, // times a loop's own damage
+  REEL_PAD: 1.2, // m either side of the shape, her own way across it too, that are caught
+};
+
+// Ruckus's beat (beat.js; data.js: the `beat` stat is what a note struck on it does). A beat runs
+// for the whole run, and it is set by his own jump: a hop on flat ground is exactly HOP beats long
+// (2 × jump speed / gravity = 0.76 s at jump 1, so a beat every 0.38 s), which is why a hop begun on
+// the beat lands on it. A jump, air jump, wall jump, dash or down dash made on the beat rings out a
+// note and adds a stack of Groove. Drum Solo (abilities.js) is the rest. All [TUNED], none of it by
+// play.
+export const BEAT = {
+  HOP: 2, // beats to a hop on flat ground
+  WINDOW: 0.065, // s either side of a beat that still counts as on it
+  MAX: 8, // stacks of Groove
+  HOLD: 3, // beats without a move on the beat before a stack of Groove is lost: one missed hop...
+  FADE: 2, // ...and how many more beats to each stack after that: every hop missed costs one
+  R: 4.5, // m a note reaches, at size 1
+  TALL: 4, // m over and under him that it does
+  LEVEL: 0.08, // a note's damage grows by this much of itself every hero level (as thorns do)
+  KNOCK: 4, // how hard it pushes
+  BAR: 4, // beats to a bar: Earworm spreads once a bar (weapons.js)
+  ECHO: 0.6, // of a blow that its echo does (the `echo` stat: Tome of Echoes), a beat later
+  // Drum Solo
+  SOLO: 5, // s it lasts...
+  SOLO_ON: 2, // ...and how much longer when it is started on the beat
+  SOLO_R: 1.35, // times a note's reach that each thump of it has
+};
+
 export const GAME = {
   TICK: 1 / 120, // fixed physics step; air strafe gain depends on tick rate, so it is never variable
   STAGE_TIME: 600, // [MB] 10 minute stage timer, then the final swarm

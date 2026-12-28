@@ -420,6 +420,64 @@ export const SKINS = {
     },
   ],
 
+  bobbin: [
+    {
+      id: 'hex',
+      name: 'Hex Doll',
+      blurb: 'Made for somebody in particular: sackcloth and black yarn, a violet smock, a bone button, a heart that glows through the stitches, and pins left in where they were put.',
+      look: { body: 0x4b2d6b, trim: 0xb9a47c, skin: 0xa98a5c, legs: 0x8d7548, boots: 0x1c1720, accent: 0x8fe04a, hair: 0x221c2c, patch: 0x7d6a42, patch2: 0x8fe04a, stripe: 0x2e2238, button: 0xe9dfc8, yarn: 0x8a4ad8, wood: 0x4a3524, metal: 0xe6dcc4, card: 0x4b2d6b },
+      // three long pins left in the top of her head
+      head(c, base) {
+        const p = base();
+        for (const [x, z, lean, col] of [[0.09, 0.02, -0.4, 0xd8343a], [-0.06, -0.06, 0.25, 0x8fe04a], [-0.13, 0.05, 0.6, 0xf2e8cc]]) {
+          p.push(P(GEO.box, 0xcfd6de, x - Math.sin(lean) * 0.07, 0.52, z, 0.013, 0.16, 0.013, null, 0, 0, lean), P(GEO.ico, col, x - Math.sin(lean) * 0.15, 0.6, z, 0.05, 0.05, 0.05, { glow: 0.6 }));
+        }
+        return p;
+      },
+      // the heart lit from inside, and two more pins through it
+      torso(c, base) {
+        const p = base();
+        p.push(P(GEO.oct, c.patch2, 0, 0.335, 0.194, 0.07, 0.08, 0.02, { glow: 1.6 }));
+        for (const s of [1, -1]) p.push(P(GEO.box, 0xcfd6de, s * 0.04, 0.36, 0.225, 0.01, 0.01, 0.09, null, -0.3, s * 0.4), P(GEO.ico, 0xd8343a, s * 0.06, 0.375, 0.27, 0.035, 0.035, 0.035, { glow: 0.5 }));
+        return p;
+      },
+    },
+  ],
+
+  ruckus: [
+    {
+      id: 'major',
+      name: 'Drum Major',
+      blurb: 'At the head of the parade: a scarlet tunic frogged in gold with fringed epaulettes, navy trousers, a tall black shako with a white plume, and a parade drum in royal blue.',
+      look: { body: 0xb8202c, trim: 0xb8202c, stripe: 0xf2c84a, legs: 0x1f2a44, check: 0x34446a, spats: 0xf2efe6, boots: 0x16161c, accent: 0xf2c84a, hair: 0x2a1c14, straw: 0x1c1c24, band: 0xf2c84a, shell: 0x24479a, drumhead: 0xeef3fa, metal: 0xe6d28a, brass: 0xf2c84a, card: 0xb8202c },
+      // the boater off, and a shako on: tall and black, a gold band and badge, a peak over the eyes and a plume
+      head(c, base) {
+        const p = without(base(), 'hat');
+        p.push(
+          P(GEO.cyl12, c.straw, 0, 0.5, 0, 0.37, 0.27, 0.37, { top: tone(c.straw, 1.6) }),
+          P(GEO.cyl12, c.band, 0, 0.392, 0, 0.385, 0.04, 0.385, { glow: 0.2 }),
+          P(GEO.box, c.straw, 0, 0.378, 0.2, 0.3, 0.02, 0.14, null, 0.18),
+          P(GEO.oct, c.band, 0, 0.5, 0.186, 0.11, 0.13, 0.03, { glow: 0.5 }),
+          P(GEO.cyl, c.band, 0, 0.655, 0.12, 0.045, 0.05, 0.045),
+          T(0xf6f3ea, 0, 0.78, 0.12, 0.07, 0.13, 0.22, 0.07, 0.13, { shade: [0.85, 1.08] }),
+          P(GEO.ico, 0xf6f3ea, 0, 0.9, 0.12, 0.13, 0.1, 0.13),
+        );
+        return p;
+      },
+      // no bow tie: a standing collar, bars of gold braid across the chest and a fringed epaulette on each shoulder
+      torso(c, base) {
+        const p = without(base(), 'bowtie');
+        p.push(P(GEO.box, c.band, 0, 0.492, chestFront(0.49) - 0.02, 0.2, 0.05, 0.06, { glow: 0.2 }));
+        for (const y of [0.12, 0.2, 0.28, 0.36]) p.push(P(GEO.box, c.band, 0, y, chestFront(y) + 0.016, 0.22 + (y - 0.12) * 0.25, 0.022, 0.01, { glow: 0.25 }));
+        for (const s of [1, -1]) {
+          p.push(P(GEO.box, c.band, s * 0.3, 0.515, 0, 0.17, 0.03, 0.2, { glow: 0.25 }));
+          for (const z of [-0.07, 0, 0.07]) p.push(P(GEO.box, c.band, s * 0.375, 0.48, z, 0.02, 0.07, 0.04, { glow: 0.2 }));
+        }
+        return p;
+      },
+    },
+  ],
+
   hush: [
     {
       id: 'opening',

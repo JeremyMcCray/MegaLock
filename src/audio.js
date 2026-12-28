@@ -49,6 +49,17 @@ const DEFS = {
   // Hush swapping to Natter (natter.js): a soft puff of smoke, and a whistle rising as she spins out of it
   poof: ['sine', 380, 120, 0.22, 0.5, 0.9],
   twirl: ['sine', 600, 1800, 0.26, 0.22, 0],
+  // Ruckus's band (beat.js): the bass drum on one beat ("oom") and the cymbals clapped shut on the
+  // next ("pah"), the horn's bass note under the drum, the note a move on the beat rings out (its
+  // pitch climbs the scale with his Groove), the click of a move off the beat, the horn playing an
+  // Earworm, and a cymbal crash
+  oom: ['sine', 150, 46, 0.17, 0.55, 0.25],
+  pah: ['square', 2000, 1500, 0.05, 0.14, 1],
+  tuba: ['sawtooth', 98, 94, 0.22, 0.26, 0.05],
+  note: ['triangle', 660, 655, 0.24, 0.32, 0],
+  clack: ['square', 320, 210, 0.04, 0.14, 0.6],
+  toot: ['square', 392, 523, 0.14, 0.2, 0.1],
+  crash: ['square', 3200, 900, 0.55, 0.3, 1],
 };
 
 // Short tunes for the rare big moment, played by name through play() like any other sound.

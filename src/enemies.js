@@ -248,6 +248,18 @@ const ENEMY_HOOKS = {
 `,
 };
 
+/**
+ * The creatures' material and ink line for the hero films (cine/actor.js: Mobs). The same, but solid
+ * right up to the lens: in a film a creature that fills the frame is meant to.
+ */
+export function filmMaterials() {
+  const solid = { ...ENEMY_HOOKS, albedo: ENEMY_HOOKS.albedo.replace(SEE_THROUGH(1.2, 4.2), '') };
+  return {
+    mat: lit({ key: 'enemyfilm', ...hooks(GLOW_ATTR, solid) }),
+    line: ink({ key: 'enemyfilm', vertexPars: ENEMY_HOOKS.vertexPars, vertex: ENEMY_HOOKS.vertex }),
+  };
+}
+
 export const ENEMY_TYPES = {
   grub: { id: 'grub', hp: 13, speed: 4.2, dmg: 4.5, r: 0.6, h: 1.1, xp: 1, mass: 1, hop: 7, cap: 400 },
   skitter: { id: 'skitter', hp: 8, speed: 7.0, dmg: 4, r: 0.5, h: 0.7, xp: 1, mass: 0.6, hop: 0, cap: 300 },
@@ -1402,9 +1414,12 @@ export const BOSSES = [
   { id: 'cinder', name: 'Cinder Regent', hp: 20000, dmg: 40, speed: 7.2, attacks: ['meteor', 'slam', 'charge', 'barrage', 'leap'], stone: 0x3a3238, trim: 0xff5a2a, core: 0xffc04a },
 ];
 
-export function makeBossRig(def) {
-  const mat = lit({ key: 'boss', ...hooks(GLOW_ATTR, { albedo: SEE_THROUGH(1.5, 5), post: RIM(0.5, 2.4) }) });
-  const line = ink({ key: 'boss', width: 1.5, albedo: SEE_THROUGH(1.5, 5) });
+/** `film`: solid right up to the lens, for the hero films (cine/actor.js), where in play it thins out near it. */
+export function makeBossRig(def, film = false) {
+  const thin = film ? '' : SEE_THROUGH(1.5, 5);
+  const key = film ? 'bossfilm' : 'boss';
+  const mat = lit({ key, ...hooks(GLOW_ATTR, { albedo: thin, post: RIM(0.5, 2.4) }) });
+  const line = ink({ key, width: 1.5, albedo: thin });
   const stone = def.stone;
   const dark = new THREE.Color(stone).multiplyScalar(0.62).getHex();
   const lite = new THREE.Color(stone).multiplyScalar(1.3).getHex();

@@ -38,13 +38,15 @@ const HEAD = {
   tousled: { y: 0.46, r: 0.225, halo: 0.72 },
   plume: { y: 0.44, r: 0.215, halo: 1.02 },
   bob: { y: 0.45, r: 0.225, halo: 0.74 },
+  yarn: { y: 0.47, r: 0.235, halo: 0.76 },
+  boater: { y: 0.52, r: 0.21, halo: 0.8 },
 };
 // Head space, by headgear: how far out from the middle of the head the right ear is, under
 // whatever covers it, for something tucked behind it.
-const EAR = { brim: 0.22, shaggy: 0.235, goblin: 0.21, tousled: 0.225, bob: 0.23 };
+const EAR = { brim: 0.22, shaggy: 0.235, goblin: 0.21, tousled: 0.225, bob: 0.23, yarn: 0.235, boater: 0.2 };
 // Chest space, by outfit: how far back the gear on the back has to sit to clear what is already
 // there (scarf, quiver, jacket), and the same for the small of the back.
-const BACK = { cap: -0.215, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3, tousled: -0.2, plume: -0.19, bob: -0.24 };
+const BACK = { cap: -0.215, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3, tousled: -0.2, plume: -0.19, bob: -0.24, yarn: -0.36, boater: -0.57 };
 const BELT_BACK = { pomp: -0.31 };
 // Upper-arm space, by outfit: the top of the shoulder (a greaser's are built up).
 const SHOULDER = { pomp: 0.065 };
@@ -471,7 +473,44 @@ const BUILD = {
     return [{ bone: 'head', at: [0.42, h.y - 0.02, 0.05], rot: [0, -0.35, 0], parts: p, anim: bob(0.03, 2.4) }];
   },
 
-  // The loadout weapons (data.js: LOADOUTS). Six of the eleven are in their hero's hands already
+  // Needle & Thread: a reel of red thread on the left hip with a needle stuck through it (Bobbin
+  // carries hers in her hand: look.holds); evolved, the needle is gold and the thread glows
+  needle({ evo }) {
+    const steel = evo ? GOLD : EDGE;
+    return [
+      {
+        bone: 'body',
+        at: [0.29, 0.0, 0.06],
+        rot: [0, 0, 0.1],
+        parts: [
+          P(GEO.cyl, 0xe8293f, 0, 0, 0, 0.12, 0.13, 0.12, evo ? { glow: 1.2 } : null),
+          P(GEO.cyl, WOOD, 0, 0.075, 0, 0.15, 0.025, 0.15),
+          P(GEO.cyl, WOOD, 0, -0.075, 0, 0.15, 0.025, 0.15),
+          rod(GEO.box, steel, [0.075, -0.2, 0.03], [0.045, 0.17, -0.03], 0.018, 0.018, { glow: evo ? 1 : 0.3 }),
+          P(GEO.torus, steel, 0.042, 0.195, -0.034, 0.04, 0.065, 0.2, { glow: evo ? 1 : 0.3 }),
+        ],
+      },
+    ];
+  },
+
+  // Earworm: a harmonica on a wire rack round the neck, held up under the mouth (Ruckus has his
+  // own: look.holds); evolved, it is gold and hums
+  earworm({ evo }) {
+    return [
+      {
+        bone: 'chest',
+        at: [0, 0, 0],
+        parts: [
+          rod(GEO.box, STEEL, [0.13, 0.5, 0.1], [0.145, 0.63, 0.25], 0.012, 0.012),
+          rod(GEO.box, STEEL, [-0.13, 0.5, 0.1], [-0.145, 0.63, 0.25], 0.012, 0.012),
+          P(GEO.box, evo ? GOLD : STEEL, 0, 0.632, 0.258, 0.29, 0.05, 0.055, { glow: evo ? 0.9 : 0.15 }),
+          P(GEO.box, 0x2a2420, 0, 0.632, 0.279, 0.24, 0.02, 0.02),
+        ],
+      },
+    ];
+  },
+
+  // The loadout weapons (data.js: LOADOUTS). Eight of the thirteen are in their hero's hands already
   // (look.holds); these are the other five, each worn only by the hero whose loadout it is.
 
   // Live Wire (Zip): copper wire wound round the left upper arm, a cell strapped to the outside of

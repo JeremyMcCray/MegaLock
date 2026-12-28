@@ -15,7 +15,7 @@ import { rod, blade } from './tusk.js';
 import { GORE, backsUp } from './gore.js';
 import { NATTER } from './config.js';
 
-const HIP = 0.88; // hip joint height when standing
+export const HIP = 0.88; // hip joint height when standing
 const THIGH = 0.42;
 const _c = new THREE.Color();
 const _v = new THREE.Vector3();
@@ -105,6 +105,22 @@ function pelvisParts(c, kind) {
       P(GEO.box, c.accent, 0, 0.075, 0, 0.395, 0.035, 0.285),
     );
   }
+  // Bobbin: her pinafore's skirt, flared, a hem of running stitch round it and patches sewn on
+  if (kind === 'yarn') {
+    p.push(T(c.body, 0, -0.07, 0, 0.6, 0.38, 0.34, 0.5, 0.29, { shade: [0.78, 1.05] }), T(c.trim, 0, -0.245, 0, 0.57, 0.57, 0.04, 0.47, 0.47));
+    for (let i = 0; i < 5; i++) for (const s of [1, -1]) p.push(P(GEO.box, c.trim, (i - 2) * 0.105, -0.185, s * 0.236, 0.055, 0.014, 0.012));
+    p.push(
+      P(GEO.box, c.patch, 0.13, -0.06, 0.2, 0.13, 0.13, 0.02, null, -0.3, 0, 0.18),
+      P(GEO.box, c.patch2, -0.14, -0.08, -0.205, 0.14, 0.12, 0.02, null, 0.3, 0, -0.15),
+      P(GEO.box, c.patch2, -0.262, -0.09, 0.03, 0.02, 0.12, 0.13, null, 0, 0, -0.3),
+    );
+    for (const s of [1, -1]) p.push(P(GEO.box, c.button, 0.13 + s * 0.06, -0.06, 0.213, 0.03, 0.01, 0.01, null, -0.3, 0, 0.18), P(GEO.box, c.button, 0.13, -0.06 + s * 0.06, 0.213 - s * 0.018, 0.01, 0.03, 0.01, null, -0.3, 0, 0.18));
+  }
+  // Ruckus: the top of his checked trousers, and their waistband
+  if (kind === 'boater') {
+    p.push(P(GEO.box, tone(c.legs, 0.8), 0, 0.1, 0, 0.425, 0.045, 0.275), P(GEO.box, c.check, 0, -0.02, 0, 0.392, 0.012, 0.262));
+    for (const x of [-0.12, 0, 0.12]) p.push(P(GEO.box, c.check, x, 0.0, 0, 0.012, 0.19, 0.275));
+  }
   return p;
 }
 
@@ -117,7 +133,7 @@ function torsoParts(c, kind) {
     P(GEO.box, tone(c.skin, 0.86), 0, 0.53, 0, 0.15, 0.1, 0.15),
   ];
   // the belt and its buckle, unless a jacket is buttoned down over them or there is no belt to draw
-  if (kind !== 'spiky' && kind !== 'scribble' && kind !== 'shaggy' && kind !== 'goblin' && kind !== 'tousled' && kind !== 'plume' && kind !== 'bob') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
+  if (kind !== 'spiky' && kind !== 'scribble' && kind !== 'shaggy' && kind !== 'goblin' && kind !== 'tousled' && kind !== 'plume' && kind !== 'bob' && kind !== 'yarn' && kind !== 'boater') p.push(P(GEO.box, kind === 'cap' ? 0x3a3f4c : c.trim, 0, 0.015, 0, 0.44, 0.075, 0.3), P(GEO.box, 0xe9e2c6, 0, 0.015, 0.152, 0.09, 0.085, 0.02));
   switch (kind) {
     case 'cap': // zip-up jacket, scarf, satchel on a strap
       p.push(
@@ -372,6 +388,83 @@ function torsoParts(c, kind) {
         ...named('collar', T(c.body, 0, 0.615, -0.005, 0.34, 0.41, 0.2, 0.34, 0.425, { top: c.trim, shade: [0.85, 1.05] }), P(GEO.box, c.trim, 0, 0.6, -0.235, 0.3, 0.16, 0.012)),
       );
       for (const s of [1, -1]) for (const y of [0.13, 0.23]) p.push(P(GEO.box, c.accent, s * 0.085, y, front(y) + 0.009, 0.032, 0.032, 0.016, { glow: 0.35 }));
+      break;
+    }
+    case 'yarn': {
+      // a pinafore: the bib over a cream blouse with a round collar, a felt heart sewn on it, a
+      // button at each strap, a seam up her side where the stuffing went in, and on her back, across
+      // it, the great spool her thread pays out from
+      p.push(
+        P(GEO.box, c.trim, 0, 0.42, 0, 0.5 - slim, 0.17, 0.34, { shade: [0.95, 1.05] }),
+        P(GEO.box, tone(c.trim, 0.92), 0.075, 0.49, 0.165, 0.13, 0.07, 0.03, null, 0, 0, -0.35),
+        P(GEO.box, tone(c.trim, 0.92), -0.075, 0.49, 0.165, 0.13, 0.07, 0.03, null, 0, 0, 0.35),
+        P(GEO.box, c.bodyLt, 0, 0.32, 0.162, 0.27, 0.22, 0.03),
+        P(GEO.box, c.accent, 0, 0.1, 0, 0.41 - slim, 0.06, 0.285),
+        P(GEO.box, c.patch2, 0, 0.32, 0.182, 0.066, 0.066, 0.016, null, 0, 0, Math.PI / 4),
+        P(GEO.cyl, c.patch2, 0.024, 0.344, 0.182, 0.067, 0.016, 0.067, null, Math.PI / 2),
+        P(GEO.cyl, c.patch2, -0.024, 0.344, 0.182, 0.067, 0.016, 0.067, null, Math.PI / 2),
+      );
+      for (const s of [1, -1]) {
+        p.push(P(GEO.box, c.body, s * 0.13, 0.47, 0, 0.07, 0.13, 0.352), P(GEO.cyl, c.accent, s * 0.12, 0.405, 0.184, 0.05, 0.016, 0.05, { glow: 0.2 }, Math.PI / 2));
+        for (const y of [0.16, 0.22, 0.28]) p.push(P(GEO.box, c.button, s * (0.2 - slim / 2 + (y - 0.1) * 0.12), y, 0.05, 0.02, 0.01, 0.05));
+      }
+      p.push(
+        ...named(
+          'spool',
+          P(GEO.cyl12, c.yarn, 0, 0.28, -0.265, 0.2, 0.26, 0.2, { glow: 0.12 }, 0, 0, Math.PI / 2),
+          P(GEO.cyl12, tone(c.yarn, 0.75), 0.065, 0.28, -0.265, 0.206, 0.012, 0.206, null, 0, 0, Math.PI / 2),
+          P(GEO.cyl12, tone(c.yarn, 0.75), 0, 0.28, -0.265, 0.206, 0.012, 0.206, null, 0, 0, Math.PI / 2),
+          P(GEO.cyl12, tone(c.yarn, 0.75), -0.065, 0.28, -0.265, 0.206, 0.012, 0.206, null, 0, 0, Math.PI / 2),
+          P(GEO.cyl12, c.wood, 0.155, 0.28, -0.265, 0.28, 0.045, 0.28, { shade: [0.85, 1.1] }, 0, 0, Math.PI / 2),
+          P(GEO.cyl12, c.wood, -0.155, 0.28, -0.265, 0.28, 0.045, 0.28, { shade: [0.85, 1.1] }, 0, 0, Math.PI / 2),
+          P(GEO.cyl, tone(c.wood, 0.5), 0.18, 0.28, -0.265, 0.07, 0.01, 0.07, null, 0, 0, Math.PI / 2),
+          P(GEO.cyl, tone(c.wood, 0.5), -0.18, 0.28, -0.265, 0.07, 0.01, 0.07, null, 0, 0, Math.PI / 2),
+        ),
+      );
+      break;
+    }
+    case 'boater': {
+      // a waistcoat open over a striped shirt, brass buttons down one edge of it and a bow tie; the
+      // leather straps of the drum over both shoulders, buckled on the chest; a harmonica on a wire
+      // rack in front of his mouth; and a brass horn up over his left shoulder, its bell forward.
+      // The drum, its beater and the cymbals are pieces of their own (drumParts): they keep the beat.
+      // `front(y)` is how far forward the chest is at a height.
+      const front = (y) => (y < 0.195 ? 0.25 + 0.03 * (y / 0.2) : 0.28 + 0.05 * ((y - 0.195) / 0.3)) / 2;
+      const lean = Math.atan(0.025 / 0.3);
+      p.push(P(GEO.box, c.trim, 0, 0.27, front(0.27) + 0.004, 0.15, 0.44, 0.012, null, lean), P(GEO.box, c.trim, 0, 0.475, front(0.475) + 0.004, 0.22, 0.05, 0.04));
+      for (const x of [-0.045, 0, 0.045]) p.push(P(GEO.box, c.stripe, x, 0.26, front(0.26) + 0.011, 0.014, 0.4, 0.006, null, lean));
+      p.push(
+        ...named(
+          'bowtie',
+          P(GEO.cone4, c.accent, 0.055, 0.45, front(0.45) + 0.03, 0.075, 0.1, 0.03, null, 0, 0, Math.PI / 2),
+          P(GEO.cone4, c.accent, -0.055, 0.45, front(0.45) + 0.03, 0.075, 0.1, 0.03, null, 0, 0, -Math.PI / 2),
+          P(GEO.box, tone(c.accent, 0.78), 0, 0.45, front(0.45) + 0.034, 0.032, 0.04, 0.03),
+        ),
+      );
+      for (const y of [0.09, 0.17, 0.25]) p.push(P(GEO.ico, c.brass, 0.105, y, front(y) + 0.01, 0.03, 0.03, 0.02, { glow: 0.3 }));
+      for (const s of [1, -1]) {
+        p.push(
+          P(GEO.box, c.leather, s * 0.17, 0.33, front(0.33) + 0.007, 0.05, 0.32, 0.014, null, lean),
+          P(GEO.box, c.leather, s * 0.17, 0.502, -0.01, 0.05, 0.02, 0.35),
+          P(GEO.box, c.brass, s * 0.17, 0.29, front(0.29) + 0.016, 0.062, 0.04, 0.01, { glow: 0.25 }),
+        );
+      }
+      p.push(
+        ...named(
+          'harmonica',
+          rod(GEO.box, c.metal, [0.13, 0.5, 0.1], [0.145, 0.63, 0.25], 0.012, 0.012),
+          rod(GEO.box, c.metal, [-0.13, 0.5, 0.1], [-0.145, 0.63, 0.25], 0.012, 0.012),
+          P(GEO.box, c.metal, 0, 0.632, 0.258, 0.29, 0.05, 0.055, { glow: 0.15 }),
+          P(GEO.box, 0x2a2420, 0, 0.632, 0.279, 0.24, 0.02, 0.02),
+        ),
+        ...named(
+          'horn',
+          rod(GEO.cyl6, c.brass, [0.3, 0.3, -0.21], [0.36, 0.63, -0.15], 0.05, 0.05, { glow: 0.25 }),
+          rod(GEO.cyl6, c.brass, [0.36, 0.63, -0.15], [0.36, 0.72, -0.03], 0.055, 0.055, { glow: 0.25 }),
+          P(GEO.cone8, c.brass, 0.36, 0.72, 0.08, 0.3, 0.24, 0.3, { glow: 0.3, shade: [0.85, 1.15] }, -Math.PI / 2),
+          P(GEO.cyl12, tone(c.brass, 0.35), 0.36, 0.72, 0.201, 0.25, 0.008, 0.25, null, Math.PI / 2),
+        ),
+      );
       break;
     }
   }
@@ -645,6 +738,75 @@ function headParts(c, kind) {
       );
       break;
     }
+    case 'boater': {
+      // a round, cheerful face: small bright eyes under bushy brows, a big nose over a handlebar
+      // moustache waxed up at the ends, red cheeks and sideburns; and a straw boater, flat on top,
+      // a band round its crown
+      eyes(c.eye);
+      p.push(P(GEO.box, tone(c.skin, 0.84), 0, 0.15, 0.185, 0.075, 0.085, 0.06), P(GEO.box, c.hair, 0, 0.2, -0.125, 0.37, 0.28, 0.13));
+      for (const s of [1, -1]) {
+        p.push(
+          P(GEO.box, c.hair, s * 0.085, 0.262, 0.17, 0.1, 0.03, 0.03, null, 0, 0, s * -0.15),
+          P(GEO.box, c.hair, s * 0.065, 0.098, 0.182, 0.12, 0.045, 0.04, null, 0, 0, s * 0.22),
+          P(GEO.ico, c.hair, s * 0.135, 0.122, 0.18, 0.05, 0.05, 0.04),
+          P(GEO.cyl, 0xe58a7a, s * 0.13, 0.165, 0.166, 0.06, 0.012, 0.06, null, Math.PI / 2),
+          P(GEO.box, c.hair, s * 0.172, 0.18, 0.02, 0.03, 0.2, 0.14),
+        );
+      }
+      p.push(
+        ...named(
+          'hat',
+          P(GEO.cyl12, c.straw, 0, 0.385, 0, 0.68, 0.028, 0.68, { shade: [0.9, 1.08] }),
+          P(GEO.cyl12, tone(c.straw, 0.82), 0, 0.4, 0, 0.6, 0.004, 0.6),
+          P(GEO.cyl12, c.straw, 0, 0.455, 0, 0.42, 0.12, 0.42, { top: tone(c.straw, 1.12) }),
+          P(GEO.cyl12, c.band, 0, 0.422, 0, 0.432, 0.05, 0.432),
+        ),
+      );
+      break;
+    }
+    case 'yarn': {
+      // a linen face: one big button for an eye, sewn on with a cross of thread, and a cross of
+      // stitches where the other came off; felt cheeks and a stitched smile a little too wide. A mop
+      // of yarn, a fringe of thick strands over the brow (its braids hang from the tail: tailParts)
+      const ink = c.button;
+      p.push(
+        P(GEO.cyl12, ink, -0.088, 0.215, 0.176, 0.125, 0.03, 0.125, null, Math.PI / 2),
+        P(GEO.cyl12, tone(ink, 2.2), -0.088, 0.215, 0.19, 0.09, 0.012, 0.09, null, Math.PI / 2),
+        P(GEO.box, c.yarn, -0.088, 0.215, 0.198, 0.05, 0.012, 0.01, { glow: 0.4 }, 0, 0, 0.78),
+        P(GEO.box, c.yarn, -0.088, 0.215, 0.198, 0.05, 0.012, 0.01, { glow: 0.4 }, 0, 0, -0.78),
+        P(GEO.box, ink, 0.088, 0.215, 0.174, 0.105, 0.022, 0.016, null, 0, 0, 0.78),
+        P(GEO.box, ink, 0.088, 0.215, 0.174, 0.105, 0.022, 0.016, null, 0, 0, -0.78),
+        P(GEO.box, ink, 0, 0.088, 0.162, 0.14, 0.014, 0.016),
+        P(GEO.box, ink, 0.088, 0.104, 0.162, 0.055, 0.014, 0.016, null, 0, 0, 0.7),
+        P(GEO.box, ink, -0.088, 0.104, 0.162, 0.055, 0.014, 0.016, null, 0, 0, -0.7),
+        P(GEO.cone4, c.accent, 0, 0.158, 0.182, 0.05, 0.05, 0.035),
+      );
+      for (const x of [-0.05, 0, 0.05]) p.push(P(GEO.box, ink, x, 0.088, 0.164, 0.011, 0.044, 0.016));
+      for (const s of [1, -1]) p.push(P(GEO.cyl, c.patch2, s * 0.125, 0.135, 0.163, 0.062, 0.014, 0.062, null, Math.PI / 2));
+      p.push(
+        P(GEO.box, c.hair, 0, 0.22, -0.12, 0.4, 0.36, 0.17),
+        T(c.hair, 0, 0.41, -0.01, 0.43, 0.36, 0.13, 0.41, 0.34, { shade: [0.86, 1.05] }),
+        P(GEO.box, tone(c.hair, 0.7), 0, 0.472, -0.03, 0.016, 0.02, 0.3),
+      );
+      // strands of yarn: over the crown, across the brow either way from the parting, down by the ears
+      for (const s of [1, -1]) {
+        for (let i = 0; i < 4; i++) {
+          const x = s * (0.03 + i * 0.05);
+          const k = i % 2 ? 1 : 1.12;
+          p.push(P(GEO.box, tone(c.hair, k), x, 0.35 - i * 0.012, 0.178 - i * 0.004, 0.047, 0.115 + i * 0.014, 0.045, { shade: [0.82, 1.08] }, 0, 0, s * 0.16));
+        }
+        p.push(
+          P(GEO.box, c.hair, s * 0.195, 0.25, 0.09, 0.05, 0.24, 0.07, { shade: [0.8, 1.05] }),
+          P(GEO.box, tone(c.hair, 1.12), s * 0.2, 0.25, 0.01, 0.05, 0.27, 0.08, { shade: [0.8, 1.05] }),
+          P(GEO.box, c.hair, s * 0.195, 0.24, -0.075, 0.05, 0.3, 0.08, { shade: [0.8, 1.05] }),
+          // a bow at the side of her head, over the root of each braid
+          P(GEO.cone4, c.accent, s * 0.235, 0.375, -0.1, 0.1, 0.12, 0.05, { shade: [0.85, 1.1] }, 0, 0, s * 0.3),
+          P(GEO.cone4, c.accent, s * 0.235, 0.275, -0.1, 0.1, 0.12, 0.05, { shade: [0.85, 1.1] }, 0, 0, Math.PI - s * 0.3),
+          P(GEO.ico, tone(c.accent, 0.8), s * 0.24, 0.325, -0.095, 0.06, 0.06, 0.06),
+        );
+      }
+      break;
+    }
   }
   return p;
 }
@@ -905,6 +1067,10 @@ function upperArmParts(c, kind, s) {
   if (kind === 'plume') return [P(GEO.box, c.body, 0, -0.025, 0, 0.14, 0.11, 0.15, { top: c.bodyLt }), T(c.skin, 0, -0.17, 0, 0.085, 0.1, 0.28, 0.09, 0.105, { shade: [0.9, 1.05] })];
   // Hush: the tailcoat's velvet sleeve
   if (kind === 'bob') return [P(GEO.box, c.bodyLt, 0, -0.03, 0, 0.16, 0.13, 0.17), T(c.body, 0, -0.17, 0, 0.11, 0.135, 0.28, 0.115, 0.145)];
+  // Ruckus: a shirt sleeve with a stripe round it, held up by a garter
+  if (kind === 'boater') return [P(GEO.box, c.trim, 0, -0.03, 0, 0.19, 0.15, 0.2, { shade: [0.9, 1.05] }), T(c.trim, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16), P(GEO.box, c.stripe, 0, -0.12, 0, 0.163, 0.02, 0.168), P(GEO.box, c.band, 0, -0.22, 0, 0.148, 0.035, 0.153)];
+  // Bobbin: the blouse's puffed sleeve over a thin linen arm
+  if (kind === 'yarn') return [P(GEO.ico1, c.trim, 0, -0.045, 0, 0.2, 0.19, 0.2, { shade: [0.85, 1.08] }), P(GEO.box, c.accent, 0, -0.135, 0, 0.115, 0.025, 0.12), T(c.skin, 0, -0.2, 0, 0.09, 0.095, 0.22, 0.095, 0.1, { shade: [0.9, 1.05] })];
   const p = [P(GEO.box, c.bodyLt, 0, -0.03, 0, 0.19, 0.15, 0.2), T(c.body, 0, -0.17, 0, 0.125, 0.155, 0.28, 0.13, 0.16)];
   return p;
 }
@@ -976,6 +1142,13 @@ function foreArmParts(c, kind, bare) {
       ];
     case 'plume': // a bare forearm, a cream band at the wrist and a small hand
       return [T(c.skin, 0, -0.12, 0, 0.075, 0.09, 0.24, 0.08, 0.095), P(GEO.box, c.accent, 0, -0.21, 0, 0.1, 0.045, 0.1), P(GEO.box, c.skin, 0, -0.285, 0.005, 0.09, 0.1, 0.105, { shade: [0.9, 1.05] })];
+    case 'yarn': { // stuffed linen, stitched round at the elbow and up the inside, and a mitten of a hand
+      const p = [P(GEO.box, c.button, 0, 0.0, 0, 0.096, 0.014, 0.106), T(c.skin, 0, -0.12, 0, 0.1, 0.09, 0.24, 0.105, 0.095, { shade: [0.92, 1.05] }), P(GEO.ico1, c.skin, 0, -0.285, 0.005, 0.13, 0.14, 0.14, { shade: [0.9, 1.05] }), P(GEO.box, tone(c.skin, 0.95), 0, -0.27, 0.075, 0.05, 0.05, 0.05)];
+      for (const y of [-0.07, -0.115, -0.16]) p.push(P(GEO.box, c.button, 0, y, 0.05, 0.036, 0.01, 0.012));
+      return p;
+    }
+    case 'boater': // the sleeve rolled to the elbow, a bare forearm and a big hand
+      return [P(GEO.box, c.trim, 0, -0.02, 0, 0.14, 0.07, 0.145), T(c.skin, 0, -0.13, 0, 0.1, 0.12, 0.22, 0.1, 0.12, { shade: [0.9, 1.05] }), P(GEO.box, c.skin, 0, -0.285, 0.005, 0.115, 0.11, 0.13, { shade: [0.9, 1.05] })];
     case 'bob': // velvet to the wrist, a shirt cuff, and a white glove
       return [T(c.body, 0, -0.12, 0, 0.1, 0.12, 0.24, 0.1, 0.12), P(GEO.box, c.linen, 0, -0.215, 0, 0.12, 0.04, 0.12), P(GEO.box, c.linen, 0, -0.29, 0.005, 0.1, 0.11, 0.115, { shade: [0.9, 1.05] })];
     case 'cap':
@@ -986,7 +1159,7 @@ function foreArmParts(c, kind, bare) {
 
 // What a fist holds is built around the grip, the middle of the fist (forearm space), so it can
 // leave the hand and come back: Shank's sawn-off goes into his belt for the comb (INTROS).
-const GRIP = [0, -0.29, 0];
+export const GRIP = [0, -0.29, 0];
 const BLADE_STEEL = 0xd5dde6; // Aaron's blades
 
 function gunParts(c) {
@@ -996,6 +1169,80 @@ function gunParts(c) {
     P(GEO.box, tone(c.metal, 0.6), 0.021, 0.01, 0.34, 0.038, 0.045, 0.34),
     P(GEO.box, tone(c.metal, 0.6), -0.021, 0.01, 0.34, 0.038, 0.045, 0.34),
   ];
+}
+
+// Bobbin's needle, held like a rapier: a long steel shaft out ahead of the fist to its point, a grip
+// of thread wound round it, and behind the fist its eye with the end of the thread through it
+function needleParts(c) {
+  return [
+    P(GEO.cyl6, c.metal, 0, 0, 0.3, 0.032, 0.74, 0.032, { glow: 0.2 }, Math.PI / 2),
+    P(GEO.cone, 0xffffff, 0, 0, 0.78, 0.032, 0.22, 0.032, { glow: 0.5 }, Math.PI / 2),
+    P(GEO.cyl, c.yarn, 0, 0, 0.0, 0.05, 0.17, 0.05, { glow: 0.15 }, Math.PI / 2),
+    P(GEO.torus, c.metal, 0, 0, -0.18, 0.055, 0.17, 0.22, { glow: 0.2 }, Math.PI / 2),
+    P(GEO.box, c.yarn, 0, -0.05, -0.19, 0.014, 0.14, 0.014, { glow: 0.5 }, 0.3),
+    P(GEO.box, c.yarn, 0, -0.16, -0.225, 0.014, 0.1, 0.014, { glow: 0.5 }, 0.1),
+  ];
+}
+
+// and the pincushion strapped to the back of her left wrist: a stuffed red tomato bristling with pins
+function cushionParts(c) {
+  const p = [P(GEO.box, c.trim, 0, 0, 0, 0.115, 0.05, 0.12), P(GEO.ico1, 0xd8343a, 0.085, 0, 0, 0.1, 0.15, 0.15, { shade: [0.8, 1.1] }), P(GEO.box, 0x4f8f3a, 0.128, 0, 0, 0.02, 0.06, 0.06, null, 0.78)];
+  const heads = [0xffd24a, 0xf4f0e6, 0x5ad0c8, 0xe58aa0];
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    const y = Math.cos(a) * 0.05;
+    const z = Math.sin(a) * 0.05;
+    p.push(rod(GEO.box, c.metal, [0.1, y * 0.6, z * 0.6], [0.18, y * 1.7, z * 1.7], 0.009, 0.009), P(GEO.ico, heads[i], 0.182, y * 1.75, z * 1.75, 0.03, 0.03, 0.03, { glow: 0.5 }));
+  }
+  return p;
+}
+
+// Ruckus's mallet: a wooden handle out ahead of the fist, and a felt head on the end of it
+function malletParts(c) {
+  return [P(GEO.cyl6, 0x8a5a2b, 0, 0, 0.14, 0.03, 0.44, 0.03, null, Math.PI / 2), P(GEO.ico1, c.drumhead, 0, 0, 0.39, 0.13, 0.13, 0.13, { shade: [0.88, 1.08] }), P(GEO.cyl, c.band, 0, 0, 0.325, 0.06, 0.03, 0.06, null, Math.PI / 2)];
+}
+
+// His bass drum, worn on his back with its skins fore and aft (chest space: BAND.at is its middle).
+// The skin he shows the world has a ring painted on it and a patch where the beater lands. The
+// beater hangs from a bracket on top (BAND.pivot, drum space) and the cymbals sit on a post at his
+// right shoulder, the lower one fixed and the upper one (hatParts, at BAND.hat) free to clap down on
+// it. The player's camera is behind him, so this is what shows the beat: the beater strikes the skin
+// on one beat and the cymbals clap on the next (bandPose).
+const BAND = { at: [0, 0.27, -0.375], pivot: [0, 0.345, -0.215], swing: 0.8, hat: [-0.2, 0.515, 0.02], gap: 0.075, thump: 0.05, idle: 0.38 };
+
+function drumParts(c) {
+  const p = [
+    P(GEO.cyl12, c.shell, 0, 0, 0, 0.62, 0.3, 0.62, { shade: [0.8, 1.1] }, Math.PI / 2),
+    P(GEO.cyl12, c.drumhead, 0, 0, -0.152, 0.57, 0.012, 0.57, null, Math.PI / 2),
+    P(GEO.cyl12, c.drumhead, 0, 0, 0.152, 0.57, 0.012, 0.57, null, Math.PI / 2),
+    P(GEO.cyl12, c.brass, 0, 0, -0.135, 0.66, 0.035, 0.66, { glow: 0.2 }, Math.PI / 2),
+    P(GEO.cyl12, c.brass, 0, 0, 0.135, 0.66, 0.035, 0.66, { glow: 0.2 }, Math.PI / 2),
+    P(GEO.ring, c.band, 0, 0, -0.158, 0.4, 0.4, 0.3),
+    P(GEO.cyl12, c.band, 0, 0, -0.159, 0.15, 0.006, 0.15, null, Math.PI / 2),
+    // the pad that rests on his back, the bracket the beater hangs from, and the cymbals' post
+    // with the lower cymbal on it
+    P(GEO.box, c.leather, 0, 0.02, 0.185, 0.3, 0.34, 0.07),
+    P(GEO.box, c.metal, 0, 0.345, -0.18, 0.05, 0.05, 0.1),
+    P(GEO.cyl6, c.metal, -0.2, 0.4, 0.02, 0.025, 0.24, 0.025),
+    P(GEO.cyl12, c.brass, -0.2, 0.495, 0.02, 0.3, 0.014, 0.3, { glow: 0.3 }),
+    P(GEO.cone8, c.brass, -0.2, 0.478, 0.02, 0.1, 0.03, 0.1, { glow: 0.3 }, Math.PI),
+  ];
+  // the rods that keep the skins tight, round the shell
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.52;
+    p.push(P(GEO.box, c.metal, Math.cos(a) * 0.315, Math.sin(a) * 0.315, 0, 0.02, 0.02, 0.26));
+  }
+  return p;
+}
+
+// the beater, hanging from its pivot: an arm down to a felt head, which rests against the skin
+function beaterParts(c) {
+  return [P(GEO.box, c.metal, 0, -0.16, 0, 0.018, 0.32, 0.018), P(GEO.ico1, c.drumhead, 0, -0.33, 0.005, 0.11, 0.11, 0.09, { shade: [0.9, 1.1] }), P(GEO.cyl, c.band, 0, -0.33, 0.005, 0.116, 0.03, 0.096, null, Math.PI / 2)];
+}
+
+// the upper cymbal, its bell up, on the nut that holds it
+function hatParts(c) {
+  return [P(GEO.cyl12, c.brass, 0, 0, 0, 0.3, 0.014, 0.3, { glow: 0.35 }), P(GEO.cone8, c.brass, 0, 0.02, 0, 0.1, 0.03, 0.1, { glow: 0.35 }), P(GEO.ico, c.metal, 0, 0.045, 0, 0.035, 0.035, 0.035)];
 }
 
 // a fat wax crayon held like a pointer, its tip forward and worn to a slant from use: wax, a
@@ -1070,6 +1317,14 @@ function thighParts(c, kind) {
     for (const [x, z, len] of [[0.06, 0.1, 0.09], [-0.05, 0.11, 0.06], [0.1, -0.02, 0.08], [-0.1, 0.03, 0.1], [0.04, -0.11, 0.07], [-0.06, -0.1, 0.09]]) p.push(P(GEO.cone4, c.legs, x, -0.27 - len / 2, z, 0.08, len, 0.05, null, Math.PI));
     return p;
   }
+  // Ruckus: checked trousers
+  if (kind === 'boater') return [T(c.legs, 0, -0.21, 0, 0.15, 0.2, THIGH, 0.16, 0.22, { shade: [0.85, 1.05] }), P(GEO.box, c.check, 0, -0.21, 0, 0.014, THIGH - 0.02, 0.2), P(GEO.box, c.check, 0, -0.14, 0, 0.19, 0.014, 0.206), P(GEO.box, c.check, 0, -0.3, 0, 0.172, 0.014, 0.186)];
+  // Bobbin: thin stuffed legs in striped stockings
+  if (kind === 'yarn') {
+    const p = [T(c.legs, 0, -0.21, 0, 0.115, 0.135, THIGH, 0.12, 0.145)];
+    for (const y of [-0.17, -0.27, -0.37]) p.push(P(GEO.box, c.stripe, 0, y, 0, 0.136, 0.05, 0.145));
+    return p;
+  }
   return [T(c.legs, 0, -0.21, 0, 0.15, 0.2, THIGH, 0.16, 0.22, { shade: [0.85, 1.05] })];
 }
 
@@ -1125,6 +1380,33 @@ function shinParts(c, kind) {
       P(GEO.box, c.trim, 0, -0.37, 0.12, 0.15, 0.03, 0.04),
     ];
   }
+  // Ruckus: checked trouser legs down onto white spats over black shoes, and a strap of bells round each ankle
+  if (kind === 'boater') {
+    const p = [
+      T(tone(c.legs, 0.9), 0, -0.13, 0, 0.13, 0.15, 0.26, 0.14, 0.16),
+      P(GEO.box, c.check, 0, -0.13, 0, 0.014, 0.24, 0.158),
+      T(c.spats || c.trim, 0, -0.28, 0, 0.17, 0.15, 0.16, 0.185, 0.165),
+      P(GEO.box, c.boots, 0, -0.395, 0.05, 0.165, 0.09, 0.3),
+      P(GEO.box, tone(c.boots, 0.55), 0, -0.432, 0.05, 0.172, 0.026, 0.31),
+      P(GEO.box, c.spats || c.trim, 0, -0.362, 0.02, 0.172, 0.04, 0.2),
+      P(GEO.box, c.leather, 0, -0.195, 0, 0.16, 0.03, 0.175),
+    ];
+    for (const [x, z] of [[0.088, 0.02], [-0.088, 0.02], [0, 0.097]]) p.push(P(GEO.ico, c.brass, x, -0.195, z, 0.05, 0.05, 0.05, { glow: 0.4 }));
+    return p;
+  }
+  // striped stockings on down into round-toed shoes with a strap and a button
+  if (kind === 'yarn') {
+    const p = [T(c.legs, 0, -0.17, 0, 0.1, 0.12, 0.34, 0.11, 0.125)];
+    for (const y of [-0.05, -0.15, -0.25]) p.push(P(GEO.box, c.stripe, 0, y, 0, 0.124, 0.05, 0.13));
+    p.push(
+      P(GEO.box, c.boots, 0, -0.39, 0.03, 0.15, 0.09, 0.22, { shade: [0.85, 1.1] }),
+      P(GEO.ico1, c.boots, 0, -0.385, 0.13, 0.17, 0.115, 0.2, { shade: [0.85, 1.15] }),
+      P(GEO.box, tone(c.boots, 0.55), 0, -0.432, 0.055, 0.155, 0.026, 0.27),
+      P(GEO.box, c.boots, 0, -0.325, 0.035, 0.13, 0.03, 0.05),
+      P(GEO.ico, c.accent, 0.068, -0.325, 0.04, 0.035, 0.035, 0.035, { glow: 0.3 }),
+    );
+    return p;
+  }
   // barefoot: a bare shin, a cord round the ankle and a foot with its toes
   if (kind === 'shaggy') {
     return [
@@ -1149,11 +1431,11 @@ function shinParts(c, kind) {
 // in neither table is dressed as Zip
 const BODY = { brim: 'cap' };
 // where the cape, scarf or coat-tails hang from (chest space), and what they are
-const TAIL_AT = { tousled: [0.185, 0.01, 0.03], cap: [0, 0.55, -0.15], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17], plume: [0, 0.02, -0.15], bob: [0, 0.06, -0.15] };
+const TAIL_AT = { tousled: [0.185, 0.01, 0.03], cap: [0, 0.55, -0.15], pomp: [0.21, 0.57, -0.19], fringe: [0, 0.06, -0.15], spiky: [0, 0.04, -0.135], scribble: [-0.06, 0.47, -0.16], shaggy: [0, 0.06, -0.15], goblin: [0, 0.64, -0.17], plume: [0, 0.02, -0.15], bob: [0, 0.06, -0.15], yarn: [0, 0.86, -0.12], boater: [-0.2, -0.02, -0.42] };
 // how far the tail swings with speed and falls: a short jacket's hem only flips up a little
-const TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8, tousled: 0.75, bob: 0.85 };
+const TAIL_SWING = { spiky: 0.35, shaggy: 0.45, goblin: 0.8, tousled: 0.75, bob: 0.85, yarn: 0.7, boater: 0.6 };
 // how much narrower in the shoulders an outfit is cut (each side, metres)
-const SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06, tousled: 0.02, plume: 0.05, bob: 0.03 };
+const SLIM = { spiky: 0.04, scribble: 0.03, goblin: 0.06, tousled: 0.02, plume: 0.05, bob: 0.03, yarn: 0.05 };
 
 function tailParts(c, kind) {
   switch (kind) {
@@ -1209,6 +1491,21 @@ function tailParts(c, kind) {
         P(GEO.box, c.body, -0.03, -0.22, -0.005, 0.05, 0.44, 0.012, { shade: [0.8, 1.05] }, 0, 0, -0.08),
         P(GEO.ico, c.trim, 0, 0, 0, 0.07, 0.06, 0.05),
       ];
+    case 'boater': // a tin cup for the takings, swinging from the drum on a cord, a coin showing over its rim
+      return [
+        P(GEO.box, c.leather, 0, -0.1, 0, 0.014, 0.2, 0.014),
+        P(GEO.cyl, c.metal, 0, -0.25, 0, 0.11, 0.11, 0.11, { shade: [0.8, 1.15] }),
+        P(GEO.cyl, tone(c.metal, 0.45), 0, -0.196, 0, 0.09, 0.006, 0.09),
+        P(GEO.cyl, c.brass, 0.012, -0.19, 0.01, 0.05, 0.012, 0.05, { glow: 0.5 }, 0.5),
+      ];
+    case 'yarn': { // two thick braids of yarn hung from the sides of her head, tied off with a bow, a tuft at the end of each
+      const p = [];
+      for (const s of [1, -1]) {
+        for (let i = 0; i < 6; i++) p.push(P(GEO.ico1, tone(c.hair, i % 2 ? 0.88 : 1.08), s * (0.255 + Math.min(i, 3) * 0.018 + (i % 2 ? 0.012 : -0.012)), -0.04 - i * 0.085, 0.0, 0.125 - i * 0.005, 0.12, 0.125 - i * 0.005, { shade: [0.85, 1.08] }));
+        p.push(P(GEO.box, c.accent, s * 0.31, -0.535, 0, 0.1, 0.035, 0.1), P(GEO.cone4, c.hair, s * 0.31, -0.605, 0, 0.12, 0.14, 0.12, { shade: [0.8, 1.05] }));
+      }
+      return p;
+    }
     case 'bob': // the tailcoat's tails, split up the back and hanging to the knee, lined in satin, cut to points
       return [
         T(c.body, 0.068, -0.3, -0.01, 0.13, 0.12, 0.6, 0.03, 0.035, { shade: [0.7, 1.05] }),
@@ -1473,7 +1770,7 @@ for (const def of Object.values(INTROS)) {
 }
 
 const UPPER = 0.3; // shoulder to elbow
-const LOWER = -GRIP[1]; // elbow to the middle of the fist
+export const LOWER = -GRIP[1]; // elbow to the middle of the fist
 const _x = new THREE.Vector3();
 const _y = new THREE.Vector3();
 const _z = new THREE.Vector3();
@@ -1499,7 +1796,7 @@ const smooth = (k) => k * k * (3 - 2 * k);
  * reach is reached for with the arm straight. `lower` is elbow to fist, for a forearm stretched
  * longer than it is built (FOLD).
  */
-function reach(to, pole, q, lower = LOWER) {
+export function reach(to, pole, q, lower = LOWER) {
   const d = clamp(to.length(), Math.abs(UPPER - lower) + 0.05, UPPER + lower - 0.001);
   const bend = Math.acos(clamp((d * d - UPPER * UPPER - lower * lower) / (2 * UPPER * lower), -1, 1));
   // the arm's own frame: the elbow's hinge, the line from shoulder to fist, and the side the elbow is on
@@ -1526,6 +1823,9 @@ export class PlayerModel {
   constructor(scene, fx = null) {
     this.scene = scene;
     this.fx = fx;
+    // set while the figure is acting in a hero film (cine/actor.js: Actor), null in play: joints laid
+    // over the pose the movement gives, the way it faces, and what is done to the rig last
+    this.act = null;
     this.wisp = 0;
     this.slung = false;
     // Megumi's hand sign: whether the hero holds one, and how far into it the arms are (0..1)
@@ -1580,6 +1880,8 @@ export class PlayerModel {
     // world, a group of its own beside the hero's (`loose`, with its head and jaw)
     this.natter = false;
     this.puppet = null;
+    // Ruckus's beat, in beats since the run began (beat.js), or -1 when the game has none to give
+    this.beat = -1;
     this.chatter = 0;
     this.loose = new THREE.Group();
     this.loose.visible = false;
@@ -1738,6 +2040,31 @@ export class PlayerModel {
     };
     const gun = kind === 'pomp' ? inFist(dress('gun', () => gunParts(c))) : null;
     const crayon = kind === 'scribble' ? inFist(dress('crayon', () => crayonParts(look.crayon || 0xf08a24))) : null;
+    const needle = kind === 'yarn' ? inFist(dress('needle', () => needleParts(c))) : null;
+    if (kind === 'yarn') {
+      const cushion = new THREE.Group();
+      cushion.position.y = -0.2;
+      cushion.add(mk(dress('cushion', () => cushionParts(c))));
+      foreL.add(cushion);
+    }
+    // Ruckus: a mallet in his fist, and on his back the drum, with its beater and the upper cymbal
+    // on joints of their own so that they can keep the beat (bandPose)
+    const mallet = kind === 'boater' ? inFist(dress('mallet', () => malletParts(c))) : null;
+    let band = null;
+    if (kind === 'boater') {
+      const drum = new THREE.Group();
+      drum.position.fromArray(BAND.at);
+      drum.add(mk(dress('drum', () => drumParts(c))));
+      const beater = new THREE.Group();
+      beater.position.fromArray(BAND.pivot);
+      beater.add(mk(dress('beater', () => beaterParts(c))));
+      const hat = new THREE.Group();
+      hat.position.fromArray(BAND.hat);
+      hat.add(mk(dress('hihat', () => hatParts(c))));
+      drum.add(beater, hat);
+      chest.add(drum);
+      band = { drum, beater, hat };
+    }
     this.introId = INTROS[look.intro] ? look.intro : '';
     this.intro = null;
     const comb = this.introId === 'comb' ? inFist(combParts(c.legs)) : null;
@@ -1791,7 +2118,8 @@ export class PlayerModel {
       this.looseRig = this.buildNatter(c);
       this.loose.add(this.looseRig.root);
     }
-    this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, board, pipe, hog, springL, springR, natter };
+    this.rig = { body, chest, head, quiff, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, gun, comb, crayon, needle, mallet, band, board, pipe, hog, springL, springR, natter };
+    if (band) this.bandPose();
     if (this.slung) {
       // the hand is on the jacket from the first frame, not on its way there
       Object.assign(this.pose, SLUNG);
@@ -1926,6 +2254,8 @@ export class PlayerModel {
       want = this.backing ? go + Math.PI : go;
     }
     if (pc.mantle) want = Math.atan2(pc.mantle.nx, pc.mantle.nz);
+    const act = this.act;
+    if (act) want = this.yaw = act.yaw; // an actor faces where it is told, at once
     let d = want - this.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     const was = this.yaw;
@@ -2110,10 +2440,12 @@ export class PlayerModel {
     if (this.mount) this.saddled(t);
     // or under Tusk, braced
     if (this.hoist) this.braced(t, st);
+    // in a film, the acting has the last word
+    if (act) for (const key in act.pose) t[key] = lerp(t[key], act.pose[key], act.w);
     this.rideW += ((riding ? 1 : 0) - this.rideW) * (1 - Math.exp(-10 * dt));
     const rw = smooth(this.rideW);
 
-    const k = 1 - Math.exp(-18 * dt);
+    const k = 1 - Math.exp(-(act ? act.rate : 18) * dt);
     const p = this.pose;
     for (const key of POSE) p[key] = lerp(p[key], t[key], k);
     r.body.rotation.set(p.lean, RIDE_TURN * rw, p.roll);
@@ -2139,13 +2471,13 @@ export class PlayerModel {
     }
     if (this.sign) {
       // the hands stay locked together in front of him, except where he needs them
-      const free = SIGN_FREE.has(st) || !!pc.mantle;
+      const free = SIGN_FREE.has(st) || !!pc.mantle || !!(act && act.hands);
       this.signW += ((free ? 0 : 1) - this.signW) * (1 - Math.exp(-14 * dt));
       if (this.signW > 0.002) this.holdSign(this.signW);
     }
     if (this.fold) {
       // and the arms stay folded, whatever the legs are doing, on the same terms
-      const free = SIGN_FREE.has(st) || !!pc.mantle;
+      const free = SIGN_FREE.has(st) || !!pc.mantle || !!(act && act.hands);
       this.foldW += ((free ? 0 : 1) - this.foldW) * (1 - Math.exp(-14 * dt));
       this.foldArms(this.foldW);
       r.chest.rotation.x -= FOLD.lean * this.foldW;
@@ -2169,6 +2501,7 @@ export class PlayerModel {
     if (this.swapT >= 0) this.spinOut(dt, x, y, z);
     if (this.leaving) this.twirlAway(dt);
     if (this.intro) this.flourish(dt);
+    if (act) act.after(dt);
     if (this.wisp && this.sign && this.fx && this.group.visible && this.signW > 0.6 && Math.random() < dt * 14) {
       // shadow dripping from the locked hands
       r.chest.updateWorldMatrix(true, false);
@@ -2186,7 +2519,24 @@ export class PlayerModel {
     if (r.hog && this.hoist) this.liftHog(dt, pc, hs, st, v, camYaw);
     else if (r.hog) this.rideHog(dt, pc, hs, st, v, camYaw);
     if (r.natter) this.moveNatter(dt);
+    if (r.band) this.bandPose();
     if (this.gear.length || this.extras.length) this.moveGear(dt, hs);
+    if (act) act.last(dt);
+  }
+
+  /**
+   * Ruckus's band keeps the beat: the beater draws back and strikes the drum's skin as one beat
+   * falls, the skin jumping under it, and the upper cymbal lifts and claps shut on the next.
+   * `beat` is the game's count of beats (beat.js: the band's clock), or below 0 for none, when the
+   * band keeps a tempo of its own (the title screen, a picture).
+   */
+  bandPose() {
+    const b = this.rig.band;
+    const beats = this.beat >= 0 ? this.beat : this.time / BAND.idle;
+    const two = ((beats % 2) + 2) % 2; // 0 as the drum is struck, 1 as the cymbals clap
+    b.beater.rotation.x = BAND.swing * Math.pow(Math.sin((Math.PI * two) / 2), 0.7);
+    b.drum.scale.setScalar(1 + BAND.thump * Math.exp(-two * 7));
+    b.hat.position.y = BAND.hat[1] + BAND.gap * Math.pow(Math.sin((Math.PI * ((two + 1) % 2)) / 2), 0.7);
   }
 
   /**

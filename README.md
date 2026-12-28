@@ -64,6 +64,17 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
 - **Evolutions.** Every weapon has an evolved form. Get the weapon to level 7 while holding its
   paired tome and the evolution is offered at the next level-up. The cards say which tome each
   weapon wants; the pause screen lists all of them.
+- **Tome of Throngs.** +0.8% damage a level (more for a rarer card) for every enemy within 8 m of you,
+  counting up to 20: worth more than Might in the thick of it, and nothing to a hero who keeps away.
+  Needle & Thread evolves with it.
+- **Tome of Echoes.** A 10% chance a level (more for a rarer card) that a blow lands again a beat
+  later (0.38 s) for 60% of what it did, whichever weapon struck it. Past 100% it always does, with
+  the rest as the chance of a third. An echo never crits and never echoes. Earworm and Cymbals
+  evolve with it.
+- **Crits past 100%.** Crit chance keeps counting past 100%, and then a crit can crit. At 115% every
+  hit crits and 15% of them crit again; at 215% every hit crits twice and 15% three times. Each crit
+  multiplies by the crit damage once more: with ×2 crit damage that is ×2, ×4, ×8. A number that
+  crit grows bigger with each crit, and turns from yellow to orange once it crit more than once.
 - **Your hero wears its weapons.** Every weapon taken goes on the figure and stays for the run: the
   Sixgun in a holster on the hip, the Storm Rod as a crown of lightning, Heavy Blast as a double
   barrel slung across the back, the Longbow over it, Hatchets crossed through the belt, Trip Mines
@@ -74,15 +85,17 @@ run is active. `play.cmd` uses your usual browser profile, so saves are shared w
   tucked behind the right ear, Riptide as a band of seawater round the left wrist with a little wave
   curling off it, Spit Darts as a bracer of poison darts round the right forearm, Twin Blades as
   a sheathed blade down the back of each thigh, Juggling Clubs as three clubs juggling themselves in
-  a little loop over the right shoulder and Wisecrack as a cracked speech bubble floating by the
-  left side of the head. An evolved weapon is worn in a grander form. Shank's shotgun, Jinwoo's
-  daggers, Scrawl's crayon, Snik's blowpipe and Aaron's blades are already in their hands,
-  Megumi's wolves already in his shadow and Coil's clubs already on her belt, so those seven are
+  a little loop over the right shoulder, Wisecrack as a cracked speech bubble floating by the
+  left side of the head, Needle & Thread as a reel of red thread on the left hip and Earworm as a
+  harmonica on a wire rack round the neck. An evolved weapon is worn in a grander form. Shank's shotgun, Jinwoo's
+  daggers, Scrawl's crayon, Snik's blowpipe, Aaron's blades and Bobbin's needle are already in their hands,
+  Megumi's wolves already in his shadow, Coil's clubs already on her belt and Ruckus's harmonica
+  already under his chin, so those nine are
   not worn twice. Of the loadout weapons (below), Zip wears Live Wire as copper wire wound round
   his left upper arm, Kai wears Whirlpool as a spiral shell on a cord round his neck, Dusty wears
   Dynamite as three sticks tucked into the front of his belt, Coil wears Fire Hoop as a hoop slung
   across her back and Hush wears Spotlight as a little stage lamp strapped to her left upper arm;
-  the other six come out of what their hero already holds (Snik & Tusk's two crossbows are in
+  the other eight come out of what their hero already holds (Snik & Tusk's two crossbows are in
   Tusk's forehooves). A co-op partner or a rival is drawn wearing theirs.
 - **Banish.** With level-up cards in the tray, press B and then the number of a new weapon or tome:
   it is never offered again this run and you get three fresh cards. B again cancels. One banish and
@@ -154,11 +167,11 @@ Three things about the horde hold at every level:
 - **Workshop** (title screen). Spend shards on permanent upgrades that apply to every hero: health,
   damage, speed and so on, plus extra rerolls and banishes, starting gold, more shards per run and
   one revive per run. Refund all gives every shard back, so nothing bought there is a mistake.
-- **Heroes.** Eleven in all. Ten are open from the start: Zip, Shank (a shotgun up close, a fan of
+- **Heroes.** Thirteen in all. Twelve are open from the start: Zip, Shank (a shotgun up close, a fan of
   ricocheting shanks), Jinwoo (twin daggers, shadow soldiers raised where enemies fell), Megumi (a
   pair of shadow wolves that lunge out of his shadow to bite whatever is close, and Ten Shadows: an
   ox, a wolf and a great owl that rise from it and charge in straight lines through the crowd),
-  Scrawl, Kai Frost, Snik & Tusk, Aaron Hunter, Coil and Hush. Dusty opens by a deed (beat a
+  Scrawl, Kai Frost, Snik & Tusk, Aaron Hunter, Coil, Hush, Bobbin and Ruckus. Dusty opens by a deed (beat a
   boss) or can be bought with shards from the title screen.
 
   Pick Shank there (or click him again) and he tucks the shotgun into his belt, runs a comb through
@@ -259,6 +272,42 @@ Three things about the horde hold at every level:
   whatever is hunting him. Punchline: everything hunting him is stunned with laughter for 2 s and
   takes a heavy hit, and he snaps back to her arm (on her arm, he tells it to what is close round
   her). She gains +1% evasion every level. The bar under the stamina bars is Natter's health.
+
+  Bobbin is a rag doll with one button eye, thick braids of red yarn, a needle as long as her leg and
+  a great spool of thread on her back. The thread pays out behind her wherever she goes, a line of
+  red stitches along the ground up to 46 m long that comes undone after 9 s. Cross it, or come back
+  within a stride of it, and the loop she has drawn pulls tight: everything inside is hurt, dragged
+  toward the middle and bound for 1.6 s, 5% harder for each enemy in it past the first (up to 20),
+  and she gets half a stamina bar back. It makes no odds what shape it is or whether she was running,
+  sliding or in the air; running straight back along the line is no loop. Drawstring reels her in,
+  straight across and untouchable, to the ring at the far end of her thread, closing whatever shape
+  she had drawn 25% harder than a loop, so half a circle round the horde is enough. It needs 9 m of
+  thread out, and a wall in the way ends it there. Needle & Thread darts through four enemies and
+  sews them together for 4 s: whatever hurts one hurts the others for a quarter as much, whichever
+  weapon did it. She also hits 0.4% harder for each enemy within 8 m (up to 20), and more so every
+  level. The bar under the stamina bars is how much thread is out, orange while there is too little
+  for Drawstring.
+
+  Ruckus is a one-man band: a straw boater, a bass drum on his back with a pair of cymbals on top, a
+  horn over one shoulder, a harmonica on a rack under his chin and bells at his ankles. A beat runs
+  for the whole of his run, and its tempo is his own jump: a hop on flat ground is exactly two beats
+  long, so holding Jump from the beat keeps time by itself. A jump, air jump, wall jump, dash, dash
+  jump or down dash made on the beat (within 65 ms of it) rings out a note, which hurts and pushes
+  back everything within 4.5 m and hits 8% harder every level, and adds a stack of Groove: +4%
+  attack speed a stack, up to 8. A move off the beat does neither and costs nothing by itself, but
+  Groove fades: a stack after three beats with no move on the beat and another every two beats
+  after, so one missed hop costs one stack. Out of time on flat ground he stays out of time; the
+  way back in is anything that changes when he lands (let go of Jump and press it on the beat, an
+  air jump, a dash, a down dash, a wall, a slope). The band follows him a little, so being steadily
+  a touch early or late does not drift out of the window. The ring at his feet closes on the beat
+  and turns pale while a move would count, and a near miss says "early" or "late". The band plays
+  the beat aloud, oom-pah, fuller as the Groove builds, and his notes climb a scale. Drum Solo: for
+  5 s the drum thumps by itself on every beat, a wider ring of sound; every move rings out a note,
+  in time or not (though none of them earns Groove), and Groove does not fade. Started on the beat
+  it lasts 7 s. Earworm plays a note at the nearest enemy and the tune sticks in its head for 12
+  beats, hurting it on every beat; every fourth beat everyone who has it passes it on to the enemy
+  nearest them, and when a carrier dies its song moves to whoever is closest. The bar under the
+  stamina bars is his Groove, lit while a move made now would be on the beat.
 - **Loadouts.** Every hero has a second way to play, as in Risk of Rain 2. Pick it from the row of
   weapon buttons under the hero's name on the title screen, under the skins (the first button is
   the hero's own weapon, **Classic**), or under Your hero in the multiplayer lobby. A loadout
@@ -282,6 +331,8 @@ Three things about the horde hold at every level:
   | Aaron Hunter | Siege Scout | Blast Lances | The gear on his hips fires lances that stick in the nearest enemy and blow up a moment later, harder the faster he is moving, as his blades are. His anchor line recharges 0.6% faster every level instead of his speed adding to his damage. Evolves into Thunderhead. |
   | Coil | Hoop Diver | Fire Hoop | A burning hoop rolled along the ground at the nearest enemy, through everything in its way for 16 m. Everything she throws is 1% bigger every level instead of her damage off the ground growing. Evolves into Ring of Fire, with the Tome of Greed. |
   | Hush | Headliner | Spotlight | A pool of stage light falls on the nearest crowd (on Natter, while he is out) and follows it, burning everything in it. Natter has half her max HP, she has 95 HP, and her act runs 1% longer every level instead of her evasion growing. Evolves into Limelight, with the Tome of Mending. |
+  | Bobbin | Pin Doctor | Dressmaker's Pins | Three pins at a time, all at the nearest enemy, and they stay in it. The sixth pulls them all out at once for five times a pin's damage, and twice to whatever is close round it, so she picks on the big ones. 10% crit chance and +1.5% crit damage a level instead of hitting harder in a crowd; the thread is the same. Evolves into Voodoo Doll, with the Tome of Throngs. |
+  | Ruckus | Percussionist | Cymbals | A pair of cymbals thrown out wide round the nearest enemy, which clap together on it two beats later: the crash hurts everything close, and each cymbal cuts what it passes on the way in for a third as much. His Groove is +4% damage a stack instead of attack speed; the beat is the same. Evolves into Grand Finale, with the Tome of Echoes. |
   | Dusty | Prospector | Dynamite | Lit sticks lobbed into the path of the crowd, skipping once and going off when the fuse burns down. +1% damage a level instead of attack speed. Evolves into Nitro. |
 
   The loadout weapons trade with the heroes' own: the pools and whirlpools clear a crowd better but
@@ -305,6 +356,8 @@ Three things about the horde hold at every level:
   | Snik & Tusk | Royal Swine | A velvet hood sewn with gold, a tin crown and a gilded blowpipe, on a boar scrubbed pink with gold-capped tusks and a crimson saddle |
   | Coil | Midnight Trapeze | A navy leotard striped in silver and scattered with sequins, silver springs and a white plume |
   | Hush | Opening Night | A white tailcoat with gold facings over a black shirt, a red rose, platinum hair, and Natter in his best red suit |
+  | Bobbin | Hex Doll | A voodoo doll: sackcloth and black yarn, a violet smock, a bone button eye, a heart that glows through the stitches and three pins left in her head |
+  | Ruckus | Drum Major | At the head of the parade: a scarlet tunic frogged in gold with fringed epaulettes, navy trousers, white spats, a tall black shako with a white plume and a parade drum in royal blue |
   | Dusty | Star Ranger | A space cowboy: white duster, moon boots, a visor glowing under the brim, a marshal's star, spurs that spark |
 - **Practice** (title screen). A course with no timer and no horde: a bunny hop lane, dash-jump
   gaps, mantle steps, a wall-jump chimney, a slide hill with a kicker, a bounce pad, strafe pillars
@@ -369,6 +422,14 @@ file on a stick). Press **Seeded run** on the title screen.
 - **A code is not proof.** Its last part is a check that catches a mistyped or half-copied code.
   It does not stop somebody who reads the source from writing a code for a score they never made.
 
+### Cutscenes
+
+Every hero has a cutscene: a reveal trailer of about a quarter of a minute, ending on a card with
+their name. Press **Watch cutscene** under the hero's name on the title screen (a locked hero has one
+too). They never play by themselves. Any key or a click ends one. They are drawn live by the game, in
+the skin the hero is wearing, and are gentler (no shaking, soft flashes) if your system is set to
+reduce motion.
+
 ### Multiplayer (co-op and 1v1)
 
 Two players, each on their own computer: side by side in one stage in **Co-op**, or each fighting
@@ -399,7 +460,7 @@ There the game says so after about twenty seconds, and there is no fallback.
 To try it alone, open the game in two windows of the same browser, open the Multiplayer screen in
 both and press **Link windows** in both.
 
-**The lobby.** Each player picks a hero (all eleven are open here), its loadout and its skin, and
+**The lobby.** Each player picks a hero (all thirteen are open here), its loadout and its skin, and
 presses Ready. The host, who
 opened the match, picks the mode and the world: **Craters**, the usual stages, or **Halo World**,
 the same stages on the inside of a giant ring (see Halo World above). A new lobby starts on
@@ -505,6 +566,7 @@ npm test           # every check below, in node, no browser: over a thousand, in
 node tests/fuzz.test.mjs 16 300     # random-input fuzz on 16 generated maps, 300 s each
 node tools/photo.mjs hero:kai --view all   # pictures on a blank background (see Toolkit for agents below)
 node tools/hero.mjs check                  # is every hero wired in everywhere it has to be?
+node tools/film.mjs zip                    # a hero's cutscene as a contact sheet (check zip: does it hold up?)
 node tools/modelshots.mjs [heroes skins gear enemies bosses trees scatter props fx]
                    # contact sheets of the models, drawn in node (no browser, no graphics card)
                    # -> <temp dir>/megalock_models; --yaw degrees  --size pixels  --rough 1.8 (Minimal's creatures)
@@ -512,6 +574,7 @@ node tools/modelshots.mjs [heroes skins gear enemies bosses trees scatter props 
                    # skins: each hero beside itself in each of its skins, front and back (--only, --gear work here too)
 python3 tools/smoke.py --secs 300 --bot fight          # headless bot run (needs playwright + chromium)
 python3 tools/shots.py                                  # staged screenshots -> <temp dir>/megalock_shots
+python3 tools/short.py kai                              # a vertical video for YouTube Shorts -> shorts/kai.mp4 (needs ffmpeg)
 python3 tools/realflow.py                               # real clicks/keys/pointer-lock path
 python3 tools/bindflow.py                               # key binding checks: rebind, conflicts, mouse, save
 python3 tools/features.py                               # Workshop, unlocks, banish, every evolution and ability, lancers, practice
@@ -530,7 +593,7 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | File | What it checks |
 |---|---|
 | `tests/movement.test.mjs` | The movement controller, scripted on a small hand-built world |
-| `tests/systems.test.mjs` | Upgrades, unlocks, evolutions, stats, key bindings, held keys, the practice course, the card tray's queue, the shrine circuit, golden statues, the skins and loadouts kept in the save, the loadouts themselves (their weapons never dealt, their stats laid over the hero's), and the heroes' weapons and abilities |
+| `tests/systems.test.mjs` | Upgrades, unlocks, evolutions, stats, key bindings, held keys, the practice course, the card tray's queue, the shrine circuit, golden statues, crit chance past 100% (a crit that crits again, multiplying each time), the skins and loadouts kept in the save, the loadouts themselves (their weapons never dealt, their stats laid over the hero's), and the heroes' weapons and abilities |
 | `tests/dev.test.mjs` | The dev toolkit's commands |
 | `tests/versus.test.mjs` | Versus: two stand-in games linked in memory play a full Seed Race and a full Horde War; who wins a round, shared cards and maps, match codes, the skin each wears and the loadout each plays, a rival who leaves or goes quiet, the host's pick of craters or Halo World's rings |
 | `tests/art.test.mjs` | The art: every model sculpts into sound geometry within its triangle budget, the hero wears what it holds (and what its loadout starts with), every hero in every skin stays in budget and stands on the ground, a skin changes only the look, every material finds its patch points in the three.js shaders |
@@ -544,6 +607,9 @@ The Python tools draw on the graphics card. Set `MEGALOCK_GL=software` to run th
 | `tests/loadouts.test.mjs` | The nine loadout weapons, each doing what its card says, plain and evolved (an arc that jumps, a slug through a line, a shadow soldier cast again on a crit and cutting twice with a second slash, and one standing guard beside Jinwoo on the title screen, pools and circles and whirlpools, crossbows that take turns and speed up, a lance that sticks, a fuse that burns); every kind of run started in a loadout; and every loadout weapon, plain and evolved, in a bot run |
 | `tests/stilts.test.mjs` | Coil on her stilts in the whole game: the bounce she cannot stop, no slide, planting and winding, the launch, speed lost to the ground; stomps on a grub, a brute and a skitter (each higher), a chain building to ten stacks and the ground ending it, a bloat going off under her; the trampoline throwing a grub and her, double stomps on what it threw; wisps hovering under her feet; clubs bouncing from head to head; and Zip, who still slides and does not stomp |
 | `tests/natter.test.mjs` | Hush and Natter in the whole game: Dash throwing him (about 12 m where the camera looks, whatever keys are held, up or down with it, higher from a jump, further with her running speed on top, stuck to a wall), the swap keeping her velocity and adding 4 m/s where the camera faces (falling, sliding, along a wall and not off it, with a wall jump), the show it puts on (a copy of her twirling away the way she spins, her spin out of a puff, the trail of sparks), throw-swap twice covering two throws, 30% less air drag on her from a throw until she is back on the ground, what is near him hunting and hitting him, his breaking and mending, his coming back when she is out of range, Punchline stunning and hurting what hunts him, Wisecrack from his mouth, out or on her arm taking turns with her; and Zip, who still dashes |
+| `tests/thread.test.mjs` | Bobbin's thread in the whole game: paid out, coming undone, cut by a teleport; a loop closed on what is inside it and nothing else, what counts as one and what does not; Drawstring, with a wall in the way and into a new stage; Needle & Thread's seams, Dressmaker's Pins and the Tome of Throngs |
+| `tests/beat.test.mjs` | Ruckus's beat in the whole game: a hop two beats long, Jump held from the beat keeping time and building Groove to its most, a note for every hop on the beat and what it reaches, hops between beats all missing, a dash on the beat, Groove fading a stack at a time, what Groove is worth in each loadout; Drum Solo (a thump every beat, notes in time or not, Groove held, longer from the beat); Earworm's songs (hurting on the beat, passed on once a bar, moving on from the dead) and Chart Topper; Cymbals and Grand Finale; the Tome of Echoes; another hero hearing none of it |
+| `tests/cine.test.mjs` | The cutscenes: every hero has one, and each plays through with smooth frames, with uneven ones and in every skin with no errors, the hero in view, a sound length and never more than three flashes a second; in the whole game they start from the title screen and nowhere else, any key or click ends them, one that breaks lets go, and the light, lens, scene and effects are put back as they were |
 
 ### Toolkit for agents
 
@@ -606,6 +672,23 @@ the ability when something is within 14 m and takes random cards. It is immortal
 melee; `--style stand` lets the horde come. Use it to compare heroes with each other, not as the
 truth about one.
 
+**Cutscenes** (`tools/film.mjs`). The hero films in `src/cine/films`, drawn in node by a software
+renderer that imitates the game's. `src/cine/README.md` is the guide to making one.
+
+**Tall films** (`src/cine/shorts`) are made for YouTube Shorts: 9 wide to 16 high, and not in the game
+itself. `tools/short.py` plays one in a real browser on the graphics card, a frame at a time, and writes
+`shorts/<id>.mp4`: 1080 by 1920 at 60 frames a second, with its sound, as loud as YouTube plays things.
+It takes about a minute a film and needs ffmpeg. Git ignores the videos.
+
+```
+node tools/film.mjs zip                                  # the whole film on one sheet
+node tools/film.mjs zip --shot 2 --from 0.4 --to 0.9 --frames 8      # part of a shot ('splash' is the card)
+node tools/film.mjs zip --shot 2 --at 0.45               # one frame, large
+node tools/film.mjs zip --skin disco --aspect 1.2        # another skin, a squarer window
+node tools/film.mjs check [id ...]                       # length, flashes, errors, the hero in view, the music
+node tools/film.mjs shorts/kai                           # a tall film, and every option above works for it
+```
+
 **Tests** (`tools/newtest.mjs`, `tools/lib/headless.mjs`). `node tools/newtest.mjs <name> [--hero id]`
 writes `tests/<name>.test.mjs` from a template that already passes and adds it to `npm test`. The
 template uses the shared stand-in game, which any test or script can import:
@@ -628,7 +711,7 @@ done();
 
 | File | What it is |
 |---|---|
-| `src/config.js` | Every movement constant, in metres/seconds, each tagged with its source: `[DL]` Deadlock wiki, `[SRC]` Source/Quake convention, `[MB]` Megabonk, `[TUNED]` picked here. Start here to change feel. `TETHER` is Aaron's anchor line and its steam, `STILTS` Coil's stilts and stomps, `NATTER` Hush's dummy. Also how hard the game is: `THREAT` (the five levels and what each multiplies), `SCALING` (how the horde grows over a stage and from stage to stage) and `HURT` (the grace after a blow and what a crowd does to it). Start here to change difficulty. |
+| `src/config.js` | Every movement constant, in metres/seconds, each tagged with its source: `[DL]` Deadlock wiki, `[SRC]` Source/Quake convention, `[MB]` Megabonk, `[TUNED]` picked here. Start here to change feel. `TETHER` is Aaron's anchor line and its steam, `STILTS` Coil's stilts and stomps, `NATTER` Hush's dummy, `BEAT` Ruckus's beat and his Groove. Also how hard the game is: `THREAT` (the five levels and what each multiplies), `SCALING` (how the horde grows over a stage and from stage to stage) and `HURT` (the grace after a blow and what a crowd does to it). Start here to change difficulty. |
 | `src/player.js` | The movement controller. Pure logic, no three.js. Source friction/accelerate/air-accelerate, plus dash, air dash, dash jump, down dash, air jump, wall jump, wall slide, slide, mantle, pads, Aaron's anchor line (`tether`: `hook`, `unhook`, `stepTether`, and `vent` for the steam Dash blows on it), Coil's stilts (`mods.stilts`: `stiltJump`, `hop`, `launch`, and `bounce` off an enemy) and Hush's swap (`swapTo`, which keeps her velocity). Emits events (`jump`, `dashjump`, `land`...) that the game turns into sound, particles and item effects. |
 | `src/world.js` | Map generation and all collision queries. Heightfield terrain + axis-aligned boxes. Pure logic. Also `makeTestWorld()` for the tests and `makePracticeWorld()`, the practice course and its station texts. Code that keeps things inside the map asks the world (`playEdge`, `confine`) rather than measuring a radius, so the same code works on a ring. `ray` finds the first box or ground down a line (Aaron's anchor is aimed with it). |
 | `src/ring.js` | Halo World's map. Pure logic. `RingWorld` is a strip `HALO.L` metres long whose two ends are the same place. Positions that move keep counting up as the hero goes round, and every lookup takes x back onto the map; boxes are shifted by whole laps to the copy nearest whoever asks. Also its generator, `lapsOf` and `gateSiteFor`. The ring's size, rim and walls are the `HALO` constants at the top. |
@@ -642,8 +725,8 @@ done();
 | `src/post.js` | Frame pipeline: HDR multisampled scene target, bloom, tone mapping, grade, vignette, speed streaks, hurt edge. |
 | `src/icons.js` | Inline SVG icons for weapons, tomes, items and the HUD. |
 | `src/enemies.js` | Enemy types, pooled instances, instanced rendering, spawn director, the three bosses, the lancer's charge and the elite modifiers (`AFFIXES`). The director (`Director`, at the bottom) is where the threat level and the curves in `config.js` are applied: `minutes()` is its clock, `scale()` the health and damage multipliers, `update()` the spawn rate, the cap and the elites. |
-| `src/weapons.js` | The 32 auto-firing weapons, the weapon level-up roller and the evolutions (`EVOLUTIONS`: which tome, what changes; the behaviour sits in each weapon's `update` behind `w.evo`). The last eleven are the loadout weapons, under a header of their own. |
-| `src/abilities.js` | The hero abilities, one per character: what each does when used and while it runs. Arise also keeps its shadow soldiers here (`tick` moves them, `draw` shows them, `onKill` notes where enemies fell). An ability that holds on to something until pressed again (Anchor Line) has `release`, which gets the press first whatever the cooldown; `upkeep` runs every frame of a run, `gauge` puts a bar under the stamina bars (Aaron's steam, Coil's stomp stacks, Natter's health), and `spring` throws a hero on stilts back up off something (Trampoline). The header lists the hooks. |
+| `src/weapons.js` | The 36 auto-firing weapons, the weapon level-up roller and the evolutions (`EVOLUTIONS`: which tome, what changes; the behaviour sits in each weapon's `update` behind `w.evo`). The last thirteen are the loadout weapons, under a header of their own. |
+| `src/abilities.js` | The hero abilities, one per character: what each does when used and while it runs. Arise also keeps its shadow soldiers here (`tick` moves them, `draw` shows them, `onKill` notes where enemies fell). An ability that holds on to something until pressed again (Anchor Line) has `release`, which gets the press first whatever the cooldown; `upkeep` runs every frame of a run, `gauge` puts a bar under the stamina bars (Aaron's steam, Coil's stomp stacks, Natter's health, Ruckus's Groove), and `spring` throws a hero on stilts back up off something (Trampoline). The header lists the hooks. |
 | `src/meta.js` | What outlives a run: shards, the Workshop upgrades (`META_UPGRADES`), hero unlocks. Pure logic. |
 | `src/seeded.js` | Seeded runs. Pure logic: seeds, the dice and maps a seed fixes (`seedDice`, `seedWorld`), the score (`SCORE`, `scoreOf`), challenge codes (`encodeChallenge`, `decodeChallenge`; the format is at the top) and the boards kept in the save. The game calls into it from `main.js` (search for `seeded`); the screen is in `ui.js` (`openSeeded`, `endSeeded`). |
 | `src/combat.js` | Projectiles (yours and theirs) and ground zones (flames, mines, bomblets, boss shockwaves and blast circles). |
@@ -651,12 +734,16 @@ done();
 | `src/objects.js` | Gems, gold, power-ups, chests, shrines, idol, peddler, pots, golden statues, the boss gate. |
 | `src/data.js` | Rarities, characters (with their ability and how they unlock), their loadouts (`LOADOUTS`: the other way to play each hero, and `heroAs`, the hero played that way; which each hero is played in is kept in the save, `main.js`: `loadoutFor`, `setLoadout`), tomes, items, shrine boons, golden statue buffs (`STATUE_BUFFS`), stat math, XP curve. Start here to add a loadout. |
 | `src/fx.js` | Immediate-mode instancing batch (and the models it draws: gems, coins, shots, the axe, arrows, clubs, speech bubbles and their letters, the trampoline, the fire hoop), particles, lightning, rings, damage numbers. |
-| `src/playermodel.js` | Procedural hero rig and its pose logic. Also Coil's stilts (`springParts`, squashed as they take her weight, and her flip on a big launch) and Natter (`natterParts`: on Hush's arm, and a figure of his own in the world while he is out, `loose`), and Hush's swap to him (`swapped`: the copy of her left twirling away, and her spin out of a puff). |
+| `src/playermodel.js` | Procedural hero rig and its pose logic. Also Coil's stilts (`springParts`, squashed as they take her weight, and her flip on a big launch) and Natter (`natterParts`: on Hush's arm, and a figure of his own in the world while he is out, `loose`), and Hush's swap to him (`swapped`: the copy of her left twirling away, and her spin out of a puff), and Ruckus's band (`drumParts`, `beaterParts`, `hatParts`, posed by `bandPose`: the beater, the drum and the cymbals on his back keep time with the model's `beat`, the band's clock). |
 | `src/tusk.js` | Tusk, the boar Snik rides: body and saddle, head, tail and legs, each piece built round the joint it turns on, the glow over his tusks while he gores, and the crossbows he holds when Snik carries him (Boar Bearer). `playermodel.js` puts them together and moves them. |
 | `src/stomp.js` | Coil's stomps (the `stomp` stat). Pure logic: `stomp(g)` runs every tick after the movement controller. Coming down on an enemy hurts it and bounces her off it (`underfoot`, `stompDamage`, `bounceOf`), builds her chain's stacks (`g.stompStacks`, which `damageMul` reads), sets a bloat off under her, and lets the trampoline throw her up without ending the chain. |
 | `src/natter.js` | Hush's dummy, Natter (the `puppet` stat). Pure logic: Dash throws him or swaps her to him (`shift`), he flies, sticks to walls and sits where he lands (`stepNatter`), everything near him hunts him (`decoyOf`, read by `enemies.js` as `g.decoy`), and he takes hits, breaks and mends (`hurtNatter`). His state is `g.natter`; the top of the file lists it. |
+| `src/thread.js` | Bobbin's thread (the `thread` stat). `stepThread(g, dt)` pays it out every frame and closes a loop when she crosses it; `pullTight` is what a loop does to what is inside (Drawstring uses it too), `drawThread` draws the stitches. Sizes and speeds are `THREAD` in `config.js`. |
+| `src/seam.js` | Enemies sewn together by Needle & Thread. Pure logic: `sew` adds one to a seam, and `share`, called by `hitEnemy` for every blow on a sewn enemy, passes part of it to the rest. |
+| `src/beat.js` | Ruckus's beat (the `beat`, `groove` and `swing` stats). Pure logic: `stepBeat(g, dt)` runs the band's clock every tick, at a tempo that makes a flat hop two beats (`periodOf`), and fades the Groove; `heard(g, type)` judges every move the movement controller makes against it and rings out a note for one on the beat (`ringOut`, which Drum Solo, Earworm and Cymbals use too). The clock runs for every hero: Earworm's songs and the Tome of Echoes keep time by it (`beatNo`). His state is `g.band`; the window, the stacks and the fade are `BEAT` in `config.js`. |
 | `src/gore.js` | Tusk's charge, for Snik & Tusk (the `gore` stat). Pure logic: faster than 14 m/s the boar gores whatever is in a lane just ahead of him. `goring()` decides both the damage and the glow on his tusks (`playermodel.js`), so the two always agree. |
 | `src/skins.js` | The heroes' skins (`SKINS`): what each is called, the colours it lays over the hero's own look, and the parts it adds to or takes off the figure, piece by piece (a skin names the piece and gets the hero's own parts to change). The header lists what a skin can set. Which skin each hero wears is kept in the save (`main.js`: `skinFor`, `setSkin`). Start here to add a skin. |
+| `src/cine/` | The hero cutscenes ("films"), one file a hero in `src/cine/films`. `director.js` runs a film on the game's own renderer, camera, effects and sound and puts everything back after; `actor.js` is the cast, `set.js` and `looks.js` the stage and its light, `score.js` the music, `type.js` the lettering, `splash.js` the card at the end. `Game.playFilm` in `main.js` starts one. Its `README.md` is the guide to making one. |
 | `src/gear.js` | What the hero wears for each weapon it holds, and where on the figure each piece hangs. |
 | `src/ui.js` + `index.html` | HUD, minimap, the card tray, menus. CSS lives in `index.html`. |
 | `src/audio.js` | WebAudio synthesised sound effects. |

@@ -399,8 +399,9 @@ export class UI {
     // the weapon it starts with, or, for a hero with another loadout, a button for each way to play it
     const ways = loadoutsHtml(ch, g.loadoutFor(ch.id), 'data-loadout') || `<span class="wp">${icon(w.id, w.icon)}${esc(w.name)}</span>`;
     $('nameplate').innerHTML =
-      `<div class="role">${esc(ch.title)}</div><h2>${esc(ch.name.toUpperCase())}</h2>${skinsHtml(ch, g.skinFor(ch.id), 'data-skin')}${ways}<p>${esc(ch.blurb)}</p>` +
+      `<div class="role">${esc(ch.title)}</div><h2>${esc(ch.name.toUpperCase())}</h2>${g.hasFilm(ch.id) ? `<button class="watch" id="filmbtn">${icon('play')}Watch cutscene</button>` : ''}${skinsHtml(ch, g.skinFor(ch.id), 'data-skin')}${ways}<p>${esc(ch.blurb)}</p>` +
       (ab ? `<p class="abil">${icon(ab.id)}<span><b>${esc(ab.name)}</b> · ${esc(g.input.label('ability'))} · ${ab.cd} s<br>${esc(ab.desc)}</span></p>` : '');
+    if ($('filmbtn')) $('filmbtn').onclick = () => g.playFilm(ch.id); // the hero's film, for a locked one as well
     // a skin is picked for the hero on show (a locked one too, to be worn once it is open), and the
     // hero shows it off with its flourish, as when it is picked
     for (const b of $('nameplate').querySelectorAll('[data-skin]')) {
@@ -617,7 +618,7 @@ export class UI {
     this.g.input.cancelCapture(); // a half-made binding does not survive a screen change
     this.current = id;
     for (const s of ['title', 'meta', 'versus', 'seeded', 'choice', 'pause', 'end']) $(s).classList.toggle('on', s === id);
-    $('hud').classList.toggle('on', id !== 'title' && id !== 'meta' && id !== 'versus' && id !== 'seeded');
+    $('hud').classList.toggle('on', !['title', 'meta', 'versus', 'seeded', 'film'].includes(id)); // a film has no screen of its own: they are all put away
     $('hud').classList.toggle('dim', !!id); // a menu is open: hide the banner, toasts and card tray behind it
   }
 
@@ -1325,6 +1326,8 @@ export class UI {
     if (g.ability.def && g.ability.stat.dealt > 0) ws.push(g.ability.stat); // the hero ability counts as a damage source
     if (g.goreStat && g.goreStat.dealt > 0) ws.push(g.goreStat); // and so does Tusk's charge (gore.js)
     if (g.stompStat && g.stompStat.dealt > 0) ws.push(g.stompStat); // and Coil's stomps (stomp.js)
+    if (g.loopStat && g.loopStat.dealt > 0) ws.push(g.loopStat); // and Bobbin's loops (thread.js)
+    if (g.noteStat && g.noteStat.dealt > 0) ws.push(g.noteStat); // and Ruckus's notes (beat.js)
     ws.sort((a, b) => b.dealt - a.dealt);
     const total = ws.reduce((n, w) => n + w.dealt, 0) || 1;
     return ws

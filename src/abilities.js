@@ -13,10 +13,12 @@
 
 import { TAU, clamp } from './util.js';
 import { dose, dosed, tickVenom, TICK, GREEN, MOUTH } from './venom.js';
-import { MOVE, TETHER as T, GAME, MELEE, STILTS, NATTER } from './config.js';
+import { MOVE, TETHER as T, GAME, MELEE, STILTS, NATTER, THREAD, BEAT } from './config.js';
 import { BOWS } from './weapons.js';
 import { drawShade } from './fx.js';
 import { natterOf, isOut, recall } from './natter.js';
+import { threadOf, threadOut, threadMax, cutThread, pullTight, drawThread, strand, THREAD_COLOR } from './thread.js';
+import { bandOf, judge, beatNo, ringOut, noteReach, NOTE_COLOR } from './beat.js';
 
 /** Damage of an ability hit: a base that grows with the hero's level, times the run's damage bonuses. */
 const power = (g, base, perLevel) => (base + perLevel * g.level) * g.damageMul();
@@ -986,7 +988,154 @@ export const ABILITIES = {
       return { k: broken ? 1 - n.t / NATTER.BREAK : n.hp / n.max, live: isOut(n), low: broken };
     },
   },
+  // ------------------------------------------------------------------ Bobbin
+  // She hauls on her thread (thread.js) and it reels her in, straight across, to its far end, which
+  // closes whatever shape she had drawn: that pulls tight on everything in it, harder than a loop
+  // she runs herself, and on whatever she was hauled through on the way. Nothing touches her while
+  // she is reeled in, and she leaves it running. A wall in the way ends it there, and it pulls
+  // tight all the same. `ab.reel` is { world, x, y, z (the far end), dx, dz (her way), d (how far is
+  // left), t, stuck }. The HUD's gauge is how much thread is out, orange while there is too little.
+  drawstring: {
+    id: 'drawstring',
+    name: 'Drawstring',
+    cd: 10,
+    desc: 'Haul on your thread: it reels you in to its far end, straight through the horde, and the shape you had drawn pulls tight behind you, 25% harder than a loop. Nothing can touch you on the way. Needs 9 m of thread out.',
+    use(g, ab) {
+      if (threadOut(g) < THREAD.REEL_MIN) return false; // the gauge shows it (low)
+      const th = threadOf(g);
+      const far = th.pts[0];
+      const p = g.pc.pos;
+      const d = Math.hypot(far.x - p.x, far.z - p.z) || 1;
+      ab.reel = { world: g.world, x: far.x, y: far.y, z: far.z, dx: (far.x - p.x) / d, dz: (far.z - p.z) / d, d, t: 0, stuck: 0 };
+      th.held = true;
+      ab.t = THREAD.REEL_TIME + 1; // the tick ends it
+      g.pc.bounce(3);
+      g.fx.ring(p.x, p.y + 0.3, p.z, 0.4, 2.2, 0.25, THREAD_COLOR, 'zthick');
+      g.audio.play('hook', 0.5, 1.3);
+    },
+    tick(g, ab, dt) {
+      const r = ab.reel;
+      const pc = g.pc;
+      const p = pc.pos;
+      if (!r || r.world !== g.world || g.downed || (g.cheats && g.cheats.noclip)) {
+        // a new stage, or out of the fight: let go of it
+        ab.reel = null;
+        ab.t = 0;
+        threadOf(g).held = false;
+        return;
+      }
+      r.t += dt;
+      const dx = r.x - p.x;
+      const dz = r.z - p.z;
+      const d = Math.hypot(dx, dz);
+      // a wall she cannot be pulled through: no nearer than she was, for a few frames running
+      r.stuck = r.d - d < 4 * dt && r.t > 0.05 ? r.stuck + 1 : 0;
+      r.d = d;
+      const past = dx * r.dx + dz * r.dz <= 0.6;
+      if (d > 0.6 && !past) {
+        r.dx = dx / d;
+        r.dz = dz / d;
+      }
+      pc.dashT = -1;
+      if (past || r.stuck > 4 || r.t >= THREAD.REEL_TIME) {
+        const th = threadOf(g);
+        const poly = th.pts.slice();
+        poly.push({ x: p.x, y: g.world.surfaceAt(p.x, p.z, p.y + 0.5), z: p.z });
+        pc.vel.x = r.dx * THREAD.REEL_EXIT;
+        pc.vel.z = r.dz * THREAD.REEL_EXIT;
+        pc.vel.y = Math.max(pc.vel.y, 0);
+        pullTight(g, poly, THREAD.REEL_MUL, THREAD.REEL_PAD, ab.stat);
+        th.held = false;
+        cutThread(g);
+        ab.reel = null;
+        ab.t = 0;
+        return;
+      }
+      g.invulnT = Math.max(g.invulnT, 0.25);
+      pc.vel.x = r.dx * THREAD.REEL;
+      pc.vel.z = r.dz * THREAD.REEL;
+      // up or down to where the far end lies, a little over the ground
+      pc.vel.y = clamp(((r.y + 0.3 - p.y) / Math.max(d, 1)) * THREAD.REEL, -20, 20);
+      if (Math.random() < dt * 60) g.fx.puff(p.x, p.y + 0.5 + Math.random(), p.z, THREAD_COLOR, 0, 0.3, 0, 0.3, 0, 0.3);
+    },
+    /** How much of her thread is out. */
+    gauge(g) {
+      const out = threadOut(g);
+      return { k: clamp(out / threadMax(g), 0, 1), live: threadOf(g).held, low: out < THREAD.REEL_MIN };
+    },
+    draw(g, ab, batch) {
+      drawThread(g, batch, !ab.reel && ab.cd <= 0 && threadOut(g) >= THREAD.REEL_MIN);
+      if (!ab.reel || ab.reel.world !== g.world) return;
+      // the thread she hauls on, taut to its far end
+      const p = g.pc.pos;
+      const r = ab.reel;
+      strand(batch, p.x, p.y + 1, p.z, r.x, r.y + 0.1, r.z, 0.07);
+    },
+  },
+  // ------------------------------------------------------------------ Ruckus
+  // For a few seconds the band plays itself: on every beat (beat.js) his drum thumps, a ring of
+  // sound that hurts everything close; every move he makes rings out a note, whenever he makes it
+  // (`band.solo`), though it earns no Groove; and the Groove he has does not fade. Started on the
+  // beat, it runs longer. `ab.beat`
+  // is the last beat it thumped on. The HUD's gauge is his Groove, lit for as long as a move made
+  // now would be on the beat, so the bar blinks in time; `draw` puts the same thing at his feet, a
+  // ring that closes on a smaller one as each beat comes.
+  drumsolo: {
+    id: 'drumsolo',
+    name: 'Drum Solo',
+    cd: 18,
+    desc: 'For 5 s your drum thumps by itself on every beat, a ring of sound that hurts everything close. Every move you make rings out a note, in time or not, and your Groove does not fade. Start it on the beat and it lasts 7 s.',
+    use(g, ab) {
+      const b = bandOf(g);
+      const on = judge(g).on;
+      const t = (BEAT.SOLO + (on ? BEAT.SOLO_ON : 0)) * g.stats.duration;
+      b.solo = t;
+      b.idle = 0;
+      ab.t = t;
+      ab.beat = beatNo(g);
+      const p = g.pc.pos;
+      g.fx.ring(p.x, p.y + 0.3, p.z, 0.5, 5, 0.35, SOLO_COLOR, 'zthick');
+      if (on) g.fx.number(p.x, p.y + 2.6, p.z, 'ON THE BEAT', 0, '#ffd24a');
+      g.audio.play('crash', 0.5);
+    },
+    tick(g, ab) {
+      const b = bandOf(g);
+      if (b.solo <= 0 || g.downed) {
+        b.solo = 0;
+        ab.t = 0;
+        return;
+      }
+      ab.t = Math.max(ab.t, b.solo); // the band's clock ends it, on a tick
+      const i = beatNo(g);
+      if (i === ab.beat) return;
+      ab.beat = i;
+      b.idle = 0;
+      const p = g.pc.pos;
+      ringOut(g, p.x, p.y, p.z, noteReach(g) * BEAT.SOLO_R, power(g, 9, 1.2), ab.stat, BEAT.KNOCK + 2, SOLO_COLOR);
+      g.camShake(0.1);
+    },
+    /** His Groove, lit while a move made now would be on the beat. */
+    gauge(g) {
+      const b = bandOf(g);
+      return { k: b.n / BEAT.MAX, live: judge(g).on, low: false };
+    },
+    draw(g, ab, batch) {
+      if (g.downed) return;
+      const b = bandOf(g);
+      const p = g.pc.pos;
+      const f = b.clock - Math.floor(b.clock); // how far through the beat: 0 as it falls
+      const on = judge(g).on;
+      const y = p.y + 0.07;
+      const r = BEAT_RING + (1 - f) * 1.4;
+      batch.add('zring', p.x, y, p.z, BEAT_RING, 1, BEAT_RING, 0, 0, 0, on ? 0xfff6c8 : 0x7a5c1c);
+      batch.add('zring', p.x, y, p.z, r, 1, r, 0, 0, 0, b.solo > 0 ? SOLO_COLOR : on ? 0xfff6c8 : NOTE_COLOR);
+    },
+  },
 };
+
+// Drum Solo: the colour of its thumps, and how wide the ring at his feet is that the beat closes on (m)
+const SOLO_COLOR = 0xff8a5c;
+const BEAT_RING = 0.8;
 
 // Trampoline: its radius (m, at size 1), how long it stays (s), how fast it throws an enemy up
 // (m/s) and Coil (m/s: higher than a bounce pad), and the colour of its mat

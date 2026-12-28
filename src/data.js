@@ -2,7 +2,7 @@
 // All names and characters here are original to this project.
 
 import { weightedPick } from './util.js';
-import { MOVE } from './config.js';
+import { MOVE, BEAT } from './config.js';
 
 export const RARITIES = [
   { id: 'common', name: 'Common', mul: 1.0, color: '#c3cad6', w: 62 },
@@ -11,6 +11,10 @@ export const RARITIES = [
   { id: 'epic', name: 'Epic', mul: 1.6, color: '#b97aff', w: 3.6 },
   { id: 'legendary', name: 'Legendary', mul: 2.0, color: '#ffb830', w: 0.9 },
 ];
+
+// Damage from standing in a crowd (the `crowd` stat): how close an enemy has to be to count (m), the
+// most that do, and how often they are counted (s)
+export const CROWD = { R: 8, MAX: 20, EVERY: 0.2 };
 
 /** Luck shifts weight toward the higher tiers. */
 export function rollRarity(rnd, luck = 0, min = 0) {
@@ -33,6 +37,12 @@ export function baseStats() {
     gore: 0, // what the hero's charge does to whatever is in front of him above 14 m/s, grown with his level (gore.js). Snik & Tusk's is 20.
     stomp: 0, // what landing on an enemy does to it, grown with the hero's level (stomp.js). Coil's is 16; a hero with none has no stilts, and does not stomp.
     puppet: 0, // the share of the hero's max HP her dummy has (natter.js). Hush's Natter has 0.35; a hero with none dashes when Dash is pressed.
+    thread: 0, // what a loop of the hero's thread does to each enemy in it, grown with the hero's level (thread.js). Bobbin's is 18; a hero with none pays out no thread.
+    crowd: 0, // +damage for every enemy within CROWD.R metres, up to CROWD.MAX of them (Tome of Throngs, and Bobbin's own)
+    beat: 0, // what a note struck on the beat does to everything close, grown with the hero's level (beat.js). Ruckus's is 12; a hero with none hears no beat and has no Groove.
+    groove: 0, // +attack speed for every stack of Groove (beat.js). Ruckus's is 0.04.
+    swing: 0, // +damage for every stack of Groove, for the Ruckus who hits harder and not faster
+    echo: 0, // the chance that a blow lands again a beat later, for BEAT.ECHO of it; past 100%, twice (Tome of Echoes)
     airDamage: 0, // +damage while off the ground (Coil gains it every level)
     groundSpeed: 1, // how fast the hero runs on the ground, as a share of everyone's run (Coil's is 0.9)
     damage: 1,
@@ -94,6 +104,8 @@ export const TOMES = [
   { id: 'linger', name: 'Tome of Lingering', icon: '∞', stat: 'duration', per: 0.15, fmt: pct, label: 'Duration', weight: 0.7 },
   { id: 'shadow', name: 'Tome of Shadows', icon: '☽', stat: 'evasion', per: 0.08, fmt: pct, label: 'Evasion', weight: 0.8 },
   { id: 'barbs', name: 'Tome of Barbs', icon: '✶', stat: 'thorns', per: 8, fmt: flat, label: 'Thorns (damage to whatever hits you, grows with your level)', weight: 0.7 },
+  { id: 'throng', name: 'Tome of Throngs', icon: '⁂', stat: 'crowd', per: 0.008, fmt: (v) => `+${(v * 100).toFixed(1)}%`, label: `Damage for each enemy within ${CROWD.R} m (up to ${CROWD.MAX})`, weight: 0.8 },
+  { id: 'echo', name: 'Tome of Echoes', icon: '♪', stat: 'echo', per: 0.1, fmt: pct, label: `Chance a hit lands again a beat later, for ${Math.round(BEAT.ECHO * 100)}% (past 100%, twice)`, weight: 0.8 },
 ];
 export const TOME_BY_ID = Object.fromEntries(TOMES.map((t) => [t.id, t]));
 
@@ -427,6 +439,78 @@ export const CHARACTERS = [
       natter: true,
     },
   },
+  // Bobbin is a rag doll: `skin` is her linen, `hair` her yarn braids (they hang from the tail:
+  // playermodel.js), `body` her pinafore with `patch` and `patch2` sewn on it, `stripe` the
+  // stripes of her stockings and `button` her one button eye. She carries a needle as long as her
+  // leg in her right hand, a pincushion on her left wrist and a great spool (`wood`) of `yarn` on
+  // her back, and the thread pays out from it behind her wherever she goes (thread.js).
+  {
+    id: 'bobbin',
+    name: 'Bobbin',
+    title: 'Rag Doll',
+    weapon: 'needle',
+    ability: 'drawstring',
+    blurb: 'Runs rings round the horde. Cross her own thread and the loop pulls tight on everything in it. Hits harder for each enemy close by, and more so every level.',
+    base: { maxHp: 95, thread: 18, crowd: 0.004 },
+    perLevel: { crowd: 0.0002 },
+    look: {
+      head: 'yarn',
+      body: 0x2f7f86,
+      trim: 0xf4ead6,
+      skin: 0xecd3ae,
+      legs: 0xf4ead6,
+      boots: 0x3a2430,
+      accent: 0xf2b632,
+      hair: 0xd9403a,
+      metal: 0xd3dbe4,
+      patch: 0xf2b632,
+      patch2: 0xe58aa0,
+      stripe: 0xd9403a,
+      button: 0x1c2030,
+      yarn: 0xe8293f,
+      wood: 0xb98550,
+      card: 0x2f7f86,
+      tall: 0.95,
+      holds: ['needle', 'pins'],
+    },
+  },
+  // Ruckus is a one-man band: a straw boater (`straw`, its `band` round the crown), a moustache, a
+  // harmonica on a wire in front of his mouth, a striped shirt (`trim`, its stripes `stripe`) under
+  // a waistcoat (`body`), a bow tie, checked trousers and spats. On his back is a bass drum
+  // (`shell`, its skin `drumhead`) with a beater that strikes it on the beat and a pair of cymbals
+  // on top that clap between beats (`brass`), a horn over his left shoulder, a mallet in his fist
+  // and a tin cup for the takings swinging from the drum on a cord (the tail). The camera is behind
+  // him, so the drum is what the player watches to keep time (beat.js; playermodel.js: bandPose).
+  {
+    id: 'ruckus',
+    name: 'Ruckus',
+    title: 'One-Man Band',
+    weapon: 'earworm',
+    ability: 'drumsolo',
+    blurb: 'Plays to the beat, and a hop is two beats long. A jump or a dash on the beat rings out a note and builds Groove: +4% attack speed a stack, up to 8, and 0.1% more a stack every level.',
+    base: { maxHp: 100, beat: 12, groove: 0.04 },
+    perLevel: { groove: 0.001 },
+    look: {
+      head: 'boater',
+      body: 0x8e2f3f,
+      trim: 0xf4ecd8,
+      skin: 0xe0a67c,
+      legs: 0x3f5c56,
+      boots: 0x2a1f1c,
+      accent: 0xf2b632,
+      hair: 0x5a3320,
+      metal: 0xc9d1da,
+      stripe: 0x2f6f8a,
+      straw: 0xe8cf86,
+      band: 0xc8323a,
+      shell: 0xc8323a,
+      drumhead: 0xf6efdc,
+      brass: 0xe2b23e,
+      check: 0x54786f,
+      card: 0x8e2f3f,
+      holds: ['earworm', 'cymbals'],
+    },
+  },
   // The hero below starts locked. `unlock.cost` is in shards; `unlock.feat` is a deed that opens
   // it for free (`test` reads the saved records).
   {
@@ -559,6 +643,26 @@ export const LOADOUTS = {
       blurb: 'Throws her voice, and Natter takes more of it: half her max HP. Dash throws him, Dash again swaps her to him. Her act runs 1% longer every level.',
       base: { maxHp: 95, puppet: 0.5 },
       perLevel: { evasion: 0, duration: 0.01 },
+    },
+  ],
+  bobbin: [
+    {
+      id: 'pincushion',
+      title: 'Pin Doctor',
+      weapon: 'pins',
+      blurb: 'Runs rings round the horde, and picks on the big ones. Starts with 10% crit chance instead of hitting harder in a crowd; +1.5% crit damage every level.',
+      base: { crowd: 0, crit: 0.1 },
+      perLevel: { crowd: 0, critDmg: 0.015 },
+    },
+  ],
+  ruckus: [
+    {
+      id: 'clash',
+      title: 'Percussionist',
+      weapon: 'cymbals',
+      blurb: 'Plays to the beat, loudly. His Groove hits harder and not faster: +4% damage a stack, up to 8, and 0.1% more a stack every level.',
+      base: { groove: 0, swing: 0.04 },
+      perLevel: { groove: 0, swing: 0.001 },
     },
   ],
   dusty: [

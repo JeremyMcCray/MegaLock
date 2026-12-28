@@ -943,9 +943,10 @@ export class SceneBuilder {
     if (this.maskTex) this.maskTex.dispose();
   }
 
-  build(world) {
+  /** `look`: another look than the stage's own (the hero films: a stage by night). */
+  build(world, look = lookFor(world.theme)) {
     this.dispose();
-    const look = (this.look = lookFor(world.theme));
+    this.look = look;
     setAtmosphere(look);
     this.sky.setLook(look);
     this.setUniforms(world, look);

@@ -2,7 +2,7 @@
 // the movement controller, enemies, weapons, pickups and UI together.
 
 import * as THREE from 'three';
-import { GAME, COOP, HURT, THREAT, THREAT_DEFAULT, STILTS, threatIndex, threatOf } from './config.js';
+import { BEAT, GAME, COOP, HURT, THREAT, THREAT_DEFAULT, STILTS, threatIndex, threatOf } from './config.js';
 import { World, THEMES, makePracticeWorld } from './world.js';
 import { PlayerController } from './player.js';
 import { SceneBuilder, Lighting, ChaseCamera } from './scene.js';
@@ -15,12 +15,15 @@ import { Projectiles, Zones } from './combat.js';
 import { Enemies, Director, BOSSES } from './enemies.js';
 import { Pickups, Interactables, rollBoons, POWER_NAMES, POWER_COLORS } from './objects.js';
 import { WEAPONS, WEAPON_BY_ID, makeWeapon, rollWeaponUpgrade, EVOLUTIONS, EVO_LEVEL, canEvolve, evolveWeapon, weaponName } from './weapons.js';
-import { CHARACTERS, TOMES, TOME_BY_ID, PROJECTILE_CARD, RARITIES, rollRarity, rollItem, computeStats, xpForLevel, baseStats, heroAs, loadoutOf, normalizeLoadouts, LOADOUT_WEAPONS } from './data.js';
+import { CROWD, CHARACTERS, TOMES, TOME_BY_ID, PROJECTILE_CARD, RARITIES, rollRarity, rollItem, computeStats, xpForLevel, baseStats, heroAs, loadoutOf, normalizeLoadouts, LOADOUT_WEAPONS } from './data.js';
 import { defaultMeta, normalizeMeta, metaStats, metaPerks, shardsFor, heroUnlocked, unlockByFeats, buyUpgrade, refundAll, buyHero } from './meta.js';
 import { makeAbility } from './abilities.js';
 import { gore, goreRecord } from './gore.js';
 import { stomp, stompRecord } from './stomp.js';
 import { shift, stepNatter, decoyOf } from './natter.js';
+import { stepThread, loopRecord } from './thread.js';
+import { share } from './seam.js';
+import { stepBeat, heard, noteRecord, grooveOf, periodOf, bandOf } from './beat.js';
 import { PlayerModel } from './playermodel.js';
 import { skinOf, normalizeSkins } from './skins.js';
 import { Audio } from './audio.js';
@@ -30,6 +33,8 @@ import { icon } from './icons.js';
 import { DevTools, newCheats, noclipStep } from './dev.js';
 import { Versus } from './versus.js';
 import { normalizeSeeded, makeSeedRun, seedDice, seedWorld, clockBonus, scoreOf, recordResult, boardFor, ladderOf } from './seeded.js';
+import { Cine } from './cine/director.js';
+import { FILMS } from './cine/films/index.js';
 import { mulberry32, clamp, lerp, weightedPick, TAU } from './util.js';
 
 const SAVE_KEY = 'megalock.v1';
@@ -65,7 +70,7 @@ const TIPS = [
   [5, (k, g) => (g.stats.puppet > 0 ? [`${k('dash')}: throw Natter`, `Thrown where you look, for one stamina bar. ${k('dash')} again puts you where he is. Everything near him hunts him.`] : [`${k('dash')}: dash`, 'Costs one stamina bar (under the crosshair).'])],
   [10, (k, g) => (g.ability.def ? [`${k('ability')}: ${g.ability.def.name}`, g.ability.def.desc] : null)],
   [14, (k, g) => (g.stats.puppet > 0 ? null : ['Dash jump', `Dash, then press ${k('jump')} when the bars glow blue.`])],
-  [24, (k, g) => (g.stats.stomp > 0 ? ['Stilts', `Come down on enemies to stomp them and bounce higher. Hold ${k('crouch')} to plant the stilts and wind them, then ${k('jump')} to launch.`] : ['Slide', `Hold ${k('crouch')} when you are fast or on a slope. Jump out of it to keep the speed.`])],
+  [24, (k, g) => (g.stats.stomp > 0 ? ['Stilts', `Come down on enemies to stomp them and bounce higher. Hold ${k('crouch')} to plant the stilts and wind them, then ${k('jump')} to launch.`] : g.stats.beat > 0 ? ['The beat', `Your drum is struck on every other beat, and a hop is two beats long. ${k('jump')} or ${k('dash')} on the beat to ring out a note and build Groove. Out of time? An air jump or a down dash changes when you land.`] : g.stats.thread > 0 ? ['Your thread', `You leave a line of stitches behind you. Cross it, and the loop pulls tight on everything inside. ${k('ability')} reels you in to the ring at its far end, closing the shape.`] : ['Slide', `Hold ${k('crouch')} when you are fast or on a slope. Jump out of it to keep the speed.`])],
   [36, (k) => ['Air strafe', `In the air, hold ${k('left')} or ${k('right')} and turn the camera the same way to gain speed.`]],
   [48, (k) => ['Walls and ledges', `${k('jump')} next to a wall kicks off it. Push into a ledge to climb it.`]],
   [62, () => ['Rally shrines', 'Run or fly through a blue hoop for a permanent boon, then race the clock to the next one for better boons. Chests cost gold.']],
@@ -155,6 +160,8 @@ class Game {
     this.resize();
     this.input.onLockChange = (locked) => this.onLock(locked);
     this.input.onKey = (code) => this.onKey(code);
+    this.film = null; // the hero film on show (cine/director.js), and nothing else runs meanwhile
+    window.addEventListener('pointerdown', () => this.skipFilm());
     canvas.addEventListener('click', () => {
       if (this.state === 'play' && !this.input.locked) this.input.lock();
     });
@@ -413,6 +420,15 @@ class Game {
     this.stompStat = stompRecord(); // and Coil's stomps (stomp.js)
     this.stompChain = 0; // stomps in the chain she is on, and the stacks of damage it has built
     this.stompStacks = 0;
+    this.loopStat = loopRecord(); // Bobbin's loops (thread.js)
+    this.thread = null; // and the thread she has out, made when first asked for
+    this.sharing = false; // a blow is being passed along a seam (seam.js)
+    this.crowdN = 0; // enemies close by, for damage that grows with them (data.js: CROWD), and when to count again
+    this.crowdT = 0;
+    this.noteStat = noteRecord(); // Ruckus's notes (beat.js)
+    this.band = null; // and the beat he plays to, made when first asked for
+    this.echoes = []; // blows due to land again (the `echo` stat): { e, id, dmg, w, at }
+    this.echoing = false; // one of them is landing now
     this.natter = null; // Hush's dummy (natter.js), made when first asked for
     this.decoy = null; // and where he is heckling from this frame, if he is out
     this.overdriveT = 0;
@@ -446,6 +462,52 @@ class Game {
     this.stats = computeStats(this.run);
     this.hp = this.stats.maxHp;
     this.shield = this.stats.shield;
+  }
+
+  // ---------------------------------------------------------------- hero films
+
+  /** Has hero `id` a film to watch? */
+  hasFilm(id) {
+    return !!FILMS[id];
+  }
+
+  /** Play hero `id`'s film (cine/films), from the title screen; it comes back there when it ends or is skipped. */
+  playFilm(id) {
+    if (this.film || this.state !== 'title' || this.versus.phase !== 'off' || !this.hasFilm(id)) return false;
+    this.audio.unlock();
+    const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    try {
+      this.film = new Cine(this, FILMS[id], { skin: this.skinFor(id), calm });
+    } catch (e) {
+      console.error(e); // the film has put back whatever it had changed
+      return false;
+    }
+    this.state = 'film';
+    this.ui.show('film');
+    return true;
+  }
+
+  /** Any key or click ends a film, once it has had a moment to begin (the click that started it does not count). */
+  skipFilm() {
+    if (this.film && this.film.T > 0.25) this.film.skip();
+  }
+
+  /** One frame of the film on show, and back to the title screen after the last. */
+  filmStep(dt) {
+    this.input.clearEdges();
+    let on = false;
+    try {
+      on = this.film.update(dt);
+    } catch (e) {
+      console.error(e);
+      this.film.finish();
+    }
+    if (on) return;
+    this.film = null;
+    this.state = 'title';
+    this.ui.show('title');
+    this.previewCharacter(this.ui.selected);
+    this.sync(0);
   }
 
   /** Stand hero `id` on the title screen; with `intro` (it has just been picked) it plays its flourish, if it has one. */
@@ -1112,6 +1174,11 @@ class Game {
   onKey(code) {
     const inp = this.input;
     if (this.dev.open) return; // keys typed into the dev panel are not menu keys
+    if (this.film) {
+      // not the keys that take a screenshot, turn the sound down or switch windows
+      if (!/^(F\d+|PrintScreen|Alt|Meta|Control|Shift|OS|Audio|Media)/.test(code)) this.skipFilm();
+      return;
+    }
     if (this.state === 'choice') {
       this.ui.key(inp.actionFor(code, 'menu'));
     } else if (this.state === 'play') {
@@ -1208,12 +1275,17 @@ class Game {
     const air = this.pc.onGround ? 1 : (1 + 0.2 * (this.hooks.airDamage || 0)) * (1 + (s.airDamage || 0));
     // Coil's stomp chain (stomp.js)
     const stomps = 1 + (this.stompStacks || 0) * STILTS.STACK_DMG;
-    return s.damage * (1 + s.momentum * this.speedOver()) * (1 + this.hopStacks * 0.04) * air * stomps;
+    // the Tome of Throngs, and Bobbin's own: more for every enemy close by
+    const crowd = 1 + (s.crowd || 0) * (this.crowdN || 0);
+    // Ruckus the Percussionist's Groove (beat.js)
+    const swing = 1 + (s.swing || 0) * grooveOf(this);
+    return s.damage * (1 + s.momentum * this.speedOver()) * (1 + this.hopStacks * 0.04) * air * stomps * crowd * swing;
   }
 
   attackSpeedMul() {
     const s = this.stats;
-    return s.attackSpeed * (1 + s.overclock * this.speedOver()) * (this.frenzyT > 0 ? 1.7 : 1);
+    // Ruckus's Groove: faster for every stack (beat.js)
+    return s.attackSpeed * (1 + s.overclock * this.speedOver()) * (this.frenzyT > 0 ? 1.7 : 1) * (1 + (s.groove || 0) * grooveOf(this));
   }
 
   // ---------------------------------------------------------------- combat
@@ -1225,13 +1297,20 @@ class Game {
   hitEnemy(e, dmg, w, kx, kz, knock, crit = this.stats.crit) {
     if (!e.alive || dmg <= 0) return 0;
     const s = this.stats;
+    const blow = dmg;
     if (e.slowT > 0 && this.run.flags.shatter) dmg *= 1.25; // Absolute Zero
     if (e.wardT > 0) dmg *= 0.4; // a warded elite shrugs most of it off
+    // Crit chance past 100% crits the crit ("overcrit"): every whole 100% is a sure crit, and what
+    // is left over is the chance of one more on top. Each crit multiplies the blow by the crit
+    // damage again, so at 215% and 2x crit damage a blow always does 4x, and 8x 15% of the time.
     let crits = Math.floor(crit);
     if (Math.random() < crit - crits) crits++;
-    if (crits) dmg *= 1 + (s.critDmg - 1) * crits; // crit chance past 100% stacks ("overcrit")
+    if (crits) dmg *= Math.pow(s.critDmg, crits);
+    // the Tome of Echoes: the blow, crits and all, may land again a beat later; past 100%, twice
+    if (s.echo > 0 && !this.echoing && !this.sharing) this.echo(e, blow * (crits ? Math.pow(s.critDmg, crits) : 1), w);
     if (this.cheats.oneHit) dmg = Math.max(dmg, e.hp);
-    if (w) w.dealt += Math.min(dmg, e.hp);
+    const dealt = Math.min(dmg, e.hp);
+    if (w) w.dealt += dealt;
     e.hp -= dmg;
     e.flash = 0.09;
     const k = knock ? (knock * s.knockback) / e.mass : 0;
@@ -1244,10 +1323,48 @@ class Game {
       e.kz += kz * k;
     }
     this.fx.number(e.x, e.y + e.h + 0.3, e.z, dmg, crits);
-    if (s.lifesteal > 0 && Math.random() < s.lifesteal) this.heal(1);
+    if (s.lifesteal > 0 && !this.sharing && Math.random() < s.lifesteal) this.heal(1);
     if (e.hp <= 0) this.killEnemy(e, w);
     else this.audio.play(crits ? 'crit' : 'hit', 0.5);
+    if (e.seam) share(this, e, dealt); // sewn to others by Needle & Thread: they feel it too (seam.js)
     return crits;
+  }
+
+  /**
+   * Roll for the echoes of a blow of `dmg` on enemy `e` (the `echo` stat): each is BEAT.ECHO of it,
+   * one a beat after the other, and is charged to `w` as the blow was.
+   */
+  echo(e, dmg, w) {
+    const chance = this.stats.echo;
+    let n = Math.floor(chance);
+    if (Math.random() < chance - n) n++;
+    if (!n) return;
+    const T = periodOf(this);
+    for (let i = 1; i <= n; i++) this.echoes.push({ e, id: e.id, dmg: dmg * BEAT.ECHO, w, at: this.time + T * i });
+    if (this.echoes.length > 600) this.echoes.splice(0, this.echoes.length - 600);
+  }
+
+  /** Land the echoes that are due. An echo never crits and never echoes; one whose enemy has died is dropped. */
+  playEchoes() {
+    const list = this.echoes;
+    let keep = 0;
+    this.echoing = true;
+    try {
+      for (let i = 0; i < list.length; i++) {
+        const o = list[i];
+        if (o.at > this.time) {
+          list[keep++] = o;
+          continue;
+        }
+        const e = o.e;
+        if (!e.alive || e.id !== o.id) continue;
+        this.fx.ring(e.x, e.y + e.h * 0.5, e.z, e.r * 0.5, e.r * 1.7, 0.22, 0xbfe6ff);
+        this.hitEnemy(e, o.dmg, o.w, 0, 0, 0, 0);
+      }
+    } finally {
+      this.echoing = false;
+    }
+    list.length = keep;
   }
 
   /** `partner`: a co-op partner's weapons did it, so the kill is theirs to count. */
@@ -1876,6 +1993,7 @@ class Game {
   step(dt) {
     const inp = this.input;
     this.gfxTime += dt; // wind, clouds and glows keep moving in menus
+    if (this.film) return void this.filmStep(dt);
     this.versus.update(dt); // keep-alives, countdowns and round changes; may load a stage or end the match
     if (this.simLive()) {
       if (this.state === 'play') {
@@ -1933,6 +2051,8 @@ class Game {
     ti.pitch = this.cam.pitch || 0;
     ti.autoHop = this.settings.autoHop;
     if (this.cheats.stamina) pc.stamina = pc.mods.staminaMax;
+    // the beat (beat.js): it runs for everyone, and Ruckus's moves are judged against it
+    stepBeat(this, dt);
     if (this.cheats.noclip) {
       ti.fast = inp.down('dash');
       noclipStep(pc, ti, this.cam.pitch, dt);
@@ -1957,6 +2077,8 @@ class Game {
     const p = pc.pos;
     const fx = this.fx;
     const au = this.audio;
+    // Ruckus: a move on the beat rings out a note (beat.js)
+    if (this.stats.beat > 0) heard(this, e.type);
     switch (e.type) {
       case 'jump':
         au.play('jump', 0.5, 1 + Math.min(8, e.hops) * 0.04);
@@ -2138,6 +2260,17 @@ class Game {
     // Hush's dummy: his flight and mending, and where he heckles from, for the horde to hunt (natter.js)
     if (s.puppet > 0) stepNatter(this, dt);
     this.decoy = decoyOf(this);
+    // Bobbin's thread: paid out behind her, and pulled tight when she crosses it (thread.js)
+    if (s.thread > 0) stepThread(this, dt);
+    // the crowd round the hero, counted now and then
+    this.crowdT -= dt;
+    if (this.crowdT <= 0) {
+      this.crowdT = CROWD.EVERY;
+      let n = 0;
+      if (s.crowd > 0) this.enemies.forRadius(p.x, p.z, CROWD.R, () => n++);
+      this.crowdN = Math.min(CROWD.MAX, n);
+    }
+    if (this.echoes.length) this.playEchoes();
     this.enemies.update(dt);
     if (!down) for (const w of this.run.weapons) w.def.update(w, this, dt);
     this.proj.update(dt);
@@ -2319,6 +2452,8 @@ class Game {
     this.model.line = this.state !== 'title' && !this.downed ? pc.tether : null;
     // Hush's dummy, off her arm or not (natter.js)
     this.model.puppet = this.state !== 'title' ? this.natter : null;
+    // Ruckus's beat: his drum and cymbals keep it (on the title screen they keep their own)
+    this.model.beat = this.state !== 'title' && this.stats.beat > 0 ? bandOf(this).clock : -1;
     if (this.state === 'title') this.titleShot(dt, px, py, pz);
     else {
       this.model.stopIntro(); // a flourish is for the title screen

@@ -1,7 +1,8 @@
 // Headless checks for the systems that are plain data and logic: permanent upgrades, hero unlocks,
 // weapon evolutions, the stat sheet, key bindings, the practice course, the card tray's queue, the
-// shrine circuit, golden statues, the skins and loadouts kept in the save, the loadouts themselves,
-// and the weapons and abilities of Shank, Jinwoo, Megumi, Scrawl, Kai and Snik & Tusk.
+// shrine circuit, golden statues, crit chance past 100%, the skins and loadouts kept in the save,
+// the loadouts themselves, and the weapons and abilities of Shank, Jinwoo, Megumi, Scrawl, Kai and
+// Snik & Tusk.
 // Run with: npm test
 
 import { META_UPGRADES, metaCost, metaSpent, defaultMeta, normalizeMeta, metaStats, metaPerks, buyUpgrade, refundAll, shardsFor, heroUnlocked, unlockByFeats, buyHero } from '../src/meta.js';
@@ -116,7 +117,7 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
 {
   const m = defaultMeta();
   const locked = CHARACTERS.filter((c) => c.unlock);
-  check('one hero starts locked, ten open', locked.length === 1 && m.heroes.length === 10, `${locked.length} locked, ${m.heroes.length} open`);
+  check('one hero starts locked, twelve open', locked.length === 1 && m.heroes.length === 12, `${locked.length} locked, ${m.heroes.length} open`);
   check('locked heroes are locked', locked.every((c) => !heroUnlocked(m, c)) && heroUnlocked(m, CHARACTER_BY_ID.zip));
   check('a hero costs shards', !buyHero(m, CHARACTER_BY_ID.dusty));
   m.shards = CHARACTER_BY_ID.dusty.unlock.cost;
@@ -1717,6 +1718,63 @@ const runOf = (id, extra = {}) => ({ character: CHARACTER_BY_ID[id], level: 1, t
   check('each stands on the ground or a ledge, never in a wall', maps.every(([a]) => statuesOf(a).every((s) => Math.abs(a.surfaceAt(s.x, s.z, s.y + 0.5) - s.y) < 0.05 && !a.pointInBox(s.x, s.y + 0.8, s.z, 0.3))));
   check('some wait on top of the arches', maps.every(([a]) => statuesOf(a).filter((s) => s.y - a.heightAt(s.x, s.z) > 3).length >= 3));
   check('they are spread out', maps.every(([a]) => statuesOf(a).every((s, i, all) => all.every((t, j) => i === j || Math.hypot(s.x - t.x, s.z - t.z) > 8))));
+}
+
+// ---------------------------------------------------------------- crit chance past 100% ("overcrit")
+{
+  // Past 100% a blow crits the crit: every whole 100% is a sure crit, what is left over is the
+  // chance of one more, and each crit multiplies the blow by the crit damage again. The real
+  // Game's hitEnemy on the shared stand-in game, with the dice fixed so each case is exact.
+  const { makeGame } = await import('../tools/lib/headless.mjs');
+  const g = await makeGame({ seed: 7 });
+  g.startRun('zip');
+  g.stats.critDmg = 2.5;
+  g.stats.lifesteal = 0;
+  const dummy = () => ({ alive: true, hp: 1e12, x: 0, y: 0, z: 0, h: 1, mass: 1, slowT: 0, wardT: 0, kx: 0, kz: 0 });
+  const realRandom = Math.random;
+  /** One blow of 10 at crit chance `crit` with the die coming up `roll`: what it did and how many times it crit. */
+  const blow = (crit, roll) => {
+    const e = dummy();
+    Math.random = () => roll;
+    try {
+      const crits = g.hitEnemy(e, 10, null, 0, 0, 0, crit);
+      return { dmg: 1e12 - e.hp, crits };
+    } finally {
+      Math.random = realRandom;
+    }
+  };
+  const is = (b, crits, dmg) => b.crits === crits && Math.abs(b.dmg - dmg) < 1e-6;
+  const say = (b) => `${b.crits} crits, ${b.dmg.toFixed(3)} damage`;
+
+  let b = blow(0.5, 0.9);
+  check('under 100%, a roll that misses is a plain blow', is(b, 0, 10), say(b));
+  b = blow(0.5, 0.1);
+  check('and one that lands crits once, for the crit damage', is(b, 1, 25), say(b));
+  b = blow(1.15, 0.9);
+  check('at 115% every blow crits, even on the worst roll', is(b, 1, 25), say(b));
+  b = blow(1.15, 0.1);
+  check('and 15% of the time the crit crits too, multiplying again: 10 × 2.5 × 2.5', is(b, 2, 62.5), say(b));
+  b = blow(2.15, 0.9);
+  check('at 215% every blow crits the crit', is(b, 2, 62.5), say(b));
+  b = blow(2.15, 0.1);
+  check('and 15% of the time crits that once more: 10 × 2.5³', is(b, 3, 156.25), say(b));
+  b = blow(2, 0.999);
+  check('at exactly 200% it is always two crits, never a third', is(b, 2, 62.5), say(b));
+
+  // and on real dice, the share of blows at each tier is what the crit chance says
+  const tally = (crit, n) => {
+    const by = {};
+    for (let i = 0; i < n; i++) {
+      const c = g.hitEnemy(dummy(), 10, null, 0, 0, 0, crit);
+      by[c] = (by[c] || 0) + 1;
+    }
+    return by;
+  };
+  const n = 20000;
+  const t1 = tally(1.15, n);
+  check('over many blows at 115%: none plain, 85% crit once, 15% crit twice', !t1[0] && !t1[3] && Math.abs(t1[2] / n - 0.15) < 0.02, JSON.stringify(t1));
+  const t2 = tally(2.15, n);
+  check('over many blows at 215%: all crit at least twice, 15% three times', !t2[0] && !t2[1] && !t2[4] && Math.abs(t2[3] / n - 0.15) < 0.02, JSON.stringify(t2));
 }
 
 // ---------------------------------------------------------------- the hurt flash

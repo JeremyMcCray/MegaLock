@@ -315,6 +315,10 @@
   .skin.sel { color: var(--text); border-color: var(--acc); background: color-mix(in srgb, var(--sk) 24%, rgba(14, 18, 27, .82)); box-shadow: 0 0 0 1px var(--acc); }
   .skin:disabled { cursor: default; opacity: .55; }
   .panel .skins { justify-content: flex-start; margin: 10px 0 0; }
+  /* plays the hero's film (src/cine) */
+  .watch { display: inline-flex; align-items: center; gap: 7px; margin: 4px 0 12px; background: var(--glass); border: 1px solid var(--line); border-radius: 999px; padding: 6px 15px 6px 10px; color: var(--text); font-size: 13.5px; font-weight: 800; text-shadow: none; transition: border-color .1s, background .1s, color .1s; }
+  .watch .ico { font-size: 17px; color: var(--acc); }
+  .watch:hover { border-color: var(--acc); background: rgba(26, 33, 46, .95); }
   /* a hero's loadouts: the weapon each starts with, the one picked lit in gold like the weapon chip */
   .loadouts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0 0 2px; }
   .lo { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; color: var(--soft); font-size: 14px; background: var(--glass); border: 1px solid var(--line); border-radius: 999px; padding: 4px 13px 4px 10px; text-shadow: none; transition: border-color .1s, color .1s, background .1s; }
