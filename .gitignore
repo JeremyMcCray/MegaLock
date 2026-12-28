@@ -1,4 +1,5 @@
 node_modules/
 __pycache__/
+Thumbs.db
 # the videos tools/short.py makes
 /shorts/
