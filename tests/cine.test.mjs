@@ -12,6 +12,7 @@ import { suite, makeGame, CHARACTERS } from '../tools/lib/headless.mjs';
 import { standIn, makeShow } from '../tools/lib/filmshot.mjs';
 import { checkFilm } from '../tools/lib/filmcheck.mjs';
 import { FILMS } from '../src/cine/films/index.js';
+import { roster, opening, closing, ask, places, outBy, PICTURES, RELEASED } from '../src/cine/roster.js';
 import { SHARED, RING, setRing, ringCentre } from '../src/gfx.js';
 
 const { check, done } = suite();
@@ -42,6 +43,154 @@ for (const id of talls) {
   do dark += cine.top.ops.filter((o) => o.color === 0x000000).length;
   while (step(1 / 10));
   check(`shorts/${id}: no bars, and no dark at either end: it goes round`, !dark, `${dark} times`);
+}
+
+// ---------------------------------------------------------------- the grid the Shorts end on, or open on
+
+{
+  const at = places();
+  check('the grid has a place for every hero, once', at.length === ids.length && new Set(at.map((c) => c.ch.id)).size === ids.length);
+  check('... and a picture', ids.every((id) => PICTURES[id]), `none for ${ids.filter((id) => !PICTURES[id]).join(' ')}`);
+  check('... all of them on a phone, clear of the title laid over the bottom', at.every((c) => Math.abs(c.x) + 7.7 < 28 && c.y > -27), at.map((c) => `${c.x},${c.y}`).join(' '));
+  check('those listed as out are heroes, none of them twice', RELEASED.every((id) => ids.includes(id)) && new Set(RELEASED).size === RELEASED.length, RELEASED.join(' '));
+  check("a film's grid has in colour those that came out before it, and its own", RELEASED.every((id, i) => [...outBy(id)].join() === RELEASED.slice(0, i + 1).join()));
+  const next = ids.find((id) => !RELEASED.includes(id));
+  if (next) check('... and one not out yet has them all', [...outBy(next)].join() === [...RELEASED, next].join());
+  let bad = '';
+  for (const id of ids) {
+    const film = { id, name: id, line: '-', tall: true, set: { floor: null }, shots: [{ len: 0.1 }], end: roster() };
+    try {
+      const { cine, step } = await makeShow(id, { film });
+      let n = 0;
+      while (step(1 / 30)) for (const op of cine.ink.ops) if (!op.pts.every((q) => q.every(Number.isFinite))) n++;
+      if (n || !cine.over) bad += ` ${id}: ${n} shapes`;
+    } catch (e) {
+      bad += ` ${id}: ${e.message}`;
+    }
+  }
+  check('any hero can be the one in the gold frill', !bad, bad);
+
+  // opening on it: a film with a leap to and fro in front of the board, and the question later on
+  const leap = (s, t, dt, g) => {
+    g.stand(s.hero, 16 * Math.sin(t * 8), -10 + 10 * Math.abs(Math.sin(t * 9)));
+    g.dip('zip', 2);
+    g.watch(0, 0);
+    g.zoom = 1 + 0.14 * Math.sin(t * 7);
+  };
+  const film = (o = {}, id = 'zip') => ({
+    id,
+    name: 'Somebody',
+    line: '-',
+    tall: true,
+    set: { floor: null },
+    open: opening({ len: 2, play: leap, ...o.open }),
+    shots: [{ len: 11, start: (s) => s.hero.place(0, 0, 0), play: (s, t) => (s.cam.set([0, 1.5, 7], [0, 1, 0], 30), o.mute || ask(s, 20, t - (o.wait || 2))) }],
+    score: (m) => m.hit('kick', 0),
+    ...o.film,
+  });
+  bad = '';
+  for (const id of ids) {
+    try {
+      const { cine, step } = await makeShow(id, { film: film({ film: { shots: [{ len: 0.1 }] } }, id) });
+      const [shot] = cine.shots;
+      if (!shot.opening || cine.cardAt !== -1 || cine.shots.length !== 2) bad += ` ${id}: ${cine.shots.length} shots`;
+      if (cine.hero.visible === false) bad += ` ${id}: not out of its picture`;
+      let n = 0;
+      while (step(1 / 30)) for (const op of cine.ink.ops) if (!op.pts.every((q) => q.every(Number.isFinite))) n++;
+      if (n || !cine.over) bad += ` ${id}: ${n} shapes`;
+    } catch (e) {
+      bad += ` ${id}: ${e.message}`;
+    }
+  }
+  check('... and any hero can open a film on it, which then ends with no card', !bad, bad);
+
+  // the board is cut round all the pictures at once: if two ran into each other it would come out with a corner missing
+  bad = '';
+  for (const id of ids)
+    for (const d of [-9, -1, 1, 3, 9]) {
+      const show = await makeShow('zip', { film: film({ open: { play: (s, t, dt, g) => g.dip(id, d) } }) });
+      show.to(0.1);
+      const at = show.cine.shots[0].view();
+      for (const a of at) for (const b of at) if (a.row < b.row && Math.abs(a.x - b.x) < (a.w + b.w) / 2 && a.y - b.y < (a.h + b.h) / 2 + 0.1) bad += ` ${id} by ${d}: ${a.id} on ${b.id};`;
+    }
+  check('... and pictures pushed about never run into one another', !bad, bad.slice(0, 200));
+
+  // with its lock still on in the first frame: grey and shut; then in colour and in the picture; then out of it
+  {
+    const show = await makeShow('zip', { film: film({ open: { unlock: 0.5, play: (s, t, dt, g) => (leap(s, t, dt, g), (g.free = t > 0.9)) } }) });
+    const seen = [0.1, 0.7, 1.2].map((t) => (show.to(t), [show.cine.star.visible, show.cine.hero.visible].join()));
+    check('... and one that starts locked up is in its picture until the film lets it out', seen.join(' ') === 'true,false true,false false,true', seen.join(' '));
+  }
+
+  const quick = { quick: true, skins: false };
+  const faultsOf = async (o) => (await checkFilm('zip', { ...quick, film: film(o) })).faults.join('; ');
+  const ok = await faultsOf();
+  check('an opening with something going on, and the question after it, passes the check', !ok, ok);
+  for (const [what, o, says] of [
+    ['a grid that only stands there', { open: { play: undefined } }, /standing still/],
+    ['a grid with its hero just stood in front of it', { open: { play: (s, t, dt, g) => g.stand(s.hero, 0, -10) } }, /standing still/],
+    ['a grid where it is all over in half a second', { open: { play: (s, t, dt, g) => leap(s, Math.min(t, 0.5), dt, g) } }, /standing still/],
+    ['a grid that stays too long', { open: { len: 3.8 } }, /opens on the grid for 3\.80 s/],
+    ['a hero too small to find on a phone', { open: { play: (s, t, dt, g) => (leap(s, t, dt, g), g.stand(s.hero, 16 * Math.sin(t * 8), -10, 0.4)) } }, /of the frame's height/],
+    ['a hero who is still locked up when people have gone', { open: { unlock: 0.4, play: (s, t, dt, g) => (leap(s, t, dt, g), (g.free = t > 1.5)) } }, /not out of its picture/],
+    ['a first frame with some of the heroes out of it', { open: { play: (s, t, dt, g) => (leap(s, t, dt, g), (g.zoom *= 2.4)) } }, /not everybody is in the picture/],
+    ['nobody to ask who is next', { mute: true }, /asks who is next/],
+    ['the question gone before it can be read', { wait: 10.5 }, /asks who is next/],
+    ['the question asked while the grid is still up', { open: { play: (s, t, dt, g) => (leap(s, t, dt, g), ask(s, 30, t)) } }, /hook them first/],
+    ['the grid again at the end', { film: { end: roster() } }, /once is enough/],
+  ]) {
+    const said = await faultsOf(o);
+    check(`the check will not have ${what}`, says.test(said), said || 'it passed');
+  }
+
+  // and coming home to it, for a film that goes round: `sway` draws all that moves, by the time to the join
+  const sway = (s, t, dt, g) => {
+    g.zoom = 1 + 0.14 * Math.sin(t * 7);
+    if (g.free) g.stand(s.hero, 16 * Math.sin(t * 8), -10 + 10 * Math.abs(Math.sin(t * 9)));
+  };
+  const round = ({ first, last, ...o } = {}, id = 'zip') =>
+    film({ ...o, open: { unlock: 0.4, play: (s, t, dt, g) => ((g.free = t > 0.7), sway(s, t, dt, g)), ...first }, film: { end: closing({ len: 2, play: (s, t, dt, g) => sway(s, t - 2, dt, g), ...last }), ...o.film } }, id);
+  bad = '';
+  for (const id of ids) {
+    try {
+      const { cine, step } = await makeShow(id, { film: round({ film: { shots: [{ len: 0.1 }], end: closing({ len: 2, home: 0.4, lock: 0.9 }) } }, id) });
+      const home = cine.shots.at(-1);
+      if (!home.closing || cine.shots.length !== 3) bad += ` ${id}: ${cine.shots.length} shots`;
+      let n = 0;
+      let seen = '';
+      while (step(1 / 30)) {
+        for (const op of cine.ink.ops) if (!op.pts.every((q) => q.every(Number.isFinite))) n++;
+        if (cine.shot !== home) continue;
+        const now = cine.hero.visible ? 'out ' : 'in ';
+        if (!seen.endsWith(now) || !seen) seen += now;
+      }
+      if (n || !cine.over) bad += ` ${id}: ${n} shapes`;
+      if (seen !== 'out in ') bad += ` ${id}: ${seen}`;
+    } catch (e) {
+      bad += ` ${id}: ${e.message}`;
+    }
+  }
+  check('any hero can come home to the grid at the end, and is back in its picture', !bad, bad);
+
+  // the same with a lock that is picked and hung back up: no flash either time
+  {
+    const show = await makeShow('zip', { film: round({ first: { quiet: true, rattle: false }, last: { quiet: true } }) });
+    let worst = 0;
+    for (let t = 0.05; t < show.length; t += 0.05) (show.to(t), (worst = Math.max(worst, show.cine.flashLog.length)));
+    check('... with a lock that is picked and hung back up as well', show.cine.over || (show.cine.star.visible && !worst), `${worst} flashes`);
+  }
+
+  const goesRound = async (o) => (await checkFilm('zip', { ...quick, film: round(o) })).faults.join('; ');
+  const whole = await goesRound();
+  check('a film that opens on the grid and comes home to it passes the check', !whole, whole);
+  for (const [what, o, says] of [
+    ['a last frame that is not the first', { last: { play: (s, t, dt, g) => (g.zoom = 1.3) } }, /last frame is not its first/],
+    ['a film that comes home to a grid it never opened on', { film: { open: null } }, /no grid to come home to/],
+    ['a homecoming that goes on too long', { last: { len: 3.6, play: (s, t, dt, g) => sway(s, t - 3.6, dt, g) } }, /3\.60 s/],
+  ]) {
+    const said = await goesRound(o);
+    check(`the check will not have ${what}`, says.test(said), said || 'it passed');
+  }
 }
 
 // ---------------------------------------------------------------- in the game

@@ -575,6 +575,8 @@ node tools/modelshots.mjs [heroes skins gear enemies bosses trees scatter props 
 python3 tools/smoke.py --secs 300 --bot fight          # headless bot run (needs playwright + chromium)
 python3 tools/shots.py                                  # staged screenshots -> <temp dir>/megalock_shots
 python3 tools/short.py kai                              # a vertical video for YouTube Shorts -> shorts/kai.mp4 (needs ffmpeg)
+node tools/roster.mjs jinwoo                            # the grid of heroes a Short ends on, as a picture -> shorts/roster-jinwoo.png
+node tools/thumbs.mjs kai                               # three thumbnails for a Short, one in each style -> shorts/thumbs/ (no graphics card)
 python3 tools/realflow.py                               # real clicks/keys/pointer-lock path
 python3 tools/bindflow.py                               # key binding checks: rebind, conflicts, mouse, save
 python3 tools/features.py                               # Workshop, unlocks, banish, every evolution and ability, lancers, practice
@@ -725,6 +727,7 @@ done();
 | `src/post.js` | Frame pipeline: HDR multisampled scene target, bloom, tone mapping, grade, vignette, speed streaks, hurt edge. |
 | `src/icons.js` | Inline SVG icons for weapons, tomes, items and the HUD. |
 | `src/enemies.js` | Enemy types, pooled instances, instanced rendering, spawn director, the three bosses, the lancer's charge and the elite modifiers (`AFFIXES`). The director (`Director`, at the bottom) is where the threat level and the curves in `config.js` are applied: `minutes()` is its clock, `scale()` the health and damage multipliers, `update()` the spawn rate, the cap and the elites. |
+| `src/toys.js` | The horde's models: eight wind-up toys built from plain boxes in one paint box of colours (`TOYS`, one function a creature). `buildToy(id, fine)` gives the geometry the horde draws; without `fine` it is the same toy with its edges left square, for Minimal graphics and the films' herds. The chest, the pots (clay piggy banks), the shrines, the old idol and the golden statue in `objects.js` are built from the same parts and colours (`kit`, `PAINT`, `solid`). Look at them with `node tools/photo.mjs enemies` and `node tools/photo.mjs props`. |
 | `src/weapons.js` | The 36 auto-firing weapons, the weapon level-up roller and the evolutions (`EVOLUTIONS`: which tome, what changes; the behaviour sits in each weapon's `update` behind `w.evo`). The last thirteen are the loadout weapons, under a header of their own. |
 | `src/abilities.js` | The hero abilities, one per character: what each does when used and while it runs. Arise also keeps its shadow soldiers here (`tick` moves them, `draw` shows them, `onKill` notes where enemies fell). An ability that holds on to something until pressed again (Anchor Line) has `release`, which gets the press first whatever the cooldown; `upkeep` runs every frame of a run, `gauge` puts a bar under the stamina bars (Aaron's steam, Coil's stomp stacks, Natter's health, Ruckus's Groove), and `spring` throws a hero on stilts back up off something (Trampoline). The header lists the hooks. |
 | `src/meta.js` | What outlives a run: shards, the Workshop upgrades (`META_UPGRADES`), hero unlocks. Pure logic. |

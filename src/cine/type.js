@@ -243,6 +243,22 @@ function ringOf(x, y, r) {
 
 const css = (c, a) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`;
 
+/**
+ * Big letters struck on to layer `L`, their middle at (x, y), `since` seconds ago: they land large and
+ * settle. (Before that, nothing.) `to`: the colour they fade to; `edge`: the one round them.
+ */
+export function shout(L, text, x, y, size, color, to, since = 9, rot = 0, edge = 0x07060f) {
+  if (since < 0) return;
+  const k = 1 + 0.22 * (1 - Math.min(1, since / 0.16)) ** 3;
+  L.at(x, y, { scale: k, rot, skew: 0.1 }, () => {
+    L.text(text, size * 0.05, -size / 2 - size * 0.07, size, edge, { align: 'center', track: 0.4, line: edge, lineW: size * 0.1 });
+    L.text(text, 0, -size / 2, size, color, { align: 'center', track: 0.4, to, line: edge, lineW: size * 0.075 });
+  });
+}
+
+/** 30000 -> '30,000' */
+export const commas = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
+
 /** Paint a layer on a 2D canvas context `w` x `h` pixels. */
 export function paint(ctx, layer, w, h) {
   const k = h / 100;

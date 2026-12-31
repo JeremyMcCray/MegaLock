@@ -17,10 +17,10 @@ import { mood, sunAt, MOODS } from '../looks.js';
 const BPM = 142;
 const B = 60 / BPM; // one beat (s)
 const HELD = 0.1; // how long everything stands still when they burst (s)
-const ICE = [0.42, 1, 1.5]; // the light of their eyes
-const VIOLET = [0.72, 0.26, 2.3]; // and of everything that is his
+export const ICE = [0.42, 1, 1.5]; // the light of their eyes
+export const VIOLET = [0.72, 0.26, 2.3]; // and of everything that is his
 
-const MOONLIT = mood(MOODS.void, {
+export const MOONLIT = mood(MOODS.void, {
   sun: { dir: sunAt(21, PI), color: 0xcfe4ff, intensity: 6 },
   hemi: { sky: 0x262a44, ground: 0x08070e, intensity: 0.22 },
   fill: { color: 0x6a5cae, intensity: 0.3 },
@@ -30,8 +30,8 @@ const MOONLIT = mood(MOODS.void, {
   grade: { saturation: 0.95, contrast: 1.1, vignette: 0.4 },
   bloom: { strength: 0.6, threshold: 0.9 },
 });
-const DARK = mood(MOONLIT, { sun: { intensity: 0 }, hemi: { intensity: 0 }, fill: { intensity: 0 }, fog: { color: 0x000000, sun: 0x000000 } });
-const UPRISING = mood(MOONLIT, { sun: { dir: sunAt(16, 0), color: 0xb48aff, intensity: 5 }, fog: { color: 0x030208, sun: 0x5a35a8, density: 0.008 } });
+export const DARK = mood(MOONLIT, { sun: { intensity: 0 }, hemi: { intensity: 0 }, fill: { intensity: 0 }, fog: { color: 0x000000, sun: 0x000000 } });
+export const UPRISING = mood(MOONLIT, { sun: { dir: sunAt(16, 0), color: 0xb48aff, intensity: 5 }, fog: { color: 0x030208, sun: 0x5a35a8, density: 0.008 } });
 
 // where the lens stands, what it looks at and how wide it sees, for the picture the film keeps coming
 // back to: him in the middle, all of them round him, the moon behind
@@ -50,7 +50,7 @@ const ROWS = [
   [10, 12, 1.75, 5.2, 3.6, ['shade', 'lancer', 'brute', 'shade']],
   [13.5, 14, 1.3, 6.6, 5.4, ['shade', 'shade', 'brute']],
 ];
-const TINT = { shade: [0.26, 0.38, 0.58], skitter: [0.4, 0.42, 0.55], brute: [0.4, 0.46, 0.62], lancer: [0.26, 0.32, 0.44] };
+export const TINT = { shade: [0.26, 0.38, 0.58], skitter: [0.4, 0.42, 0.55], brute: [0.4, 0.46, 0.62], lancer: [0.26, 0.32, 0.44] };
 // where their eyes are: height, ahead, apart, size
 const EYES = { shade: [1.57, 0.26, 0.14, 0.14], skitter: [0.55, 0.66, 0.12, 0.14], brute: [2.24, 0.62, 0.2, 0.19], lancer: [1.06, 1, 0.25, 0.15] };
 
@@ -64,15 +64,15 @@ const lastCut = (L) => {
 };
 
 // his poses
-const STAND = { legL: 0.12, kneeL: 0, legR: -0.12, kneeR: 0, splay: 0.14, lean: 0, armL: 0.05, armR: 0.05, sprL: 0.32, sprR: 0.32, elbL: 0.25, elbR: 0.25, head: 0.25, tail: 0 };
-const GUARD = { splay: 0.16, armL: 0.75, armR: 0.75, sprL: -0.48, sprR: -0.48, elbL: 0.5, elbR: 0.5, head: 0.2 }; // blades up before his face
-const LUNGE = { legL: 1.4, kneeL: 1.6, legR: -1, kneeR: 0.3, lean: 0.75, armR: 2, elbR: 0.1, armL: -1.5, sprL: 0.2, elbL: 0, head: -0.6, tail: 1.4 };
-const LEAP = { legL: 1.35, kneeL: 2.1, legR: 0.3, kneeR: 1.5, splay: 0.2, lean: 0.25, armL: 0.5, armR: 0.5, sprL: 1.45, sprR: 1.45, elbL: 0.35, elbR: 0.35, head: 0.35, tail: 1.3 };
-const LANDED = { legL: 1.3, kneeL: 1.8, legR: -0.4, kneeR: 1.6, splay: 0.35, lean: 0.5, armL: -0.5, armR: -0.5, sprL: 1.1, sprR: 1.1, elbL: 0.1, elbR: 0.1, head: 0.1, tail: 0.9 };
-const POWER = { legL: 0.2, legR: -0.25, splay: 0.26, armL: 0.2, armR: 0.2, sprL: 0.6, sprR: 0.6, elbL: 0.5, elbR: 0.5, head: 0.2 };
+export const STAND = { legL: 0.12, kneeL: 0, legR: -0.12, kneeR: 0, splay: 0.14, lean: 0, armL: 0.05, armR: 0.05, sprL: 0.32, sprR: 0.32, elbL: 0.25, elbR: 0.25, head: 0.25, tail: 0 };
+export const GUARD = { splay: 0.16, armL: 0.75, armR: 0.75, sprL: -0.48, sprR: -0.48, elbL: 0.5, elbR: 0.5, head: 0.2 }; // blades up before his face
+export const LUNGE = { legL: 1.4, kneeL: 1.6, legR: -1, kneeR: 0.3, lean: 0.75, armR: 2, elbR: 0.1, armL: -1.5, sprL: 0.2, elbL: 0, head: -0.6, tail: 1.4 };
+export const LEAP = { legL: 1.35, kneeL: 2.1, legR: 0.3, kneeR: 1.5, splay: 0.2, lean: 0.25, armL: 0.5, armR: 0.5, sprL: 1.45, sprR: 1.45, elbL: 0.35, elbR: 0.35, head: 0.35, tail: 1.3 };
+export const LANDED = { legL: 1.3, kneeL: 1.8, legR: -0.4, kneeR: 1.6, splay: 0.35, lean: 0.5, armL: -0.5, armR: -0.5, sprL: 1.1, sprR: 1.1, elbL: 0.1, elbR: 0.1, head: 0.1, tail: 0.9 };
+export const POWER = { legL: 0.2, legR: -0.25, splay: 0.26, armL: 0.2, armR: 0.2, sprL: 0.6, sprR: 0.6, elbL: 0.5, elbR: 0.5, head: 0.2 };
 const POSTER = { legL: 1.4, kneeL: 1.9, legR: 0.1, kneeR: 1.2, splay: 0.6, lean: 0.6, twist: 0.4, armR: 0.35, sprR: 1.65, elbR: 1.5, armL: 1.9, sprL: 1, elbL: 0.3, head: -0.3, tail: 1.2 };
 /** `k` of the way from one of them to another. */
-const between = (a, b, k) => Object.fromEntries(Object.keys(a).map((j) => [j, lerp(a[j], b[j], k)]));
+export const between = (a, b, k) => Object.fromEntries(Object.keys(a).map((j) => [j, lerp(a[j], b[j], k)]));
 
 const _m = new THREE.Matrix4();
 const _n = new THREE.Matrix4();
@@ -87,7 +87,7 @@ const turned = (pitch, yaw, roll = 0) => _q.setFromEuler(_e.set(pitch, yaw, roll
 // ------------------------------------------------------------------ lights and flat things
 
 /** Many of one flat bright thing (`cap` at most): `mesh.put(matrix, [r, g, b])` for each, afresh every frame. */
-function many(s, geometry, material, cap) {
+export function many(s, geometry, material, cap) {
   const mesh = s.prop(new THREE.InstancedMesh(geometry, material, cap));
   mesh.setColorAt(0, _c.set(0xffffff));
   mesh.put = (m, rgb) => {
@@ -100,7 +100,7 @@ function many(s, geometry, material, cap) {
 }
 
 /** A round light: a disc of `core`, its radius 1, and round it a glow that starts as `rim` and dies away over `reach` more. */
-function halo(s, core, rim, reach) {
+export function halo(s, core, rim, reach) {
   const rings = [[0, core], [1, core]];
   for (let i = 0; i <= 40; i++) rings.push([1 + reach * (i / 40) ** 1.6, rim.map((v) => v * (1 - i / 40) ** 2.6)]);
   const n = 96;
@@ -117,7 +117,7 @@ function halo(s, core, rim, reach) {
 }
 
 /** Hang one of those behind the point `at`, its disc `r` degrees across as the lens sees it, `far` off. */
-function hang(light, s, at, r, far = 130) {
+export function hang(light, s, at, r, far = 130) {
   _v.fromArray(at).sub(s.cam.pos).normalize();
   light.position.copy(s.cam.pos).addScaledVector(_v, far);
   light.scale.setScalar(far * Math.tan((r * PI) / 360));
@@ -125,7 +125,7 @@ function hang(light, s, at, r, far = 130) {
 }
 
 /** The lamp on his face, for when the moon is behind him: how bright, from where, at what. */
-function lamp(s, power, from, at) {
+export function lamp(s, power, from, at) {
   s.lamp.power = power;
   s.lamp.from.set(...from);
   s.lamp.at.set(...at);
@@ -135,7 +135,7 @@ function lamp(s, power, from, at) {
  * The line his blades draw, `w` thick, through every point of `pts`, as far as `k` (0..1) of the way along.
  * Returns the point it has got to.
  */
-function thread(s, pts, w, k = 1) {
+export function thread(s, pts, w, k = 1) {
   const gap = (i) => Math.hypot(...pts[i].map((v, j) => v - pts[i - 1][j]));
   let left = pts.reduce((sum, _, i) => sum + (i ? gap(i) : 0), 0) * k;
   let end = pts[0];
@@ -156,7 +156,7 @@ function thread(s, pts, w, k = 1) {
  * A pair of eyes at `p`, turned by `q`: each `apart` from the middle, `r` half as wide as one of them (below 0
  * they slant the other way: afraid), `open` 0..1. `flat`: on the floor, in the shadow of whoever's they are.
  */
-function eyes(s, p, q, apart, r, open, rgb, flat = false) {
+export function eyes(s, p, q, apart, r, open, rgb, flat = false) {
   if (open < 0.02) return;
   for (const side of [1, -1]) {
     _m.compose(_v.set(side * apart, 0, 0).applyQuaternion(q).add(p), q, _s.set(side * r, Math.abs(r) * open, 1));
@@ -165,7 +165,7 @@ function eyes(s, p, q, apart, r, open, rgb, flat = false) {
 }
 
 /** The eyes of one of the horde, where its head is. `yaw`: which way they look, if not the way it faces. */
-function gaze(s, m, { open = 1, rgb = ICE, yaw = m.yaw, big = 1, flat = false } = {}) {
+export function gaze(s, m, { open = 1, rgb = ICE, yaw = m.yaw, big = 1, flat = false } = {}) {
   const [h, z, apart, r] = EYES[m.type];
   turned(m.pitch, yaw, m.roll);
   _p.set(0, h + (m.def.fly ? Math.sin(m.phase * 0.4) * 0.2 : 0), z).applyQuaternion(_q).add(_v.set(m.x, m.y, m.z));
@@ -191,7 +191,7 @@ function stain(s, m) {
  * The king's shadow: the same giant again, all one dark colour. It lies on the floor (`flat(true)`) or stands
  * up; `light(k)` lights its crown, its eyes and its heart, and `dark` is what colour the rest of it is.
  */
-function twin(s) {
+export function twin(s) {
   const b = s.boss('cinder', { scale: 1.35 });
   const { group, core } = b.rig;
   const mat = glow({ key: 'jinwootwin', power: 1, side: THREE.DoubleSide });
@@ -229,7 +229,7 @@ function twin(s) {
  * A creature turned cold: what is redder than it is blue has the two swapped, and is paler. Its lit
  * eyes go out (`blind`): the film gives it its own, that can open and shut (gaze).
  */
-function chill(geometry, blind = false) {
+export function chill(geometry, blind = false) {
   const { color: c, aGlow } = geometry.attributes;
   for (let i = 0; i < c.count; i++) {
     let [r, g, b] = [c.getX(i), c.getY(i), c.getZ(i)];
@@ -271,7 +271,7 @@ function alone(s, type, where, note) {
 }
 
 /** A blade of light on each of his daggers, long enough to be seen from across the set. `soft`: with a glow round it. */
-function draw(a, soft = false) {
+export function draw(a, soft = false) {
   for (const side of ['L', 'R']) {
     const add = (shape, size, o) => a.attach(`fore${side}`, new THREE.Mesh(merge([part(shape, a.pm.glint, 0, 0, 0, ...size)], { raw: true }), glow(o)), [0, -0.29, 0.52], [PI / 2, 0, 0]);
     add(GEO.cone4, [0.055, 0.8, 0.022], { key: 'jinwooblade', power: 3 });
@@ -283,7 +283,7 @@ function draw(a, soft = false) {
 }
 
 /** Eyelids, which his figure has none of: a lid with its lash hung over each eye. Returns blink(open). */
-function lids(a) {
+export function lids(a) {
   const { skin, hair } = a.ch.look;
   const list = [0.085, -0.085].map((x) => {
     const lid = new THREE.Mesh(merge([P(GEO.box, skin, 0, -0.042, 0, 0.082, 0.084, 0.012), P(GEO.box, hair, 0, -0.082, 0.003, 0.086, 0.014, 0.014)], { raw: true }), a.pm.mat);

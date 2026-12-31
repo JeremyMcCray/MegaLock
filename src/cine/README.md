@@ -127,7 +127,66 @@ note to come round again.
 **With the sound off.** Many watch in silence: the story must be plain from the picture alone. A word or two
 slammed on a beat helps, large and in the middle.
 
-**The card.** `splash.tall: { name, hero, tag }` says how high the name, the hero and the line stand
+**The grid.** A Short has every hero in a grid: at its end, or in its first frame, or in both if it comes home to it (below). To end on it, with
+the question of who is next: `end: roster()` in place of
+`splash` (`roster.js`, whose head says what it shows). Its own hero's lock bursts and a gold frill springs out
+round the picture; heroes whose Short is out are in colour, the rest grey behind a lock. **When a Short is posted,
+add its hero to `RELEASED` at the top of `roster.js`**, in the order they came out. A new hero needs a line in
+`PICTURES` there. `node tools/roster.mjs` makes the grid as a picture.
+
+**Opening on the grid.** `open: opening({ len, unlock, start(s, g), play(s, t, dt, g), cues, with })` in place of `end`,
+from `roster.js`; `shorts/coil.js` is the one to look at. `unlock` is when the hero's lock bursts (s): until then it
+rattles (`rattle: false` if it should hang still; `quiet: true` as well for one that is picked, and drops with no flash and no noise), and after that the hero is there in colour, in a gold frill, until you set `g.free`. Then its picture is empty and
+`s.hero` is out in front of the board. (Leave `unlock` out, and it is out from the first frame.) Let people see the grid:
+all of it, still, until the hero is out. The rest is the film's to say, and there has to be
+something: a grid that only stands there is a title card, and people flick past those. Give it a disaster (in Coil's
+lava comes up it) and let the hero use the thing. `g` is how: `g.cell(id)` is where a picture is, `g.stand(who, x, y, k)`
+puts a figure in front of the board, `g.spot(x, y, near)` is where a prop of yours goes to be seen at that place on the
+screen (`near`: 0 at the board, 1 at the lens), `g.dip(id, d)` pushes a picture down as somebody lands on it, `g.watch(x, y)` turns every head
+that way and `g.turn(id, yaw, pitch)` one of them, `g.zoom`, `g.x` and `g.y` move the lens; `with` is a list of your own props and creatures, to have them in the
+shot. Write what the film is about on `s.ink`, large, from the first frame (at the top: the grid is in the middle).
+
+- It is shot 0, so your own first shot is `m.shot(1)` in the score and `--shot 1` in the tools. There is no card: the
+  film ends on the last of its shots, and `m.shot('splash')` is not a thing to write.
+- Nobody has asked who is next, then. Do it with `ask(s, y, since)`, the same gold ribbon with its middle at `y`, over
+  the last joke and not in the way of it, for a second and a half or so.
+- It goes round into the grid. In Coil's last frame she has gone out of the top of the picture, and the lava coming up
+  is where the first frame has it.
+- `check` has rules of its own for it (`LIMITS.opening` in `tools/lib/filmcheck.mjs`): up for 1.2 to 3.5 s and 26% of the film at most;
+  everybody's picture in the first frame; the hero out of its own by 1.2 s, and at least 15% of the frame's height; at
+  least 8% of the picture new after each fifth of the first second (a grid left alone manages 1 to 4%); the ribbon up for a
+  second or more, and not before the grid has gone; and no `roster()` at the end as well.
+
+**Coming home to the grid.** A film that opens on the grid can end on it too, so that its last frame is its first and
+nobody sees where it goes round: `end: closing({ len, home, lock, start, play, cues, with })`, from `roster.js`;
+`shorts/shank.js` is the one to look at. The hero is out in front of the board, for you to put back; at `home` it is in
+its picture, and at `lock` a padlock drops shut on it and it is grey again, as the film found it. `g` is the same one.
+
+- Whatever is going on in the first frame has to be going on in the last. Draw it with one function of the time to the
+  join, and call that from both: with `t` in the opening, and `t - len` in the closing. (In Shank's it is a searchlight going
+  round the pictures.) `g.zoom`, `g.x`, `g.y` and where the heads look have to match too.
+- Make the join the point of the story. The light finds Shank behind his lock at the start and at the end: in between he has
+  been out and done something, and that is his alibi.
+- `quiet: true` has the hero hang the lock back up and shut it, in place of one that drops out of the sky.
+- `ask()` goes over the grid here, in the room above it, and is gone before the join.
+- `check` lays the last frame on the first and will not have more than 3% of the picture new; it wants 1.4 to 3 s of it, and a
+  fifth of the film at most (`LIMITS.closing`).
+
+**Keep them watching.** The aim is that most people see over 70% of it. People leave when an end card comes up, so
+the story is at least 72% of the film and a grid at the end what is left (`check` says if not): about 9 s and 3 s. Say what
+the film is about in the first frame, in a few large words ("1 VS 100"). Give them something to wait for: a number
+running down, a fight not yet won. Change the picture every second or two. No name, logo or greeting at the start.
+`shout` and `commas` (`type.js`) strike big words and numbers on to `s.ink`: all three of the first Shorts use them.
+
+**Not every one has to shout.** Big words, a number running and a gag every second are one way to do it. Shank's has no
+lettering but a sign over a door, and the question at the end: one light, a slow bass, and things that are not shown. It
+holds people by what they are waiting for. Go by who the hero is.
+
+**Thumbnails.** `node tools/thumbs.mjs <id>` draws three, each a shot of the film with changes: `words` (a question in
+huge letters), `face` (one big face, cut out, nobody else in it) and `arrow` (somebody tiny under something enormous).
+A new Short needs an entry in `THUMBS` there. Look at them 120 pixels wide as well as full size.
+
+**The card.** (Without `end`.) `splash.tall: { name, hero, tag }` says how high the name, the hero and the line stand
 (splash.js); the name fills the width at the top, and the hero stands under it.
 
 ## Rules of the engine worth knowing

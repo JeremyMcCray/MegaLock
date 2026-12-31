@@ -252,8 +252,12 @@ function torsoParts(c, kind) {
       p.push(
         ...named(
           'tooth',
-          stroke(0x2a2a30, [0.075, 0.535, 0.1], [0.012, 0.47, front(0.47) + 0.006], 0.012, 0.012),
-          stroke(0x2a2a30, [-0.075, 0.535, 0.1], [-0.012, 0.47, front(0.47) + 0.006], 0.012, 0.012),
+          // each side of the cord lies on him: from the side of his neck to the top edge of his
+          // chest, then down the front of it (one straight line would run through his chest)
+          ...[1, -1].flatMap((s) => [
+            stroke(0x2a2a30, [s * 0.082, 0.54, 0.02], [s * 0.05, 0.503, front(0.495) + 0.01], 0.012, 0.012),
+            stroke(0x2a2a30, [s * 0.053, 0.508, front(0.495) + 0.007], [s * 0.01, 0.462, front(0.462) + 0.007], 0.012, 0.012),
+          ]),
           P(GEO.cone4, 0xf4efe2, 0, 0.435, front(0.435) + 0.012, 0.045, 0.075, 0.02, null, Math.PI),
         ),
       );

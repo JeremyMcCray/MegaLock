@@ -1,5 +1,7 @@
-// Snik & Tusk's tall film (../README.md: Tall films). Two on one end of a seesaw, one giant on the
-// other. Only one of the three wants to go again, and as the film plays in a loop, he always gets it.
+// Snik & Tusk's short. "HOW HIGH WILL THEY GO?", says the first frame: two on one end of a seesaw, and a
+// giant about to land on the other. A counter goes up with them, stops at thirty thousand feet, and comes
+// all the way down again. Then it is the giant's turn, and he goes higher. One of the two would like to
+// get off now. The other wants to go again; and as the film plays in a loop, he always gets it.
 //
 // In order: the seesaw, and who sits where on it; Tusk's face when he is happy; the sky; and the
 // film, shot by shot. How the pair of them act is their wide film's (../films/snik.js: act).
@@ -11,12 +13,17 @@ import { SKINS } from '../../skins.js';
 import { act, onHead, FEET } from '../films/snik.js';
 import { key, span, ease, lerp, arc, wob, clamp, mulberry32, PI, TAU } from '../kit.js';
 import { sunAt, mood } from '../looks.js';
+import { roster } from '../roster.js';
+import { commas, shout } from '../type.js';
 
 const BPM = 140;
 const B = 60 / BPM; // a beat (s)
 const EAST = PI / 2;
 const RED = 0xe0402a;
 const CREAM = 0xfff0d0;
+const NAVY = 0x14284a;
+const GOLD = 0xffc23a;
+const TOP = 30000; // how high they go (feet)
 
 // ------------------------------------------------------------------ the seesaw
 
@@ -28,7 +35,7 @@ const HIM = 2.9; // where the giant sits
 const SEAT = 1.92; // how high his seat is above his feet
 
 /** The place `d` metres along the plank, on top of it: [x, y]. k: 1 with our end down, -1 with his. */
-const along = (d, k) => [d * Math.cos(TILT * k) - 0.1 * Math.sin(TILT * k), PIVOT + d * Math.sin(TILT * k) + 0.1 * Math.cos(TILT * k)];
+export const along = (d, k) => [d * Math.cos(TILT * k) - 0.1 * Math.sin(TILT * k), PIVOT + d * Math.sin(TILT * k) + 0.1 * Math.cos(TILT * k)];
 
 function seesaw(s) {
   const board = [];
@@ -51,7 +58,7 @@ function tip(s, k, on = true) {
   if (on) sit(s, ...along(HIM, k), TILT * k);
 }
 /** The giant with his seat at (x, y), facing us, leaning `pitch` forward. */
-function sit(s, x, y, pitch, o = {}) {
+export function sit(s, x, y, pitch, o = {}) {
   Object.assign(s.giant, { x: x + Math.sin(pitch) * SEAT, y: y - Math.cos(pitch) * SEAT, z: 0, yaw: -PI / 2, pitch, roll: 0, legL: -1.45, legR: -1.45, armL: -0.35, armR: -0.35, lean: 0.1, ...o });
 }
 /** Snik and Tusk stood on their end of it, looking off it. */
@@ -179,16 +186,23 @@ const HIGH = mood(DAY, {
   clouds: { cover: 0.24, scale: 0.1 },
 });
 
-/** The card's pattern: clouds going by, downward, which is to say that they are on their way up again. */
-function rushing(L, t) {
+/** Space, for s.back: stars, the moon, and the top of the world a long way down. */
+function space(L, t) {
+  L.fill(0x05061c, { to: 0x16205c });
   const rnd = mulberry32(6);
-  for (let i = 0; i < 9; i++) {
-    const [x, y, k] = [(rnd() * 2 - 1) * 30, rnd() * 130, 0.7 + rnd() * 0.9];
-    const at = 65 - ((y + t * 46 * k) % 130);
-    L.at(x, at, { scale: k }, () => {
-      for (const [dx, dy, r] of [[-6, 0, 3.4], [-1.5, 1.8, 5], [4, 0.6, 4], [8, -0.8, 2.6]]) L.circle(dx, dy, r, 0xffffff, { alpha: 0.3 });
-    });
-  }
+  for (let i = 0; i < 90; i++) L.star((rnd() * 2 - 1) * 30, (rnd() * 2 - 1) * 52, 0.25 + rnd() ** 3 * 0.9, 0.1, 4, 0xdfe8ff, { alpha: 0.5 + 0.4 * wob(t, 1.5, i) });
+  L.circle(-17, 13, 7.5, 0xe8e6da, { to: 0xb4b2b8 });
+  for (const [x, y, q] of [[-19.5, 15.5, 1.7], [-14.5, 11, 1.2], [-18, 9.5, 0.9], [-14.2, 16.4, 0.8]]) L.circle(x, y, q, 0xa3a1aa);
+  for (let i = 8; i > 0; i--) L.circle(4, -122, 88 + i * i * 0.13, 0x5ab4ff, { alpha: 0.09 });
+  L.circle(4, -122, 88, 0x3fa4f0, { to: 0x0e4fae });
+  for (const [x, y, w] of [[-13, -39.5, 8], [9, -38, 11], [21, -43, 6], [-3, -45, 9]]) for (let i = 0; i < 4; i++) L.circle(x + (i - 1.5) * w * 0.3, y + (i % 2) * 0.7, w * 0.17, 0xffffff, { alpha: 0.75 });
+}
+
+// ------------------------------------------------------------------ words
+
+/** How high they are, across the top. `since`: seconds since it was last struck. */
+function feet(s, n, since = 9, y = 34.5, gold = false) {
+  shout(s.ink, `${commas(n)} FT`, 0, y, 7.6, gold ? 0xfff3c0 : 0xffffff, gold ? GOLD : 0xbfe4ff, since, 0.03, NAVY);
 }
 
 // ------------------------------------------------------------------ everybody else
@@ -217,18 +231,18 @@ function cut(s, x, y, z, yaw, ...cast) {
   s.hero.place(x, z, yaw, y).settle(0.2);
 }
 const OUT = -EAST; // the way they face on the plank
+const THERE = 2.3 * B; // when the counter stops (shot 2)
 
 export default {
   id: 'snik',
   name: 'SNIK\n& TUSK',
-  line: 'DO IT AGAIN!',
+  line: 'DO IT AGAIN!', // (the grid at the end does not say it: it is for the title of the video)
   tall: true,
   bpm: BPM,
   set: { stage: 'dunes', seed: 3, look: DAY, near: 1.5 },
 
   build(s) {
     s.pair = duo(s.hero);
-    s.card = duo(s.star);
     s.saw = seesaw(s);
     s.giant = s.boss('dunewarden');
     const eye = (q) => [
@@ -285,36 +299,36 @@ export default {
   shots: [
     // ---- 0: a seesaw. One end of it is down, and has a goblin and a boar on it. Here comes the other half.
     {
-      beats: 4,
+      beats: 3,
       start(s) {
         cut(s, US, 0, 0, OUT, ...s.ground0);
         s.sunFrom(48, -EAST + 0.75);
         sit(s, 0, 9, 0, { armL: -2.7, armR: -2.3, legL: -0.8, legR: -1.2 });
         s.giant.settle();
       },
-      cues: [[3 * B, (s) => {
+      cues: [[2 * B, (s) => {
         s.hold(0.07).cam.shake(1);
         s.sfx('slam', 1, 0.6).sfx('pad', 1, 0.8).hit('impact', 0.9);
         s.fx.dust(HIM, 0.2, 0, 24, 7, 3, 1.4, 0.9);
       }]],
       play(s, t) {
         const p = s.pair;
-        const hit = 3 * B;
+        const hit = 2 * B;
         const u = span(t, 0, hit);
         const T = t - hit;
         const k = T < 0 ? 1 : lerp(1, -1, ease.back(span(T, 0, 0.16)));
         tip(s, k, T >= 0);
         if (T < 0) {
           const [x, y] = along(HIM, 1);
-          sit(s, x, y + 4.25 * (1 - 0.5 * u - 0.5 * u * u), 0.1 * wob(t, 2), { armL: -2.5 + 0.4 * wob(t, 4), armR: -2.5 + 0.4 * wob(t, 4, 2), legL: -1 + 0.4 * wob(t, 3), legR: -1 + 0.4 * wob(t, 3, 4) });
+          sit(s, x, y + 1.8 * (1 - 0.2 * u - 0.8 * u * u), 0.1 * wob(t, 2), { armL: -2.5 + 0.4 * wob(t, 4), armR: -2.5 + 0.4 * wob(t, 4, 2), legL: -1 + 0.4 * wob(t, 3), legR: -1 + 0.4 * wob(t, 3, 4) });
           board(s, 1);
           // he cannot wait: on tiptoe, one forefoot and then the other
           const paw = (q) => 0.16 * Math.max(0, Math.sin((t / B) * TAU + q));
           Object.assign(p.tusk, { nod: -0.12 + 0.06 * wob(t, 2), turn: 0.12, roll: 0.05 * Math.sin((t / B) * TAU), tail: 1.4 + wob(t, 4) });
           p.tusk.hooves = p.tusk.hooves.map(([z, h], i) => [z, h + (i < 2 ? paw(i * PI) : 0)]);
           // Snik would rather leave; then he looks up; then he would rather not have
-          const back = ease.io(span(t, 1 * B, 1.4 * B)) - ease.io(span(t, 2 * B, 2.3 * B));
-          const down = ease.io(span(t, 2 * B, 2.4 * B));
+          const back = ease.io(span(t, 0.3 * B, 0.7 * B)) - ease.io(span(t, 1.1 * B, 1.4 * B));
+          const down = ease.io(span(t, 1.1 * B, 1.5 * B));
           p.snik = {
             up: 0.06 * Math.abs(Math.sin((t / B) * TAU)) * (1 - down), lean: 0.1 + 0.5 * down, hunch: 0.3 * down, twist: 0.35 + 0.6 * back,
             look: [0.35 + 0.7 * back, -0.25 - 0.5 * back - 0.3 * down, 0.08 * wob(t, 5)], jaw: 1, L: [0.2, 0.1, 0.4],
@@ -328,8 +342,12 @@ export default {
         p.mug('shine', 1, 0.1 * wob(t, 3), 0.55);
         watch(s, T < 0 ? HIM : US, T < 0 ? 6 : 3 + 40 * T);
         const up = ease.io(span(T, 0.02, 0.4));
-        s.cam.set([US - 3.35, 1.7, 1.5], [-0.35, 2.7 + 2.4 * up, 0.05], 58);
+        s.cam.set([US - 3.8, 2, 1.7], [-0.35, 3.25 + 1.9 * up, 0.05], 61);
         s.cam.hand = 0.8;
+        if (T < 0) {
+          shout(s.ink, 'HOW HIGH', 0, 37.2, 8, 0xfff3c0, GOLD, 9, 0.03, NAVY);
+          shout(s.ink, 'WILL THEY GO?', 0, 28.9, 5.1, 0xffffff, 0xbfe4ff, 9, 0.03, NAVY);
+        } else feet(s, 2600 * span(T, 0, B) ** 1.5, T);
       },
     },
 
@@ -356,20 +374,22 @@ export default {
         const x = s.hero.pos.x;
         s.cam.set([x + 0.5, y + 2.9, -3.7], [x + 0.1, y + lerp(0.3, -1.1, u) - 5 * span(u, 0.85, 1), 0], 44, 0.06 * wob(t, 0.8));
         s.cam.hand = 2;
+        feet(s, lerp(2600, 26000, u));
         s.ink.fill(0xffffff, { alpha: span(t, 3 * B - 0.13, 3 * B) });
       },
     },
 
     // ---- 2: the top of it. He likes it here.
     {
-      beats: 6,
+      beats: 3.5,
       start(s) {
         cut(s, US, 46, 0, 0.4, s.sea, s.towers, s.bits);
         s.sfx('poof', 1, 0.8);
       },
+      cues: [[THERE, (s) => s.sfx('levelup', 0.5, 1.2)]],
       play(s, t) {
         const p = s.pair;
-        const rise = ease.out3(span(t, 0, 1.1));
+        const rise = ease.out3(span(t, 0, 1.0));
         const y = 46 + 5.2 * rise + 0.12 * wob(t, 0.4);
         s.hero.pos.set(US, y, 0);
         const paddle = (q) => 0.55 * Math.sin((t / (1.5 * B)) * PI + q);
@@ -380,12 +400,13 @@ export default {
           m.position.set(US + 0.2 + Math.cos(a) * (0.5 + 2.6 * T), 49 + (3 + (i % 4) * 1.1) * T - 3.4 * T * T, Math.sin(a) * (0.5 + 2.2 * T));
           m.scale.setScalar((0.05 + 0.02 * (i % 3)) * (1 - ease.in(span(T, 0.3, 1.5))) + 1e-4);
         });
-        const calm = ease.io(span(t, 3.5 * B, 4.2 * B));
-        p.snik = dangle(s, () => onHead(s.hero, LEFT_EAR), lerp(0.2, PI, ease.back(span(t, 0.25, 1.2))) + 0.1 * wob(t, 0.5), { face: 0.1, R: [-0.62, lerp(0.75, 0.45, calm), 0.15], jaw: 1 - calm, look: [0, 0, 0.1 * wob(t, 0.5)] });
+        const calm = ease.io(span(t, 2.6 * B, 3.2 * B));
+        p.snik = dangle(s, () => onHead(s.hero, LEFT_EAR), lerp(0.2, PI, ease.back(span(t, 0.2, 1.0))) + 0.1 * wob(t, 0.5), { face: 0.1, R: [-0.62, lerp(0.75, 0.45, calm), 0.15], jaw: 1 - calm, look: [0, 0, 0.1 * wob(t, 0.5)] });
         p.face = calm < 0.5 ? 'fright' : 'soft';
         p.tusk.turn = -0.12;
-        p.mug(t < 0.9 ? 'shine' : 'joy', 1, 0.5 + 0.2 * wob(t, 1), 0.5);
-        s.cam.set([US - 0.3, 51.2, 6 - 0.2 * t], [US + 0.14, 52.05, 0], 31);
+        p.mug(t < 0.7 ? 'shine' : 'joy', 1, 0.5 + 0.2 * wob(t, 1), 0.5);
+        s.cam.set([US - 0.3, 51.2, 6.3 - 0.2 * t], [US + 0.14, 52.35, 0], 33);
+        feet(s, t < THERE ? lerp(26000, TOP - 1, ease.out(span(t, 0, THERE))) : TOP, t < THERE ? 9 : t - THERE, 36, t >= THERE);
         s.ink.fill(0xffffff, { alpha: 1 - span(t, 0, 0.25) });
       },
     },
@@ -396,11 +417,11 @@ export default {
       start(s) {
         cut(s, US, 51, 0, 0.12, s.sea, s.towers);
       },
-      cues: [[1.9 * B, (s) => s.sfx('dash', 0.5, 0.8)], [2.55 * B, (s) => s.sfx('dash', 0.4, 1.3)]],
+      cues: [[1.9 * B, (s) => s.sfx('dash', 0.5, 0.8)], [2.5 * B, (s) => s.sfx('dash', 0.4, 1.3)]],
       play(s, t) {
         const p = s.pair;
         const y = 51 + 0.04 * wob(t, 0.5);
-        const [snikSees, tuskSees, tuskGoes, snikGoes] = [0.8 * B, 1.3 * B, 1.9 * B, 2.55 * B];
+        const [snikSees, tuskSees, tuskGoes, snikGoes] = [0.7 * B, 1.2 * B, 1.9 * B, 2.5 * B];
         const drop = (from) => 45 * Math.max(0, t - from) ** 2;
         const gone = drop(tuskGoes);
         s.hero.pos.set(US, y - gone, 0);
@@ -416,7 +437,11 @@ export default {
           p.eyes = 'wide';
           p.cross = 0.35;
         }
-        s.cam.set([US, 51.6, 6], [US + 0.3, 52.36, 0], 19.5);
+        s.cam.set([US, 51.6, 6], [US + 0.3, 52.62, 0], 21);
+        // the smallest step down there is; and then all the others
+        const less = Math.max(0, t - tuskGoes - 0.22);
+        if (t < tuskGoes) feet(s, TOP, 9, 36, true);
+        else feet(s, TOP - 1 - 34000 * less * less - 900 * less, t - tuskGoes, 36);
       },
     },
 
@@ -441,8 +466,9 @@ export default {
         else p.mug('none');
         Object.assign(p, { eyes: whee > 0 ? 'none' : 'wide', cross: 0.3 });
         s.speed = 1;
-        s.cam.set([US - 0.2, y - 0.8, 2.75], [US + 0.24, y + 1.2, 0], 44, 0.1 * wob(t, 1));
+        s.cam.set([US - 0.2, y - 0.8, 2.9], [US + 0.24, y + 1.4, 0], 46, 0.1 * wob(t, 1));
         s.cam.hand = 3;
+        feet(s, lerp(26000, 6000, span(t, 0, 2 * B)), 9, 36);
       },
     },
 
@@ -464,12 +490,13 @@ export default {
         s.shade.scale.setScalar(lerp(0.5, 1.5, u));
         s.speed = 1;
         s.cam.set([US - 1.4 - u, y, 0], [US + 1.9 + 1.5 * u * u, 0, 0], 46, 0.1 * (1 - u));
+        feet(s, lerp(6000, 90, u), 9, 36);
       },
     },
 
     // ---- 6: and there goes the other half
     {
-      beats: 4.5,
+      beats: 3.5,
       start(s) {
         cut(s, US, 12, 0, OUT, ...s.ground0);
         s.sunFrom(48, -EAST + 0.75);
@@ -495,13 +522,13 @@ export default {
           p.face = 'fright';
         } else {
           // up he goes: out of his seat, a long moment of wondering what happened, and away
-          const h = key(T, [[0, 0], [0.12, 2.1, 'out'], [0.74, 3.5, 'linear'], [1.08, 17, 'in']]);
+          const h = key(T, [[0, 0], [0.12, 2.0, 'out'], [0.62, 3.0, 'linear'], [0.96, 17, 'in']]);
           const [x, y] = along(HIM, 1);
           const flap = wob(T, 3.5);
           sit(s, x - 0.4 * T, y + h, -0.25 * span(T, 0, 0.7), { armL: -2.5 + 0.3 * flap, armR: -2.5 - 0.3 * flap, legL: -0.9 + 0.3 * flap, legR: -0.9 - 0.3 * flap });
           board(s, k);
           const squash = Math.exp(-T * 9);
-          const gone = ease.io(span(T, 0.8, 1.05)); // they watch him go
+          const gone = ease.io(span(T, 0.68, 0.92)); // they watch him go
           p.jolt = squash;
           p.hot = squash;
           p.tusk.rise = -0.03 - 0.16 * squash;
@@ -512,26 +539,54 @@ export default {
         p.mug(T > 0 && T < 0.22 ? 'joy' : 'shine', 1, T < 0 ? 2.4 : 0.1 * wob(t, 3), 0.55);
         watch(s, HIM, T < 0 ? 9 : 4 + 14 * T, 0, arc(span(T, 0.02, 0.55)));
         const up = ease.io(span(T, 0.1, 0.9));
-        s.cam.set([US - 3.35, 1.6, 1.5], [-0.35, 2.7 + 0.5 * up, 0.05], 58);
+        s.cam.set([US - 3.7, 1.8, 1.65], [-0.35, 3.0 + 0.4 * up, 0.05], 58);
         s.cam.hand = 0.8;
-        const glint = span(T, 1.24, 1.5); // and that was him
-        if (glint > 0 && glint < 1) s.ink.star(5, 33, 7 * arc(glint), 1.1 * arc(glint), 4, 0xffffff, { turn: glint * 0.8 });
+        const glint = span(T, 1.0, 1.26); // and that was him
+        if (glint > 0 && glint < 1) s.ink.star(5, 24, 7 * arc(glint), 1.1 * arc(glint), 4, 0xffffff, { turn: glint * 0.8 });
+        // the counter gets to the ground with them, and goes up again with him
+        if (T < 0) feet(s, 90 * (1 - span(t, 0, hit)), 9, 36);
+        else feet(s, 10 ** (5.9 * span(T, 0.55, 1.2)) - 1, T, 36, T > 0.55);
       },
     },
 
-    // ---- 7: one of them would like to get off now. The other one is not going anywhere
+    // ---- 7: he goes higher
     {
-      beats: 5,
+      beats: 2.5,
+      start(s) {
+        cut(s, US, 0, 0, OUT);
+        s.scenery(false).sky(false).light(HIGH);
+        s.grade.bloom = 0.12;
+        s.sunFrom(30, -EAST + 0.8);
+        s.only(s.giant, s.goggle, s.crowd[0]);
+      },
+      cues: [[0.4 * B, (s) => s.cam.shake(0.3)]],
+      play(s, t) {
+        space(s.back, t);
+        const fall = 70 * Math.max(0, t - 2.05 * B) ** 2; // until he does not
+        const oh = span(t, 1.75 * B, 1.95 * B);
+        const y = 198.6 + 0.9 * ease.out(span(t, 0, 0.9)) - fall;
+        sit(s, 0, y, 0.12 * Math.sin(t * 2), { roll: lerp(-0.3, 0.1, span(t, 0, 1.75 * B)), armL: lerp(-2.2 + 0.25 * Math.sin(t * 3), -2.9, oh), armR: lerp(-1.6 + 0.7 * Math.sin(t * 13), -2.9, oh), legL: -1.2 + 0.2 * Math.sin(t * 3), legR: -1.2 - 0.2 * Math.sin(t * 3) });
+        // one of the crowd was hanging on
+        const g = s.crowd[0];
+        Object.assign(g, { x: -1.8, y: 195.9 + 1.5 * t, z: lerp(-3.4, -2.2, t), yaw: -EAST + 0.4 + t, pitch: 0.5 * t, roll: 2.4 + 1.3 * t });
+        s.cam.set([-12.4, 200, 0], [0, 200.4, 0], 40);
+        shout(s.ink, 'SPACE.', 0, 33, 11, 0xffffff, 0xb9a6ff, t - 0.4 * B, 0.03, NAVY);
+      },
+    },
+
+    // ---- 8: one of them would like to get off now. The other one is not going anywhere
+    {
+      beats: 4,
       start(s) {
         cut(s, US, 0, 0, OUT, ...s.saw.all, ...s.crowd, s.gloom);
         s.sunFrom(48, -EAST + 0.75);
       },
       play(s, t) {
         const p = s.pair;
-        const [ask, no, dark] = [0.9 * B, 1.5 * B, 3.7 * B];
+        const [ask, no, dark] = [0.4 * B, 0.7 * B, 2.6 * B];
         tip(s, 1, false);
         board(s, 1);
-        const phew = 1 - ease.io(span(t, 0.7 * B, 1 * B));
+        const phew = 1 - ease.io(span(t, 0.2 * B, 0.5 * B));
         const say = ease.io(span(t, no, no + 0.15)) - ease.io(span(t, dark, dark + 0.12)); // while they are having it out
         const up = ease.back(span(t, dark, dark + 0.25)); // ... until there is something overhead
         const beg = ease.io(span(t, ask - 0.2, ask)) * (1 - up);
@@ -545,9 +600,17 @@ export default {
         p.mug(t > dark + 0.3 ? 'joy' : 'shine', 1, 0.15 * wag, 0.2);
         watch(s, HIM, 40);
         s.gloom.position.set(US, 0.03, 0);
-        s.gloom.scale.setScalar(0.2 + 4 * ease.io(span(t, dark, 5 * B)));
-        s.grade.exposure = DAY.exposure * (1 - 0.45 * ease.io(span(t, dark, 4.6 * B)));
-        s.cam.set([US - 3.5, 2.25, 0.75 - 0.1 * t], [US + 0.1, 1.08, 0], 28);
+        s.gloom.scale.setScalar(0.2 + 4 * ease.io(span(t, dark, 4 * B)));
+        s.grade.exposure = DAY.exposure * (1 - 0.45 * ease.io(span(t, dark, 3.7 * B)));
+        s.cam.set([US - 3.9, 2.4, 0.85 - 0.1 * t], [US + 0.1, 1.6, 0], 34);
+        shout(s.ink, 'SNIK & TUSK', 0, 36.4, 6.5, 0xfffbe8, GOLD, t - 0.08, 0.03, NAVY);
+        const band = ease.out(span(t, 0.24, 0.42));
+        if (band > 0)
+          s.ink.at(0, 28.6, { rot: 0.03, skew: 0.1 }, () => {
+            const w = 33 * band;
+            s.ink.rect(-w / 2, -2.2, w, 4.5, RED, { line: NAVY, lineW: 0.5 });
+            if (band > 0.7) s.ink.text('BOAR RAIDER', 0, -1.15, 2.4, 0xffffff, { align: 'center', track: 0.8 });
+          });
       },
     },
   ],
@@ -580,34 +643,34 @@ export default {
     };
 
     // here he comes: the drum roll that goes before any acrobat, and what goes with a giant falling. (They began on the card.)
-    roll(0, 3, 0.3, 0.75);
-    slide(0, 1480, 330, 3, 0.6);
-    m.seq('kazoo', 0, 'D5 . C#5 . | <E5 D#5 E5 D#5 E5 D#5 E5 D#5', { step: 0.25, vol: 0.55 });
+    m.hit('crash', 0, 0.5);
+    roll(0, 2, 0.4, 0.85);
+    slide(0, 1480, 330, 2, 0.6);
+    m.seq('kazoo', 0, 'D5 . C#5 . | <E5 D#5 E5 D#5', { step: 0.25, vol: 0.55 });
 
     // up: the band comes in all at once, and climbs
-    m.hit('crash', 3, 0.8).hit('boom', 3, 0.7);
-    oompah(3, 'G2 B3+D4 | D2 B3+D4 | G2 B3+F4 | F2 B3+F4');
-    tune(3, 'G4 D5 G4 E5 | B4 F5 D5 G5');
-    m.drums(3, { kick: 'x.x.x.x.', snare: '.x.x.x.x', hat: 'xxxxxxxx' }, { step: 0.5, vol: 0.8 });
-    slide(3.1, 260, 2100, 3.4, 0.5);
+    m.hit('crash', 2, 0.8).hit('boom', 2, 0.7);
+    oompah(2, 'G2 B3+D4 | D2 B3+D4 | G2 B3+F4 | F2 B3+F4');
+    tune(2, 'G4 D5 G4 E5 | B4 F5 D5 G5');
+    m.drums(2, { kick: 'x.x.x.x.', snare: '.x.x.x.x', hat: 'xxxxxxxx' }, { step: 0.5, vol: 0.8 });
+    slide(2.1, 260, 2100, 3.7, 0.5);
 
-    // the sky: a waltz, two bars and the start of a third. Nobody has wound it up any further than that
+    // the sky: a waltz, a bar and the start of the next. Nobody has wound it up any further than that
     const b2 = m.shot(2);
     m.hit('pop', b2 + 0.4, 0.5, 0.8);
     m.air(b2, 9, 700, 0.5);
-    m.seq('musicbox', b2, 'G5 E6 - | G5 F6 -', { step: 1, vol: 1 });
-    m.seq('musicbox', b2 + 2, 'D6 | . . B5', { step: 0.5, vol: 0.5 });
-    m.seq('pizz', b2, 'C3 E4+G4 E4+G4 | G2 F4+B4 F4+B4', { step: 1, vol: 0.55, gate: 0.5 });
-    m.seq('strings', b2, 'C4+G4 - - | B3+G4 - -', { step: 1, vol: 0.4 });
-    m.seq('flute', b2 + 3.5, 'D5 E5 F5 - B4', { step: 0.5, vol: 0.5 });
+    m.seq('musicbox', b2, 'G5 E6 - G5', { step: 1, vol: 1 });
+    m.seq('musicbox', b2 + 2, 'D6 C6', { step: 0.5, vol: 0.5 });
+    m.seq('pizz', b2, 'C3 E4+G4 E4+G4 C3', { step: 1, vol: 0.55, gate: 0.5 });
+    m.seq('strings', b2, 'C4+G4 - - -', { step: 1, vol: 0.4 });
+    m.note('bell', b2 + 2.3, 'C6+G6', 1, 0.5); // the counter stops
 
     const b3 = m.shot(3);
-    m.note('musicbox', b3, 'G5', 1, 0.9).note('pizz', b3, 'C3', 0.5, 0.5);
-    m.seq('kazoo', b3 + 0.8, 'G4 . E4', { step: 0.18, vol: 0.5 });
-    m.hit('pop', b3 + 1.3, 0.8, 0.6);
+    m.note('musicbox', b3, 'F6', 1, 0.8).note('pizz', b3, 'G2', 0.5, 0.5);
+    m.seq('kazoo', b3 + 0.7, 'G4 . E4', { step: 0.18, vol: 0.5 });
+    m.hit('pop', b3 + 1.2, 0.8, 0.6).hit('tick', b3 + 1.9, 1.2);
     slide(b3 + 1.9, 900, 260, 0.6, 0.55);
-    m.hit('pop', b3 + 2.3, 0.6, 0.9);
-    slide(b3 + 2.55, 1300, 700, 0.45, 0.4);
+    slide(b3 + 2.5, 1300, 700, 0.45, 0.4);
 
     // down: everything on the two chords that want most to go home, faster and faster
     const b4 = m.shot(4);
@@ -626,55 +689,37 @@ export default {
     m.seq('tuba', hit + 1, 'G2 D3 G2 E3', { step: 0.5, gate: 0.6, vol: 1 });
     m.drums(hit + 1, { kick: 'x.x.', hat: '.x.x' }, { step: 0.5, vol: 0.5 });
     slide(hit + 2, 300, 2600, 1, 0.55);
-    m.note('bell', hit + 3.35, 'G6', 1, 0.6);
+
+    // higher than anybody meant. It is quiet there
+    const b7 = m.shot(7);
+    m.air(b7, 2.4, 300, 0.6);
+    m.note('pad', b7, 'C4+G4+D5', 2.2, 0.8).seq('theremin', b7, 'G5 - B5 - A5', { step: 0.42, vol: 0.45 });
+    m.hit('impact', b7 + 0.4, 0.6).note('choir', b7 + 0.4, 'C4+G4+E5', 1.4, 0.6);
+    m.seq('musicbox', b7 + 0.5, 'G6 D6 B6 E6 G6', { step: 0.25, vol: 0.4 });
+    m.hit('pop', b7 + 1.8, 0.8, 0.6);
+    slide(b7 + 2.05, 2000, 900, 0.5, 0.5);
 
     // the argument: no no no, says the kazoo; mm-hm, says the tuba
-    const b7 = m.shot(7);
-    m.seq('pizz', b7, 'G3 . B3 .', { step: 0.35, vol: 0.6 });
-    m.seq('kazoo', b7 + 1.5, 'D5 C#5 . D5 C#5 . D5 C#5 . D5 C#5 .', { step: 0.18, vol: 0.75 });
-    m.seq('tuba', b7 + 1.5, '. G2 B2 . G2 B2 . ', { step: 0.32, gate: 0.7, vol: 1 });
-    m.drums(b7 + 1, { rim: 'x.x.x.', hat: '.x.x.x' }, { step: 0.5, vol: 0.5 });
-    roll(b7 + 3.7, 1.3, 0.2, 0.8);
-    m.note('timpani', b7 + 3.7, 'D2', 1.2, 0.9);
-    m.seq('kazoo', b7 + 4, 'D5 - E5 -', { step: 0.25, vol: 0.7 });
+    const b8 = m.shot(8);
+    m.hit('stomp', b8 + 0.2, 0.9).hit('crash', b8 + 0.2, 0.4).note('accordion', b8 + 0.2, 'G3+B3+D4', 0.35, 0.8);
+    m.seq('kazoo', b8 + 0.7, 'D5 C#5 . D5 C#5 . D5 C#5 . D5', { step: 0.19, vol: 0.75 });
+    m.seq('tuba', b8 + 0.7, '. G2 B2 . G2 B2', { step: 0.32, gate: 0.7, vol: 1 });
+    m.drums(b8 + 0.5, { rim: 'x.x.', hat: '.x.x' }, { step: 0.5, vol: 0.5 });
+    roll(b8 + 2.6, 1.4, 0.2, 0.8);
+    m.note('timpani', b8 + 2.6, 'D2', 1.2, 0.9);
+    m.seq('kazoo', b8 + 2.9, 'D5 - E5 -', { step: 0.25, vol: 0.7 });
 
     // the card: all of it, from everybody; and then a drum roll, because here he comes
     const e = m.shot('splash');
     m.hit('impact', e, 0.9).hit('crash', e, 0.8);
-    tune(e, 'G4 D5 G4 E5 | G4 F#5 G4 G5 | C5 A5 F#5 D5 | G5 . . >G5');
-    m.seq('brass', e, 'B3+D4 - | C4+E4 - | A3+C4+F#4 - | B3+D4+G4 .', { step: 1, vol: 0.6 });
-    oompah(e, 'G2 B3+D4 | D2 B3+D4 | G2 B3+D4 | C2 C4+E4 | D2 C4+F#4 | A2 C4+F#4 | G2 B3+D4');
-    m.note('tuba', e + 7.5, 'G1', 0.4, 1.1).note('accordion', e + 7.5, 'G3+B3+D4', 0.3, 0.9);
-    m.drums(e, { kick: 'x.x.x.x.x.x.x..X', snare: '.x.x.x.x.x.x.x.X', hat: 'xxxxxxxxxxxxxx' }, { step: 0.5, vol: 0.85 });
-    m.hit('crash', e + 7.5, 0.6);
-    roll(e + 8, 1, 0.12, 0.3);
-    slide(e + 8, 2350, 1480, 1, 0.45);
+    tune(e, 'G4 D5 G4 E5 | G4 F#5 G4 G5 | C5 A5 F#5 D5 | G5');
+    m.seq('brass', e, 'B3+D4 - | C4+E4 - | A3+C4+F#4 - | B3+D4+G4', { step: 1, vol: 0.6, gate: 0.5 });
+    oompah(e, 'G2 B3+D4 | D2 B3+D4 | G2 B3+D4 | C2 C4+E4 | D2 C4+F#4 | A2 C4+F#4');
+    m.note('tuba', e + 6, 'G2', 0.4).hit('kick', e + 6, 1);
+    m.drums(e, { kick: 'x.x.x.x.x.x.', snare: '.x.x.x.x.x.x', hat: 'xxxxxxxxxxxx' }, { step: 0.5, vol: 0.85 });
+    roll(e + 6.5, 1, 0.12, 0.4);
+    slide(e + 6.5, 2350, 1480, 1, 0.45);
   },
 
-  splash: {
-    len: 9 * B,
-    side: 1,
-    yaw: -0.18,
-    cam: { fov: 27, dist: 4.9, aim: 1.25, up: 1.1 },
-    tall: { name: 41, hero: -11, tag: -32 },
-    look: { hemi: { sky: 0xf0f4ff, ground: 0xc8c4d8, intensity: 2.6 }, fill: { color: 0xd8e0ff, intensity: 1.2 } },
-    colors: { bg: 0xf2562e, bg2: 0xd8321e, slab: 0x6fd0fb, slab2: 0x2a8ae4, name: 0xfffbe8, name2: 0xffdc6a, edge: 0x14284a, band: 0x14284a, tag: 0xfffbe8 },
-    pattern: rushing,
-    play(s, t) {
-      const p = s.card;
-      const again = ease.back(span(t, 7.6 * B, 8.2 * B)); // here he comes
-      p.eyes = 'none';
-      p.mug(again > 0 ? 'shine' : 'joy', 1, 0.7 + 0.35 * wob(t, 3) * (1 - again), 0.35);
-      p.face = 'fright';
-      const kick = 0.12 * wob(t, 1.6);
-      p.wide = 0.75;
-      p.tusk = { pitch: -0.6, rise: 0.12, roll: 0.05 * wob(t, 0.7), nod: 0.62 - 0.25 * again, turn: 0.1, tilt: 0.12, tail: 1.6, u0: 1.75 + kick, u1: 1.6 - kick, u2: -0.2, u3: -0.35, f0: 0.35, f1: 0.5, f2: 0.6, f3: 0.8 };
-      p.snik = { up: 0.05, lean: 0.75, twist: 0.1, look: [0.12 * wob(t, 5) * (1 - again), -0.2 - 0.35 * again, 0.1], jaw: 1, R: [-0.5, 0.95, 0.05], poleR: [-1, 0, -0.2], aim: [-0.3, 1, 0], L: [0.5, 0.95, 0.05], poleL: [1, 0, -0.2] };
-    },
-    // his shadow comes down over the card, and we are back where we started
-    front(L, t) {
-      const k = ease.in(span(t, 8 * B, 9 * B));
-      if (k > 0) L.circle(0, lerp(125, 20, k), 74, 0x14284a, { alpha: 0.4 });
-    },
-  },
+  end: roster({ len: 7.5 * B }),
 };

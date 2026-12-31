@@ -1,225 +1,25 @@
 // Enemies: type table, pooled instances, instanced rendering, the spawn director and the stage bosses.
-// All creature designs are original, sculpted from soft shapes (sculpt.js).
+// The horde is a box of wind-up toys (toys.js); the bosses are sculpted from soft shapes (sculpt.js).
 
 import * as THREE from 'three';
-import { groundShade, sculpt, ell, cap, rbox, torus, tube, both } from './geo.js';
+import { sculpt, ell, cap, rbox, torus, tube, both } from './geo.js';
 import { lit, glow, ink, outline, hooks, GLOW_ATTR, RIM, SEE_THROUGH } from './gfx.js';
 import { SpatialHash, clamp, TAU, weightedPick } from './util.js';
 import { GAME, COOP, SCALING, MELEE, STILTS, NATTER, threatOf } from './config.js';
 import { hurtNatter } from './natter.js';
+import { buildToy } from './toys.js';
 
 // Models face +Z. Feet at y = 0. Parts tagged `anim` are moved by the vertex shader (legs
-// swing, tails sway, heads bob), so a few hundred creatures animate with no per-frame CPU work.
-// `coarse` builds the same creature from about a third of the triangles (the lowest graphics level).
-// How coarsely creatures are sculpted (a multiple of each model's own grid size). Hundreds are on
-// screen at once and every one is drawn again for its ink line and for each shadow cascade, so
-// they are kept to about 1,500 triangles; the Minimal graphics level halves that again.
+// swing, jaws chatter, heads bob), so a few hundred creatures animate with no per-frame CPU work.
+// Hundreds are on screen at once and every one is drawn again for its ink line and for each
+// shadow cascade, so they are kept to about 1,500 triangles. `rough` is how coarsely one is
+// built: above 1.45 (the Minimal graphics level, and the films' herds of hundreds) it is the same
+// toy from plain boxes, at well under half of that.
 const ROUGH_PLAY = 1.3;
 const ROUGH_LITE = 1.8;
 
 export function buildGeo(id, rough = ROUGH_PLAY) {
-  const q = rough;
-  const dl = rough > 1.45 ? 0 : 1;
-  const leg = (phase, swing = 0.6, pivot = 0.4) => ({ anim: { swing, phase, pivot } });
-  const eye = (x, y, z, r, tilt = 0) => [
-    ell(0xffffff, x, y, z, r, r * 1.12, r * 0.6, { detail: true, rot: [0, 0, tilt] }),
-    ell(0x1a0d16, x * 0.96, y - r * 0.08, z + r * 0.42, r * 0.5, r * 0.62, r * 0.3, { detail: true }),
-    ell(0xffffff, x * 0.96 + r * 0.16, y + r * 0.2, z + r * 0.66, r * 0.14, r * 0.14, r * 0.1, { detail: true }),
-  ];
-  switch (id) {
-    case 'grub': {
-      // a round, hopping pest: all belly, two feelers, a stub of a tail
-      const body = 0xc04684;
-      const dark = 0x7d2a58;
-      const hop = { lift: 0.03, phase: 0 };
-      return groundShade(
-        sculpt(
-          [
-            ell(body, 0, 0.56, 0, 0.56, 0.5, 0.6, { top: 0xe070a8, shade: [0.82, 1.08], anim: hop }),
-            ell(0xf4b0cf, 0, 0.4, 0.3, 0.37, 0.28, 0.34, { kc: 0.05, anim: hop }),
-            ell(0xe070a8, 0, 0.6, 0.55, 0.17, 0.11, 0.1, { anim: hop }),
-            ell(0x4a1436, 0, 0.5, 0.6, 0.085, 0.035, 0.05, { detail: true }),
-            cap(dark, 0, 0.6, -0.5, 0, 0.82, -0.78, 0.13, 0.04, { anim: hop }),
-            ...both((s) => [
-              ell(dark, s * 0.28, 0.1, 0.1, 0.18, 0.13, 0.27, leg(s > 0 ? 0 : 3.14, 0.7, 0.3)),
-              cap(dark, s * 0.14, 0.96, 0.05, s * 0.25, 1.27, 0.12, 0.055, 0.035, { solid: true, anim: hop }),
-              ell(0xffe66a, s * 0.26, 1.31, 0.13, 0.075, 0.075, 0.075, { glow: 1.8, detail: true }),
-              ...eye(s * 0.21, 0.78, 0.44, 0.15, -s * 0.2),
-            ]),
-          ],
-          { cell: 0.085 * q, floor: 0, detailLevel: dl },
-        ),
-        0,
-        0.7,
-        0.78,
-      );
-    }
-    case 'skitter': {
-      // a beetle that runs low: domed shell, one lamp of an eye, six jointed legs
-      const shell = 0x7d4ad8;
-      const limb = 0x2c1b52;
-      const parts = [
-        ell(shell, 0, 0.44, -0.14, 0.38, 0.25, 0.5, { top: 0xa67cf0, shade: [0.72, 1.12] }),
-        ell(0xb690f5, 0, 0.6, -0.16, 0.12, 0.09, 0.4, { kc: 0.04 }),
-        ell(0x5a30b0, 0, 0.44, 0.36, 0.27, 0.2, 0.25),
-        ell(0xffe14a, 0, 0.53, 0.55, 0.12, 0.11, 0.09, { glow: 2.2, detail: true }),
-        ell(0x2a1030, 0, 0.53, 0.63, 0.035, 0.075, 0.03, { detail: true }),
-        ...both((s) => cap(0xffb03a, s * 0.13, 0.36, 0.52, s * 0.06, 0.28, 0.76, 0.06, 0.025, { glow: 0.6, solid: true })),
-      ];
-      for (let i = 0; i < 3; i++) {
-        const z = 0.28 - i * 0.3;
-        const out = (1 - i) * 0.1;
-        for (const s of [1, -1]) {
-          const ph = (i % 2 ? 0 : 3.14) + (s > 0 ? 0 : 3.14);
-          parts.push(cap(limb, s * 0.26, 0.4, z, s * 0.62, 0.62, z + out, 0.065, 0.05, { solid: true, anim: { swing: 0.5, phase: ph, pivot: 0.66 } }));
-          parts.push(cap(limb, s * 0.62, 0.62, z + out, s * 0.8, 0.04, z + out * 1.6, 0.05, 0.03, { solid: true, anim: { swing: 0.9, lift: 0.04, phase: ph, pivot: 0.66 } }));
-        }
-      }
-      return sculpt(parts, { cell: 0.072 * q, floor: 0, k: 0.05, detailLevel: dl });
-    }
-    case 'brute': {
-      // an ogre built like a boulder: no neck, arms to the ground, tusks and a pair of horns
-      const hide = 0xa24836;
-      const deep = 0x6e2c22;
-      const bone = 0xf0e6cc;
-      return groundShade(
-        sculpt(
-          [
-            ell(hide, 0, 1.5, 0, 0.9, 0.78, 0.66, { top: 0xc0604a, shade: [0.85, 1.08] }),
-            ell(hide, 0, 0.98, 0.04, 0.74, 0.62, 0.6),
-            ell(0xd28a6a, 0, 1.12, 0.4, 0.5, 0.56, 0.3, { kc: 0.07 }),
-            rbox(0x3a1812, 0, 0.66, 0, 0.9, 0.1, 0.75, { paint: true }),
-            ell(deep, 0, 2.2, 0.16, 0.42, 0.38, 0.42),
-            ell(deep, 0, 2.0, 0.42, 0.32, 0.18, 0.22),
-            ell(deep, 0, 2.36, 0.42, 0.36, 0.1, 0.16),
-            ...both((s) => [
-              ...tube(bone, [[s * 0.28, 2.4, 0.1], [s * 0.52, 2.6, 0.1], [s * 0.58, 2.92, 0.18]], [0.13, 0.1, 0.03], { k: 0.04 }),
-              cap(bone, s * 0.2, 2.0, 0.58, s * 0.25, 2.24, 0.64, 0.065, 0.025, { detail: true }),
-              ell(0xffd27a, s * 0.17, 2.24, 0.52, 0.08, 0.055, 0.05, { glow: 2.4, detail: true, rot: [0, 0, -s * 0.3] }),
-              ell(deep, s * 1.0, 1.95, 0.02, 0.44, 0.36, 0.46),
-              cap(bone, s * 1.06, 2.2, 0, s * 1.2, 2.56, 0, 0.12, 0.035, { k: 0.05 }),
-              cap(hide, s * 1.08, 1.8, 0.05, s * 1.12, 0.95, 0.12, 0.3, 0.26, { anim: { swing: 0.42, phase: s > 0 ? 0 : 3.14, pivot: 1.9 } }),
-              ell(deep, s * 1.12, 0.52, 0.16, 0.37, 0.35, 0.4, { anim: { swing: 0.42, phase: s > 0 ? 0 : 3.14, pivot: 1.9 } }),
-              cap(deep, s * 0.42, 0.72, 0, s * 0.44, 0.26, 0.04, 0.33, 0.31, leg(s > 0 ? 3.14 : 0, 0.55, 0.7)),
-              ell(deep, s * 0.46, 0.14, 0.14, 0.32, 0.16, 0.44, leg(s > 0 ? 3.14 : 0, 0.55, 0.7)),
-            ]),
-          ],
-          { cell: 0.15 * q, floor: 0, detailLevel: dl },
-        ),
-        0,
-        1.4,
-        0.78,
-      );
-    }
-    case 'spitter': {
-      // a robed thing on three roots, with a trumpet of a mouth that holds its next shot
-      const robe = 0x1f8f88;
-      const bob = { lift: 0.05, phase: 0 };
-      const parts = [
-        cap(robe, 0, 0.36, 0, 0, 1.2, 0, 0.47, 0.17, { top: 0x4fc9be, shade: [0.75, 1.1] }),
-        cap(0x3fb4aa, 0, 1.18, 0, 0, 1.5, 0.05, 0.16, 0.14, { anim: bob }),
-        ell(0x7fe6da, 0, 1.58, 0.06, 0.38, 0.34, 0.38, { shade: [0.8, 1.12], anim: bob }),
-        cap(0x4fc9be, 0, 1.55, 0.3, 0, 1.55, 0.56, 0.2, 0.2, { anim: bob }),
-        ell(0x0e4a46, 0, 1.55, 0.7, 0.14, 0.14, 0.2, { cut: true, k: 0.03, anim: bob }),
-        ell(0xff4f9a, 0, 1.55, 0.54, 0.11, 0.11, 0.11, { glow: 2.6, detail: true, anim: bob }),
-        ...both((s) => [
-          ell(0x4fc9be, s * 0.4, 1.8, -0.1, 0.13, 0.27, 0.07, { rot: [0, 0, -s * 0.6], solid: true, anim: bob }),
-          ell(0x0d2a2c, s * 0.2, 1.76, 0.3, 0.055, 0.07, 0.04, { detail: true, anim: bob }),
-        ]),
-      ];
-      for (let i = 0; i < 3; i++) {
-        const a = i * 2.094 + 0.52;
-        parts.push(cap(0x136a65, Math.sin(a) * 0.2, 0.3, Math.cos(a) * 0.2, Math.sin(a) * 0.5, 0.08, Math.cos(a) * 0.5, 0.2, 0.1));
-      }
-      return groundShade(sculpt(parts, { cell: 0.09 * q, floor: 0, detailLevel: dl }), 0, 0.9, 0.76);
-    }
-    case 'wisp': {
-      // a will-o'-the-wisp: a bright head trailing three tongues of flame
-      const tail = (x, y, len, r, ph) =>
-        tube(0x3a8fd1, [[x, y, -0.15], [x * 1.3, y - 0.04, -0.15 - len * 0.5], [x * 1.1, y + 0.08, -0.15 - len]], [r, r * 0.62, 0.03], { glow: 0.3, k: 0.08, anim: { sway: 0.55, phase: ph } });
-      return sculpt(
-        [
-          ell(0x8fe0ff, 0, 0.5, 0, 0.36, 0.36, 0.36, { glow: 0.75, top: 0xd8f6ff, shade: [0.85, 1.15] }),
-          ...tail(0, 0.5, 0.95, 0.3, 0),
-          ...tail(0.2, 0.42, 0.62, 0.15, 1.5),
-          ...tail(-0.2, 0.42, 0.62, 0.15, 3.0),
-          ...both((s) => ell(0x0d2233, s * 0.14, 0.56, 0.31, 0.065, 0.1, 0.045, { detail: true, rot: [0, 0, -s * 0.25] })),
-        ],
-        { cell: 0.075 * q, k: 0.1, detailLevel: dl },
-      );
-    }
-    case 'bloat': {
-      // a puffed-up bomb on two feet, bristling, lit from inside
-      const spike = 0x3a1410;
-      const parts = [
-        ell(0xe8622a, 0, 0.84, 0, 0.75, 0.72, 0.75, { top: 0xffa04a, shade: [0.75, 1.1], glow: 0.35 }),
-        ell(0xffd27a, 0, 0.62, 0.42, 0.42, 0.36, 0.36, { glow: 0.9, kc: 0.08 }),
-        ell(spike, 0, 0.7, 0.7, 0.2, 0.035, 0.06, { detail: true }),
-        ...both((s) => [
-          ell(spike, s * 0.3, 0.1, 0.1, 0.19, 0.13, 0.26, leg(s > 0 ? 0 : 3.14, 0.6, 0.3)),
-          ell(0x241208, s * 0.27, 1.02, 0.66, 0.085, 0.12, 0.06, { detail: true, rot: [0, 0, -s * 0.5] }),
-          cap(spike, s * 0.14, 1.2, 0.62, s * 0.42, 1.3, 0.58, 0.05, 0.035, { detail: true }),
-        ]),
-      ];
-      for (const d of [[0, 1, 0], [0.82, 0.5, 0], [-0.82, 0.5, 0], [0, 0.5, -0.86], [0.55, 0.72, -0.5], [-0.55, 0.72, -0.5], [0.6, 0.7, 0.45], [-0.6, 0.7, 0.45], [0.62, 0.1, -0.7], [-0.62, 0.1, -0.7]]) {
-        const l = Math.hypot(d[0], d[1], d[2]);
-        const x = d[0] / l;
-        const y = d[1] / l;
-        const z = d[2] / l;
-        parts.push(cap(spike, x * 0.66, 0.84 + y * 0.64, z * 0.66, x * 1.08, 0.84 + y * 1.06, z * 1.08, 0.15, 0.025, { k: 0.05, kc: 0.03 }));
-      }
-      return groundShade(sculpt(parts, { cell: 0.105 * q, floor: 0, detailLevel: dl }), 0, 0.8, 0.8);
-    }
-    case 'lancer': {
-      // a low, armoured runner behind one long horn
-      const hide = 0x4a5a78;
-      const dark = 0x2a3348;
-      const horn = 0xffc266;
-      const nod = { lift: 0.03, phase: 0 };
-      const parts = [
-        ell(hide, 0, 0.9, -0.18, 0.44, 0.4, 0.78, { top: 0x7088b4, shade: [0.75, 1.1] }),
-        ell(0xb9c6dc, 0, 0.7, -0.1, 0.3, 0.22, 0.6, { kc: 0.06 }),
-        ...[0.25, -0.2, -0.62].map((z, i) => ell(0x8296bc, 0, 1.26 - i * 0.04, z, 0.25 - i * 0.03, 0.14, 0.24, { k: 0.04, kc: 0.03 })),
-        ell(dark, 0, 0.92, 0.7, 0.34, 0.32, 0.36, { anim: nod }),
-        ell(dark, 0, 1.2, 0.56, 0.3, 0.14, 0.22, { anim: nod }),
-        ...tube(horn, [[0, 0.96, 0.95], [0, 1.0, 1.6], [0, 1.12, 2.3]], [0.16, 0.1, 0.03], { glow: 0.7, k: 0.06, kc: 0.03, anim: nod }),
-        ...tube(dark, [[0, 0.98, -0.86], [0, 1.12, -1.16], [0, 1.02, -1.4]], [0.14, 0.115, 0.09], { anim: { sway: 0.5, phase: 1 } }),
-        ...both((s) => [
-          ell(0xff6a3a, s * 0.25, 1.04, 0.9, 0.075, 0.05, 0.06, { glow: 2.6, detail: true, rot: [0, 0, -s * 0.35], anim: nod }),
-          cap(dark, s * 0.32, 0.5, 0.78, s * 0.3, 0.3, 0.92, 0.07, 0.03, { detail: true, anim: nod }),
-        ]),
-      ];
-      for (const s of [1, -1]) {
-        for (const fz of [0.36, -0.6]) {
-          const ph = (s > 0 ? 0 : 3.14) + (fz > 0 ? 0 : 3.14);
-          parts.push(cap(dark, s * 0.32, 0.72, fz, s * 0.36, 0.14, fz + 0.04, 0.17, 0.12, leg(ph, 0.8, 0.66)));
-        }
-      }
-      return groundShade(sculpt(parts, { cell: 0.105 * q, floor: 0, detailLevel: dl }), 0, 0.9, 0.78);
-    }
-    case 'shade':
-    default: {
-      // a hooded wraith: nothing in the hood but two lights, and a cloak that ends in tatters
-      const cloak = 0x3a3060;
-      const drift = (phase, amt = 0.16) => ({ anim: { sway: amt, phase, pivot: 1.5 } });
-      const parts = [
-        cap(cloak, 0, 0.55, 0, 0, 1.4, 0, 0.42, 0.27, { top: 0x6a5aa8, shade: [0.62, 1.1], ...drift(0) }),
-        ell(0x4e4384, 0, 1.58, 0.02, 0.37, 0.39, 0.39, { shade: [0.75, 1.12] }),
-        cap(0x4e4384, 0, 1.82, -0.12, 0, 2.02, -0.36, 0.19, 0.04),
-        ell(0x0c0816, 0, 1.54, 0.34, 0.25, 0.25, 0.26, { cut: true, k: 0.04 }),
-        ...both((s) => [
-          ell(0xff4a4a, s * 0.11, 1.57, 0.17, 0.065, 0.04, 0.04, { glow: 3.2, detail: true, rot: [0, 0, -s * 0.3] }),
-          ...tube(0x54468a, [[s * 0.32, 1.3, 0.05], [s * 0.56, 1.0, 0.24], [s * 0.5, 0.74, 0.52]], [0.11, 0.085, 0.045], { anim: { sway: 0.2, phase: s > 0 ? 0.5 : 2.5, pivot: 1.6 } }),
-        ]),
-      ];
-      for (let i = 0; i < 6; i++) {
-        const a = i * 1.047 + 0.3;
-        const r = 0.3;
-        parts.push(cap(0x2a2248, Math.sin(a) * r, 0.5, Math.cos(a) * r, Math.sin(a) * r * 1.25, 0.02 + (i % 2) * 0.14, Math.cos(a) * r * 1.25, 0.17, 0.04, drift(i, 0.22)));
-      }
-      return sculpt(parts, { cell: 0.09 * q, detailLevel: dl });
-    }
-  }
+  return buildToy(id, rough <= 1.45);
 }
 
 // One material for every creature. aState is per instance: walk-cycle phase, hit flash, elite.
@@ -248,6 +48,12 @@ const ENEMY_HOOKS = {
 `,
 };
 
+// The horde's ink line. It moves with the walk cycle, as the body does. The toys are flat-faced,
+// so it is pushed out along aHull (toys.js), not the normals, or it would come apart at every
+// edge; and it is drawn a little further off than it is, so a toy made of forty boxes keeps the
+// line round the whole of it and not one round every tooth and rivet.
+const TOY_LINE = { vertexPars: ENEMY_HOOKS.vertexPars + 'attribute vec3 aHull;\n', vertex: ENEMY_HOOKS.vertex, normal: 'aHull', behind: 0.3 };
+
 /**
  * The creatures' material and ink line for the hero films (cine/actor.js: Mobs). The same, but solid
  * right up to the lens: in a film a creature that fills the frame is meant to.
@@ -256,7 +62,7 @@ export function filmMaterials() {
   const solid = { ...ENEMY_HOOKS, albedo: ENEMY_HOOKS.albedo.replace(SEE_THROUGH(1.2, 4.2), '') };
   return {
     mat: lit({ key: 'enemyfilm', ...hooks(GLOW_ATTR, solid) }),
-    line: ink({ key: 'enemyfilm', vertexPars: ENEMY_HOOKS.vertexPars, vertex: ENEMY_HOOKS.vertex }),
+    line: ink({ key: 'enemyfilm', ...TOY_LINE }),
   };
 }
 
@@ -307,7 +113,7 @@ export class Enemies {
     this.meshes = {};
     const mat = lit({ key: 'enemy', ...hooks(GLOW_ATTR, ENEMY_HOOKS) });
     // the ink line moves with the walk cycle, and thins out near the lens with the body
-    const line = ink({ key: 'enemy', vertexPars: ENEMY_HOOKS.vertexPars, vertex: ENEMY_HOOKS.vertex, albedo: SEE_THROUGH(1.2, 4.2) });
+    const line = ink({ key: 'enemy', ...TOY_LINE, albedo: SEE_THROUGH(1.2, 4.2) });
     this.fine = {};
     this.coarse = {};
     this.lite = false;

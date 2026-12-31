@@ -259,7 +259,7 @@ function close(s, t, snaps, { z = 0, gap = 0.15, at = 1 } = {}) {
 
 // ------------------------------------------------------------------ what he does
 
-const FIST = [0, -0.29, 0]; // on a forearm
+export const FIST = [0, -0.29, 0]; // on a forearm
 const CURL = [0.05, 0.24, 0.36]; // on the roll of his hair, where one will not lie down
 
 /**
@@ -284,7 +284,7 @@ function enter(s, what, ...cast) {
 }
 
 /** Turn a thing in a fist to lie along `to` with its underside to `down`, both in the space of `bone`. */
-function lay(thing, to, down, bone) {
+export function lay(thing, to, down, bone) {
   const z = _a.fromArray(to).normalize().clone();
   const y = _p.fromArray(down).negate().clone();
   y.addScaledVector(z, -y.dot(z)).normalize();
@@ -302,7 +302,7 @@ function stroke(s, k, off = 0) {
 const combing = (s, b) => (b % 2 < 1 ? stroke(s, ease.io(b % 1)) : stroke(s, 1 - ease.io(b % 1), arc(b % 1)));
 
 /** The gun in his fist at `at`, pointing along `to`, both in the chest's space. */
-function aim(s, at, to) {
+export function aim(s, at, to) {
   s.hero.hand('R', at, { pole: [-1, -0.6, 0.3], stretch: 1.8 });
   s.hero.onPose = (r) => lay(r.gun, to, [0, -1, -0.01], r.chest);
 }

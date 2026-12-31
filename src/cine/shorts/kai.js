@@ -1,8 +1,10 @@
-// Kai's short. His drink is warm. He is sitting on the frozen heads of the last horde, a very long way
-// up, and the next one has built itself into a tower to get at him. He gives his coconut to the first
-// of them to arrive, surfs down the rest, and clicks his fingers: the cold goes up the tower from its
-// foot to its tip, where the one with his drink is still, with great care, holding it. It drops. He
-// puts a hand out. That is better. And there he sits, on their frozen heads, until it gets warm.
+// Kai's short. "DON'T TOUCH HIS DRINK", says the first frame. He is sitting on the frozen heads of the
+// last horde, a very long way up, and the next one, a thousand of them, has built itself into a tower to
+// get at him. One of them touches his drink. So he surfs down the rest, with a counter running up, and
+// clicks his fingers: the cold goes up the tower from its foot to its tip, where the thief is still, with
+// great care, holding it. That makes a thousand. It drops. He puts a hand out. Colder than it was.
+//
+// It goes round: the grid falls into his picture on it, and there he sits, with a drink.
 
 import * as THREE from 'three';
 import { P, GEO, lathe } from '../../geo.js';
@@ -11,13 +13,17 @@ import { lit } from '../../gfx.js';
 import { frozen, sheet, herd, grin, fresh, crouch, ticks, bar } from '../films/kai.js';
 import { key, span, ease, lerp, clamp, arc, PI, TAU, mulberry32 } from '../kit.js';
 import { sunAt, mood } from '../looks.js';
+import { roster } from '../roster.js';
+import { commas, shout } from '../type.js';
 
 const PINK = 0xff4d8d;
 const AQUA = 0x35cfd8;
 const CREAM = 0xfff2dc;
 const NAVY = 0x0a2440;
 const BEAT = 60 / 168;
-const SNAP = 4 * BEAT; // when his fingers click
+const SNAP = 3 * BEAT; // when his fingers click
+const GOT = 1.5 * BEAT; // when the cold gets to the last of them
+const CAUGHT = BEAT; // and when his drink gets back to him
 
 /** Noon on a very small island. */
 const DAY = mood('dunes', {
@@ -287,7 +293,7 @@ function heap(s) {
 
 // ------------------------------------------------------------------ Kai
 
-const TOP = 37; // how high up he sits
+export const TOP = 37; // how high up he sits
 const SIT = { lean: -0.45, drop: 0.5, legL: 1.25, kneeL: 1.15, legR: 1.75, kneeR: 1.85, splay: 0.12, armL: 0.2, elbL: 0.4, twist: 0, head: 0 };
 const SIP = [-0.02, -0.5, 0.36]; // the fist under his coconut, with the straw to his lips (from his neck)
 const AWAY = [-0.46, 0.36, 0.42]; // and held off to look at (from his waist)
@@ -305,7 +311,7 @@ function park(h, x, y, z, k = 0) {
 }
 
 /** On the heap with his seat at (0, y, 0), his board stood behind him and his drink in his right hand. */
-function lounge(h, y) {
+export function lounge(h, y) {
   fresh(h).place(0, 0, 0, y - 0.36);
   h.plant = false;
   h.state = 'RUN';
@@ -316,34 +322,22 @@ function lounge(h, y) {
 }
 
 /** His coconut on top of his right (or left) fist. */
-function inHand(s, h, side = 'R', drink = s.coco) {
+export function inHand(s, h, side = 'R', drink = s.coco) {
   const p = h.point(`fore${side}`, [0, -0.29, 0]);
   drink.position.copy(p).y += 0.05;
   drink.position.z += 0.05;
   drink.rotation.set(0, h.yaw, 0);
 }
 
-/**
- * The film goes round: the card's last moment and the first shot are one move of the lens, up from
- * the card (0) until the island is seen under him (1). `y` is how high he sits.
- */
-const CARD = { pos: [0, 0.75, 4.5], at: [0, 0.3, 0], fov: 27, down: -0.205 };
-const HIGH = { pos: [0, 4.0, 4.4], at: [0, -3.3, 0], fov: 55 };
-function soar(s, k, y) {
-  const [p, q] = [CARD.pos.map((v, i) => lerp(v, HIGH.pos[i], k)), CARD.at.map((v, i) => lerp(v, HIGH.at[i], k))];
-  s.cam.set([p[0], p[1] + y, p[2]], [q[0], q[1] + y, q[2]], lerp(CARD.fov, HIGH.fov, k), 0).shift(0, CARD.down * (1 - k));
-}
-const JOIN = 0.72; // how much of it is on the card
-
 /** A point for a lens at `p` to look at: `yaw` round from straight at the tower, `up` radians over the level. */
 const from = (p, yaw, up) => [p[0] + Math.sin(yaw) * Math.cos(up) * 9, p[1] + Math.sin(up) * 9, p[2] - Math.cos(yaw) * Math.cos(up) * 9];
 
 /** His friend standing with its feet at (x, y, z). */
-function stand(m, x, y, z, yaw = 0) {
+export function stand(m, x, y, z, yaw = 0) {
   Object.assign(m, { x, y, z, yaw, pitch: 0, roll: 0, walk: 0, air: false, scale: 0.85, sx: 1, sy: 1, sz: 1, flash: 0 });
 }
 /** `drink` on its head. */
-function onHead(m, drink) {
+export function onHead(m, drink) {
   drink.position.set(m.x, m.y + 1.16 * m.scale * m.sy, m.z);
   drink.rotation.set(m.pitch * 0.4, m.yaw, m.roll);
 }
@@ -397,39 +391,33 @@ function spray(s, t, dt, vy, n = 170) {
 /** Where his board has frozen the tower, when it touched `top` metres up and has come down to `up`. */
 const streak = (top, up) => (at, a, p) => (at > up && at < top && Math.abs(p.x) < 0.75 + 0.25 * Math.sin(at * 2.1) + 0.03 * (at - up) && p.z > 0 ? 1 : 0);
 
-/** The set as the first shots have it, `by` metres up: 0, or on the card whatever brings the seat to where the card has it. */
-function climbUp(s, by) {
+/** The set as the first shots have it. */
+function climbUp(s) {
   s.tower.shape({ long: TOP - 1.6 });
-  for (const m of [...s.tower.parts, ...s.land]) m.position.y = by;
-  for (const m of s.heap) m.position.y = by + TOP;
+  for (const m of [...s.tower.parts, ...s.land]) m.position.y = 0;
+  for (const m of s.heap) m.position.y = TOP;
 }
 /** And the horde on its way up to him there (for Tower.draw), but clear of his feet. */
 const CLIMB = { look: [0, TOP + 2, 3], size: 0.8, round: PI, climb: 1.4, shy: [new THREE.Vector3(0, TOP - 0.7, 0.8), new THREE.Vector3(0.1, TOP - 1.7, 1)], gap: 1.3 };
 
 // ------------------------------------------------------------------ words
 
-/** `text` slammed in, a letter at a time, `t` seconds ago. */
-function slam(s, text, t, y, size, color, to, shake) {
-  if (t < 0) return;
-  s.ink.text(text, 0, y, size, color, {
-    align: 'center',
-    track: 0.5,
-    to,
-    line: NAVY,
-    lineW: size * 0.09,
-    each: (i) => {
-      const q = span(t, i * 0.035, i * 0.035 + 0.12);
-      return q <= 0 ? null : { scale: lerp(2.2, 1, ease.back(q)), ...shake(i, t) };
-    },
-  });
+/** How many of the thousand are ice, across the top. `since`: seconds since the number was last struck. */
+function tally(s, n, since = 9) {
+  const all = n >= 1000;
+  shout(s.ink, commas(n), 0, 32.5, 12, all ? 0xffffff : 0xf2fdff, all ? 0x35cfd8 : 0x7fe0f4, since, 0.03, NAVY);
+  s.ink.at(0, 21.6, { rot: 0.03, skew: 0.1 }, () => s.ink.text('FROZEN', 0, 0, 3.6, 0xffffff, { align: 'center', track: 1.4, line: NAVY, lineW: 0.45 }));
 }
 
 // ------------------------------------------------------------------ the film
 
+const GRAB = 1.1 * BEAT; // when his drink goes
+const SEEN = 2.6 * BEAT; // and when he finds out
+
 export default {
   id: 'kai',
   name: 'KAI\nFROST',
-  line: 'ICE WITH THAT?',
+  line: 'ICE WITH THAT?', // (the grid at the end does not say it: it is for the title of the video)
   bpm: 168,
   tall: true,
   set: { floor: null, look: DAY },
@@ -445,101 +433,115 @@ export default {
     s.icePal = s.prop(frozen(buildGeo('grub')), { ink: false });
     s.fallen = 0; // how far over his hand it still is
     s.lamp = s.spot({ beam: 0 }); // fresh() puts it out: here it is never lit
-    // a grin for him, and one for the figure on the card
-    s.grins = [s.hero, s.star].map((h) => h.attach('head', s.prop(grin(), { ink: false }), [0.01, 0.085, 0.168]));
-    s.pal = s.mob('grub'); // the one who gets there first
-    for (const h of [s.hero, s.star]) h.rig.board.scale.set(1.15, 1, 1.35);
+    s.smirk = s.hero.attach('head', s.prop(grin(), { ink: false }), [0.01, 0.085, 0.168]);
+    s.pal = s.mob('grub'); // the thief
+    s.hero.rig.board.scale.set(1.15, 1, 1.35);
   },
 
   shots: [
-    // ---- the perch: a quiet drink, a very long way up
+    // ---- 0: the one rule. Close on him and his drink, and then how high up that is, and who is on the way
     {
       beats: 3,
       start(s) {
         s.light(DAY);
-        s.only(s.hero, s.tower.parts, s.heap, s.land, s.coco);
-        climbUp(s, 0);
+        s.only(s.hero, s.tower.parts, s.heap, s.land, s.coco, s.pal);
+        climbUp(s);
         lounge(s.hero, TOP).settle();
       },
       play(s, t) {
-        soar(s, lerp(JOIN, 1.06, ease.out(span(t, 0, 1.07))), TOP);
-        s.tower.draw(t, CLIMB);
+        const k = ease.io(span(t, 0.12, 1.05));
+        const mix3 = (a, b) => a.map((v, i) => lerp(v, b[i], k));
+        const p = mix3([-0.3, 1.75, 4.1], [0, 4.2, 4.6]);
+        const q = mix3([-0.3, -0.05, 0], [0, -3.1, 0]);
+        s.cam.set([p[0], p[1] + TOP, p[2]], [q[0], q[1] + TOP, q[2]], lerp(38, 55, k), 0).shift(0, lerp(-0.13, -0.2, k));
+        // the thief has seen it
+        const near = ease.out(span(t, 0, 0.9));
+        stand(s.pal, -0.98, TOP - 1.3 + 0.3 * near, 0.5, 0.85);
+        s.pal.pitch = -0.3;
+        s.pal.roll = 0.08 * Math.sin(t * 22);
+        s.hero.look(0.3, 0.06, -0.05);
+        s.tower.draw(t, { ...CLIMB, shy: [...CLIMB.shy, _s2.set(-0.98, TOP - 0.5, 0.5)] });
+        shout(s.ink, "DON'T TOUCH", 0, 35.4, 6.2, 0xffffff, 0xd8f4ff, 9, 0.03, NAVY);
+        shout(s.ink, 'HIS DRINK', 0, 26.2, 8.2, 0xffe27a, 0xff7a2a, 9, 0.03, NAVY);
       },
       after(s) {
         inHand(s, s.hero);
       },
     },
 
-    // ---- it is warm
+    // ---- 1: somebody touches it
     {
-      beats: 3,
-      start(s) {
-        lounge(s.hero, TOP).settle();
-      },
-      cues: [[0, (s) => s.sfx('steam', 0.35, 1.2)]],
-      play(s, t) {
-        const h = s.hero;
-        const off = ease.io(span(t, 0, 0.22));
-        if (off > 0) h.hand('R', AWAY, { pole: [-1, -0.6, 0] });
-        h.look(-0.45 * off, 0.12 * off + 0.05, 0.1 * off);
-        s.tower.draw(t + 1.1, { ...CLIMB, gap: 1.5 });
-        s.sunFrom(30, 0.1);
-        s.cam.set([-0.2, TOP + 1.6, 3.6], [0, TOP + 0.6, 0], 38 - t);
-        slam(s, 'WARM.', t, 25, 12.5, 0xffd23a, 0xff5a2a, (i, q) => ({ y: Math.sin(q * 7 + i * 0.9) * 0.5, rot: Math.sin(q * 5 + i) * 0.03 }));
-      },
-      after(s) {
-        inHand(s, s.hero);
-      },
-    },
-
-    // ---- somebody gets to the top, and is given something to hold; and he goes
-    {
-      beats: 6,
+      beats: 4,
       start(s) {
         s.only(s.hero, s.tower.parts, s.heap, s.land, s.coco, s.pal);
         lounge(s.hero, TOP).hand('R', AWAY, { pole: [-1, -0.6, 0] }).settle();
-        stand(s.pal, -0.75, TOP - 3, 0.85, PI);
       },
       cues: [
-        [0.08, (s) => s.sfx('poof', 0.5, 1.4)],
-        [0.88, (s) => s.sfx('clack', 0.5)],
-        [1.38, (s) => s.sfx('slide', 0.5, 1.1)],
+        [GRAB - 0.1, (s) => s.sfx('poof', 0.5, 1.4)],
+        [GRAB, (s) => s.sfx('clack', 0.6)],
       ],
       play(s, t) {
         const h = s.hero;
         const g = s.pal;
-        const up = ease.back(span(t, 0.02, 0.26));
-        const given = span(t, 0.86, 0.95);
-        const [gx, gy, gz] = [-0.92, TOP + lerp(-2.6, -1.0, up), 0.42];
-        stand(g, gx, gy, gz, key(t, [[1.0, 1.15], [1.2, 0.2], [1.45, 0.2], [1.6, 0.75], [1.86, 0.75], [1.98, 0.1]]));
-        g.roll = (1 - given) * Math.sin(t * 40) * 0.1 * up;
-        g.pitch = key(t, [[0, -0.15], [0.86, -0.15], [1.1, -0.3], [1.45, -0.3], [1.6, 0.4], [1.86, 0.4], [1.98, 0]]);
-        g.sy = 1 - 0.22 * arc(span(t, 0.86, 1.06));
-        // the drink goes over, on to its head
-        const over = ease.io(span(t, 0.5, 0.86));
-        const at = [gx + 0.02, TOP - 1.0 + 1.16 * 0.85 - 0.02, gz - 0.06];
-        if (t < 0.92) h.hand('R', key(over, [[0, [-0.55, TOP + 0.62, 0.62]], [0.5, [-0.75, TOP + 0.6, 0.6]], [1, at]]), { space: 'world', pole: [-1, -0.2, 0], stretch: 1.5 });
-        else h.hand('R', null);
-        h.look(key(t, [[0.1, 0], [0.3, -0.55], [1.0, -0.55], [1.2, 0]]), key(t, [[0.1, 0.05], [0.3, 0.45], [1.0, 0.4], [1.2, 0.1]]));
-        // and he slides off the edge
-        const q = Math.max(0, t - 1.36);
-        if (t > 1.0) {
-          h.hand('L', null);
-          h.pose(q > 0 ? { ...SIT, lean: 0.1, legL: 0.5, kneeL: 0.6, legR: 0.3, kneeR: 0.5, armL: 0.3, sprL: 1.2, elbL: 0.2 } : { ...SIT, lean: 0.1 }, 1, 14);
-          park(h, 0.55, TOP + 0.55, -0.6, ease.io(span(t, 1.02, 1.3)));
-        }
-        h.pos.set(0, TOP - 0.36 + 1.4 * q - 13 * q * q, 0.35 * ease.io(span(t, 1.1, 1.36)) + q * 2.4);
-        s.tower.draw(t + 2, { ...CLIMB, look: [0, TOP + 1, 1], shy: [...CLIMB.shy, _s2.set(gx, TOP - 0.7, 0.9)], gap: 1.5 });
+        // up from under it, and down again with it on its head
+        const y = key(t, [[0, -2.7], [0.12, -2.7], [GRAB, -0.5, 'out'], [GRAB + 0.28, -0.98, 'in'], [GRAB + 0.4, -0.86, 'out'], [GRAB + 0.52, -0.98, 'in']]);
+        const k = ease.io(span(t, GRAB, GRAB + 0.28));
+        stand(g, lerp(-0.56, -0.9, k), TOP + y, lerp(0.42, 0.46, k), key(t, [[GRAB, 0.2], [SEEN, 0.2], [SEEN + 0.16, 1.15], [SEEN + 0.36, 1.15], [SEEN + 0.46, 0.15]]));
+        g.sy = 1 - 0.24 * arc(span(t, GRAB, GRAB + 0.14)) - 0.16 * arc(span(t, GRAB + 0.28, GRAB + 0.42));
+        g.roll = t > GRAB + 0.5 && t < SEEN ? 0.13 * Math.sin((t - GRAB) * 24) : 0; // it is delighted
+        g.pitch = key(t, [[GRAB, -0.5], [GRAB + 0.3, -0.1], [SEEN, -0.1], [SEEN + 0.16, -0.3], [SEEN + 0.36, -0.3], [SEEN + 0.46, 0]]);
+        // he was looking the other way; then at his hand; then at it
+        const jolt = arc(span(t, GRAB, GRAB + 0.16)) * 0.05;
+        h.hand('R', [AWAY[0], AWAY[1] + jolt, AWAY[2]], { pole: [-1, -0.6, 0] });
+        h.look(key(t, [[0, 0.5], [GRAB + 0.16, 0.5], [GRAB + 0.34, -0.5], [SEEN, -0.5], [SEEN + 0.18, -0.62]]), key(t, [[0, 0], [GRAB + 0.16, 0], [GRAB + 0.34, 0.02], [SEEN, 0.02], [SEEN + 0.18, 0.5]]), 0);
+        s.tower.draw(t + 2, { ...CLIMB, look: [0, TOP + 1, 1], shy: [...CLIMB.shy, _s2.set(-0.8, TOP - 0.7, 0.7)], gap: 1.5 });
         s.sunFrom(40, -0.35);
-        s.cam.set([-0.5, TOP + 1.1, 3.7], [-0.28, TOP - 0.02, 0], 37);
+        const push = ease.io(span(t, SEEN, 4 * BEAT));
+        s.cam.set([-0.6, TOP + 1.1, 3.8], [-0.42, TOP + 0.1, 0], 37 - 3 * push);
       },
       after(s, t) {
-        if (t < 0.88) inHand(s, s.hero);
+        if (t < GRAB) inHand(s, s.hero);
         else onHead(s.pal, s.coco);
       },
     },
 
-    // ---- over the edge
+    // ---- 2: oh dear
+    {
+      beats: 3,
+      start(s) {
+        s.only(s.hero, s.tower.parts, s.heap, s.land);
+        lounge(s.hero, TOP).hand('R', null).settle();
+      },
+      cues: [[0, (s) => s.cam.shake(0.25)], [1.6 * BEAT, (s) => s.sfx('frost', 0.5, 0.8)]],
+      play(s, t) {
+        const h = s.hero;
+        const n = h.point('head', [0, 0.1, 0]);
+        // his head comes round to us, and it gets cold
+        const round = ease.io(span(t, 0, 0.3));
+        h.look(lerp(-0.62, 0, round), lerp(0.4, 0.14, round), 0);
+        const cold = ease.io(span(t, 0.35, 1.0));
+        s.grade.exposure = DAY.exposure * (1 - 0.5 * cold);
+        s.grade.saturation = DAY.grade.saturation * (1 - 0.45 * cold);
+        s.tower.draw(t + 4, { ...CLIMB, gap: 1.5 });
+        s.sunFrom(26, 0.8);
+        s.cam.set([0.06, n.y + 0.02, 2.2 - 0.75 * ease.out(span(t, 0, 1.07))], [0, n.y + 0.02, 0], 24).shift(0, -0.08);
+        // ice creeps in from the edges of the picture
+        const rnd = mulberry32(21);
+        for (let i = 0; i < 64; i++) {
+          // each a splinter with its foot outside the picture, pointing at the middle
+          const q = (i / 64) * 4;
+          const along = (q % 1) * 2 - 1;
+          const [x, y, dx, dy] = [[along * 30, 52, 0, -1], [30, -along * 52, -1, 0], [-along * 30, -52, 0, 1], [-30, along * 52, 1, 0]][Math.floor(q)];
+          const long = (4 + 13 * rnd() ** 2) * cold;
+          const [w, tilt] = [1.6 + rnd() * 1.8, (rnd() - 0.5) * 0.7];
+          s.ink.poly([x + dy * w, y - dx * w, x - dy * w, y + dx * w, x + (dx - tilt * dy) * (2 + long), y + (dy + tilt * dx) * (2 + long)], [0xffffff, 0xdff8ff, 0x9fe6ff][i % 3], { alpha: 0.85 });
+        }
+        shout(s.ink, 'IT TOUCHED', 0, 34.6, 6.7, 0xffffff, 0xd8f4ff, t - 0.12, 0.03, NAVY);
+        shout(s.ink, 'HIS DRINK.', 0, 25.6, 6.7, 0xffffff, 0x6fe6f4, t - BEAT - 0.12, 0.03, NAVY);
+      },
+    },
+
+    // ---- 3: over the edge
     {
       beats: 3,
       start(s) {
@@ -563,15 +565,16 @@ export default {
         h.pose({ ...crouch(0.4), armL: 0.5, sprL: 1.3, armR: -0.2, sprR: 1.3 }, 1, 20);
         s.tower.draw(t + 4, { look: h.pos.toArray(), size: 0.8, round: 2.4, trail: streak(TOP - 8, up), shy: [h.pos], gap: 1.7 });
         if (t > 0.45) spray(s, t, dt, 3);
-        s.cam.set([0.5, TOP + 3.8 - t * 1.6, 6.9], [0, TOP - 4.2 - t * 3.8, 1.4], 52);
+        s.cam.set([0.5, TOP + 3.8 - t * 1.6, 6.9], [0, TOP - 4.2 - t * 3.8, 1.4], 52).shift(0, -0.08);
         s.speed = 0.5;
+        if (t > 0.45) tally(s, Math.round(160 * span(t, 0.42, 3 * BEAT) ** 1.4), t - 0.45);
       },
       after(s) {
         onHead(s.pal, s.coco);
       },
     },
 
-    // ---- down the face of it, hands behind his head
+    // ---- 4: down the face of it, hands behind his head
     {
       beats: 3,
       start(s) {
@@ -592,13 +595,14 @@ export default {
         s.tower.draw(t + 5, { look: [h.pos.x, h.pos.y - 1, h.pos.z + 3], size: 0.8, from: up - 14, to: Math.min(35, up + 16), round: 2.2, trail: streak(40, up) });
         spray(s, t, dt, 8);
         s.sunFrom(22, 0.95);
-        s.cam.set([2.0, h.pos.y - 1.5, h.pos.z + 2.5], [0.25, h.pos.y + 0.75, h.pos.z + 0.1], 46, -0.08);
+        s.cam.set([2.0, h.pos.y - 1.5, h.pos.z + 2.5], [0.25, h.pos.y + 0.75, h.pos.z + 0.1], 46, -0.08).shift(0, -0.05);
         s.cam.hand = 1.5;
         s.speed = 0.7;
+        tally(s, Math.round(lerp(160, 420, span(t, 0, 3 * BEAT))));
       },
     },
 
-    // ---- off the foot of it, and past
+    // ---- 5: off the foot of it, and past
     {
       beats: 2,
       start(s) {
@@ -620,15 +624,16 @@ export default {
         h.pose({ ...crouch(0.7), armL: 0.4, sprL: 1.4, armR: 0, sprR: 1.4 }, 1, 20);
         s.tower.draw(t + 6, { look: h.pos.toArray(), size: 0.95, round: 2, trail: streak(40, up) });
         spray(s, t, dt, 5, 300);
-        s.cam.set([0.7, 0.25, 16.4], [0, 6.9, 6], 58);
+        s.cam.set([0.7, 0.25, 16.4], [0, 6.9, 6], 58).shift(0, -0.06);
+        tally(s, Math.round(lerp(420, 512, span(t, 0, 0.4))));
         s.fadeTo = 0xe4fbff;
         s.fade = span(t, 0.56, 0.7) ** 2;
       },
     },
 
-    // ---- it leans over after him to come down on everything; and he clicks his fingers
+    // ---- 6: it leans over after him to come down on everything; and he clicks his fingers
     {
-      beats: 8,
+      beats: 5,
       start(s) {
         s.only(s.hero, s.tower.parts, s.land, s.pal, s.coco);
         fresh(s.hero).place(0, 18, 0.45).settle();
@@ -636,29 +641,27 @@ export default {
       },
       cues: [
         [0, (s) => s.sfx('land', 0.5, 0.9)],
-        [0.35, (s) => s.sfx('roar', 0.35, 0.8)],
+        [0.25, (s) => s.sfx('roar', 0.35, 0.8)],
         [SNAP, (s) => {
           s.impact(0.1);
           s.cam.shake(0.8);
           s.sfx('frost', 1);
           s.fx.ring(0, 0.15, 18, 0.4, 16, 0.6, 0xbff0ff, 'zthick');
         }],
-        [SNAP + 0.5, (s) => s.sfx('frost', 0.5, 1.3)],
       ],
       play(s, t, dt) {
         const h = s.hero;
-        const bend = ease.io(span(t, 0.0, 1.35));
-        s.tower.shape(hook(bend));
-        const cold = t < SNAP ? -9 : lerp(-2, 30, ease.io(span(t, SNAP, 7 * BEAT)));
+        s.tower.shape(hook(ease.io(span(t, 0.0, SNAP + 0.04))));
+        const cold = t < SNAP ? -9 : lerp(-2, 30, ease.io(span(t, SNAP, 4.9 * BEAT)));
         s.tower.draw(Math.min(t, SNAP) + 8, { look: [0, 1, 21], size: 1.05, round: 2, cold, climb: 0.6 });
         const { x, y, z } = tip(s);
         stand(s.pal, x, y, z, 0.4);
         // a hand through his hair, and then up by his ear
         const click = ease.in(span(t, SNAP - 0.09, SNAP));
         h.pose({ legL: 0.08, legR: -0.06, splay: 0.12 });
-        h.hand('L', key(t, [[0.15, [0.42, -0.1, 0.1]], [0.4, [0.24, 0.42, 0.16]], [0.7, [0.2, 0.34, -0.12]], [1.0, [0.56, 0.3, 0.2]]]).map((v, i) => v + click * [0.06, -0.1, 0.08][i]), { space: 'head', pole: [1, -0.4, 0] });
-        h.look(0.1, 0.02, key(t, [[0.2, 0], [0.45, 0.14], [0.8, 0]]));
-        s.cam.set([2.9, 0.25, 20.3], from([2.9, 0.25, 20.3], -0.58, lerp(0.66, 0.8, ease.io(span(t, 0.1, 1.2)))), 72);
+        h.hand('L', key(t, [[0.08, [0.42, -0.1, 0.1]], [0.3, [0.24, 0.42, 0.16]], [0.52, [0.2, 0.34, -0.12]], [0.8, [0.56, 0.3, 0.2]]]).map((v, i) => v + click * [0.06, -0.1, 0.08][i]), { space: 'head', pole: [1, -0.4, 0] });
+        h.look(0.1, 0.02, key(t, [[0.1, 0], [0.32, 0.14], [0.6, 0]]));
+        s.cam.set([2.9, 0.25, 20.3], from([2.9, 0.25, 20.3], -0.58, lerp(0.66, 0.8, ease.io(span(t, 0.05, 0.95)))), 72);
         if (t < SNAP) return;
         icicles(s, cold);
         // the cold: over the sand, and up
@@ -671,13 +674,14 @@ export default {
           s.tower.on(Math.max(0, cold), (s.rnd() - 0.5) * 3, 0.8, _p, _y);
           s.fx.puff(_p.x, Math.max(0.2, _p.y), _p.z, s.rnd() < 0.5 ? 0xffffff : 0xbff4ff, _y.x * 4, _y.y * 3 + 1, _y.z * 4, 0.6, 3, 0.3 + s.rnd() * 0.5);
         }
+        tally(s, Math.round(lerp(512, 999, ease.io(span(t, SNAP, 4.8 * BEAT)))), t - SNAP);
       },
       after(s) {
         onHead(s.pal, s.coco);
       },
     },
 
-    // ---- it goes the whole way up, to the very last of them
+    // ---- 7: and there is one left
     {
       beats: 3,
       start(s) {
@@ -685,60 +689,70 @@ export default {
         s.icePal.scale.setScalar(0.85);
       },
       cues: [
-        [BEAT, (s) => s.sfx('frost', 0.5, 1.8)],
-        [0.68, (s) => s.sfx('slide', 0.3, 1.6)],
+        [GOT, (s) => s.sfx('frost', 0.6, 1.8)],
+        [GOT + 0.33, (s) => s.sfx('slide', 0.3, 1.6)],
       ],
       play(s, t) {
         const { x, y, z } = tip(s);
-        const got = t > BEAT;
-        stand(s.pal, x, y, z, 0);
+        const got = t > GOT;
+        stand(s.pal, x, y, z, key(t, [[0, 0.7], [0.18, 0.7], [0.3, -0.6], [0.42, -0.6], [0.5, 0]]));
+        s.pal.sy = 1 - 0.1 * arc(span(t, 0.46, 0.6)); // it swallows
         s.pal.visible = s.coco.visible = !got;
         s.icePal.visible = s.iced.visible = got;
         s.icePal.position.set(x, y, z);
-        s.tower.draw(8, { look: [0, 1, 21], size: 0.9, round: PI, from: 25.5, cold: lerp(24.6, 30.5, span(t, 0, 0.36)), shy: [_s2.set(x, y + 0.7, z)], gap: 2.1, bright: 0.62 });
-        s.cam.set([x + 0.7, y + 0.35, z + 3.6], [x, y + 0.85, z], 34);
+        s.tower.draw(8, { look: [0, 1, 21], size: 0.9, round: PI, from: 25.5, cold: 30.5, shy: [_s2.set(x, y + 0.7, z)], gap: 2.1, bright: 0.62 });
+        s.cam.set([x + 0.7, y + 0.35, z + 3.7], [x, y + 0.98, z], 35);
+        tally(s, got ? 1000 : 999, got ? t - GOT : t);
       },
       after(s, t) {
         onHead(s.pal, s.coco);
         onHead(s.pal, s.iced);
         // it slides, and it goes
-        const q = Math.max(0, t - 0.68);
-        const slip = ease.in(span(q, 0, 0.16));
+        const q = Math.max(0, t - GOT - 0.24);
+        const slip = ease.in(span(q, 0, 0.14));
         s.iced.position.z += 0.4 * slip;
         s.iced.rotation.x += slip * 0.9 + q * 2;
-        s.iced.position.y -= 14 * Math.max(0, q - 0.12) ** 2;
+        s.iced.position.y -= 16 * Math.max(0, q - 0.1) ** 2;
       },
     },
 
-    // ---- and that is better
+    // ---- 8: his drink back, and colder than it was
     {
       beats: 5,
       start(s) {
-        s.only(s.hero, s.tower.parts, s.land, s.iced, s.grins[0]);
+        s.only(s.hero, s.tower.parts, s.land, s.iced, s.smirk);
         fresh(s.hero).place(0, 18, 0.55);
         park(s.hero, -0.75, 0.8, 17.5);
         s.hero.settle();
         s.tower.draw(8, { look: [0, 1, 21], size: 1.05, round: 2, cold: 40 });
       },
       cues: [
-        [1.5 * BEAT, (s) => s.sfx('land', 0.5, 1.4)],
-        [3 * BEAT, (s) => s.sfx('frost', 0.35, 1.6)],
+        [CAUGHT, (s) => s.sfx('land', 0.5, 1.4)],
+        [2.2 * BEAT, (s) => s.sfx('frost', 0.35, 1.6)],
       ],
       play(s, t) {
         const h = s.hero;
-        const c = 1.5 * BEAT;
-        const sip = span(t, 2.1 * BEAT, 2.8 * BEAT) * (1 - span(t, 3.8 * BEAT, 4.3 * BEAT));
-        if (t < 2.1 * BEAT || t > 4.3 * BEAT) h.hand('L', [0.42, 0.4 - 0.08 * arc(span(t, c, c + 0.2)), 0.4]);
+        const [a, b, c, d] = [1.4 * BEAT, 2 * BEAT, 3 * BEAT, 3.5 * BEAT];
+        const sip = span(t, a, b) * (1 - span(t, c, d));
+        if (t < a || t > d) h.hand('L', [0.42, 0.4 - 0.08 * arc(span(t, CAUGHT, CAUGHT + 0.2)), 0.4]);
         else h.hand('L', key(ease.io(sip), [[0, [0.42, -0.08, 0.4]], [1, [0.02, -0.5, 0.36]]]), { space: 'head', pole: [1, -0.5, 0.2] });
-        const done = ease.io(span(t, 3.8 * BEAT, 4.2 * BEAT));
+        const done = ease.io(span(t, c, c + 0.15));
         h.look(-0.55 * done, 0.05, 0.08 * done);
-        s.grins[0].visible = done > 0.5;
-        const near = ease.io(span(t, 1.7 * BEAT, 2.8 * BEAT));
-        s.cam.set([lerp(0.2, 0.1, near), lerp(0.8, 1.35, near), lerp(21.9, 20.6, near)], [lerp(0, 0.12, near), lerp(1.95, 1.72, near), 18], 40);
-        slam(s, 'COLD.', t - 3 * BEAT, 25, 15, 0xffffff, 0x6fe6f4, () => ({}));
+        s.smirk.visible = done > 0.5;
+        const near = ease.io(span(t, 1.1 * BEAT, 2.2 * BEAT));
+        s.cam.set([lerp(0.2, 0.1, near), lerp(0.8, 1.35, near), lerp(21.9, 20.6, near)], [lerp(0, 0.12, near), lerp(1.95, 1.76, near), 18], 40);
+        const name = t - 2 * BEAT;
+        shout(s.ink, 'KAI FROST', 0, 33.4, 7.6, 0xffffff, 0x6fe6f4, name, 0.03, NAVY);
+        const band = ease.out(span(name, 0.14, 0.32));
+        if (band > 0)
+          s.ink.at(0, 24.4, { rot: 0.03, skew: 0.1 }, () => {
+            const w = 34 * band;
+            s.ink.rect(-w / 2, -2.3, w, 4.8, PINK, { line: NAVY, lineW: 0.5 });
+            if (band > 0.7) s.ink.text('WAVE RIDER', 0, -1.2, 2.6, 0xffffff, { align: 'center', track: 0.8 });
+          });
         for (let i = 0; i < 3; i++) s.batch.add('zsoft', (i - 1) * 4, 0.03, 17, 7, 1, 7, 0, 0, 0, 0xffffff);
         icicles(s, 40);
-        s.fallen = c > t ? 9 * (1 - (t / c) ** 2) : 0;
+        s.fallen = CAUGHT > t ? 9 * (1 - (t / CAUGHT) ** 2) : 0;
       },
       after(s) {
         inHand(s, s.hero, 'L', s.iced);
@@ -747,41 +761,38 @@ export default {
     },
   ],
 
-  // Surf, in D dorian, with one tune: up to the D, back through the B natural, and down the steps.
-  // At the top of the tower it is a lazy afternoon's version, broken off by the word; what he falls
-  // down is a run of the same notes, picked as fast as a hand can from the top of the neck to the
-  // bottom; the ice goes back up it; and on the card the band has it whole, and leaves it on a
-  // chord that the first bar answers.
+  // Surf, in D dorian, with one tune: up to the D, back through the B natural, and down the steps. It
+  // is going already when the film starts, and stops dead when he finds out. Then his heart, twice; and
+  // what he falls down is a run of the same notes, picked as fast as a hand can from the top of the neck
+  // to the bottom. The ice goes back up it, and on the card the band has the tune whole.
   score(m) {
-    const [warm, hold, edge, ride, foot, loom, last, cold, card] = [1, 2, 3, 4, 5, 6, 7, 8, 'splash'].map((i) => m.shot(i));
+    const [top, steal, face, edge, foot, loom, last, back, card] = [0, 1, 2, 3, 5, 6, 7, 8, 'splash'].map((i) => m.shot(i));
     const picked = (at, line, vol = 0.9) => m.seq('surf', at, line.split(' ').flatMap((n) => (n === '|' ? [] : [n, n === '.' ? n : '<' + n])).join(' '), { step: 0.25, vol, gate: 0.95 });
 
-    // a quiet drink
-    m.hit('crash', 0, 0.35);
-    m.air(0, 12, 700, 0.3);
-    m.drums(0, { shaker: 'xoxoxo', rim: '..x..x' }, { step: 0.5, vol: 0.7 });
-    m.seq('pick', 0, 'D2 . . A2 D2 .', { step: 0.5, vol: 0.7 });
-    m.seq('pluck', 0, '. F3+C4 . F3+B3 . .', { step: 0.5, vol: 0.5 });
-    m.seq('twang', 0, 'A4 - D5 C5 - .', { step: 0.5, vol: 0.6 });
+    // the tune, straight in
+    m.hit('crash', top, 0.8).hit('impact', top, 0.6);
+    picked(top, 'A4 A4 D5 C5 C5 A4', 1);
+    picked(steal, 'B4 G4 A4 A4 F4', 0.85);
+    m.seq('pick', top, 'D2 D2 A2 D2 D2 C2 | G2 G2 D3 G2 D2', { step: 0.5, vol: 0.85 });
+    m.seq('organ', top, '. F3+A3+D4 . F3+A3+D4 . F3+A3+D4 | . G3+B3+D4 . G3+B3+D4 .', { step: 0.5, vol: 0.45, gate: 0.6 });
+    m.drums(top, { kick: 'x..x.xx..x.', snare: '..x...x.x..', ride: 'xoxoxoxoxox' }, { step: 0.5, vol: 0.9 });
 
-    // it is warm: everything sags
-    m.hit('snare', warm, 0.6).hit('kick', warm, 0.8);
-    m.seq('stab', warm, 'G#3+D4+F4 - G3+C#4+E4 - F#3+C4+D#4 -', { step: 0.25, vol: 0.9 });
-    m.seq('tuba', warm, 'G#2 G2 F#2 F2', { step: 0.5, vol: 0.7 });
-    m.drums(warm + 1.5, { tick: 'x.x' }, { step: 0.5 });
+    // it goes; and everybody stops
+    m.hit('pop', steal + 1.1, 1).note('bell', steal + 1.1, 'A5', 1, 0.45);
+    m.hit('scratch', steal + 2.6, 1);
+    m.seq('pizz', steal + 2.9, 'G#3 . B3', { step: 0.33, vol: 0.8 });
 
-    // tiptoe
-    m.seq('pizz', hold, 'D3 F3 G#3 . B3 . . .', { step: 0.25, vol: 0.8 });
-    m.drums(hold, { shaker: 'xoxoxoxo' }, { step: 0.5, vol: 0.5 });
-    m.seq('pizz', hold + 1.5, 'A3 F3', { step: 0.5, vol: 0.6 });
-    m.hit('rim', hold + 2.5, 0.9, 0.7).note('bell', hold + 2.5, 'A5', 1.5, 0.4);
-    m.seq('pizz', hold + 3, 'D3 . C3 .', { step: 0.25, vol: 0.55 });
-    m.drums(hold + 4.25, { snare: 'ooooxxX' }, { step: 0.25, vol: 0.9 });
-    m.note('whistle', hold + 5, 'E5', 0.8, 0.35);
+    // it gets cold
+    m.hit('boom', face, 0.7).hit('thump', face + 0.35, 1.3).hit('thump', face + 1.35, 1.4);
+    m.note('sub', face, 'D1', 2.6, 0.7).air(face, 3, 1800, 0.5);
+    m.note('strings', face + 0.3, 'G#4+D5+D#5', 2.4, 0.5);
+    m.seq('bell', face + 1.6, 'D6 D#6 A6', { step: 0.25, vol: 0.3 });
+    m.drums(face + 2, { snare: 'ooxX' }, { step: 0.25, vol: 0.9 });
+    m.riser(face + 1, 2, 0.8);
 
     // the drop: down the whole of the neck, with the cuts on the three, three and two
     m.drums(edge, { kick: 'x.ox..x.ox..x.x.', snare: '..x...x...x..xxX', ride: 'xoxoxoxoxoxoxoxo' }, { step: 0.5 });
-    for (const at of [edge, ride, foot]) m.hit('crash', at, 0.7);
+    for (const at of [edge, edge + 3, foot]) m.hit('crash', at, 0.7);
     picked(edge, 'D6 C6 A5 G5 F5 E5 | D5 C5 A4 G4 F4 E4 | D4 C4 A3 E3', 1);
     m.seq('pick', edge, 'D2 D2 A2 D2 D2 C2 | F2 F2 C3 F2 F2 E2 | G2 G2 A2 A2', { step: 0.5, vol: 0.9 });
     m.seq('organ', edge, '. F3+A3+D4 . F3+A3+D4 . . | . A3+C4+F4 . A3+C4+F4 . . | B3+D4+G4 - C#4+E4+A4 -', { step: 0.5, vol: 0.45, gate: 0.6 });
@@ -789,95 +800,40 @@ export default {
 
     // it leans over, by half steps; and then there is not a sound but one
     m.hit('boom', loom, 0.6);
-    m.seq('pick', loom, 'D2 D2 D#2 D#2 E2 F2 F#2', { step: 0.5, vol: 0.9 });
-    m.seq('organ', loom, 'D3+F3 - D#3+F#3 - E3+G3 F3+G#3 F#3+A3', { step: 0.5, vol: 0.5 });
-    m.drums(loom, { tom: 'o.o.o.oooxoxxx', kick: 'x...x...x.x.x.' }, { step: 0.25, vol: 0.9 });
-    m.riser(loom + 0.5, 3, 0.6);
-    m.hit('snap', loom + 4, 1.4).hit('impact', loom + 4.25, 1).hit('anvil', loom + 4.25, 0.6, 1.5);
+    m.seq('pick', loom, 'D2 D#2 E2 F2 F#2', { step: 0.5, vol: 0.9 });
+    m.seq('organ', loom, 'D3+F3 D#3+F#3 E3+G3 F3+G#3 F#3+A3', { step: 0.5, vol: 0.5 });
+    m.drums(loom, { tom: 'o.o.oxoxxx', kick: 'x...x...x.' }, { step: 0.25, vol: 0.9 });
+    m.riser(loom + 0.4, 2.3, 0.6);
+    m.hit('snap', loom + 3, 1.4).hit('impact', loom + 3.2, 1).hit('anvil', loom + 3.2, 0.6, 1.5);
 
     // the ice goes up
-    m.note('sub', loom + 4.25, 'D1', 3, 0.7);
-    m.air(loom + 4.25, 4, 2400, 0.35);
-    m.seq('musicbox', loom + 4.5, 'D4 E4 F4 A4 B4 C5 D5 E5 F5 A5 B5 C6', { step: 0.25, vol: 0.55 });
-    m.seq('bell', loom + 5.5, 'D5 A5 D6 F6 A6', { step: 0.5, vol: 0.25 });
+    m.note('sub', loom + 3.2, 'D1', 2, 0.7).air(loom + 3.2, 3, 2400, 0.35);
+    m.seq('musicbox', loom + 3.2, 'D4 F4 A4 B4 C5 D5 F5 A5 B5 C6', { step: 0.18, vol: 0.55 });
+    for (let i = 0; i < 10; i++) m.hit('tick', loom + 3.3 + i * 0.16, 0.7, 1 + i * 0.07); // the counter
 
     // to the last of them; and a small thing falls a long way
-    m.note('theremin', last, 'A5', 0.9, 0.25);
-    m.note('bell', last + 1, 'D7', 1.5, 0.45).hit('rim', last + 1, 0.7, 1.6);
-    m.hit('tick', last + 1.9, 1.2);
-    ['E6', 'D#6', 'D6', 'C#6', 'C6', 'B5', 'A#5', 'A5', 'G#5', 'G5', 'F#5', 'F5', 'E5', 'D#5', 'D5', 'C#5', 'C5', 'B4', 'A4'].forEach((n, i) => m.note('whistle', last + 2.1 + i * 0.125, n, 0.14, 0.3));
+    m.note('theremin', last, 'A5', 1.4, 0.25);
+    m.note('bell', last + 1.5, 'D7', 1.5, 0.45).hit('anvil', last + 1.5, 0.5, 2).hit('rim', last + 1.5, 0.7, 1.6);
+    ['E6', 'D#6', 'D6', 'C#6', 'C6', 'B5', 'A#5', 'A5', 'G#5', 'G5', 'F#5', 'F5', 'E5', 'D#5'].forEach((n, i) => m.note('whistle', last + 2.3 + i * 0.12, n, 0.14, 0.3));
 
     // caught; tried; approved
-    m.hit('stomp', cold + 1.5, 0.7).hit('clap', cold + 1.5, 0.5);
-    m.seq('pick', cold + 1.5, 'D2 . . A2 .', { step: 0.5, vol: 0.7 });
-    m.drums(cold + 2, { shaker: 'xoxo' }, { step: 0.25, vol: 0.6 });
-    m.hit('crash', cold + 3, 0.5).hit('kick', cold + 3, 0.9).hit('anvil', cold + 3, 0.35, 2);
-    m.seq('stab', cold + 3, 'F3+C4+E4 - G3+D4+F#4 -', { step: 0.25, vol: 0.9 });
-    m.note('bell', cold + 3, 'A6', 1, 0.35).note('bell', cold + 3.5, 'D7', 1, 0.3);
-    m.drums(cold + 4, { snare: 'xxxX', tom: 'x.xx' }, { step: 0.25, vol: 0.9 });
+    m.hit('stomp', back + 1, 0.7).hit('clap', back + 1, 0.5);
+    m.seq('pick', back + 1, 'D2 . A2 .', { step: 0.25, vol: 0.7 });
+    m.hit('crash', back + 2, 0.7).hit('kick', back + 2, 1).hit('impact', back + 2, 0.7);
+    picked(back + 2, 'A4 A4 D5 C5 E5 F#5', 1);
+    m.seq('pick', back + 2, 'D2 D2 A2 D2 G2 A2', { step: 0.5, vol: 0.85 });
+    m.seq('organ', back + 2, '. F3+C4+E4 . F3+C4+E4 G3+D4+F#4 -', { step: 0.5, vol: 0.5 });
+    m.drums(back + 2, { kick: 'x..xx.', snare: '..x.xX', ride: 'xoxoxo' }, { step: 0.5 });
+    m.note('bell', back + 3, 'A6', 1, 0.35).note('bell', back + 3.5, 'D7', 1, 0.3);
 
-    // and the tune
+    // and the tune, whole; its last bar turns round into the first
     m.hit('crash', card, 0.9).hit('boom', card, 0.5);
-    m.drums(card, { kick: 'x...x.o.', snare: '..xx..x.', ride: 'xoxoxoxo' }, { step: 0.5, times: 2 });
-    picked(card, 'A4 A4 D5 C5 C5 A4 B4 G4 | A4 A4 F4 E4 D4 D4 E4 F#4', 1);
-    m.seq('pick', card, 'D2 D2 A2 D2 G2 G2 D3 B2 | F2 F2 C3 F2 G2 G2 A2 C#3', { step: 0.5, vol: 0.85 });
-    m.seq('organ', card, '. F3+A3+D4 . G3+B3+D4 . A3+C4+F4 . G3+C#4+E4', { step: 1, vol: 0.45, gate: 0.4 });
-    m.hit('crash', card + 8, 0.8).hit('kick', card + 8, 1);
-    m.note('surf', card + 8, 'F#4+A4+E5', 2.5, 0.75).note('organ', card + 8, 'D3+A3+B3', 2.5, 0.45).note('twang', card + 8, 'D2', 3, 0.9);
-    m.note('bell', card + 9.5, 'A6', 1, 0.25);
-    // it drops away, and up again to the first bar
-    [1.3, 1.1, 0.9, 0.75, 0.6].forEach((p, i) => m.hit('tom', card + 10.75 + i * 0.25, 0.5 + i * 0.08, p));
-    m.swell(card + 10.6, 1.4, 0.7);
+    m.drums(card, { kick: 'x...x.o.x...x.o.x.', snare: '..xx..x...xx..x.xX', ride: 'xoxoxoxoxoxoxoxoxo' }, { step: 0.5 });
+    picked(card, 'A4 A4 D5 C5 C5 A4 B4 G4 | A4 A4 F4 E4 D4 D4 E4 F#4 | G4 C#5', 0.95);
+    m.seq('pick', card, 'D2 D2 A2 D2 G2 G2 D3 B2 | F2 F2 C3 F2 G2 G2 A2 C#3 | A2 A2', { step: 0.5, vol: 0.85 });
+    m.seq('organ', card, '. F3+A3+D4 . G3+B3+D4 . A3+C4+F4 . G3+C#4+E4 G3+C#4+E4', { step: 1, vol: 0.45, gate: 0.4 });
+    m.swell(card + 8, 1, 0.8);
   },
 
-  splash: {
-    len: 12 * BEAT,
-    side: 1,
-    yaw: 0,
-    pose: SIT,
-    look3: [0.1, 0, 0.06],
-    hands: { L: { at: BEHIND, space: 'head', pole: [1, 0.3, -0.2] }, R: { at: [-0.5, 0.26, 0.44], pole: [-1, -0.8, 0] } },
-    drift: 0,
-    cam: { fov: CARD.fov, dist: CARD.pos[2], aim: CARD.at[1] + 0.36, up: CARD.pos[1] + 0.36 },
-    tall: { hero: CARD.down * 100, tag: -27 },
-    colors: { bg: 0x0b80bc, bg2: 0x35d0d8, slab: 0xff5c98, slab2: 0xc91f66, name: 0xffffff, name2: 0x9cf0fa, edge: NAVY, band: NAVY, tag: CREAM },
-    start(s, h) {
-      const y = h.pos.y + 0.36;
-      lounge(h, y);
-      climbUp(s, y - TOP);
-      s.sunFrom(34, 0.55);
-      for (const m of [...s.heap, s.iced]) m.visible = true;
-    },
-    pattern(L, t, x) {
-      // the sun, with a ring of light going out from it
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * TAU + t * 0.12;
-        L.poly([x + Math.cos(a - 0.1) * 26, -14 + Math.sin(a - 0.1) * 26, x + Math.cos(a) * 90, -14 + Math.sin(a) * 90, x + Math.cos(a + 0.1) * 26, -14 + Math.sin(a + 0.1) * 26], 0xffffff, { alpha: 0.16 });
-      }
-      L.circle(x, -14, 25, 0xffe27a, { to: 0xffb63a });
-    },
-    play(s, t, dt, h) {
-      // it all drops off the bottom, and the lens goes up to where the film starts
-      const q = span(t, 12 * BEAT - 0.5, 12 * BEAT);
-      s.grins[1].visible = q <= 0;
-      if (q <= 0) return;
-      const down = 130 * q * q;
-      for (const op of s.back.ops.slice(1)) for (const p of op.pts) for (let i = 1; i < p.length; i += 2) p[i] -= down;
-      if (!s.isle.visible) {
-        s.light(DAY);
-        for (const m of [...s.tower.parts, ...s.land]) m.visible = true;
-      }
-      const y = h.pos.y + 0.36;
-      h.hand('R', SIP, { space: 'head', pole: [-1, -0.5, 0.2] }).look();
-      s.tower.draw(t - 12 * BEAT, CLIMB);
-      soar(s, JOIN * ease.in(q), y);
-    },
-    front(F, t) {
-      const down = 130 * span(t, 12 * BEAT - 0.5, 12 * BEAT) ** 2;
-      for (const op of F.ops) for (const p of op.pts) for (let i = 1; i < p.length; i += 2) p[i] -= down;
-    },
-    after(s, t, dt, h) {
-      inHand(s, h, 'R', s.iced);
-    },
-  },
+  end: roster({ len: 9 * BEAT }),
 };

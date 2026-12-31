@@ -141,47 +141,47 @@ const ROUND = 4.7; // how far out they stand
 // ------------------------------------------------------------------ how things bounce
 
 /** How tall a creature is, of itself, `t` seconds after it is landed on: flat, then long, then wobbling to rest in time. */
-const jelly = (t, a = 0.62) => (t < 0 ? 1 : 1 - a * Math.min(1, t / 0.03) * Math.exp(-4.5 * t) * Math.cos(t * 14.3));
-const squish = (m, y) => Object.assign(m, { sy: y, sx: 1 / Math.sqrt(y), sz: 1 / Math.sqrt(y) });
-const PRESS = 0.11; // s before it springs up again, and she with it
+export const jelly = (t, a = 0.62) => (t < 0 ? 1 : 1 - a * Math.min(1, t / 0.03) * Math.exp(-4.5 * t) * Math.cos(t * 14.3));
+export const squish = (m, y) => Object.assign(m, { sy: y, sx: 1 / Math.sqrt(y), sz: 1 / Math.sqrt(y) });
+export const PRESS = 0.11; // s before it springs up again, and she with it
 
 /** Joints read off key poses as key() reads numbers: [[time, pose, easing], ...]. */
-function act(t, keys) {
+export function act(t, keys) {
   const out = {};
   for (const n of new Set(keys.flatMap((k) => Object.keys(k[1])))) out[n] = key(t, keys.map(([at, p, e]) => [at, p[n] || 0, e]));
   return out;
 }
-const REST = { lean: 0, roll: 0, twist: 0, head: 0, armL: 0, armR: 0, sprL: 0.2, sprR: 0.2, elbL: 0.3, elbR: 0.3, splay: 0.06, tail: 0.1 };
-const REACH = { ...REST, legL: 0.14, legR: 0.02, kneeL: 0.05, kneeR: 0.05, lean: 0.08, head: 0.3, tail: 2, armL: 0.4, armR: 0.4, sprL: 1.9, sprR: 1.9 }; // coming down, feet first
-const CROUCH = { ...REST, legL: 1.05, legR: 0.95, kneeL: 1.75, kneeR: 1.65, splay: 0.14, lean: 0.4, head: -0.25, tail: 0.6, armL: -0.5, armR: -0.5, sprL: 0.7, sprR: 0.7 };
-const PUSH = { ...REST, legL: -0.08, legR: -0.16, kneeL: 0, kneeR: 0, lean: 0.04, head: -0.25, tail: 0.05, armL: 2.2, armR: 2.2, sprL: 0.5, sprR: 0.5 };
-const STAG = { ...REST, legL: 1.3, kneeL: 1.6, legR: -0.5, kneeR: 0.8, lean: 0.1, tail: 0.6, armL: 0.6, armR: 0.6, sprL: 1.2, sprR: 1.2 };
-const TUCK = { ...REST, legL: 1.9, kneeL: 2.3, legR: 1.9, kneeR: 2.3, lean: 0.5, head: 0.5, tail: 1.2, armL: 1.2, armR: 1.2, sprL: 0.3, sprR: 0.3, elbL: 1.2, elbR: 1.2 };
-const FALL = { ...REACH, armL: 2.9, armR: 2.9, sprL: 0.3, sprR: 0.3, elbL: 0.1, elbR: 0.1 }; // dropping like a stone
-const LEAP = { ...REST, legL: 1.62, kneeL: 0.12, legR: -1.25, kneeR: 0.3, twist: -1.05, armL: 2.6, armR: 2.6, sprL: 0.85, sprR: 0.85, elbL: 0.1, elbR: 0.1, tail: 0.5 };
-const TADA = { ...REST, legL: 1.2, kneeL: 1.6, legR: 0, kneeR: 0.25, lean: -0.08, armL: 2.5, armR: 2.5, sprL: 0.75, sprR: 0.75, elbL: 0.2, elbR: 0.2, tail: 0.3 };
+export const REST = { lean: 0, roll: 0, twist: 0, head: 0, armL: 0, armR: 0, sprL: 0.2, sprR: 0.2, elbL: 0.3, elbR: 0.3, splay: 0.06, tail: 0.1 };
+export const REACH = { ...REST, legL: 0.14, legR: 0.02, kneeL: 0.05, kneeR: 0.05, lean: 0.08, head: 0.3, tail: 2, armL: 0.4, armR: 0.4, sprL: 1.9, sprR: 1.9 }; // coming down, feet first
+export const CROUCH = { ...REST, legL: 1.05, legR: 0.95, kneeL: 1.75, kneeR: 1.65, splay: 0.14, lean: 0.4, head: -0.25, tail: 0.6, armL: -0.5, armR: -0.5, sprL: 0.7, sprR: 0.7 };
+export const PUSH = { ...REST, legL: -0.08, legR: -0.16, kneeL: 0, kneeR: 0, lean: 0.04, head: -0.25, tail: 0.05, armL: 2.2, armR: 2.2, sprL: 0.5, sprR: 0.5 };
+export const STAG = { ...REST, legL: 1.3, kneeL: 1.6, legR: -0.5, kneeR: 0.8, lean: 0.1, tail: 0.6, armL: 0.6, armR: 0.6, sprL: 1.2, sprR: 1.2 };
+export const TUCK = { ...REST, legL: 1.9, kneeL: 2.3, legR: 1.9, kneeR: 2.3, lean: 0.5, head: 0.5, tail: 1.2, armL: 1.2, armR: 1.2, sprL: 0.3, sprR: 0.3, elbL: 1.2, elbR: 1.2 };
+export const FALL = { ...REACH, armL: 2.9, armR: 2.9, sprL: 0.3, sprR: 0.3, elbL: 0.1, elbR: 0.1 }; // dropping like a stone
+export const LEAP = { ...REST, legL: 1.62, kneeL: 0.12, legR: -1.25, kneeR: 0.3, twist: -1.05, armL: 2.6, armR: 2.6, sprL: 0.85, sprR: 0.85, elbL: 0.1, elbR: 0.1, tail: 0.5 };
+export const TADA = { ...REST, legL: 1.2, kneeL: 1.6, legR: 0, kneeR: 0.25, lean: -0.08, armL: 2.5, armR: 2.5, sprL: 0.75, sprR: 0.75, elbL: 0.2, elbR: 0.2, tail: 0.3 };
 
 /** What spring() asked for, done to the model itself, after everything else that poses it. */
-function bounce(h, rig) {
+export function bounce(h, rig) {
   for (const sp of [rig.springL, rig.springR]) sp.scale.set(1, 1 - 0.3 * h.give, 1 + 0.55 * h.give);
   const w = (h.tall * h.scale) / Math.sqrt(h.long);
   h.pm.group.scale.set(w, h.tall * h.scale * h.long, w);
 }
 /** Her springs pressed by `give` (1 is as far as the game takes them; below 0 they are pulled long) and all of her `tall` times as tall. `down`: she is standing on something. */
-function spring(h, give, tall, down) {
+export function spring(h, give, tall, down) {
   h.give = give;
   h.long = tall;
   h.sole = 0.1 + 0.76 * (1 - 0.3 * give);
   h.state = down ? 'RUN' : 'AIR';
 }
 /** Coil `t` seconds into landing on something, `len` long; `low` is what her body does at the bottom of it. */
-function land(h, t, len = PRESS, low = CROUCH) {
+export function land(h, t, len = PRESS, low = CROUCH) {
   spring(h, key(t, [[0, 0], [len * 0.3, 1.6, 'out'], [len * 0.65, 1.3], [len, -0.5, 'in']]), key(t, [[0, 1.12], [len * 0.3, 0.82, 'out'], [len, 1.14, 'in']]), true);
   h.flip = 0;
   h.pose(act(t, [[0, REACH], [len * 0.3, low, 'out'], [len * 0.55, low], [len, PUSH, 'in']]), 1, 300);
 }
 /** ... and `k` of the way through the air, head over heels if it is a long way. */
-function fly(h, k, over) {
+export function fly(h, k, over) {
   spring(h, key(k, [[0, -0.5], [0.25, 0]]), key(k, [[0, 1.14], [0.45, 0.97], [0.8, 1], [1, 1.12, 'in']]), false);
   h.flip = over ? TAU * ease.io(span(k, 0.16, 0.8)) : 0;
   h.pose(act(k, over ? [[0, PUSH], [0.25, TUCK], [0.66, TUCK], [0.86, REACH]] : [[0, PUSH], [0.4, STAG, 'out'], [0.6, STAG], [0.92, REACH]]), 1, 300);
@@ -275,7 +275,7 @@ function grip(s, side, out) {
 
 const UP = new THREE.Vector3(0, 1, 0);
 /** Where a point of the set is on the screen, in the lettering's units. */
-function onScreen(s, x, y, z) {
+export function onScreen(s, x, y, z) {
   const to = new THREE.Vector3(x, y, z).sub(s.cam.pos);
   const ahead = new THREE.Vector3().subVectors(s.cam.at, s.cam.pos).normalize();
   const right = new THREE.Vector3().crossVectors(ahead, UP).normalize();

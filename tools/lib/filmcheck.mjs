@@ -14,7 +14,20 @@ export const SOUNDS = new Set([...AUDIO.slice(AUDIO.indexOf('const DEFS'), AUDIO
 export const skinsOf = (id) => ((SKINS && SKINS[id]) || []).map((s) => s.id);
 
 /** Limits a film keeps to. Seconds, and flashes in any one second (more than three can hurt some people). */
-export const LIMITS = { min: 11, max: 21, splash: [3.6, 6], flashes: 3 };
+export const LIMITS = {
+  min: 11,
+  max: 21,
+  splash: [3.6, 6],
+  roster: [2.8, 4],
+  // a grid that a Short opens on (roster.js: opening): seconds, and the most of the film it may be; by when the hero is out of
+  // its picture (s), and how tall it is then; how much of the picture is new every fifth of a second for the first second
+  // (shares of the whole); and for how many seconds the film asks who is next, later on
+  opening: { secs: [1.2, 3.5], share: 0.26, free: 1.2, tall: 0.15, stir: 0.08, ask: 1 },
+  // and one that comes home to that grid (roster.js: closing): seconds, the most of the film it may be, and how much of
+  // the picture may be new from its last frame to its first
+  closing: { secs: [1.4, 3], share: 0.2, seam: 0.03 },
+  flashes: 3,
+};
 
 const _v = new THREE.Vector3();
 /** Where a figure is on the screen: { x0, x1, y0, y1 } in halves of the screen (-1..1 is in view), null if it is behind the lens or hidden. */
@@ -41,6 +54,37 @@ export function onScreen(cine, a) {
   return b.x0 === Infinity ? null : b;
 }
 const seen = (b) => b && b.x1 > -1 && b.x0 < 1 && b.y1 > -1 && b.y0 < 1;
+
+/**
+ * How much is going on in the first second of a film: the share of the picture that is new after each fifth of one, small as on a
+ * phone. A grid that only stands there comes to 0.01 to 0.04, with its hero walking across it 0.05, and one with a story to tell 0.2 and up.
+ */
+export async function stir(id, o = {}) {
+  const show = await makeShow(id, { film: o.film, width: 72, height: 128 });
+  const list = [];
+  let was = null;
+  for (let i = 0; i <= 5; i++) {
+    show.to(0.001 + i * 0.2);
+    const { rgba } = show.draw({ ss: 1 });
+    if (was) {
+      let n = 0;
+      for (let k = 0; k < rgba.length; k += 4) if (Math.abs(rgba[k] - was[k]) + Math.abs(rgba[k + 1] - was[k + 1]) + Math.abs(rgba[k + 2] - was[k + 2]) > 90) n++;
+      list.push(n / (rgba.length / 4));
+    }
+    was = Buffer.from(rgba);
+  }
+  return list;
+}
+
+/** The share of the picture that is new when film `id` goes round: its last frame laid on its first. */
+export async function seam(id, o = {}) {
+  const show = await makeShow(id, { film: o.film, width: 144, height: 256 });
+  const at = (t) => (show.to(t), Buffer.from(show.draw({ ss: 1 }).rgba));
+  const [a, b] = [at(0.001), at(show.length - 0.001)];
+  let n = 0;
+  for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 90) n++;
+  return n / (a.length / 4);
+}
 
 /** What the director calls its own on `s`, which a film must not use for things of its own... */
 const TAKEN = await (async () => {
@@ -104,6 +148,7 @@ export async function checkFilm(id, o = {}) {
 
   // at 60 frames a second, looking closely
   const rows = [];
+  let first = null; // a grid the film opens on: { out: the pictures that are not in its first frame, free: when the hero gets out of its own, hero: how tall it is then }
   let count = 0;
   let cpu = 0;
   let frames = 0;
@@ -113,8 +158,15 @@ export async function checkFilm(id, o = {}) {
     frames++;
     const r = rows[cine.i] || (rows[cine.i] = { n: 0, seen: 0, tall: 0, off: 0, tris: 0, low: 0 });
     r.n++;
-    const star = cine.shot.splash ? cine.star : cine.hero;
+    const star = cine.shot.splash || (cine.shot.closing && !cine.hero.visible) ? cine.star : cine.hero; // (back in its picture, it is the one on the card)
     const b = onScreen(cine, star);
+    if (cine.shot.opening) {
+      if (!first) first = { free: Infinity, hero: 0, out: cine.shot.view().filter((c) => Math.abs(c.x) > cine.ink.w || Math.abs(c.y) > 50).map((c) => c.id) };
+      if (cine.hero.visible) {
+        first.free = Math.min(first.free, cine.t);
+        if (cine.t < first.free + 0.35 && seen(b)) first.hero = Math.max(first.hero, (b.y1 - b.y0) / 2); // (it may still be on its way out)
+      }
+    }
     if (seen(b)) {
       r.seen++;
       r.tall = Math.max(r.tall, (b.y1 - b.y0) / 2);
@@ -135,24 +187,63 @@ export async function checkFilm(id, o = {}) {
   if (!main) return { lines, faults, notes };
   const { cine, game, film } = main;
   const hits = cine.flashLog.slice();
+  const { cardAt: card } = cine; // the number of the card it ends on, or -1
 
-  lines.push(`${film.name.replace('\n', ' ')} / ${film.line} / ${film.title || cine.ch.title}: ${cine.length.toFixed(2)} s, ${cine.shots.length - 1} shots, ${film.bpm || 120} bpm, ${count} creatures, ${cine.score.notes.length} notes`);
+  lines.push(`${film.name.replace('\n', ' ')} / ${film.line} / ${film.title || cine.ch.title}: ${cine.length.toFixed(2)} s, ${cine.shots.length - (card < 0 ? 0 : 1)} shots, ${film.bpm || 120} bpm, ${count} creatures, ${cine.score.notes.length} notes`);
   lines.push('shot  starts  lasts  hero in view  tallest  triangles (film only)');
   cine.shots.forEach((sh, i) => {
     const r = rows[i];
     if (!r) return fault(`shot ${i} was never reached`);
-    lines.push(`${(sh.splash ? 'card' : String(i)).padEnd(6)}${cine.starts[i].toFixed(2).padStart(6)}${sh.secs.toFixed(2).padStart(7)}${`${Math.round((100 * r.seen) / r.n)}%`.padStart(14)}${`${Math.round(r.tall * 100)}%`.padStart(9)}${String(Math.round(r.tris)).padStart(11)}`);
+    lines.push(`${(sh.splash ? 'card' : sh.opening || sh.closing ? `${i} grid` : String(i)).padEnd(6)}${cine.starts[i].toFixed(2).padStart(6)}${sh.secs.toFixed(2).padStart(7)}${`${Math.round((100 * r.seen) / r.n)}%`.padStart(14)}${`${Math.round(r.tall * 100)}%`.padStart(9)}${String(Math.round(r.tris)).padStart(11)}`);
     if (r.low) notes.push(`shot ${i}: the lens is asked to go under the ground in ${r.low} frames (it is held above it)`);
     if (r.tris > 900000) fault(`shot ${i}: ${Math.round(r.tris)} triangles is too many for slower machines (keep under 900,000)`);
     if (sh.splash && r.seen < r.n * 0.98) fault('the hero is not in the picture on the card');
-    if (sh.splash && r.tall < (film.tall ? 0.28 : 0.5)) fault('the hero is too small on the card');
+    if (sh.splash && r.tall < (sh.roster ? 0.06 : film.tall ? 0.28 : 0.5)) fault('the hero is too small on the card');
   });
-  const inView = rows.slice(0, -1).reduce((n, r) => n + r.seen, 0) / Math.max(1, rows.slice(0, -1).reduce((n, r) => n + r.n, 0));
-  if (inView < 0.4) fault(`the hero is in the picture for only ${Math.round(inView * 100)}% of the film before the card`);
+  const story = rows.filter((r, i) => i !== card);
+  const inView = story.reduce((n, r) => n + r.seen, 0) / Math.max(1, story.reduce((n, r) => n + r.n, 0));
+  if (inView < 0.4) fault(`the hero is in the picture for only ${Math.round(inView * 100)}% of the film${card < 0 ? '' : ' before the card'}`);
 
   if (cine.length < LIMITS.min || cine.length > LIMITS.max) fault(`${cine.length.toFixed(1)} s long: films run ${LIMITS.min} to ${LIMITS.max} s`);
-  const card = cine.shots[cine.shots.length - 1].secs;
-  if (card < LIMITS.splash[0] || card > LIMITS.splash[1]) fault(`the card is up for ${card} s: ${LIMITS.splash[0]} to ${LIMITS.splash[1]} s gives time to read it`);
+  const last = cine.shots[card];
+  if (last) {
+    const { secs } = last;
+    const [least, most_] = last.roster ? LIMITS.roster : LIMITS.splash;
+    if (secs < least || secs > most_) fault(`the card is up for ${secs} s: ${least} to ${most_} s gives time to read it`);
+    // people leave when the grid of a Short comes up, so the story has to be most of it
+    if (last.roster && secs > cine.length * 0.28) fault(`the grid is up for ${Math.round((100 * secs) / cine.length)}% of the film: keep it under 28%, or those who leave at it have not seen 70%`);
+  }
+  // one that opens on the grid has to be going somewhere with it from the first frame: people flick past a title card
+  if (cine.shots[0].opening) {
+    const { secs } = cine.shots[0];
+    const { opening: L } = LIMITS;
+    if (secs < L.secs[0] || secs > L.secs[1]) fault(`it opens on the grid for ${secs.toFixed(2)} s: ${L.secs[0]} to ${L.secs[1]} s is time to see what it is, and not to tire of it`);
+    if (secs > cine.length * L.share) fault(`the grid it opens on is ${Math.round((100 * secs) / cine.length)}% of the film: keep it under ${L.share * 100}%, the rest is the story`);
+    if (first.out.length) fault(`not everybody is in the picture in the first frame: ${first.out.join(' ')}`);
+    if (first.free > L.free) fault(`the hero is not out of its picture ${L.free} s in: they have not come to look at a lock`);
+    else if (first.hero < L.tall) fault(`the hero is ${Math.round(first.hero * 100)}% of the frame's height when it gets out of its picture: make it ${L.tall * 100}% at least, or nobody will find it on a phone`);
+    const moves = await stir(id, o);
+    lines.push(`the grid it opens on: ${moves.map((m) => `${Math.round(m * 100)}%`).join(' ')} of the picture is new after each fifth of the first second`);
+    if (Math.min(...moves) < L.stir) fault(`the grid it opens on is standing still ${(moves.indexOf(Math.min(...moves)) * 0.2).toFixed(1)} s in (${(Math.min(...moves) * 100).toFixed(1)}% of the picture is new a fifth of a second later): something has to be happening to it all through the first second, ${L.stir * 100}% or more`);
+    if (last && last.roster) fault('it opens on the grid and ends on the card with it: once is enough, or come home to it with closing() (roster.js)');
+    else {
+      const [from, to] = cine.asked || [0, 0];
+      lines.push(`it asks who is next from ${from.toFixed(2)} to ${to.toFixed(2)} s`);
+      if (to - from < L.ask) fault(`it asks who is next for ${(to - from).toFixed(1)} s: a film with no card to do it calls ask() (roster.js), for ${L.ask} s or more`);
+      if (cine.asked && from < secs) fault('it asks who is next while the grid is still up: hook them first');
+    }
+  }
+  // one that comes home to the grid does it so that nobody can see where it goes round
+  const home = cine.shots.at(-1);
+  if (home.closing) {
+    const { closing: L } = LIMITS;
+    if (!cine.shots[0].opening) fault('it ends on closing() and does not begin on opening() (roster.js): there is no grid to come home to');
+    if (home.secs < L.secs[0] || home.secs > L.secs[1]) fault(`it is home for ${home.secs.toFixed(2)} s: ${L.secs[0]} to ${L.secs[1]} s is time to see the lock go on, and not to leave`);
+    if (home.secs > cine.length * L.share) fault(`the grid it comes home to is ${Math.round((100 * home.secs) / cine.length)}% of the film: keep it under ${L.share * 100}%`);
+    const jump = await seam(id, o);
+    lines.push(`where it goes round, ${(jump * 100).toFixed(1)}% of the picture is new`);
+    if (jump > L.seam) fault(`its last frame is not its first: ${(jump * 100).toFixed(1)}% of the picture jumps where it goes round (keep it under ${L.seam * 100}%). Draw what is the film's own from one function in both shots, by the time to the join`);
+  }
   hits.sort((a, b) => a - b);
   for (let i = 0; i + LIMITS.flashes < hits.length; i++) if (hits[i + LIMITS.flashes] - hits[i] < 1) fault(`more than ${LIMITS.flashes} flashes within a second, at ${hits[i].toFixed(2)} s: that can hurt people who are sensitive to it`);
 

@@ -106,7 +106,8 @@ const instanced = (o) => o.isInstancedMesh;
 // how a pixel is to be lit: which of the game's materials it came from
 const KIND = { EMPTY: 0, TOON: 1, SMOOTH: 2, UNLIT: 3, INK: 4 };
 
-export function drawFilm(cine, W, H, { ss = 1, shadows = true } = {}) {
+/** `sticker`: { w, color }: what stands in front of flat artwork gets an even edge `w` hundredths of the height wide, and a shadow, as if cut out and stuck on (thumbs.mjs). */
+export function drawFilm(cine, W, H, { ss = 1, shadows = true, sticker = null } = {}) {
   const w = Math.round(W * ss);
   const h = Math.round(H * ss);
   const N = w * h;
@@ -795,7 +796,8 @@ export function drawFilm(cine, W, H, { ss = 1, shadows = true } = {}) {
             hdr[j + 1] += gg * cg * q;
             hdr[j + 2] += b * cb * q;
           } else {
-            const q = clamp(kk * (dec ? dec.opacity : mat.opacity), 0, 1);
+            const own = C && C.itemSize === 4 ? C.getW(a) * k0 + C.getW(bb) * k1 + C.getW(c) * k2 : 1; // see-through corner by corner
+            const q = clamp(kk * (dec ? dec.opacity : mat.opacity) * own, 0, 1);
             const s = dec ? 0.8 + 0.5 * kk : 1;
             hdr[j] += (r * cr * s - hdr[j]) * q;
             hdr[j + 1] += (gg * cg * s - hdr[j + 1]) * q;
@@ -888,6 +890,7 @@ export function drawFilm(cine, W, H, { ss = 1, shadows = true } = {}) {
   const img = new Float32Array(N * 3);
   for (let i = 0; i < N * 3; i++) img[i] = enc(out[i]);
   if (backdrop) paintOps(img, w, h, cine.back.ops, (id) => depth[id] === Infinity);
+  if (sticker) stick(img, w, h, (id) => depth[id] !== Infinity, sticker);
   for (const layer of cine.layers) paintOps(img, w, h, layer.ops, null);
 
   // down to size
@@ -925,6 +928,40 @@ function aces(r, g, b, exposure) {
   const y = f(0.076 * r + 0.90834 * g + 0.01566 * b);
   const z = f(0.0284 * r + 0.13383 * g + 0.83777 * b);
   return [clamp(1.60475 * x - 0.53108 * y - 0.07367 * z, 0, 1), clamp(-0.10208 * x + 1.10813 * y - 0.00605 * z, 0, 1), clamp(-0.00327 * x - 0.07276 * y + 1.07602 * z, 0, 1)];
+}
+
+/** An even edge round everything `solid`, and the shadow of the lot on what is behind (drawFilm: sticker). */
+function stick(img, w, h, solid, { w: wide = 1, color = 0xffffff }) {
+  // how far every pixel is from the nearest solid one: down the picture, and back up it
+  const d = new Float32Array(w * h);
+  for (let i = 0; i < d.length; i++) d[i] = solid(i) ? 0 : 1e6;
+  const near = (i, j, by) => (d[j] + by < d[i] ? (d[i] = d[j] + by) : 0);
+  for (const s of [1, -1]) {
+    for (let q = 0; q < h; q++) {
+      const y = s > 0 ? q : h - 1 - q;
+      for (let r = 0; r < w; r++) {
+        const x = s > 0 ? r : w - 1 - r;
+        const i = y * w + x;
+        if (x - s >= 0 && x - s < w) near(i, i - s, 1);
+        if (y - s < 0 || y - s >= h) continue;
+        near(i, i - s * w, 1);
+        if (x > 0) near(i, i - s * w - 1, Math.SQRT2);
+        if (x < w - 1) near(i, i - s * w + 1, Math.SQRT2);
+      }
+    }
+  }
+  const R = (wide * h) / 100;
+  const [dx, dy] = [Math.round(R * 0.7), Math.round(R * 1.1)];
+  const rgb = [(color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!d[i]) continue;
+      const edge = clamp(R - d[i] + 0.5, 0, 1);
+      const under = x >= dx && y >= dy ? clamp((R - d[i - dy * w - dx]) / (R * 0.5) + 1, 0, 1) * 0.42 : 0;
+      for (let c = 0; c < 3; c++) img[i * 3 + c] = img[i * 3 + c] * (1 - under) * (1 - edge) + rgb[c] * edge;
+    }
+  }
 }
 
 /** Bright light spilling over: a wide blur of what is over the threshold, added back. */

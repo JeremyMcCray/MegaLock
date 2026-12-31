@@ -17,6 +17,10 @@
 //     }, ...],
 //     score(m, s) {},                   the music (score.js)
 //     splash: { ... },                  the card it ends on (splash.js)
+//     end: roster(),                    or another last shot in its place (roster.js, for the tall ones)
+//     open: opening({ ... }),           a shot before all the others: the same grid of heroes, to begin on (roster.js).
+//                                       It counts as shot 0, and the film then ends on the last of its own, with no card;
+//                                       or, with end: closing({ ... }), back on that grid, its last frame the same as its first
 //     tall: true,                       made for a phone held upright (shorts/): 9 wide to 16 high, no bars,
 //   }                                   no word about skipping, and no dark at either end, as it plays in a loop
 //
@@ -513,7 +517,8 @@ export class Cine {
     const { film } = this;
     const bpm = film.bpm || 120;
     this.shots = film.shots.map((sh) => ({ ...sh, secs: sh.beats ? (sh.beats * 60) / bpm : sh.len }));
-    this.shots.push(splashShot(this, film));
+    if (film.open) this.shots.unshift(film.open(this, film));
+    if (film.end || film.splash || !film.open) this.shots.push(film.end ? film.end(this, film) : splashShot(this, film));
     this.starts = [];
     let at = 0;
     for (const sh of this.shots) {
@@ -531,6 +536,11 @@ export class Cine {
 
   get shot() {
     return this.shots[this.i];
+  }
+
+  /** The number of the card the film ends on, or -1 if it has none. */
+  get cardAt() {
+    return this.shots[this.shots.length - 1].splash ? this.shots.length - 1 : -1;
   }
 
   cut(i) {

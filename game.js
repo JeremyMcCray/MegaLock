@@ -35016,16 +35016,16 @@ void main() {
     }
     return { verts, quads };
   }
-  function meshBody(solid2, paint2, cell, kDef, o, out) {
-    if (!solid2.length) return;
-    for (const s2 of solid2) s2.kE = s2.o.k !== void 0 ? s2.o.k : kDef;
+  function meshBody(solid3, paint2, cell, kDef, o, out) {
+    if (!solid3.length) return;
+    for (const s2 of solid3) s2.kE = s2.o.k !== void 0 ? s2.o.k : kDef;
     let x0 = Infinity;
     let y0 = Infinity;
     let z0 = Infinity;
     let x1 = -Infinity;
     let y1 = -Infinity;
     let z1 = -Infinity;
-    for (const s2 of solid2) {
+    for (const s2 of solid3) {
       if (s2.mode !== "add") continue;
       x0 = Math.min(x0, s2.bb[0]);
       y0 = Math.min(y0, s2.bb[1]);
@@ -35045,7 +35045,7 @@ void main() {
     const NY = Math.ceil((y1 - y0 + 2 * pad) / cell) + 1;
     const NZ = Math.ceil((z1 - z0 + 2 * pad) / cell) + 1;
     const f2 = new Float32Array(NX * NY * NZ).fill(BIG);
-    for (const s2 of solid2) {
+    for (const s2 of solid3) {
       const m = s2.kE + 1.5 * cell;
       s2.m = m;
       const i0 = Math.max(0, Math.floor((s2.bb[0] - m - ox) / cell));
@@ -35085,8 +35085,8 @@ void main() {
     }
     const F = (x, y, z) => {
       let d = BIG;
-      for (let n = 0; n < solid2.length; n++) {
-        const s2 = solid2[n];
+      for (let n = 0; n < solid3.length; n++) {
+        const s2 = solid3[n];
         const b2 = s2.bb;
         const m = s2.m;
         if (x < b2[0] - m || x > b2[3] + m || y < b2[1] - m || y > b2[4] + m || z < b2[2] - m || z > b2[5] + m) continue;
@@ -35170,8 +35170,8 @@ void main() {
       let a2 = 0;
       let a3 = 0;
       let phW = 0;
-      for (let n = 0; n < solid2.length; n++) {
-        const s2 = solid2[n];
+      for (let n = 0; n < solid3.length; n++) {
+        const s2 = solid3[n];
         const bb = s2.bb;
         const m = s2.m;
         if (x < bb[0] - m || x > bb[3] + m || y < bb[1] - m || y > bb[4] + m || z < bb[2] - m || z > bb[5] + m) continue;
@@ -35864,12 +35864,12 @@ gl_Position = projectionMatrix * mvPosition;
 `
   );
   {
-    const C = ShaderChunk;
-    C.common = C.common + "\n" + RING_GLSL;
-    C.project_vertex = RING_PROJECT;
+    const C2 = ShaderChunk;
+    C2.common = C2.common + "\n" + RING_GLSL;
+    C2.project_vertex = RING_PROJECT;
     const at = "worldPosition = modelMatrix * worldPosition;";
-    if (!C.worldpos_vertex.includes(at)) console.warn("gfx: shader patch point missing:", at);
-    C.worldpos_vertex = C.worldpos_vertex.replace(at, `${at}
+    if (!C2.worldpos_vertex.includes(at)) console.warn("gfx: shader patch point missing:", at);
+    C2.worldpos_vertex = C2.worldpos_vertex.replace(at, `${at}
 	worldPosition.xyz = ringBend( worldPosition.xyz );`);
     for (const k in ShaderLib) ShaderLib[k].uniforms.uRing = SHARED.uRing;
   }
@@ -36186,7 +36186,7 @@ ${o.post || ""}` }, o.key || "glow" + autoKey++);
       `
 {
   vec4 iw_ = vec4(transformed, 1.0);
-  vec3 in_ = normalize(normal);
+  vec3 in_ = normalize(${o.normal || "normal"});
   vec3 s2_ = vec3(1.0);
   #ifdef USE_INSTANCING
     iw_ = instanceMatrix * iw_;
@@ -37470,15 +37470,15 @@ void main() {
       this.makeMaterials();
     }
     makeMaterials() {
-      const C = () => ({ value: new Color() });
+      const C2 = () => ({ value: new Color() });
       const tu = this.tu = {
         uGround: { value: [new Color(), new Color(), new Color(), new Color()] },
-        uDirt: C(),
-        uRock: C(),
-        uRockDark: C(),
-        uStrataA: C(),
-        uStrataB: C(),
-        uMark: C(),
+        uDirt: C2(),
+        uRock: C2(),
+        uRockDark: C2(),
+        uStrataA: C2(),
+        uStrataB: C2(),
+        uMark: C2(),
         uRockRange: { value: new Vector2(0.2, 0.4) },
         uCrack: { value: new Vector4() },
         uRipple: { value: 0 },
@@ -37486,9 +37486,9 @@ void main() {
         uKickDim: { value: Array.from({ length: MAX_KICK }, () => new Vector2(1, 1)) }
       };
       const su = this.su = {
-        uStone: C(),
-        uStoneDark: C(),
-        uTrim: C(),
+        uStone: C2(),
+        uStoneDark: C2(),
+        uTrim: C2(),
         uCover: { value: new Vector4() },
         uSeam: { value: new Vector4() },
         uRock: tu.uRock,
@@ -39854,7 +39854,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
     constructor(scene) {
       this.scene = scene;
       this.kinds = {};
-      const solid2 = lit({ key: "fxlit", ...GLOW_ATTR });
+      const solid3 = lit({ key: "fxlit", ...GLOW_ATTR });
       const line = ink({ key: "fx" });
       const hot = glow({
         key: "fxglow",
@@ -39892,7 +39892,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
         const l = Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) || 1;
         n.setXYZ(i, p.getX(i) / l, p.getY(i) / l, p.getZ(i) / l);
       }
-      this.def("gem", gem, solid2, 700, false, line, gemHull);
+      this.def("gem", gem, solid3, 700, false, line, gemHull);
       const gold = 16764735;
       const pale = 16773792;
       this.def(
@@ -39911,7 +39911,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           14
         ).rotateX(Math.PI / 2),
-        solid2,
+        solid3,
         300,
         false,
         line
@@ -39926,7 +39926,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { detailLevel: 2 }
         ),
-        solid2,
+        solid3,
         24,
         true,
         line
@@ -39965,7 +39965,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { detailLevel: 1 }
         ),
-        solid2,
+        solid3,
         80,
         true,
         line
@@ -39981,7 +39981,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { detailLevel: 0 }
         ),
-        solid2,
+        solid3,
         160,
         false,
         line
@@ -39996,14 +39996,14 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { raw: true }
         ),
-        solid2,
+        solid3,
         120
       );
       const dusk2 = 1709606;
       const dusk22 = 2761792;
       const dusk3 = 3879520;
       const violet = 11041023;
-      const leg = (x, z, lean2) => [
+      const leg2 = (x, z, lean2) => [
         part(taperBox(0.13, 0.17, 0.15, 0.19), dusk2, x, 0.27, z, 1, 0.46, 1, lean2, 0, 0, { shade: [0.7, 1] }),
         part(taperBox(0.16, 0.2, 0.18, 0.22), dusk2, x, 0.7, z - lean2 * 0.2, 1, 0.42, 1, lean2 * 0.6, 0, 0),
         part(GEO.oct, dusk22, x, 0.5, z - 0.11 - lean2 * 0.12, 0.13, 0.2, 0.12),
@@ -40019,8 +40019,8 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
         "shade",
         merge(
           [
-            leg(-0.15, -0.12, 0.12),
-            leg(0.15, 0.12, -0.16),
+            leg2(-0.15, -0.12, 0.12),
+            leg2(0.15, 0.12, -0.16),
             // faulds, waist and the breastplate, with a keel down its front
             part(taperBox(0.46, 0.4, 0.3, 0.27), dusk22, 0, 0.94, 0, 1, 0.14, 1),
             part(taperBox(0.32, 0.4, 0.23, 0.27), dusk2, 0, 1.08, 0, 1, 0.16, 1),
@@ -40062,7 +40062,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { raw: true }
         ),
-        solid2,
+        solid3,
         64,
         true
       );
@@ -40089,7 +40089,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { raw: true }
         ),
-        solid2,
+        solid3,
         64,
         true
       );
@@ -40133,8 +40133,8 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
         ],
         { raw: true }
       );
-      this.def("wolf", wolf(1777712, 856088, 9416959), solid2, 48, true);
-      this.def("wolfpale", wolf(13226206, 8621218, 8363263), solid2, 24, true);
+      this.def("wolf", wolf(1777712, 856088, 9416959), solid3, 48, true);
+      this.def("wolfpale", wolf(13226206, 8621218, 8363263), solid3, 24, true);
       const hide = 1448486;
       const hide2 = 2436160;
       const horn2 = 13884919;
@@ -40160,7 +40160,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { raw: true }
         ),
-        solid2,
+        solid3,
         16,
         true
       );
@@ -40187,7 +40187,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { raw: true }
         ),
-        solid2,
+        solid3,
         16,
         true
       );
@@ -40220,7 +40220,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { detailLevel: 0 }
         ),
-        solid2,
+        solid3,
         40,
         false,
         line
@@ -40242,17 +40242,17 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           18
         ),
-        solid2,
+        solid3,
         80,
         false,
         line
       );
       const lump = (color, ry, seed, shade2) => sculpt([ell(color, 0, 0, 0, 0.5, ry, 0.5, { bump: [0.05, 7, seed], shade: shade2 })], { cell: 0.1, ao: 0.3 });
-      this.def("stone", lump(10130568, 0.45, 3, [0.7, 1.15]), solid2, 40, true, line);
+      this.def("stone", lump(10130568, 0.45, 3, [0.7, 1.15]), solid3, 40, true, line);
       this.def("orb", ball2(16727950, 0.31, 0.31, 0.31, 2), hot, 200);
-      this.def("boulder", lump(7169628, 0.5, 8, [0.65, 1.15]), solid2, 40, true, line);
-      this.def("wax", merge([part(GEO.box, 16777215, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.55, shade: [0.85, 1.05] })], { raw: true }), solid2, 720);
-      this.def("cable", merge([part(GEO.box, 16777215, 0, 0, 0, 1, 1, 1, 0, 0, 0, { shade: [0.8, 1.05] })], { raw: true }), solid2, 48);
+      this.def("boulder", lump(7169628, 0.5, 8, [0.65, 1.15]), solid3, 40, true, line);
+      this.def("wax", merge([part(GEO.box, 16777215, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.55, shade: [0.85, 1.05] })], { raw: true }), solid3, 720);
+      this.def("cable", merge([part(GEO.box, 16777215, 0, 0, 0, 1, 1, 1, 0, 0, 0, { shade: [0.8, 1.05] })], { raw: true }), solid3, 48);
       {
         const steel2 = 13226716;
         const dark = 6121074;
@@ -40268,9 +40268,9 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           const s2 = Math.sin(a);
           p.push(along(GEO.cone4, steel2, [c2 * 0.05, s2 * 0.05, -0.12], [c2 * 0.19, s2 * 0.19, -0.3], 0.06, 0.03));
         }
-        this.def("anchor", merge(p, { raw: true }), solid2, 4, true, line);
+        this.def("anchor", merge(p, { raw: true }), solid3, 4, true, line);
       }
-      this.def("scuff", lump(16777215, 0.46, 5, [0.8, 1.08]), solid2, 64, true, line);
+      this.def("scuff", lump(16777215, 0.46, 5, [0.8, 1.08]), solid3, 64, true, line);
       this.def(
         "dart",
         merge(
@@ -40283,7 +40283,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { raw: true }
         ),
-        solid2,
+        solid3,
         480
       );
       {
@@ -40301,7 +40301,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
             ],
             { raw: true }
           ),
-          solid2,
+          solid3,
           320
         );
       }
@@ -40318,7 +40318,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
         { cell: 0.125, k: 0.175, floor: 0, ao: 0.25 }
       );
       wave.computeBoundingBox();
-      this.def("wave", wave.scale(1 / wave.boundingBox.max.x, 1, 1), solid2, 96, true, line);
+      this.def("wave", wave.scale(1 / wave.boundingBox.max.x, 1, 1), solid3, 96, true, line);
       this.def(
         "icicle",
         merge(
@@ -40329,7 +40329,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { raw: true }
         ),
-        solid2,
+        solid3,
         400
       );
       this.def(
@@ -40344,7 +40344,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { raw: true }
         ),
-        solid2,
+        solid3,
         220
       );
       {
@@ -40363,7 +40363,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
             ],
             { raw: true }
           ),
-          solid2,
+          solid3,
           48,
           true
         );
@@ -40379,7 +40379,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { raw: true }
         ),
-        solid2,
+        solid3,
         48,
         true
       );
@@ -40409,7 +40409,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
             ],
             12
           ),
-          solid2,
+          solid3,
           60,
           true,
           line
@@ -40420,7 +40420,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
         const p = [part(GEO.ico1, 16513264, 0, 0, 0, 0.62, 0.46, 0.22, 0, 0, 0, { shade: [0.85, 1.08] }), part(GEO.cone4, 16513264, -0.16, -0.26, 0, 0.14, 0.22, 0.1, 0, 0, 0.5)];
         for (const z of [0.112, -0.112]) for (let i = 0; i < crack.length - 1; i++) p.push(along(GEO.box, 1777190, [crack[i][0], crack[i][1], z], [crack[i + 1][0], crack[i + 1][1], z], 0.024, 0.01));
         const bubble2 = merge(p, { raw: true });
-        this.def("bubble", bubble2, solid2, 60, false, line);
+        this.def("bubble", bubble2, solid3, 60, false, line);
       }
       this.def(
         "letter",
@@ -40434,10 +40434,10 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { raw: true }
         ),
-        solid2,
+        solid3,
         400
       );
-      this.def("thread", merge([part(GEO.box, 16777215, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.9, shade: [0.85, 1.05] })], { raw: true }), solid2, 900);
+      this.def("thread", merge([part(GEO.box, 16777215, 0, 0, 0, 1, 1, 1, 0, 0, 0, { glow: 0.9, shade: [0.85, 1.05] })], { raw: true }), solid3, 900);
       this.def(
         "needle",
         merge(
@@ -40448,10 +40448,10 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { raw: true }
         ),
-        solid2,
+        solid3,
         48
       );
-      this.def("pin", merge([part(GEO.box, 13884388, 0, 0, -0.06, 0.022, 0.022, 0.34, 0, 0, 0, { glow: 0.4 }), part(GEO.ico, 16777215, 0, 0, 0.14, 0.11, 0.11, 0.11, 0, 0, 0, { glow: 0.7 })], { raw: true }), solid2, 320);
+      this.def("pin", merge([part(GEO.box, 13884388, 0, 0, -0.06, 0.022, 0.022, 0.34, 0, 0, 0, { glow: 0.4 }), part(GEO.ico, 16777215, 0, 0, 0.14, 0.11, 0.11, 0.11, 0, 0, 0, { glow: 0.7 })], { raw: true }), solid3, 320);
       this.def(
         "note",
         merge(
@@ -40463,7 +40463,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { raw: true }
         ),
-        solid2,
+        solid3,
         360
       );
       this.def(
@@ -40477,7 +40477,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           ],
           { raw: true }
         ),
-        solid2,
+        solid3,
         56
       );
       {
@@ -40494,7 +40494,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           const a = i / 6 * Math.PI * 2;
           p.push(part(GEO.box, 9345453, Math.cos(a) * 0.93, MAT2 / 2, Math.sin(a) * 0.93, 0.05, MAT2, 0.05));
         }
-        this.def("trampoline", merge(p, { raw: true }), solid2, 2, true, line);
+        this.def("trampoline", merge(p, { raw: true }), solid3, 2, true, line);
       }
       {
         const p = [];
@@ -40505,7 +40505,7 @@ diffuseColor.a *= clamp(dk * ${opacity.toFixed(2)}, 0.0, 1.0);
           const k = i % 2 ? 0.75 : 1;
           p.push(part(GEO.cone4, i % 2 ? 16765002 : 16742943, Math.cos(a) * (1.06 + 0.1 * k), Math.sin(a) * (1.06 + 0.1 * k), 0, 0.11, 0.26 * k, 0.11, 0, 0, a - Math.PI / 2, { glow: 2 }));
         }
-        this.def("hoop", merge(p, { raw: true }), solid2, 24, true, line);
+        this.def("hoop", merge(p, { raw: true }), solid3, 24, true, line);
       }
       this.def("zdisc", ringed2(0), decal("zdisc", false, 0.62), 300);
       this.def("zring", ringed2(0.86), decal("zring", true, 1), 120);
@@ -41513,203 +41513,431 @@ void main() {
     return _cs;
   }
 
+  // src/toys.js
+  var PAINT = {
+    red: 14235198,
+    redD: 10231596,
+    pink: 15759498,
+    yel: 16237873,
+    blu: 3043286,
+    bluD: 1918870,
+    pur: 8011716,
+    purD: 4139640,
+    teal: 2071174,
+    cream: 16050900,
+    ivory: 15128760,
+    white: 16777215,
+    tin: 11121860,
+    tinD: 6713994,
+    wood: 12618320,
+    woodD: 8213040,
+    brass: 14723130,
+    black: 2367787,
+    lamp: 16769898
+  };
+  var C = PAINT;
+  var HALF = Math.PI / 2;
+  var CYL16 = new CylinderGeometry(0.5, 0.5, 1, 16);
+  var _q5 = new Quaternion();
+  var _e6 = new Euler();
+  var _d = new Vector3();
+  var ZAX = new Vector3(0, 0, 1);
+  var both2 = (fn) => [fn(1), fn(-1)];
+  var leg = (s2, swing2, pivot) => ({ anim: { swing: swing2, phase: s2 > 0 ? 0 : 3.14, pivot } });
+  function planed(w, h, d, b2) {
+    const H2 = [w / 2, h / 2, d / 2];
+    const V2 = (a, sg) => {
+      const v = [sg[0] * (H2[0] - b2), sg[1] * (H2[1] - b2), sg[2] * (H2[2] - b2)];
+      v[a] = sg[a] * H2[a];
+      return v;
+    };
+    const pos = [];
+    const tri = (p, q, r) => {
+      const ux = q[0] - p[0];
+      const uy = q[1] - p[1];
+      const uz = q[2] - p[2];
+      const vx = r[0] - p[0];
+      const vy = r[1] - p[1];
+      const vz = r[2] - p[2];
+      const out = (uy * vz - uz * vy) * (p[0] + q[0] + r[0]) + (uz * vx - ux * vz) * (p[1] + q[1] + r[1]) + (ux * vy - uy * vx) * (p[2] + q[2] + r[2]) > 0;
+      pos.push(...p, ...out ? q : r, ...out ? r : q);
+    };
+    const quad = (p, q, r, s2) => {
+      tri(p, q, r);
+      tri(p, r, s2);
+    };
+    const at = (a, u, w2, ka, ku, kw) => {
+      const sg = [0, 0, 0];
+      sg[a] = ka;
+      sg[u] = ku;
+      sg[w2] = kw;
+      return sg;
+    };
+    for (let a = 0; a < 3; a++) {
+      const u = (a + 1) % 3;
+      const w2 = (a + 2) % 3;
+      for (const s2 of [1, -1]) quad(V2(a, at(a, u, w2, s2, 1, 1)), V2(a, at(a, u, w2, s2, -1, 1)), V2(a, at(a, u, w2, s2, -1, -1)), V2(a, at(a, u, w2, s2, 1, -1)));
+      for (const i of [1, -1]) for (const j of [1, -1]) quad(V2(u, at(a, u, w2, 1, i, j)), V2(u, at(a, u, w2, -1, i, j)), V2(w2, at(a, u, w2, -1, i, j)), V2(w2, at(a, u, w2, 1, i, j)));
+    }
+    for (const i of [1, -1]) for (const j of [1, -1]) for (const k of [1, -1]) tri(V2(0, [i, j, k]), V2(1, [i, j, k]), V2(2, [i, j, k]));
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+    g.computeVertexNormals();
+    return g;
+  }
+  function kit(fine = true) {
+    const box = (c2, x, y, z, w, h, d, opt = null, rx = 0, ry = 0, rz = 0) => {
+      const least = Math.min(w, h, d);
+      if (!fine || least < 0.07) return P(GEO.box, c2, x, y, z, w, h, d, opt, rx, ry, rz);
+      return P(planed(w, h, d, Math.min(0.045, least * 0.22)), c2, x, y, z, 1, 1, 1, opt, rx, ry, rz);
+    };
+    const beam2 = (c2, a, b2, t, opt = null, t2 = t) => {
+      _d.set(b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]);
+      const len = _d.length();
+      _e6.setFromQuaternion(_q5.setFromUnitVectors(ZAX, _d.normalize()));
+      return P(GEO.box, c2, (a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2, (a[2] + b2[2]) / 2, t, t2, len, opt, _e6.x, _e6.y, _e6.z);
+    };
+    const small = fine ? GEO.cyl12 : GEO.cyl;
+    const big = fine ? CYL16 : GEO.cyl;
+    return {
+      fine,
+      box,
+      beam: beam2,
+      /** A wheel: a disc on an axle along x. */
+      wheel: (c2, x, y, z, dia, thick, opt = null) => P(small, c2, x, y, z, dia, thick, dia, opt, 0, 0, HALF),
+      /** A dial: a small disc facing forward. */
+      dial: (c2, x, y, z, dia, thick, opt = null) => P(small, c2, x, y, z, dia, thick, dia, opt, HALF),
+      /** A drum: a big disc or barrel facing forward. */
+      drum: (c2, x, y, z, dia, deep, opt = null) => P(big, c2, x, y, z, dia, deep, dia, opt, HALF),
+      /** A disc lying flat. */
+      disc: (c2, x, y, z, dia, thick, opt = null) => P(small, c2, x, y, z, dia, thick, dia, opt),
+      /** A tub: a big drum standing up. */
+      tub: (c2, x, y, z, dia, tall, opt = null) => P(big, c2, x, y, z, dia, tall, dia, opt),
+      /** The brass wind-up key, out of a toy's back. */
+      key: (x, y, z, s2 = 1, opt = null) => [
+        box(C.brass, x, y, z - 0.14 * s2, 0.07 * s2, 0.07 * s2, 0.28 * s2, opt),
+        box(C.brass, x - 0.13 * s2, y, z - 0.3 * s2, 0.2 * s2, 0.28 * s2, 0.06 * s2, opt),
+        box(C.brass, x + 0.13 * s2, y, z - 0.3 * s2, 0.2 * s2, 0.28 * s2, 0.06 * s2, opt)
+      ],
+      /** The same key standing up out of a toy's top. */
+      keyUp: (x, y, z, s2 = 1, opt = null) => [
+        box(C.brass, x, y + 0.14 * s2, z, 0.07 * s2, 0.28 * s2, 0.07 * s2, opt),
+        box(C.brass, x - 0.13 * s2, y + 0.3 * s2, z, 0.2 * s2, 0.28 * s2, 0.06 * s2, opt),
+        box(C.brass, x + 0.13 * s2, y + 0.3 * s2, z, 0.2 * s2, 0.28 * s2, 0.06 * s2, opt)
+      ]
+    };
+  }
+  function hinge(parts, y, z, angle) {
+    const m = new Matrix4().makeTranslation(0, y, z).multiply(new Matrix4().makeRotationX(angle)).multiply(new Matrix4().makeTranslation(0, -y, -z));
+    for (const g of parts.flat(3)) g.applyMatrix4(m);
+    return parts;
+  }
+  var TOYS = {
+    // slow, hopping, everywhere: a set of chattering teeth on two red feet
+    grub({ box, beam: beam2, key: key2 }) {
+      const hop2 = { anim: { lift: 0.03 } };
+      const chomp2 = { anim: { lift: 0.07 } };
+      const teeth2 = (y, opt) => [
+        ...[-0.34, -0.17, 0, 0.17, 0.34].map((x) => box(C.white, x, y, 0.37, 0.15, 0.2, 0.1, opt)),
+        ...both2((s2) => [0.2, 0.03, -0.14].map((z) => box(C.white, s2 * 0.4, y, z, 0.1, 0.2, 0.15, opt)))
+      ];
+      return [
+        ...both2((s2) => [box(C.red, s2 * 0.24, 0.07, 0.12, 0.28, 0.14, 0.46, leg(s2, 0.7, 0.3)), box(C.black, s2 * 0.24, 0.2, 0, 0.08, 0.14, 0.08, leg(s2, 0.7, 0.3))]),
+        box(C.pink, 0, 0.36, 0, 0.94, 0.2, 0.86, hop2),
+        teeth2(0.55, hop2),
+        box(C.redD, 0, 0.62, -0.33, 0.82, 0.46, 0.2, hop2),
+        // the top jaw, thrown open on its hinge, with the eyes riding on it
+        hinge(
+          [
+            box(C.pink, 0, 0.98, 0, 0.94, 0.2, 0.86, chomp2),
+            teeth2(0.79, chomp2),
+            ...both2((s2) => [
+              box(C.white, s2 * 0.2, 1.2, 0.3, 0.24, 0.24, 0.14, chomp2),
+              box(C.black, s2 * 0.18, 1.18, 0.37, 0.11, 0.13, 0.04, chomp2),
+              beam2(C.black, [s2 * 0.36, 1.37, 0.36], [s2 * 0.06, 1.27, 0.36], 0.07, chomp2)
+            ])
+          ],
+          0.86,
+          -0.43,
+          -0.24
+        ),
+        key2(0, 0.62, -0.42, 1.1, hop2)
+      ];
+    },
+    // fast and low: a clockwork tin beetle
+    skitter({ box, beam: beam2, keyUp }) {
+      const p = [
+        box(C.blu, 0, 0.4, -0.1, 0.74, 0.2, 0.92, { top: 5213424 }),
+        box(C.blu, 0, 0.55, -0.12, 0.56, 0.12, 0.72, { top: 6988031 }),
+        box(C.black, 0, 0.56, -0.12, 0.04, 0.125, 0.73),
+        box(C.black, 0, 0.27, -0.1, 0.6, 0.08, 0.8),
+        ...[[0.17, 0.08], [-0.17, 0.08], [0.17, -0.3], [-0.17, -0.3]].map(([x, z]) => box(C.cream, x, 0.615, z, 0.15, 0.02, 0.15)),
+        box(C.bluD, 0, 0.37, 0.46, 0.44, 0.24, 0.26),
+        ...both2((s2) => [
+          box(C.lamp, s2 * 0.11, 0.41, 0.6, 0.13, 0.11, 0.04, { glow: 2.2 }),
+          beam2(C.brass, [s2 * 0.12, 0.3, 0.56], [s2 * 0.04, 0.24, 0.8], 0.06),
+          beam2(C.black, [s2 * 0.14, 0.48, 0.5], [s2 * 0.3, 0.74, 0.68], 0.035),
+          box(C.brass, s2 * 0.3, 0.76, 0.69, 0.08, 0.08, 0.08)
+        ]),
+        keyUp(0, 0.6, -0.34, 0.6)
+      ];
+      for (let i = 0; i < 3; i++) {
+        const z = 0.24 - i * 0.3;
+        const out = (1 - i) * 0.1;
+        for (const s2 of [1, -1]) {
+          const ph = (i % 2 ? 0 : 3.14) + (s2 > 0 ? 0 : 3.14);
+          p.push(beam2(C.tin, [s2 * 0.3, 0.34, z], [s2 * 0.62, 0.46, z + out], 0.055, { anim: { swing: 0.5, phase: ph, pivot: 0.66 } }));
+          p.push(beam2(C.tin, [s2 * 0.62, 0.46, z + out], [s2 * 0.76, 0.02, z + out * 1.6], 0.045, { anim: { swing: 0.9, lift: 0.04, phase: ph, pivot: 0.66 } }));
+        }
+      }
+      return p;
+    },
+    // the big slow one: a tin robot, dials on its chest and a claw on each arm
+    brute({ box, beam: beam2, key: key2, wheel, dial }) {
+      return [
+        ...both2((s2) => [
+          box(C.tinD, s2 * 0.4, 0.55, 0, 0.44, 0.72, 0.5, leg(-s2, 0.55, 1)),
+          box(C.black, s2 * 0.4, 0.11, 0.1, 0.54, 0.22, 0.8, leg(-s2, 0.55, 1)),
+          box(C.yel, s2 * 0.4, 0.66, 0.255, 0.3, 0.1, 0.02, leg(-s2, 0.55, 1))
+        ]),
+        box(C.black, 0, 0.98, 0, 1, 0.2, 0.56),
+        box(C.tin, 0, 1.68, 0, 1.56, 1.2, 0.95, { top: 13226976 }),
+        box(C.red, 0, 1.8, 0.48, 0.96, 0.6, 0.04),
+        ...both2((s2) => [dial(C.cream, s2 * 0.23, 1.9, 0.51, 0.26, 0.04), beam2(C.black, [s2 * 0.23, 1.9, 0.535], [s2 * 0.23 + 0.07, 1.98, 0.535], 0.03)]),
+        ...[-0.28, 0, 0.28].map((x, i) => box(i === 1 ? C.cream : C.lamp, x, 1.63, 0.51, 0.14, 0.09, 0.03, { glow: i === 1 ? 0 : 1.6 })),
+        ...[-0.3, -0.1, 0.1, 0.3].map((x) => box(C.black, x, 1.28, 0.48, 0.08, 0.2, 0.02)),
+        box(C.black, 0, 2.34, 0, 0.4, 0.12, 0.4),
+        box(C.tin, 0, 2.72, 0.02, 0.92, 0.64, 0.76, { top: 13226976 }),
+        box(C.black, 0, 2.82, 0.405, 0.74, 0.26, 0.03),
+        box(C.black, 0, 2.55, 0.405, 0.5, 0.12, 0.03),
+        ...[-0.15, 0, 0.15].map((x) => box(C.cream, x, 2.55, 0.42, 0.1, 0.08, 0.02)),
+        box(C.black, 0, 3.16, 0, 0.05, 0.26, 0.05),
+        P(GEO.ico, C.red, 0, 3.36, 0, 0.18, 0.18, 0.18, { glow: 1 }),
+        ...both2((s2) => {
+          const an = leg(s2, 0.42, 2.1);
+          return [
+            box(C.lamp, s2 * 0.2, 2.82, 0.42, 0.2, 0.15, 0.03, { glow: 2.4 }),
+            wheel(C.red, s2 * 0.5, 2.72, 0, 0.3, 0.12),
+            box(C.tinD, s2 * 0.96, 2.05, 0, 0.38, 0.42, 0.52),
+            box(C.tin, s2 * 1, 1.36, 0.04, 0.3, 1.1, 0.34, an),
+            box(C.yel, s2 * 1, 0.86, 0.04, 0.35, 0.1, 0.39, an),
+            box(C.red, s2 * 1, 0.68, 0.06, 0.42, 0.26, 0.48, an),
+            box(C.red, s2 * 1 - 0.15, 0.45, 0.12, 0.1, 0.24, 0.32, an),
+            box(C.red, s2 * 1 + 0.15, 0.45, 0.12, 0.1, 0.24, 0.32, an)
+          ];
+        }),
+        key2(0, 1.75, -0.48, 2.3)
+      ];
+    },
+    // the one that shoots: a jack-in-the-box, its next shot lit in its mouth
+    spitter({ box, disc }) {
+      const bob2 = { anim: { lift: 0.07, sway: 0.06, from: 0.7, liftArm: true } };
+      const p = [
+        box(C.pur, 0, 0.36, 0, 0.84, 0.72, 0.84, { top: 9787616 }),
+        ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b2]) => box(C.yel, a * 0.41, 0.36, b2 * 0.41, 0.1, 0.74, 0.1)),
+        box(C.yel, 0, 0.36, 0.425, 0.3, 0.3, 0.02, null, 0, 0, Math.PI / 4),
+        box(C.yel, 0, 0.71, 0, 0.9, 0.06, 0.9),
+        box(C.black, 0, 0.735, 0, 0.7, 0.02, 0.7),
+        // the lid, thrown back
+        box(C.purD, 0, 1.12, -0.56, 0.84, 0.08, 0.84, null, 1.25),
+        // the crank on its side, where the others have a key
+        box(C.brass, 0.5, 0.4, 0, 0.16, 0.06, 0.06),
+        box(C.brass, 0.58, 0.5, 0, 0.05, 0.26, 0.05),
+        box(C.red, 0.65, 0.62, 0, 0.16, 0.09, 0.09),
+        disc(C.yel, 0, 1.37, 0, 0.7, 0.07, bob2),
+        disc(C.red, 0, 1.43, 0, 0.48, 0.06, bob2),
+        box(C.cream, 0, 1.72, 0, 0.58, 0.52, 0.52, bob2),
+        box(C.red, 0, 1.6, 0.262, 0.32, 0.26, 0.02, bob2),
+        box(C.black, 0, 1.6, 0.27, 0.24, 0.18, 0.03, bob2),
+        box(16732058, 0, 1.6, 0.285, 0.14, 0.1, 0.03, { glow: 2.6, ...bob2 }),
+        box(C.red, 0, 1.8, 0.31, 0.13, 0.13, 0.13, bob2),
+        box(C.red, 0, 2, 0, 0.62, 0.08, 0.56, bob2),
+        ...both2((s2) => [
+          box(C.black, s2 * 0.17, 1.86, 0.265, 0.06, 0.17, 0.02, bob2),
+          box(C.black, s2 * 0.17, 1.86, 0.265, 0.16, 0.05, 0.02, bob2),
+          box(C.pink, s2 * 0.21, 1.66, 0.262, 0.1, 0.08, 0.02, bob2),
+          T(s2 > 0 ? C.pur : C.yel, s2 * 0.2, 2.2, 0, 0.3, 0.08, 0.5, 0.34, 0.08, bob2, 0, 0, -s2 * 0.6),
+          P(GEO.ico, C.brass, s2 * 0.36, 2.43, 0, 0.14, 0.14, 0.14, bob2)
+        ])
+      ];
+      for (let i = 0; i < 6; i++) p.push(P(GEO.cyl, i % 2 ? C.tinD : C.tin, i % 2 ? 0.05 : -0.05, 0.78 + i * 0.1, 0, 0.36, 0.05, 0.36, bob2));
+      return p;
+    },
+    // small, fast, in the air: a tin biplane
+    wisp({ box, beam: beam2, wheel, dial, keyUp }) {
+      const f2 = { anim: { lift: 0.04 } };
+      return [
+        box(C.yel, 0, 0.5, 0, 0.32, 0.32, 0.8, { top: 16768092, ...f2 }),
+        box(C.yel, 0, 0.52, -0.55, 0.22, 0.22, 0.4, f2),
+        dial(C.red, 0, 0.5, 0.44, 0.38, 0.12, f2),
+        box(C.black, 0, 0.5, 0.52, 0.09, 0.09, 0.06, f2),
+        box(C.tinD, 0, 0.5, 0.56, 0.78, 0.09, 0.025, f2, 0, 0, 0.5),
+        box(C.tinD, 0, 0.5, 0.56, 0.78, 0.09, 0.025, f2, 0, 0, 0.5 + HALF),
+        box(C.cream, 0, 0.4, 0.1, 1.3, 0.05, 0.34, f2),
+        box(C.cream, 0, 0.88, 0.14, 1.42, 0.05, 0.34, f2),
+        box(C.cream, 0, 0.56, -0.68, 0.56, 0.04, 0.2, f2),
+        box(C.red, 0, 0.74, -0.68, 0.04, 0.32, 0.2, f2),
+        ...both2((s2) => [
+          box(C.red, s2 * 0.58, 0.4, 0.1, 0.16, 0.055, 0.345, f2),
+          box(C.red, s2 * 0.63, 0.88, 0.14, 0.17, 0.055, 0.345, f2),
+          box(C.black, s2 * 0.44, 0.64, 0.12, 0.04, 0.46, 0.04, f2),
+          box(C.white, s2 * 0.085, 0.72, 0.22, 0.15, 0.15, 0.05, f2),
+          box(C.black, s2 * 0.07, 0.71, 0.25, 0.07, 0.09, 0.02, f2),
+          beam2(C.black, [s2 * 0.12, 0.36, 0.2], [s2 * 0.2, 0.16, 0.24], 0.035, f2),
+          wheel(C.black, s2 * 0.23, 0.14, 0.24, 0.2, 0.07, f2)
+        ]),
+        keyUp(0, 0.6, -0.34, 0.8, f2)
+      ];
+    },
+    // the bomb: an alarm clock on two feet, its dial lit, its hands at a frown, about to go off
+    bloat({ box, beam: beam2, key: key2, drum }) {
+      const hop2 = { anim: { lift: 0.04 } };
+      const ring3 = { anim: { lift: 0.04, sway: 0.4, from: 1.62 } };
+      const face = 0.36;
+      return [
+        ...both2((s2) => [box(C.yel, s2 * 0.32, 0.07, 0.1, 0.3, 0.14, 0.48, leg(s2, 0.6, 0.3)), box(C.black, s2 * 0.32, 0.22, 0, 0.09, 0.2, 0.09, leg(s2, 0.6, 0.3))]),
+        drum(C.red, 0, 0.98, 0, 1.4, 0.62, { top: 15749180, ...hop2 }),
+        drum(C.brass, 0, 0.98, 0.3, 1.26, 0.06, hop2),
+        drum(16772788, 0, 0.98, 0.33, 1.12, 0.04, { glow: 0.55, ...hop2 }),
+        // twelve, three, six and nine
+        box(C.black, 0, 1.46, face, 0.06, 0.12, 0.02, hop2),
+        box(C.black, 0, 0.5, face, 0.06, 0.12, 0.02, hop2),
+        ...both2((s2) => box(C.black, s2 * 0.48, 0.98, face, 0.12, 0.06, 0.02, hop2)),
+        // twenty to four: the hands make its scowl
+        beam2(C.black, [0, 0.9, face], [-0.3, 0.68, face], 0.075, hop2, 0.03),
+        beam2(C.black, [0, 0.9, face], [0.38, 0.66, face], 0.055, hop2, 0.03),
+        box(C.red, 0, 0.9, face + 0.01, 0.11, 0.11, 0.03, hop2),
+        ...both2((s2) => [
+          box(C.white, s2 * 0.27, 1.16, face, 0.24, 0.22, 0.04, hop2),
+          box(C.black, s2 * 0.25, 1.14, face + 0.025, 0.11, 0.12, 0.02, hop2),
+          beam2(C.black, [s2 * 0.44, 1.37, face + 0.01], [s2 * 0.12, 1.25, face + 0.01], 0.075, hop2, 0.03),
+          // a bell on a post, either side of the hammer
+          beam2(C.black, [s2 * 0.34, 1.5, 0], [s2 * 0.44, 1.7, 0], 0.07, hop2),
+          P(GEO.taper, C.brass, s2 * 0.46, 1.76, 0, 0.56, 0.28, 0.56, { top: 16765562, ...hop2 }, 0, 0, -s2 * 0.5)
+        ]),
+        beam2(C.black, [0, 1.64, 0], [0, 1.9, 0], 0.05, ring3),
+        box(C.brass, 0, 1.93, 0, 0.24, 0.1, 0.13, ring3),
+        key2(0, 0.98, -0.31, 1.4, hop2)
+      ];
+    },
+    // late, fast, and through the walls: a puppet with nobody holding its strings
+    shade({ box, beam: beam2 }) {
+      const drift2 = (phase, amt = 0.16) => ({ anim: { sway: amt, phase, pivot: 1.5 } });
+      const p = [
+        box(C.wood, 0, 2.34, 0, 1.04, 0.06, 0.09),
+        box(C.woodD, 0, 2.35, 0, 0.09, 0.06, 0.64),
+        beam2(C.cream, [0, 2.34, 0], [0, 1.9, 0], 0.022),
+        box(5916328, 0, 1.66, -0.06, 0.56, 0.58, 0.48, { top: 9073880 }),
+        T(5916328, 0, 2.02, -0.14, 0.42, 0.1, 0.26, 0.36, 0.1),
+        box(C.ivory, 0, 1.64, 0.03, 0.44, 0.46, 0.42),
+        box(C.black, 0, 1.47, 0.245, 0.28, 0.07, 0.02),
+        box(C.ivory, 0, 1.36, 0.13, 0.26, 0.09, 0.22),
+        T(5916328, 0, 0.98, 0, 0.7, 0.4, 0.8, 0.54, 0.34, { top: 9073880, ...drift2(0) }),
+        ...both2((s2) => [
+          box(C.black, s2 * 0.11, 1.7, 0.245, 0.13, 0.13, 0.02),
+          box(16730698, s2 * 0.11, 1.7, 0.255, 0.06, 0.06, 0.02, { glow: 3.2 }),
+          box(C.black, s2 * 0.14, 1.41, 0.245, 0.025, 0.14, 0.02),
+          beam2(C.cream, [s2 * 0.46, 2.34, 0], [s2 * 0.62, 1.5, 0.2], 0.022),
+          beam2(7626944, [s2 * 0.26, 1.3, 0], [s2 * 0.52, 1.06, 0.08], 0.13),
+          beam2(C.wood, [s2 * 0.52, 1.06, 0.08], [s2 * 0.62, 1.4, 0.2], 0.085),
+          box(C.ivory, s2 * 0.62, 1.46, 0.2, 0.13, 0.15, 0.13),
+          beam2(C.wood, [s2 * 0.13, 0.62, 0.02], [s2 * 0.15, 0.2, 0.06], 0.09, drift2(s2 > 0 ? 1 : 2.5, 0.25)),
+          box(C.black, s2 * 0.15, 0.14, 0.1, 0.13, 0.1, 0.24, drift2(s2 > 0 ? 1 : 2.5, 0.25))
+        ])
+      ];
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.047 + 0.3;
+        p.push(T(C.purD, Math.sin(a) * 0.27, 0.44, Math.cos(a) * 0.2, 0.04, 0.22, 0.3 + i % 2 * 0.1, 0.04, 0.1, drift2(i, 0.22)));
+      }
+      return p;
+    },
+    // lines up and runs you down: a toy engine behind a cowcatcher
+    lancer({ box, beam: beam2, key: key2, wheel, dial, drum, disc }) {
+      const rod3 = { anim: { lift: 0.05, swing: 0.06 } };
+      return [
+        box(C.black, 0, 0.38, -0.05, 0.62, 0.14, 1.9),
+        drum(C.teal, 0, 0.84, 0.3, 0.68, 1.05, { top: 4179118 }),
+        drum(C.black, 0, 0.84, 0.86, 0.7, 0.1),
+        drum(C.brass, 0, 0.84, 0.5, 0.71, 0.06),
+        drum(C.brass, 0, 0.84, 0.05, 0.71, 0.06),
+        box(C.black, 0, 1.25, 0.78, 0.24, 0.22, 0.18),
+        dial(C.lamp, 0, 1.25, 0.88, 0.18, 0.04, { glow: 2.6 }),
+        P(GEO.taper, C.black, 0, 1.36, 0.58, 0.32, 0.36, 0.32, null, Math.PI),
+        disc(C.brass, 0, 1.56, 0.58, 0.36, 0.06),
+        P(GEO.ico1, C.brass, 0, 1.2, 0.2, 0.3, 0.24, 0.3),
+        box(C.teal, 0, 1, -0.62, 0.74, 0.96, 0.6, { top: 4179118 }),
+        box(C.black, 0, 1.52, -0.62, 0.88, 0.08, 0.78),
+        T(C.yel, 0, 0.28, 1.06, 0.74, 0.6, 0.42, 0.56, 0.1),
+        ...both2((s2) => [
+          // the cab's windows, lit: its eyes
+          box(C.lamp, s2 * 0.2, 1.3, -0.315, 0.2, 0.14, 0.02, { glow: 2.2 }),
+          box(C.cream, s2 * 0.375, 1.2, -0.62, 0.02, 0.26, 0.32),
+          ...[0.6, 0.05, -0.55].map((z) => [wheel(C.red, s2 * 0.37, 0.27, z, 0.52, 0.1), wheel(C.brass, s2 * 0.43, 0.27, z, 0.16, 0.04)]),
+          beam2(C.tin, [s2 * 0.46, 0.2, 0.6], [s2 * 0.46, 0.2, -0.55], 0.05, rod3)
+        ]),
+        key2(0, 1, -0.92, 1.3)
+      ];
+    }
+  };
+  var SIZE = { grub: 0.88, bloat: 0.9 };
+  var STANDS = { grub: 0.7, brute: 1.4, spitter: 0.9, bloat: 0.8, lancer: 0.9 };
+  function hullDirections(g) {
+    const p = g.attributes.position;
+    const nrm = g.attributes.normal;
+    const key2 = (i) => `${Math.round(p.getX(i) * 2e3)},${Math.round(p.getY(i) * 2e3)},${Math.round(p.getZ(i) * 2e3)}`;
+    const sum = /* @__PURE__ */ new Map();
+    const v = [new Vector3(), new Vector3(), new Vector3()];
+    const e1 = new Vector3();
+    const e2 = new Vector3();
+    const fn = new Vector3();
+    for (let i = 0; i < p.count; i += 3) {
+      for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, i + k);
+      fn.subVectors(v[1], v[0]).cross(e1.subVectors(v[2], v[0]));
+      if (fn.lengthSq() < 1e-14) continue;
+      fn.normalize();
+      for (let k = 0; k < 3; k++) {
+        e1.subVectors(v[(k + 1) % 3], v[k]);
+        e2.subVectors(v[(k + 2) % 3], v[k]);
+        const w = e1.angleTo(e2);
+        const id = key2(i + k);
+        let s2 = sum.get(id);
+        if (!s2) sum.set(id, s2 = new Vector3());
+        s2.addScaledVector(fn, w);
+      }
+    }
+    const out = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const s2 = sum.get(key2(i));
+      if (s2 && s2.lengthSq() > 1e-8) fn.copy(s2).normalize();
+      else fn.fromBufferAttribute(nrm, i);
+      out[i * 3] = fn.x;
+      out[i * 3 + 1] = fn.y;
+      out[i * 3 + 2] = fn.z;
+    }
+    g.setAttribute("aHull", new BufferAttribute(out, 3));
+  }
+  function solid(parts, also = [], shape = null) {
+    const g = merge(parts, { raw: true });
+    for (const [name, size2] of [["aGlow", 1], ...also]) {
+      if (!g.attributes[name]) g.setAttribute(name, new BufferAttribute(new Float32Array(g.attributes.position.count * size2), size2));
+    }
+    if (shape) shape(g);
+    hullDirections(g);
+    return mergeVertices(g, 1e-4);
+  }
+  function buildToy(id, fine = true) {
+    const make = TOYS[id] || TOYS.shade;
+    return solid(make(kit(fine)), [["aAnim", 4]], (g) => {
+      if (SIZE[id]) g.scale(SIZE[id], SIZE[id], SIZE[id]);
+      if (STANDS[id]) groundShade(g, 0, STANDS[id], 0.82);
+    });
+  }
+
   // src/enemies.js
   var ROUGH_PLAY = 1.3;
   var ROUGH_LITE = 1.8;
   function buildGeo(id, rough = ROUGH_PLAY) {
-    const q = rough;
-    const dl = rough > 1.45 ? 0 : 1;
-    const leg = (phase, swing2 = 0.6, pivot = 0.4) => ({ anim: { swing: swing2, phase, pivot } });
-    const eye3 = (x, y, z, r, tilt = 0) => [
-      ell(16777215, x, y, z, r, r * 1.12, r * 0.6, { detail: true, rot: [0, 0, tilt] }),
-      ell(1707286, x * 0.96, y - r * 0.08, z + r * 0.42, r * 0.5, r * 0.62, r * 0.3, { detail: true }),
-      ell(16777215, x * 0.96 + r * 0.16, y + r * 0.2, z + r * 0.66, r * 0.14, r * 0.14, r * 0.1, { detail: true })
-    ];
-    switch (id) {
-      case "grub": {
-        const body = 12600964;
-        const dark = 8202840;
-        const hop2 = { lift: 0.03, phase: 0 };
-        return groundShade(
-          sculpt(
-            [
-              ell(body, 0, 0.56, 0, 0.56, 0.5, 0.6, { top: 14708904, shade: [0.82, 1.08], anim: hop2 }),
-              ell(16036047, 0, 0.4, 0.3, 0.37, 0.28, 0.34, { kc: 0.05, anim: hop2 }),
-              ell(14708904, 0, 0.6, 0.55, 0.17, 0.11, 0.1, { anim: hop2 }),
-              ell(4854838, 0, 0.5, 0.6, 0.085, 0.035, 0.05, { detail: true }),
-              cap(dark, 0, 0.6, -0.5, 0, 0.82, -0.78, 0.13, 0.04, { anim: hop2 }),
-              ...both((s2) => [
-                ell(dark, s2 * 0.28, 0.1, 0.1, 0.18, 0.13, 0.27, leg(s2 > 0 ? 0 : 3.14, 0.7, 0.3)),
-                cap(dark, s2 * 0.14, 0.96, 0.05, s2 * 0.25, 1.27, 0.12, 0.055, 0.035, { solid: true, anim: hop2 }),
-                ell(16770666, s2 * 0.26, 1.31, 0.13, 0.075, 0.075, 0.075, { glow: 1.8, detail: true }),
-                ...eye3(s2 * 0.21, 0.78, 0.44, 0.15, -s2 * 0.2)
-              ])
-            ],
-            { cell: 0.085 * q, floor: 0, detailLevel: dl }
-          ),
-          0,
-          0.7,
-          0.78
-        );
-      }
-      case "skitter": {
-        const shell = 8211160;
-        const limb = 2890578;
-        const parts = [
-          ell(shell, 0, 0.44, -0.14, 0.38, 0.25, 0.5, { top: 10910960, shade: [0.72, 1.12] }),
-          ell(11964661, 0, 0.6, -0.16, 0.12, 0.09, 0.4, { kc: 0.04 }),
-          ell(5910704, 0, 0.44, 0.36, 0.27, 0.2, 0.25),
-          ell(16769354, 0, 0.53, 0.55, 0.12, 0.11, 0.09, { glow: 2.2, detail: true }),
-          ell(2756656, 0, 0.53, 0.63, 0.035, 0.075, 0.03, { detail: true }),
-          ...both((s2) => cap(16756794, s2 * 0.13, 0.36, 0.52, s2 * 0.06, 0.28, 0.76, 0.06, 0.025, { glow: 0.6, solid: true }))
-        ];
-        for (let i = 0; i < 3; i++) {
-          const z = 0.28 - i * 0.3;
-          const out = (1 - i) * 0.1;
-          for (const s2 of [1, -1]) {
-            const ph = (i % 2 ? 0 : 3.14) + (s2 > 0 ? 0 : 3.14);
-            parts.push(cap(limb, s2 * 0.26, 0.4, z, s2 * 0.62, 0.62, z + out, 0.065, 0.05, { solid: true, anim: { swing: 0.5, phase: ph, pivot: 0.66 } }));
-            parts.push(cap(limb, s2 * 0.62, 0.62, z + out, s2 * 0.8, 0.04, z + out * 1.6, 0.05, 0.03, { solid: true, anim: { swing: 0.9, lift: 0.04, phase: ph, pivot: 0.66 } }));
-          }
-        }
-        return sculpt(parts, { cell: 0.072 * q, floor: 0, k: 0.05, detailLevel: dl });
-      }
-      case "brute": {
-        const hide = 10635318;
-        const deep = 7220258;
-        const bone = 15787724;
-        return groundShade(
-          sculpt(
-            [
-              ell(hide, 0, 1.5, 0, 0.9, 0.78, 0.66, { top: 12607562, shade: [0.85, 1.08] }),
-              ell(hide, 0, 0.98, 0.04, 0.74, 0.62, 0.6),
-              ell(13797994, 0, 1.12, 0.4, 0.5, 0.56, 0.3, { kc: 0.07 }),
-              rbox(3807250, 0, 0.66, 0, 0.9, 0.1, 0.75, { paint: true }),
-              ell(deep, 0, 2.2, 0.16, 0.42, 0.38, 0.42),
-              ell(deep, 0, 2, 0.42, 0.32, 0.18, 0.22),
-              ell(deep, 0, 2.36, 0.42, 0.36, 0.1, 0.16),
-              ...both((s2) => [
-                ...tube(bone, [[s2 * 0.28, 2.4, 0.1], [s2 * 0.52, 2.6, 0.1], [s2 * 0.58, 2.92, 0.18]], [0.13, 0.1, 0.03], { k: 0.04 }),
-                cap(bone, s2 * 0.2, 2, 0.58, s2 * 0.25, 2.24, 0.64, 0.065, 0.025, { detail: true }),
-                ell(16765562, s2 * 0.17, 2.24, 0.52, 0.08, 0.055, 0.05, { glow: 2.4, detail: true, rot: [0, 0, -s2 * 0.3] }),
-                ell(deep, s2 * 1, 1.95, 0.02, 0.44, 0.36, 0.46),
-                cap(bone, s2 * 1.06, 2.2, 0, s2 * 1.2, 2.56, 0, 0.12, 0.035, { k: 0.05 }),
-                cap(hide, s2 * 1.08, 1.8, 0.05, s2 * 1.12, 0.95, 0.12, 0.3, 0.26, { anim: { swing: 0.42, phase: s2 > 0 ? 0 : 3.14, pivot: 1.9 } }),
-                ell(deep, s2 * 1.12, 0.52, 0.16, 0.37, 0.35, 0.4, { anim: { swing: 0.42, phase: s2 > 0 ? 0 : 3.14, pivot: 1.9 } }),
-                cap(deep, s2 * 0.42, 0.72, 0, s2 * 0.44, 0.26, 0.04, 0.33, 0.31, leg(s2 > 0 ? 3.14 : 0, 0.55, 0.7)),
-                ell(deep, s2 * 0.46, 0.14, 0.14, 0.32, 0.16, 0.44, leg(s2 > 0 ? 3.14 : 0, 0.55, 0.7))
-              ])
-            ],
-            { cell: 0.15 * q, floor: 0, detailLevel: dl }
-          ),
-          0,
-          1.4,
-          0.78
-        );
-      }
-      case "spitter": {
-        const robe = 2068360;
-        const bob2 = { lift: 0.05, phase: 0 };
-        const parts = [
-          cap(robe, 0, 0.36, 0, 0, 1.2, 0, 0.47, 0.17, { top: 5228990, shade: [0.75, 1.1] }),
-          cap(4175018, 0, 1.18, 0, 0, 1.5, 0.05, 0.16, 0.14, { anim: bob2 }),
-          ell(8382170, 0, 1.58, 0.06, 0.38, 0.34, 0.38, { shade: [0.8, 1.12], anim: bob2 }),
-          cap(5228990, 0, 1.55, 0.3, 0, 1.55, 0.56, 0.2, 0.2, { anim: bob2 }),
-          ell(936518, 0, 1.55, 0.7, 0.14, 0.14, 0.2, { cut: true, k: 0.03, anim: bob2 }),
-          ell(16732058, 0, 1.55, 0.54, 0.11, 0.11, 0.11, { glow: 2.6, detail: true, anim: bob2 }),
-          ...both((s2) => [
-            ell(5228990, s2 * 0.4, 1.8, -0.1, 0.13, 0.27, 0.07, { rot: [0, 0, -s2 * 0.6], solid: true, anim: bob2 }),
-            ell(862764, s2 * 0.2, 1.76, 0.3, 0.055, 0.07, 0.04, { detail: true, anim: bob2 })
-          ])
-        ];
-        for (let i = 0; i < 3; i++) {
-          const a = i * 2.094 + 0.52;
-          parts.push(cap(1272421, Math.sin(a) * 0.2, 0.3, Math.cos(a) * 0.2, Math.sin(a) * 0.5, 0.08, Math.cos(a) * 0.5, 0.2, 0.1));
-        }
-        return groundShade(sculpt(parts, { cell: 0.09 * q, floor: 0, detailLevel: dl }), 0, 0.9, 0.76);
-      }
-      case "wisp": {
-        const tail = (x, y, len, r, ph) => tube(3837905, [[x, y, -0.15], [x * 1.3, y - 0.04, -0.15 - len * 0.5], [x * 1.1, y + 0.08, -0.15 - len]], [r, r * 0.62, 0.03], { glow: 0.3, k: 0.08, anim: { sway: 0.55, phase: ph } });
-        return sculpt(
-          [
-            ell(9429247, 0, 0.5, 0, 0.36, 0.36, 0.36, { glow: 0.75, top: 14219007, shade: [0.85, 1.15] }),
-            ...tail(0, 0.5, 0.95, 0.3, 0),
-            ...tail(0.2, 0.42, 0.62, 0.15, 1.5),
-            ...tail(-0.2, 0.42, 0.62, 0.15, 3),
-            ...both((s2) => ell(860723, s2 * 0.14, 0.56, 0.31, 0.065, 0.1, 0.045, { detail: true, rot: [0, 0, -s2 * 0.25] }))
-          ],
-          { cell: 0.075 * q, k: 0.1, detailLevel: dl }
-        );
-      }
-      case "bloat": {
-        const spike2 = 3806224;
-        const parts = [
-          ell(15229482, 0, 0.84, 0, 0.75, 0.72, 0.75, { top: 16752714, shade: [0.75, 1.1], glow: 0.35 }),
-          ell(16765562, 0, 0.62, 0.42, 0.42, 0.36, 0.36, { glow: 0.9, kc: 0.08 }),
-          ell(spike2, 0, 0.7, 0.7, 0.2, 0.035, 0.06, { detail: true }),
-          ...both((s2) => [
-            ell(spike2, s2 * 0.3, 0.1, 0.1, 0.19, 0.13, 0.26, leg(s2 > 0 ? 0 : 3.14, 0.6, 0.3)),
-            ell(2363912, s2 * 0.27, 1.02, 0.66, 0.085, 0.12, 0.06, { detail: true, rot: [0, 0, -s2 * 0.5] }),
-            cap(spike2, s2 * 0.14, 1.2, 0.62, s2 * 0.42, 1.3, 0.58, 0.05, 0.035, { detail: true })
-          ])
-        ];
-        for (const d of [[0, 1, 0], [0.82, 0.5, 0], [-0.82, 0.5, 0], [0, 0.5, -0.86], [0.55, 0.72, -0.5], [-0.55, 0.72, -0.5], [0.6, 0.7, 0.45], [-0.6, 0.7, 0.45], [0.62, 0.1, -0.7], [-0.62, 0.1, -0.7]]) {
-          const l = Math.hypot(d[0], d[1], d[2]);
-          const x = d[0] / l;
-          const y = d[1] / l;
-          const z = d[2] / l;
-          parts.push(cap(spike2, x * 0.66, 0.84 + y * 0.64, z * 0.66, x * 1.08, 0.84 + y * 1.06, z * 1.08, 0.15, 0.025, { k: 0.05, kc: 0.03 }));
-        }
-        return groundShade(sculpt(parts, { cell: 0.105 * q, floor: 0, detailLevel: dl }), 0, 0.8, 0.8);
-      }
-      case "lancer": {
-        const hide = 4872824;
-        const dark = 2765640;
-        const horn2 = 16761446;
-        const nod = { lift: 0.03, phase: 0 };
-        const parts = [
-          ell(hide, 0, 0.9, -0.18, 0.44, 0.4, 0.78, { top: 7375028, shade: [0.75, 1.1] }),
-          ell(12175068, 0, 0.7, -0.1, 0.3, 0.22, 0.6, { kc: 0.06 }),
-          ...[0.25, -0.2, -0.62].map((z, i) => ell(8558268, 0, 1.26 - i * 0.04, z, 0.25 - i * 0.03, 0.14, 0.24, { k: 0.04, kc: 0.03 })),
-          ell(dark, 0, 0.92, 0.7, 0.34, 0.32, 0.36, { anim: nod }),
-          ell(dark, 0, 1.2, 0.56, 0.3, 0.14, 0.22, { anim: nod }),
-          ...tube(horn2, [[0, 0.96, 0.95], [0, 1, 1.6], [0, 1.12, 2.3]], [0.16, 0.1, 0.03], { glow: 0.7, k: 0.06, kc: 0.03, anim: nod }),
-          ...tube(dark, [[0, 0.98, -0.86], [0, 1.12, -1.16], [0, 1.02, -1.4]], [0.14, 0.115, 0.09], { anim: { sway: 0.5, phase: 1 } }),
-          ...both((s2) => [
-            ell(16738874, s2 * 0.25, 1.04, 0.9, 0.075, 0.05, 0.06, { glow: 2.6, detail: true, rot: [0, 0, -s2 * 0.35], anim: nod }),
-            cap(dark, s2 * 0.32, 0.5, 0.78, s2 * 0.3, 0.3, 0.92, 0.07, 0.03, { detail: true, anim: nod })
-          ])
-        ];
-        for (const s2 of [1, -1]) {
-          for (const fz of [0.36, -0.6]) {
-            const ph = (s2 > 0 ? 0 : 3.14) + (fz > 0 ? 0 : 3.14);
-            parts.push(cap(dark, s2 * 0.32, 0.72, fz, s2 * 0.36, 0.14, fz + 0.04, 0.17, 0.12, leg(ph, 0.8, 0.66)));
-          }
-        }
-        return groundShade(sculpt(parts, { cell: 0.105 * q, floor: 0, detailLevel: dl }), 0, 0.9, 0.78);
-      }
-      case "shade":
-      default: {
-        const cloak = 3813472;
-        const drift2 = (phase, amt = 0.16) => ({ anim: { sway: amt, phase, pivot: 1.5 } });
-        const parts = [
-          cap(cloak, 0, 0.55, 0, 0, 1.4, 0, 0.42, 0.27, { top: 6970024, shade: [0.62, 1.1], ...drift2(0) }),
-          ell(5129092, 0, 1.58, 0.02, 0.37, 0.39, 0.39, { shade: [0.75, 1.12] }),
-          cap(5129092, 0, 1.82, -0.12, 0, 2.02, -0.36, 0.19, 0.04),
-          ell(788502, 0, 1.54, 0.34, 0.25, 0.25, 0.26, { cut: true, k: 0.04 }),
-          ...both((s2) => [
-            ell(16730698, s2 * 0.11, 1.57, 0.17, 0.065, 0.04, 0.04, { glow: 3.2, detail: true, rot: [0, 0, -s2 * 0.3] }),
-            ...tube(5523082, [[s2 * 0.32, 1.3, 0.05], [s2 * 0.56, 1, 0.24], [s2 * 0.5, 0.74, 0.52]], [0.11, 0.085, 0.045], { anim: { sway: 0.2, phase: s2 > 0 ? 0.5 : 2.5, pivot: 1.6 } })
-          ])
-        ];
-        for (let i = 0; i < 6; i++) {
-          const a = i * 1.047 + 0.3;
-          const r = 0.3;
-          parts.push(cap(2761288, Math.sin(a) * r, 0.5, Math.cos(a) * r, Math.sin(a) * r * 1.25, 0.02 + i % 2 * 0.14, Math.cos(a) * r * 1.25, 0.17, 0.04, drift2(i, 0.22)));
-        }
-        return sculpt(parts, { cell: 0.09 * q, detailLevel: dl });
-      }
-    }
+    return buildToy(id, rough <= 1.45);
   }
   var ENEMY_HOOKS = {
     vertexPars: "attribute vec4 aAnim;\nattribute vec3 aState;\nvarying vec2 vEn;\n",
@@ -41737,11 +41965,12 @@ void main() {
 }
 `
   };
+  var TOY_LINE = { vertexPars: ENEMY_HOOKS.vertexPars + "attribute vec3 aHull;\n", vertex: ENEMY_HOOKS.vertex, normal: "aHull", behind: 0.3 };
   function filmMaterials() {
-    const solid2 = { ...ENEMY_HOOKS, albedo: ENEMY_HOOKS.albedo.replace(SEE_THROUGH(1.2, 4.2), "") };
+    const solid3 = { ...ENEMY_HOOKS, albedo: ENEMY_HOOKS.albedo.replace(SEE_THROUGH(1.2, 4.2), "") };
     return {
-      mat: lit({ key: "enemyfilm", ...hooks(GLOW_ATTR, solid2) }),
-      line: ink({ key: "enemyfilm", vertexPars: ENEMY_HOOKS.vertexPars, vertex: ENEMY_HOOKS.vertex })
+      mat: lit({ key: "enemyfilm", ...hooks(GLOW_ATTR, solid3) }),
+      line: ink({ key: "enemyfilm", ...TOY_LINE })
     };
   }
   var ENEMY_TYPES = {
@@ -41782,7 +42011,7 @@ void main() {
       this.count = 0;
       this.meshes = {};
       const mat = lit({ key: "enemy", ...hooks(GLOW_ATTR, ENEMY_HOOKS) });
-      const line = ink({ key: "enemy", vertexPars: ENEMY_HOOKS.vertexPars, vertex: ENEMY_HOOKS.vertex, albedo: SEE_THROUGH(1.2, 4.2) });
+      const line = ink({ key: "enemy", ...TOY_LINE, albedo: SEE_THROUGH(1.2, 4.2) });
       this.fine = {};
       this.coarse = {};
       this.lite = false;
@@ -42927,7 +43156,7 @@ void main() {
       torso.add(a);
       return a;
     };
-    const leg = (side2) => {
+    const leg2 = (side2) => {
       const l = new Group();
       l.position.set(side2 * 0.95, 2.6, 0);
       l.add(
@@ -42945,7 +43174,7 @@ void main() {
       return l;
     };
     group.add(torso);
-    return { group, torso, core: coreMesh, mat, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1) };
+    return { group, torso, core: coreMesh, mat, armL: arm(1), armR: arm(-1), legL: leg2(1), legR: leg2(-1) };
   }
   var Director = class {
     constructor(game) {
@@ -43898,7 +44127,7 @@ void main() {
   var POWER_NAMES = { magnet: "MAGNET", blast: "BLAST", tonic: "TONIC", frenzy: "FRENZY" };
   var MAT = lit({ key: "prop", ...hooks(GLOW_ATTR, CONTACT) });
   var MAT_SPENT = lit({ key: "propSpent", color: 9408406, ...CONTACT });
-  var LINE = ink({ key: "prop" });
+  var LINE = ink({ key: "prop", vertexPars: "attribute vec3 aHull;\n", normal: "aHull", behind: 0.3 });
   var FLOAT = glow({
     key: "propFloat",
     power: 1.35,
@@ -43955,43 +44184,28 @@ void main() {
     for (let i = 0; i < n; i++) a.push(fn(Math.cos(i / n * TAU + turn2) * r, Math.sin(i / n * TAU + turn2) * r, i / n * TAU + turn2, i));
     return a;
   };
-  var drum = (r, top, color, light2, depth = 0.95) => lathe(
-    [
-      [r * 1.05, top - depth, dim(color, 0.55), 0],
-      [r * 1.02, top - 0.14, color, 0],
-      [r * 0.97, top - 0.03, light2, 0],
-      [r * 0.9, top, light2, 0],
-      [0, top, light2, 0]
-    ],
-    22
-  );
   function geoFor(type) {
     if (geoCache[type]) return geoCache[type];
-    const stone = 9147298;
-    const stoneLt = 10857916;
-    const stoneDk = 6975872;
     const out = {};
+    const { box, beam: beam2, disc, tub: tub2, wheel } = kit();
     let opts2 = { cell: 0.06, k: 0.03 };
     switch (type) {
       case "chest": {
-        const wood = 9067054;
-        const brass = 14727244;
-        const lid = [0, 0, Math.PI / 2];
-        const crisp = { k: 0.012, kc: 0.012 };
-        out.base = [
-          rbox(wood, 0, 0.35, 0, 0.58, 0.31, 0.38, { round: 0.07, shade: [0.72, 1.05] }),
-          // the lid is a barrel lying on its side
-          rcyl(11039808, 0, 0.64, 0, 0.3, 0.6, { rz: 0.4, rot: lid, round: 0.05, top: 12618826 }),
-          // brass straps over body and lid, and a band where the two meet
+        out.toy = [
+          ...[1, -1].flatMap((sx) => [1, -1].map((sz) => box(PAINT.woodD, sx * 0.46, 0.05, sz * 0.27, 0.18, 0.1, 0.18))),
+          box(PAINT.wood, 0, 0.36, 0, 1.16, 0.56, 0.76, { shade: [0.78, 1.05] }),
+          box(PAINT.black, 0, 0.645, 0, 1.17, 0.03, 0.77),
+          box(PAINT.red, 0, 0.73, 0, 1.2, 0.15, 0.8, { top: 15749180 }),
+          box(PAINT.red, 0, 0.86, 0, 1.06, 0.13, 0.6, { top: 15749180 }),
           ...[0.38, -0.38].flatMap((x) => [
-            rbox(brass, x, 0.35, 0, 0.07, 0.325, 0.4, { round: 0.04, ...crisp }),
-            rcyl(brass, x, 0.64, 0, 0.322, 0.07, { rz: 0.422, rot: lid, round: 0.03, ...crisp })
+            box(PAINT.brass, x, 0.36, 0, 0.14, 0.58, 0.8),
+            box(PAINT.brass, x, 0.73, 0, 0.14, 0.17, 0.84),
+            box(PAINT.brass, x, 0.86, 0, 0.14, 0.15, 0.64),
+            ...[0.18, 0.52].flatMap((y) => [1, -1].map((sz) => box(PAINT.cream, x, y, sz * 0.405, 0.06, 0.06, 0.02)))
           ]),
-          rbox(5913114, 0, 0.665, 0, 0.62, 0.022, 0.42, { paint: true, pad: 0.012 }),
-          rbox(16766826, 0, 0.6, 0.39, 0.12, 0.14, 0.055, { round: 0.045, glow: 0.45, ...crisp }),
-          ell(2759178, 0, 0.58, 0.447, 0.03, 0.05, 0.015, { detail: true }),
-          ...[0.38, -0.38].flatMap((x) => [0.16, 0.5].flatMap((y) => [1, -1].map((s2) => ell(16773288, x, y, s2 * 0.4, 0.032, 0.032, 0.022, { detail: true, level: 0 })))),
-          ...[1, -1].flatMap((sx) => [1, -1].map((sz) => ell(4863264, sx * 0.5, 0.05, sz * 0.3, 0.11, 0.08, 0.11, { detail: true })))
+          box(16766826, 0, 0.6, 0.4, 0.22, 0.26, 0.08, { glow: 0.45 }),
+          box(PAINT.black, 0, 0.58, 0.445, 0.05, 0.1, 0.02),
+          ...[1, -1].map((sx) => box(PAINT.yel, sx * 0.19, 0.3, 0.385, 0.15, 0.15, 0.02, null, 0, 0, Math.PI / 4))
         ];
         break;
       }
@@ -44000,36 +44214,25 @@ void main() {
         const pale = 11072511;
         const { R: R2, TUBE: TUBE2, Y: Y3 } = HOOP;
         const ball2 = R2 + TUBE2 + 0.12;
-        const dish = (rho) => Y3 - 0.09 - Math.sqrt(ball2 * ball2 - rho * rho) - 0.03;
-        opts2 = { cell: 0.065, k: 0.035 };
-        out.base = [
-          drum(1.5, 0.15, stoneDk, stone),
-          lathe(
-            [
-              [1.22, 0.1, stoneDk, 0],
-              [1.21, 0.34, stone, 0],
-              [1.16, 0.43, stoneLt, 0],
-              [1.06, 0.45, stoneLt, 0],
-              [0.96, dish(0.96), stoneLt, 0],
-              [0.9, dish(0.9), stoneLt, 0],
-              [0.9, dish(0.9), cyan, 1.6],
-              [0.6, dish(0.6), cyan, 1.6],
-              [0.3, dish(0.3), pale, 2],
-              [0, dish(0), 15138303, 2.2]
-            ],
-            32
-          ),
-          // four prongs cup the hoop from below, lit at the tip
+        const under = (rho) => Y3 - 0.09 - Math.sqrt(ball2 * ball2 - rho * rho) - 0.03;
+        const paint2 = [PAINT.red, PAINT.blu, PAINT.yel, PAINT.teal];
+        out.toy = [
+          tub2(PAINT.red, 0, -0.33, 0, 2.6, 0.95, { shade: [0.6, 1.05] }),
+          tub2(PAINT.yel, 0, 0.12, 0, 2.72, 0.1),
+          tub2(cyan, 0, Math.min(0.165, under(0) - 0.055), 0, 2.4, 0.07, { glow: 1.6 }),
+          tub2(15138303, 0, Math.min(0.18, under(0) - 0.04), 0, 1, 0.05, { glow: 2.2 }),
+          // a building block at each quarter, a lamp on its far edge
           ...ringOf(
             4,
             1,
-            (x, z) => [
-              tube(stone, [[x, 0.25, z], [x * 1.42, 0.38, z * 1.42], [x * 1.72, 0.78, z * 1.72]], [0.2, 0.14, 0.07], { top: stoneLt }),
-              ell(cyan, x * 1.77, 0.8, z * 1.77, 0.085, 0.085, 0.085, { detail: true, glow: 2.2 })
+            (x, z, a, i) => [
+              box(paint2[i], x * 1.62, 0.27, z * 1.62, 0.52, 0.56, 0.52, { shade: [0.75, 1.05] }, 0, -a, 0),
+              box(PAINT.cream, x * 1.62, 0.27, z * 1.62, 0.3, 0.3, 0.54, null, 0, -a, 0),
+              box(PAINT.black, x * 1.83, 0.62, z * 1.83, 0.14, 0.16, 0.14, null, 0, -a, 0),
+              box(cyan, x * 1.83, Math.min(0.76, under(1.74) - 0.07), z * 1.83, 0.16, 0.13, 0.16, { glow: 2.2 }, 0, -a, 0)
             ],
             0.785
-          ),
-          ...ringOf(4, 1.3, (x, z, a) => rbox(stone, x, 0.3, z, 0.15, 0.2, 0.15, { round: 0.07, rot: [0, -a, 0], top: stoneLt }))
+          )
         ];
         out.float = [
           part(new TorusGeometry(R2, TUBE2, 6, 64), cyan, 0, 0, 0, 1, 1, 1, 0, 0, 0, { top: 15138303 }),
@@ -44044,33 +44247,16 @@ void main() {
       case "magnet": {
         const blue = 4165600;
         const white = 15791352;
-        const U2 = [
-          [0.45, 2.3, 0],
-          [0.45, 1.25, 0],
-          [0.34, 0.86, 0],
-          [0, 0.68, 0],
-          [-0.34, 0.86, 0],
-          [-0.45, 1.25, 0],
-          [-0.45, 2.3, 0]
-        ];
-        out.base = [
-          drum(0.95, 0.2, stoneDk, stone),
-          lathe(
-            [
-              [0.72, 0.15, stoneDk, 0],
-              [0.71, 0.29, stone, 0],
-              [0.67, 0.335, stoneLt, 0],
-              [0.6, 0.34, stoneLt, 0],
-              [0, 0.34, stoneLt, 0]
-            ],
-            22
-          ),
-          // a horseshoe magnet stood on its bend
-          ...tube(blue, U2, 0.22, { k: 0.02 }),
-          rbox(2908058, 0, 0.5, 0, 0.3, 0.2, 0.27, { round: 0.1 }),
-          ...both((s2) => cap(white, s2 * 0.45, 1.98, 0, s2 * 0.45, 2.3, 0, 0.226, 0.226, { k: 0.01, kc: 0.01, glow: 0.45 })),
-          rbox(white, 0, 2.62, 0, 1, 0.3, 0.5, { cut: true, k: 0.02, glow: 0.45 }),
-          ...both((s2) => ell(9422079, s2 * 0.45, 1.5, 0.19, 0.05, 0.3, 0.05, { paint: true, pad: 0.03 }))
+        out.toy = [
+          box(PAINT.tinD, 0, -0.3, 0, 1.8, 1, 1.8, { shade: [0.6, 1.05] }),
+          box(PAINT.tin, 0, 0.27, 0, 1.36, 0.14, 1.36),
+          box(2908058, 0, 0.5, 0, 0.6, 0.34, 0.54),
+          box(blue, 0, 0.84, 0, 1.34, 0.44, 0.44),
+          ...[1, -1].flatMap((sx) => [
+            box(blue, sx * 0.45, 1.5, 0, 0.44, 0.96, 0.44, { top: 5941488 }),
+            box(white, sx * 0.45, 2.14, 0, 0.46, 0.34, 0.46, { glow: 0.45 }),
+            box(9422079, sx * 0.45, 1.5, 0.225, 0.08, 0.6, 0.02)
+          ])
         ];
         out.float = [
           P(GEO.oct, 5824634, 0.5, 0, 0, 0.22, 0.32, 0.22),
@@ -44082,23 +44268,25 @@ void main() {
       }
       case "greed": {
         const gold = 15906354;
+        const goldDk = 14260762;
         const crown = 16765514;
-        out.base = [
-          rbox(8024156, 0, -0.2, 0, 0.7, 0.5, 0.7, { round: 0.1, shade: [0.7, 1.05] }),
-          rbox(9208428, 0, 0.7, 0, 0.475, 0.42, 0.475, { taper: [0.76, 0.76], round: 0.09, top: 10852994 }),
-          // a fat golden head with a miser's grin
-          ell(gold, 0, 1.72, 0, 0.58, 0.6, 0.54, { top: 16769146, shade: [0.8, 1.15], glow: 0.1 }),
-          rbox(14260762, 0, 1.98, 0.4, 0.4, 0.07, 0.12, { round: 0.06, rot: [0.2, 0, 0] }),
-          ell(15050786, 0, 1.7, 0.55, 0.1, 0.15, 0.1),
-          ...both((s2) => ell(14260762, s2 * 0.6, 1.74, 0, 0.09, 0.26, 0.16)),
-          ...both((s2) => ell(8014346, s2 * 0.21, 1.84, 0.5, 0.1, 0.075, 0.09, { cut: true, k: 0.03 })),
-          rbox(5911046, 0, 1.47, 0.5, 0.26, 0.05, 0.12, { cut: true, k: 0.02, round: 0.04 }),
-          ...both((s2) => ell(5234826, s2 * 0.21, 1.84, 0.44, 0.06, 0.05, 0.05, { detail: true, glow: 2 })),
-          ...[-0.17, -0.057, 0.057, 0.17].map((x) => ell(16773824, x, 1.475, 0.435 - x * x, 0.047, 0.042, 0.03, { detail: true, level: 0 })),
-          torus(crown, 0, 2.25, 0, 0.3, 0.075, { glow: 0.2 }),
-          ...ringOf(5, 0.3, (x, z) => cap(crown, x, 2.27, z, x * 1.27, 2.66, z * 1.27, 0.085, 0.025, { glow: 0.2 }), 0.31),
-          // coins heaped at its foot
-          ...ringOf(7, 0.56, (x, z, a, i) => ell(16764735, x, 0.33 + i % 3 * 0.045, z, 0.16, 0.045, 0.16, { detail: true, glow: 0.25, rot: [i % 2 * 0.35, 0, i % 3 * 0.2] }), 0.4)
+        out.toy = [
+          box(PAINT.tinD, 0, -0.2, 0, 1.4, 1, 1.4, { shade: [0.6, 1.05] }),
+          box(PAINT.tin, 0, 0.7, 0, 0.9, 0.84, 0.9, { top: 13226976 }),
+          box(gold, 0, 1.72, 0, 1.12, 1.1, 1, { top: 16769146, shade: [0.8, 1.15], glow: 0.1 }),
+          box(goldDk, 0, 2.02, 0.5, 0.86, 0.13, 0.14, null, 0.2),
+          box(15050786, 0, 1.72, 0.55, 0.2, 0.3, 0.16),
+          box(5911046, 0, 1.44, 0.5, 0.62, 0.18, 0.03),
+          ...[-0.21, -0.07, 0.07, 0.21].map((x) => box(16773824, x, 1.45, 0.515, 0.11, 0.11, 0.02)),
+          box(goldDk, 0, 1.24, 0.08, 0.8, 0.14, 0.96),
+          ...[1, -1].flatMap((sx) => [
+            box(goldDk, sx * 0.62, 1.74, 0, 0.14, 0.46, 0.3),
+            box(8014346, sx * 0.24, 1.86, 0.5, 0.24, 0.17, 0.03),
+            box(5234826, sx * 0.24, 1.86, 0.515, 0.13, 0.1, 0.02, { glow: 2 })
+          ]),
+          box(crown, 0, 2.33, 0, 0.92, 0.14, 0.82, { glow: 0.2 }),
+          ...[[-0.38, 0.33], [0.38, 0.33], [-0.38, -0.33], [0.38, -0.33], [0, 0.33]].map(([x, z]) => T(crown, x, 2.58, z, 0.2, 0.04, 0.36, 0.18, 0.04, { glow: 0.2 })),
+          ...ringOf(7, 0.56, (x, z, a, i) => disc(16764735, x, 0.335 + i % 3 * 0.045, z, 0.32, 0.07, { glow: 0.25 }), 0.4)
         ];
         out.float = [ell(16764735, 0, 0, 0, 0.21, 0.21, 0.04, { detail: true }), ell(16773792, 0, 0, 0, 0.14, 0.14, 0.055, { detail: true })];
         out.floatY = 3.2;
@@ -44107,30 +44295,21 @@ void main() {
       case "challenge": {
         const dark = 6968926;
         const bone = 15067115;
-        const bit = { detail: true };
         const skull = (s2) => [
-          cap(bone, -0.5, 0.95, s2 * 0.445, 0.5, 1.62, s2 * 0.375, 0.05, 0.05, bit),
-          cap(bone, 0.5, 0.95, s2 * 0.445, -0.5, 1.62, s2 * 0.375, 0.05, 0.05, bit),
-          ...[1, -1].flatMap((x) => [ell(bone, x * 0.53, 0.92, s2 * 0.45, 0.085, 0.075, 0.07, bit), ell(bone, x * 0.53, 1.65, s2 * 0.375, 0.085, 0.075, 0.07, bit)]),
-          ell(bone, 0, 1.99, s2 * 0.33, 0.2, 0.2, 0.17, { detail: true, level: 2 }),
-          ell(bone, 0, 1.81, s2 * 0.39, 0.11, 0.1, 0.1, bit),
-          ...[1, -1].map((x) => ell(16734794, x * 0.08, 2.01, s2 * 0.468, 0.048, 0.055, 0.035, { detail: true, glow: 2 }))
+          beam2(bone, [-0.5, 0.95, s2 * 0.44], [0.5, 1.62, s2 * 0.37], 0.1),
+          beam2(bone, [0.5, 0.95, s2 * 0.44], [-0.5, 1.62, s2 * 0.37], 0.1),
+          ...[1, -1].flatMap((x) => [box(bone, x * 0.53, 0.92, s2 * 0.45, 0.17, 0.15, 0.14), box(bone, x * 0.53, 1.65, s2 * 0.375, 0.17, 0.15, 0.14)]),
+          box(bone, 0, 2, s2 * 0.33, 0.42, 0.36, 0.2),
+          box(bone, 0, 1.79, s2 * 0.36, 0.26, 0.14, 0.16),
+          ...[1, -1].flatMap((x) => [box(PAINT.black, x * 0.1, 2.02, s2 * 0.432, 0.14, 0.14, 0.02), box(16734794, x * 0.1, 2.02, s2 * 0.44, 0.08, 0.08, 0.02, { glow: 2 })]),
+          ...[-0.07, 0.07].map((x) => box(PAINT.black, x, 1.79, s2 * 0.442, 0.025, 0.12, 0.02))
         ];
-        opts2 = { cell: 0.07, k: 0.04 };
-        out.base = [
-          lathe(
-            [
-              [1.16, -0.85, dim(dark, 0.55), 0],
-              [1.1, 0, dark, 0],
-              [1, 0.14, dark, 0],
-              [0.8, 0.2, 8021614, 0],
-              [0, 0.22, 8021614, 0]
-            ],
-            22
-          ),
-          rbox(9054762, 0, 1.55, 0, 0.475, 1.35, 0.475, { taper: [0.38, 0.38], round: 0.1, top: 13649212, shade: [0.7, 1.1] }),
-          cap(13649212, 0, 2.72, 0, 0, 3.12, 0, 0.19, 0.03, { top: 16743002 }),
-          ...ringOf(6, 1, (x, z) => cap(4864578, x * 0.8, 0.1, z * 0.8, x * 1.1, 0.96, z * 1.1, 0.16, 0.03, { top: dark }), 0.52),
+        out.toy = [
+          box(dark, 0, -0.32, 0, 2.1, 1.06, 2.1, { shade: [0.6, 1.05] }),
+          box(8021614, 0, 0.19, 0, 1.7, 0.06, 1.7),
+          T(9054762, 0, 1.55, 0, 0.95, 0.38, 2.7, 0.95, 0.38, { top: 13649212, shade: [0.7, 1.1] }),
+          T(13649212, 0, 3.02, 0, 0.38, 0.06, 0.3, 0.38, 0.06, { top: 16743002 }),
+          ...ringOf(6, 0.86, (x, z, a) => T(4864578, x, 0.6, z, 0.3, 0.05, 0.8, 0.3, 0.05, { top: dark }, 0, -a, 0), 0.52),
           ...skull(1),
           ...skull(-1)
         ];
@@ -44140,26 +44319,24 @@ void main() {
       }
       case "idol": {
         const moss = 6266940;
-        const hollow = 3817544;
-        opts2 = { cell: 0.065, k: 0.035 };
-        out.base = [
-          rbox(stoneDk, 0, -0.25, 0, 0.75, 0.5, 0.75, { round: 0.1, shade: [0.65, 1.05] }),
-          // a long stone face: heavy brow, long nose, long ears
-          rbox(stone, 0, 1.3, 0, 0.47, 1.06, 0.42, { taper: [0.84, 0.82], round: 0.17, top: stoneLt, shade: [0.75, 1.08] }),
-          rbox(stoneDk, 0, 1.97, 0.31, 0.4, 0.09, 0.13, { round: 0.07 }),
-          cap(8094868, 0, 1.9, 0.38, 0, 1.42, 0.47, 0.075, 0.125),
-          ...both((s2) => rbox(8094868, s2 * 0.47, 1.6, 0, 0.085, 0.36, 0.15, { round: 0.07 })),
-          ...both((s2) => ell(hollow, s2 * 0.2, 1.84, 0.4, 0.11, 0.07, 0.08, { cut: true, k: 0.03 })),
-          rbox(hollow, 0, 1.17, 0.42, 0.2, 0.035, 0.07, { cut: true, k: 0.02, round: 0.03 }),
-          ...both((s2) => ell(6543467, s2 * 0.2, 1.84, 0.325, 0.075, 0.045, 0.04, { detail: true, glow: 2.2 })),
-          // moss has taken the crown of its head
-          ell(moss, 0.05, 2.36, -0.02, 0.44, 0.15, 0.38, { top: 9357390, bump: [0.03, 9, 2] }),
-          ell(moss, -0.42, 1, -0.3, 0.2, 0.15, 0.2, { top: 9357390 }),
-          ell(moss, 0.45, 0.3, 0.52, 0.24, 0.1, 0.2, { top: 9357390 }),
-          // the bowl offerings are left in
-          rcyl(stoneDk, 0, 0, 0.95, 0.17, 0.3, { round: 0.06 }),
-          rcyl(stoneDk, 0, 0.37, 0.95, 0.31, 0.12, { round: 0.08, top: stone }),
-          ell(hollow, 0, 0.52, 0.95, 0.24, 0.1, 0.24, { cut: true, k: 0.02 })
+        const mossy = { top: 9357390 };
+        out.toy = [
+          box(PAINT.woodD, 0, -0.25, 0, 1.5, 1, 1.5, { shade: [0.6, 1.05] }),
+          T(PAINT.wood, 0, 1.3, 0, 0.94, 0.78, 2.12, 0.84, 0.7, { top: 14197864, shade: [0.75, 1.08] }),
+          box(PAINT.woodD, 0, 1.97, 0.36, 0.82, 0.18, 0.2),
+          T(11039808, 0, 1.64, 0.42, 0.24, 0.14, 0.5, 0.2, 0.12),
+          box(PAINT.black, 0, 1.17, 0.41, 0.4, 0.07, 0.03),
+          ...[1, -1].flatMap((sx) => [
+            box(PAINT.woodD, sx * 0.47, 1.6, 0, 0.14, 0.72, 0.3),
+            box(PAINT.black, sx * 0.2, 1.83, 0.385, 0.22, 0.12, 0.03),
+            box(6543467, sx * 0.2, 1.83, 0.4, 0.15, 0.07, 0.02, { glow: 2.2 })
+          ]),
+          box(moss, 0.05, 2.41, -0.02, 0.8, 0.14, 0.66, mossy),
+          box(moss, -0.42, 1, -0.3, 0.36, 0.26, 0.36, mossy),
+          box(moss, 0.45, 0.3, 0.52, 0.44, 0.16, 0.36, mossy),
+          tub2(PAINT.tinD, 0, 0.1, 0.95, 0.34, 0.5),
+          tub2(PAINT.tin, 0, 0.42, 0.95, 0.64, 0.22),
+          tub2(PAINT.black, 0, 0.525, 0.95, 0.5, 0.02)
         ];
         out.float = [P(GEO.oct, 6543467, 0, 0, 0, 0.28, 0.4, 0.28, { top: 14483424 })];
         out.floatY = 0.95;
@@ -44262,54 +44439,52 @@ void main() {
         const gold = 15245858;
         const goldLt = 16766042;
         const goldDk = 12088858;
-        opts2 = { cell: 0.06, k: 0.03 };
-        out.base = [
-          rbox(stoneDk, 0, -0.15, 0, 0.42, 0.45, 0.42, { round: 0.06, shade: [0.7, 1.05] }),
-          rbox(stone, 0, 0.34, 0, 0.47, 0.06, 0.47, { round: 0.04, top: stoneLt }),
-          rbox(goldDk, 0, 0.12, 0, 0.43, 0.035, 0.43, { paint: true, pad: 0.012 }),
-          rcyl(goldDk, 0, 0.43, 0, 0.34, 0.04, { round: 0.025, k: 0.01, kc: 0.01, top: gold }),
+        out.toy = [
+          box(PAINT.tinD, 0, -0.15, 0, 0.84, 0.9, 0.84, { shade: [0.7, 1.05] }),
+          box(goldDk, 0, 0.12, 0, 0.86, 0.07, 0.86),
+          box(PAINT.tin, 0, 0.34, 0, 0.94, 0.12, 0.94),
+          tub2(goldDk, 0, 0.43, 0, 0.68, 0.08, { top: gold }),
           // robe, head and a pointed hood
-          cap(gold, 0, 0.5, 0, 0, 1.06, 0, 0.29, 0.16, { top: goldLt, shade: [0.68, 1.18], glow: 0.12 }),
-          torus(goldDk, 0, 0.52, 0, 0.27, 0.045),
-          ell(gold, 0, 1.27, 0.02, 0.16, 0.17, 0.16, { top: goldLt, glow: 0.12 }),
-          cap(goldDk, 0, 1.3, -0.04, 0, 1.56, -0.12, 0.155, 0.03),
-          ell(8014346, 0, 1.25, 0.14, 0.1, 0.09, 0.05, { cut: true, k: 0.02 }),
-          ...both((s2) => ell(16774856, s2 * 0.05, 1.27, 0.12, 0.026, 0.022, 0.016, { detail: true, glow: 2 })),
-          // arms raised in a V, hands cupped under the gem
-          ...both((s2) => tube(gold, [[s2 * 0.14, 0.98, 0.02], [s2 * 0.31, 1.22, 0.06], [s2 * 0.2, 1.52, 0.06]], [0.07, 0.06, 0.05], { top: goldLt })),
-          ...both((s2) => ell(goldLt, s2 * 0.17, 1.57, 0.06, 0.065, 0.06, 0.06))
+          T(gold, 0, 0.78, 0, 0.58, 0.3, 0.62, 0.5, 0.28, { top: goldLt, shade: [0.68, 1.18], glow: 0.12 }),
+          box(gold, 0, 1.25, 0.02, 0.32, 0.32, 0.3, { top: goldLt, glow: 0.12 }),
+          T(goldDk, 0, 1.5, -0.03, 0.3, 0.06, 0.2, 0.28, 0.06),
+          box(8014346, 0, 1.25, 0.165, 0.2, 0.18, 0.02),
+          ...[1, -1].flatMap((sx) => [
+            box(16774856, sx * 0.05, 1.27, 0.18, 0.05, 0.045, 0.02, { glow: 2 }),
+            // arms raised in a V, hands cupped under the gem
+            beam2(gold, [sx * 0.14, 0.98, 0.02], [sx * 0.31, 1.22, 0.06], 0.12),
+            beam2(gold, [sx * 0.31, 1.22, 0.06], [sx * 0.2, 1.52, 0.06], 0.1),
+            box(goldLt, sx * 0.17, 1.57, 0.06, 0.13, 0.12, 0.12)
+          ])
         ];
         out.float = [P(GEO.oct, 16766042, 0, 0, 0, 0.2, 0.32, 0.2, { top: 16777215 })];
         out.floatY = 1.8;
         break;
       }
       default:
-        out.base = [
-          lathe(
-            [
-              [0.2, 0, 9391912, 0],
-              [0.3, 0.06, 11033648, 0],
-              [0.4, 0.22, 12611644, 0],
-              [0.43, 0.36, 13137984, 0],
-              [0.43, 0.4, 13137984, 0],
-              [0.43, 0.4, 15917760, 0],
-              [0.425, 0.5, 15917760, 0],
-              [0.425, 0.5, 13796936, 0],
-              [0.38, 0.64, 14454356, 0],
-              [0.27, 0.76, 14454356, 0],
-              [0.21, 0.82, 11033648, 0],
-              [0.22, 0.87, 14454356, 0],
-              [0.28, 0.92, 15245414, 0],
-              [0.26, 0.945, 15245414, 0],
-              [0.2, 0.93, 2759186, 0],
-              [0.17, 0.84, 1707786, 0],
-              [0, 0.84, 1707786, 0]
-            ],
-            20
-          )
+        out.toy = [
+          ...[1, -1].flatMap((sx) => [1, -1].map((sz) => box(11033648, sx * 0.2, 0.1, sz * 0.24, 0.17, 0.2, 0.17))),
+          box(13137984, 0, 0.48, 0, 0.66, 0.58, 0.86, { top: 14454356, shade: [0.82, 1.05] }),
+          // the old pots' pale band, as a belt round its middle
+          P(GEO.box, 15917760, 0, 0.48, -0.12, 0.67, 0.59, 0.16),
+          box(11033648, 0, 0.44, 0.47, 0.32, 0.24, 0.12),
+          ...[1, -1].flatMap((sx) => [
+            P(GEO.box, 2759186, sx * 0.07, 0.44, 0.535, 0.05, 0.09, 0.02),
+            P(GEO.box, 2759186, sx * 0.19, 0.64, 0.435, 0.07, 0.08, 0.02),
+            box(11033648, sx * 0.22, 0.82, 0.3, 0.16, 0.16, 0.08)
+          ]),
+          P(GEO.box, 2759186, 0, 0.775, 0.14, 0.07, 0.02, 0.26),
+          wheel(16764735, 0, 0.8, 0.14, 0.2, 0.045, { glow: 0.4 }),
+          P(GEO.box, 11033648, 0, 0.56, -0.46, 0.07, 0.07, 0.1),
+          P(GEO.box, 11033648, 0, 0.64, -0.5, 0.07, 0.12, 0.06)
         ];
     }
-    if (out.base) out.base = sculpt(out.base, opts2);
+    if (out.toy) out.base = solid(out.toy);
+    else if (out.base) {
+      out.base = sculpt(out.base, opts2);
+      out.base.setAttribute("aHull", out.base.attributes.normal.clone());
+    }
+    delete out.toy;
     if (out.float) out.float = sculpt(out.float, { detailLevel: 1 });
     if (out.runes) out.runes = merge(out.runes, { raw: true });
     return geoCache[type] = out;
@@ -50265,8 +50440,8 @@ void main() {
   var BACK = { cap: -0.215, pomp: -0.31, fringe: -0.26, spiky: -0.215, scribble: -0.2, shaggy: -0.2, goblin: -0.3, tousled: -0.2, plume: -0.19, bob: -0.24, yarn: -0.36, boater: -0.57 };
   var BELT_BACK = { pomp: -0.31 };
   var SHOULDER = { pomp: 0.065 };
-  var _q5 = new Quaternion();
-  var _e6 = new Euler();
+  var _q6 = new Quaternion();
+  var _e7 = new Euler();
   var _a2 = new Vector3();
   var _b2 = new Vector3();
   var UP3 = new Vector3(0, 1, 0);
@@ -50274,15 +50449,15 @@ void main() {
     _a2.fromArray(a);
     _b2.fromArray(b2).sub(_a2);
     const len = _b2.length();
-    _q5.setFromUnitVectors(UP3, _b2.normalize());
-    _e6.setFromQuaternion(_q5);
-    return P(geo, color, (a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2, (a[2] + b2[2]) / 2, w, len, d, opt, _e6.x, _e6.y, _e6.z);
+    _q6.setFromUnitVectors(UP3, _b2.normalize());
+    _e7.setFromQuaternion(_q6);
+    return P(geo, color, (a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2, (a[2] + b2[2]) / 2, w, len, d, opt, _e7.x, _e7.y, _e7.z);
   }
   var sides = (fn) => [fn(1), fn(-1)];
   var BUILD = {
     // a revolver in a holster on a gun belt slung low over the right hip, its grip back for the draw
     sixgun({ evo }) {
-      const drum2 = evo ? GOLD : STEEL;
+      const drum = evo ? GOLD : STEEL;
       return [
         { bone: "body", at: [0, 0, 0], rot: [0, 0, -0.12], parts: [P(GEO.box, LEATHER_DK, 0, 0, 0, 0.54, 0.055, 0.38), P(GEO.box, BRASS, 0, 0, 0.192, 0.08, 0.06, 0.01)] },
         {
@@ -50295,7 +50470,7 @@ void main() {
             P(GEO.box, LEATHER_DK, 0, 0.02, 0, 0.11, 0.07, 0.15),
             P(GEO.box, LEATHER_DK, 0.02, -0.27, 0.01, 0.1, 0.03, 0.12),
             // the gun: cylinder and hammer above the holster's mouth, the grip angled back
-            P(GEO.cyl, drum2, 0, 0.09, 0.01, 0.11, 0.09, 0.11, evo ? { glow: 0.5 } : null),
+            P(GEO.cyl, drum, 0, 0.09, 0.01, 0.11, 0.09, 0.11, evo ? { glow: 0.5 } : null),
             P(GEO.box, GUNMETAL, 0, 0.15, 0, 0.055, 0.05, 0.1),
             P(GEO.box, GUNMETAL, 0, 0.18, -0.05, 0.03, 0.05, 0.03, null, 0.6),
             P(GEO.box, evo ? 16183520 : IVORY, 0, 0.21, -0.09, 0.06, 0.15, 0.075, evo ? { glow: 0.4 } : null, -0.75),
@@ -50793,16 +50968,16 @@ void main() {
   var _v = new Vector3();
   var _p5 = new Vector3();
   var _s5 = new Vector3();
-  var _q6 = new Quaternion();
-  var _e7 = new Euler();
+  var _q7 = new Quaternion();
+  var _e8 = new Euler();
   var _m8 = new Matrix4();
   var UP4 = new Vector3(0, 1, 0);
   var tone = (hex2, k) => _c6.set(hex2).multiplyScalar(k).getHex();
   function along2(geo, color, a, b2, w, d, opt = null) {
     _v.set(b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]);
     const len = _v.length();
-    _e7.setFromQuaternion(_q6.setFromUnitVectors(UP4, _v.normalize()));
-    return P(geo, color, (a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2, (a[2] + b2[2]) / 2, w, len, d, opt, _e7.x, _e7.y, _e7.z);
+    _e8.setFromQuaternion(_q7.setFromUnitVectors(UP4, _v.normalize()));
+    return P(geo, color, (a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2, (a[2] + b2[2]) / 2, w, len, d, opt, _e8.x, _e8.y, _e8.z);
   }
   var bar = (color, a, b2, w, d, opt) => along2(GEO.box, color, a, b2, w, d, opt);
   function cone(color, at, dir, len, w, d = w * 0.8, opt = null) {
@@ -50810,7 +50985,7 @@ void main() {
     return along2(GEO.cone4, color, at, [at[0] + _v.x * len, at[1] + _v.y * len, at[2] + _v.z * len], w, d, opt);
   }
   function place(parts, x, y, z, rx = 0, ry = 0, rz = 0, k = 1) {
-    _m8.compose(_p5.set(x, y, z), _q6.setFromEuler(_e7.set(rx, ry, rz)), _s5.set(k, k, k));
+    _m8.compose(_p5.set(x, y, z), _q7.setFromEuler(_e8.set(rx, ry, rz)), _s5.set(k, k, k));
     for (const g of parts) g.applyMatrix4(_m8);
     return parts;
   }
@@ -51264,16 +51439,16 @@ void main() {
   };
   var _c7 = new Color();
   var _v2 = new Vector3();
-  var _q7 = new Quaternion();
-  var _e8 = new Euler();
+  var _q8 = new Quaternion();
+  var _e9 = new Euler();
   var UP5 = new Vector3(0, 1, 0);
   var tone2 = (hex2, k) => _c7.set(hex2).multiplyScalar(k).getHex();
   var mix = (a, b2, k) => _c7.set(a).lerp(new Color(b2), k).getHex();
   function rod2(geo, color, a, b2, w, d = w, opt = null) {
     _v2.set(b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]);
     const len = _v2.length();
-    _e8.setFromQuaternion(_q7.setFromUnitVectors(UP5, _v2.normalize()));
-    return P(geo, color, (a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2, (a[2] + b2[2]) / 2, w, len, d, opt, _e8.x, _e8.y, _e8.z);
+    _e9.setFromQuaternion(_q8.setFromUnitVectors(UP5, _v2.normalize()));
+    return P(geo, color, (a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2, (a[2] + b2[2]) / 2, w, len, d, opt, _e9.x, _e9.y, _e9.z);
   }
   function blade(color, at, dir, len, w, d = w * 0.8, opt = null) {
     _v2.fromArray(dir).normalize();
@@ -51799,8 +51974,10 @@ void main() {
         p.push(
           ...named(
             "tooth",
-            stroke(2763312, [0.075, 0.535, 0.1], [0.012, 0.47, front(0.47) + 6e-3], 0.012, 0.012),
-            stroke(2763312, [-0.075, 0.535, 0.1], [-0.012, 0.47, front(0.47) + 6e-3], 0.012, 0.012),
+            ...[1, -1].flatMap((s2) => [
+              stroke(2763312, [s2 * 0.082, 0.54, 0.02], [s2 * 0.05, 0.503, front(0.495) + 0.01], 0.012, 0.012),
+              stroke(2763312, [s2 * 0.053, 0.508, front(0.495) + 7e-3], [s2 * 0.01, 0.462, front(0.462) + 7e-3], 0.012, 0.012)
+            ]),
             P(GEO.cone4, 16052194, 0, 0.435, front(0.435) + 0.012, 0.045, 0.075, 0.02, null, Math.PI)
           )
         );
@@ -52386,7 +52563,7 @@ void main() {
   function stroke(color, a, b2, w, d) {
     _v3.set(b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]);
     const len = _v3.length();
-    _eu.setFromQuaternion(_q8.setFromUnitVectors(_up2, _v3.normalize()));
+    _eu.setFromQuaternion(_q9.setFromUnitVectors(_up2, _v3.normalize()));
     return P(GEO.box, color, (a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2, (a[2] + b2[2]) / 2, w, len, d, null, _eu.x, _eu.y, _eu.z);
   }
   var GOBLIN_PATCHES = [
@@ -52476,12 +52653,12 @@ void main() {
   }
   function tuft(color, at, dir, len, w) {
     _v3.fromArray(dir).normalize();
-    _eu.setFromQuaternion(_q8.setFromUnitVectors(_up2, _v3));
+    _eu.setFromQuaternion(_q9.setFromUnitVectors(_up2, _v3));
     return P(GEO.cone4, color, at[0] + _v3.x * len / 2, at[1] + _v3.y * len / 2, at[2] + _v3.z * len / 2, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
   }
   function spike(color, x, y, z, len, w) {
     _v3.set(x, y, z).normalize();
-    _eu.setFromQuaternion(_q8.setFromUnitVectors(_up2, _v3));
+    _eu.setFromQuaternion(_q9.setFromUnitVectors(_up2, _v3));
     const d = 0.17 + len / 2;
     return P(GEO.cone4, color, CROWN[0] + _v3.x * d, CROWN[1] + _v3.y * d, CROWN[2] + _v3.z * d, w, len, w * 0.8, null, _eu.x, _eu.y, _eu.z);
   }
@@ -53068,7 +53245,7 @@ void main() {
   var _z2 = new Vector3();
   var _m9 = new Matrix4();
   var _n4 = new Matrix4();
-  var _q8 = new Quaternion();
+  var _q9 = new Quaternion();
   var _qa = new Quaternion();
   var _qb = new Quaternion();
   var _ka = new Vector3();
@@ -53261,7 +53438,7 @@ void main() {
         chest.add(shoulder);
         return [shoulder, fore];
       };
-      const leg = (s2) => {
+      const leg2 = (s2) => {
         const hip = new Group();
         hip.position.set(s2 * 0.125, -0.02, 0);
         hip.add(mk(dress5("thigh", () => thighParts(c2, kind), s2)));
@@ -53274,8 +53451,8 @@ void main() {
       };
       const [armL, foreL] = arm(1);
       const [armR, foreR] = arm(-1);
-      const [legL, shinL] = leg(1);
-      const [legR, shinR] = leg(-1);
+      const [legL, shinL] = leg2(1);
+      const [legR, shinR] = leg2(-1);
       body.add(chest);
       g.add(body);
       const inFist = (parts) => {
@@ -53297,18 +53474,18 @@ void main() {
       const mallet = kind === "boater" ? inFist(dress5("mallet", () => malletParts(c2))) : null;
       let band = null;
       if (kind === "boater") {
-        const drum2 = new Group();
-        drum2.position.fromArray(BAND.at);
-        drum2.add(mk(dress5("drum", () => drumParts(c2))));
+        const drum = new Group();
+        drum.position.fromArray(BAND.at);
+        drum.add(mk(dress5("drum", () => drumParts(c2))));
         const beater = new Group();
         beater.position.fromArray(BAND.pivot);
         beater.add(mk(dress5("beater", () => beaterParts(c2))));
         const hat2 = new Group();
         hat2.position.fromArray(BAND.hat);
         hat2.add(mk(dress5("hihat", () => hatParts(c2))));
-        drum2.add(beater, hat2);
-        chest.add(drum2);
-        band = { drum: drum2, beater, hat: hat2 };
+        drum.add(beater, hat2);
+        chest.add(drum);
+        band = { drum, beater, hat: hat2 };
       }
       this.introId = INTROS[look.intro] ? look.intro : "";
       this.intro = null;
@@ -54004,7 +54181,7 @@ void main() {
       const run = clamp2(hs / 8, 0, 1.3);
       this.gait += dt * (this.backing ? -1 : 1) * Math.min(hs * 4.2, 11 + hs * 1.1);
       const g = this.gait;
-      const leg = (i, u, f2) => {
+      const leg2 = (i, u, f2) => {
         t["u" + i] = u;
         t["f" + i] = f2;
       };
@@ -54013,7 +54190,7 @@ void main() {
         for (let i = 0; i < 4; i++) {
           const ph = g + lerp2(TROT[i], GALLOP[i], gallop2);
           const hind = i > 1;
-          leg(i, Math.sin(ph) * (hind ? 0.5 : 0.6) * run, Math.max(0, Math.cos(ph)) * (hind ? 0.9 : 1.2) * run);
+          leg2(i, Math.sin(ph) * (hind ? 0.5 : 0.6) * run, Math.max(0, Math.cos(ph)) * (hind ? 0.9 : 1.2) * run);
         }
         t.rise = (Math.abs(Math.sin(g)) - 0.5) * 0.06 * run;
         t.pitch = Math.sin(g + 0.8) * 0.06 * run;
@@ -54031,10 +54208,10 @@ void main() {
           t.nod -= Math.pow(Math.max(0, Math.sin(this.time * 1.3)), 14) * 0.3;
         }
       } else if (st === "SLIDE" || st === "SURF") {
-        leg(0, 0.75, 0);
-        leg(1, 0.7, 0.05);
-        leg(2, 1, 1.6);
-        leg(3, 1.05, 1.5);
+        leg2(0, 0.75, 0);
+        leg2(1, 0.7, 0.05);
+        leg2(2, 1, 1.6);
+        leg2(3, 1.05, 1.5);
         t.pitch = -0.3;
         t.rise = -0.1;
         t.nod = -0.15;
@@ -54044,38 +54221,38 @@ void main() {
           t.roll = clamp2(-(n.x * Math.cos(this.yaw) - n.z * Math.sin(this.yaw)) * 0.6, -0.45, 0.45);
         }
       } else if (st === "DASH" || st === "AIR DASH") {
-        leg(0, 1, 0.15);
-        leg(1, 0.9, 0.2);
-        leg(2, -0.9, 0.1);
-        leg(3, -0.85, 0.15);
+        leg2(0, 1, 0.15);
+        leg2(1, 0.9, 0.2);
+        leg2(2, -0.9, 0.1);
+        leg2(3, -0.85, 0.15);
         t.nod = -0.12;
         t.tail = 2;
       } else if (st === "MANTLE" || pc.mantle) {
-        leg(0, 1.6, 0.6);
-        leg(1, 1.5, 0.7);
-        leg(2, -0.3, 0.2);
-        leg(3, -0.2, 0.3);
+        leg2(0, 1.6, 0.6);
+        leg2(1, 1.5, 0.7);
+        leg2(2, -0.3, 0.2);
+        leg2(3, -0.2, 0.3);
         t.pitch = -0.6;
         t.rise = 0.1;
       } else if (st === "WALL SLIDE") {
-        for (let i = 0; i < 4; i++) leg(i, Math.sin(g * 2 + i * 1.7) * 0.4, 0.5 + Math.cos(g * 2 + i * 1.7) * 0.4);
+        for (let i = 0; i < 4; i++) leg2(i, Math.sin(g * 2 + i * 1.7) * 0.4, 0.5 + Math.cos(g * 2 + i * 1.7) * 0.4);
         const right = -(pc.wallNx * Math.cos(this.yaw) - pc.wallNz * Math.sin(this.yaw)) > 0;
         t.roll = right ? -0.25 : 0.25;
       } else if (pc.slamming) {
-        leg(0, -0.15, 0);
-        leg(1, -0.2, 0);
-        leg(2, 0.35, 0.3);
-        leg(3, 0.3, 0.35);
+        leg2(0, -0.15, 0);
+        leg2(1, -0.2, 0);
+        leg2(2, 0.35, 0.3);
+        leg2(3, 0.3, 0.35);
         t.pitch = 0.45;
         t.nod = 0.2;
       } else {
         const up = clamp2(v.y / 9, -1, 1);
         const rise2 = Math.max(0, up);
         const fall = Math.max(0, -up);
-        leg(0, 0.45 + fall * 0.35, 0.2 + rise2 * 1.2);
-        leg(1, 0.5 + fall * 0.3, 0.25 + rise2 * 1.1);
-        leg(2, rise2 * 0.5 - fall * 0.55, 0.2 + rise2 * 1.1);
-        leg(3, rise2 * 0.45 - fall * 0.5, 0.25 + rise2 * 1);
+        leg2(0, 0.45 + fall * 0.35, 0.2 + rise2 * 1.2);
+        leg2(1, 0.5 + fall * 0.3, 0.25 + rise2 * 1.1);
+        leg2(2, rise2 * 0.5 - fall * 0.55, 0.2 + rise2 * 1.1);
+        leg2(3, rise2 * 0.45 - fall * 0.5, 0.25 + rise2 * 1);
         t.pitch = -rise2 * 0.2 + fall * 0.12;
         t.tail = 1.4;
       }
@@ -54173,8 +54350,8 @@ void main() {
         const fore = s2 > 0 ? r.foreL : r.foreR;
         onPipe(s2 > 0 ? PIPE.left : PIPE.right, _ka).applyMatrix4(r.head.matrix).sub(arm.position).divideScalar(MOUNT.arm);
         _pole.set(s2 * 0.75, -0.6, -0.1).normalize();
-        const bend = reach(_ka, _pole, _q8);
-        arm.quaternion.copy(_q8);
+        const bend = reach(_ka, _pole, _q9);
+        arm.quaternion.copy(_q9);
         fore.rotation.x = -bend;
       }
     }
@@ -54303,8 +54480,8 @@ void main() {
         const fore = s2 > 0 ? r.foreL : r.foreR;
         _ka.set(s2 * HOIST.hands[0] * (1 + 0.3 * fw), hy + 0.3 * fw, HOIST.hands[2]).sub(arm.position).divideScalar(HOIST.arm);
         _pole.set(s2 * 0.9, -0.2, -0.35).normalize();
-        const bend = reach(_ka, _pole, _q8);
-        arm.quaternion.copy(_q8);
+        const bend = reach(_ka, _pole, _q9);
+        arm.quaternion.copy(_q9);
         fore.rotation.x = -bend;
       }
       const h = r.hog;
@@ -54340,8 +54517,8 @@ void main() {
         const fore = s2 > 0 ? r.foreL : r.foreR;
         _ka.set(s2 * SIGN.at[0], SIGN.at[1] + breath, SIGN.at[2]).sub(arm.position);
         _pole.set(s2 * SIGN.pole[0], SIGN.pole[1], SIGN.pole[2]).normalize();
-        const bend = reach(_ka, _pole, _q8);
-        arm.quaternion.slerp(_q8, w);
+        const bend = reach(_ka, _pole, _q9);
+        arm.quaternion.slerp(_q9, w);
         fore.rotation.x = lerp2(fore.rotation.x, -bend, w);
       }
     }
@@ -54359,8 +54536,8 @@ void main() {
         const f2 = FOLD.hands[i];
         fore.scale.y = k;
         _ka.set(f2.at[0], f2.at[1] + breath, f2.at[2]).sub(arm.position);
-        const bend = reach(_ka, _pole.fromArray(f2.pole).normalize(), _q8, LOWER * k);
-        arm.quaternion.slerp(_q8, w);
+        const bend = reach(_ka, _pole.fromArray(f2.pole).normalize(), _q9, LOWER * k);
+        arm.quaternion.slerp(_q9, w);
         fore.rotation.x = lerp2(fore.rotation.x, -bend, w);
       }
     }
@@ -54410,8 +54587,8 @@ void main() {
       if (!it.hand) it.hand = _ka.clone();
       else it.hand.lerp(_ka, 1 - Math.exp(-24 * dt));
       _pole.copy(a.pole).lerp(b2.pole, f2);
-      const bend = reach(_ka.copy(it.hand).sub(r.armR.position), _pole, _q8);
-      r.armR.quaternion.slerp(_q8, w);
+      const bend = reach(_ka.copy(it.hand).sub(r.armR.position), _pole, _q9);
+      r.armR.quaternion.slerp(_q9, w);
       r.foreR.rotation.x = lerp2(r.foreR.rotation.x, -bend, w);
       const held2 = r.comb;
       if (held2 && def.aim) {
@@ -54437,7 +54614,7 @@ void main() {
         const u = 1 - it.spin;
         _eu.set((1 - u * u * u) * Math.PI * 2, 0, 0);
         if (!s2) gun.quaternion.identity();
-        gun.quaternion.multiply(_q8.setFromEuler(_eu));
+        gun.quaternion.multiply(_q9.setFromEuler(_eu));
         if (it.spin >= 1) it.spin = -1;
       }
     }
@@ -57834,9 +58011,9 @@ void main() {
         else el.textContent = text || "";
       }
       const ra = g.objects.rally;
-      const leg = !!(ra && ra.target);
-      this.flag("rally", "on", leg);
-      if (leg) {
+      const leg2 = !!(ra && ra.target);
+      this.flag("rally", "on", leg2);
+      if (leg2) {
         const left2 = Math.max(0, ra.par - ra.t);
         this.set("rally-chain", ra.chain > 0 ? `CHAIN \xD7${ra.chain}` : "RALLY");
         this.set("rally-dist", `${Math.round(Math.hypot(ra.toX - pc.pos.x, ra.target.z - pc.pos.z))} m`);
@@ -60091,9 +60268,9 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
   var _a3 = new Vector3();
   var _b3 = new Vector3();
   var _p6 = new Vector3();
-  var _q9 = new Quaternion();
+  var _q10 = new Quaternion();
   var _m10 = new Matrix4();
-  var _e9 = new Euler();
+  var _e10 = new Euler();
   var _s6 = new Vector3();
   var _c9 = new Color();
   var vec = (v, out) => Array.isArray(v) ? out.fromArray(v) : out.copy(v);
@@ -60272,9 +60449,9 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
       this.plantW += ((on5 ? this.act.w : 0) - this.plantW) * (1 - Math.exp(-this.act.rate * dt));
       if (this.plantW < 0.01) return;
       let low = Infinity;
-      for (const [leg, shin] of [[legL, shinL], [legR, shinR]]) {
+      for (const [leg2, shin] of [[legL, shinL], [legR, shinR]]) {
         for (const z of [-0.09, 0.17]) {
-          _p6.set(0, -this.sole, z).applyEuler(shin.rotation).add(shin.position).applyEuler(leg.rotation).add(leg.position).applyEuler(body.rotation);
+          _p6.set(0, -this.sole, z).applyEuler(shin.rotation).add(shin.position).applyEuler(leg2.rotation).add(leg2.position).applyEuler(body.rotation);
           low = Math.min(low, _p6.y);
         }
       }
@@ -60316,8 +60493,8 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         }
         fore.scale.y = 1 + (long - 1) * h.w;
         this["long" + side2] = long > 1;
-        const bend = reach(_a3, _b3.fromArray(h.pole).normalize(), _q9, LOWER * long);
-        arm.quaternion.slerp(_q9, h.w);
+        const bend = reach(_a3, _b3.fromArray(h.pole).normalize(), _q10, LOWER * long);
+        arm.quaternion.slerp(_q10, h.w);
         fore.rotation.x += (-bend - fore.rotation.x) * h.w;
       }
     }
@@ -60448,14 +60625,14 @@ body.dev-nohud #hud, body.dev-nohud #overlay { visibility: hidden; }
         const t = e.def;
         const hop2 = e.air ? 0 : t.hop ? Math.abs(Math.sin(e.phase * 0.5)) * 0.06 * t.hop * (e.walk ? 1 : 0.15) : t.fly ? Math.sin(e.phase * 0.4) * 0.2 : 0;
         const squash = t.hop ? 1 + Math.sin(e.phase) * 0.06 : 1;
-        _q9.setFromEuler(_e9.set(e.pitch, e.yaw, e.roll, "YXZ"));
+        _q10.setFromEuler(_e10.set(e.pitch, e.yaw, e.roll, "YXZ"));
         _s6.set(e.scale * e.sx, e.scale * e.sy * squash, e.scale * e.sz);
         _p6.set(e.x, e.y + hop2, e.z);
         if (e.air) {
           _a3.set(0, e.h * e.scale * 0.5, 0);
-          _p6.add(_a3).sub(_a3.applyQuaternion(_q9));
+          _p6.add(_a3).sub(_a3.applyQuaternion(_q10));
         }
-        mesh.setMatrixAt(i, _m10.compose(_p6, _q9, _s6));
+        mesh.setMatrixAt(i, _m10.compose(_p6, _q10, _s6));
         const c2 = e.color || (e.elite ? [1.12, 0.98, 0.72] : null);
         mesh.setColorAt(i, c2 ? _c9.setRGB(c2[0], c2[1], c2[2]) : _c9.setRGB(1, 1, 1));
         const st = mesh.geometry.attributes.aState.array;
@@ -62199,7 +62376,8 @@ void main() {
       const { film } = this;
       const bpm = film.bpm || 120;
       this.shots = film.shots.map((sh) => ({ ...sh, secs: sh.beats ? sh.beats * 60 / bpm : sh.len }));
-      this.shots.push(splashShot(this, film));
+      if (film.open) this.shots.unshift(film.open(this, film));
+      if (film.end || film.splash || !film.open) this.shots.push(film.end ? film.end(this, film) : splashShot(this, film));
       this.starts = [];
       let at = 0;
       for (const sh of this.shots) {
@@ -62215,6 +62393,10 @@ void main() {
     }
     get shot() {
       return this.shots[this.i];
+    }
+    /** The number of the card the film ends on, or -1 if it has none. */
+    get cardAt() {
+      return this.shots[this.shots.length - 1].splash ? this.shots.length - 1 : -1;
     }
     cut(i) {
       this.i = i;
@@ -62420,7 +62602,7 @@ void main() {
   var Y = V(0, 1, 0);
   var X = V(1, 0, 0);
   var _m11 = new Matrix4();
-  var _q10 = new Quaternion();
+  var _q11 = new Quaternion();
   var _r = new Quaternion();
   var swell = makeNoise(41);
   var MESAS = [[-330, -470, 70, 78], [-120, -640, 60, 60], [180, -600, 110, 92], [470, -420, 60, 70], [600, 60, 120, 80], [420, 430, 70, 96], [40, 640, 130, 74], [-420, 480, 80, 88], [-640, 40, 100, 70], [-590, -240, 50, 56]];
@@ -62638,7 +62820,7 @@ void main() {
       if (t > 1.88) turn2.slerp(facing(up, front), 1 - Math.exp(-11 * h));
       else {
         const over = TAU * ease.io(span(t, OFF2, 1.12)) + PI * ease.io(span(t, 1.55, 1.88));
-        turn2.copy(facing(Y, V(Math.sin(HELLO * ease.io(span(t, 0.6, 1.1))), 0, Math.cos(HELLO * ease.io(span(t, 0.6, 1.1)))))).multiply(_q10.setFromAxisAngle(X, over));
+        turn2.copy(facing(Y, V(Math.sin(HELLO * ease.io(span(t, 0.6, 1.1))), 0, Math.cos(HELLO * ease.io(span(t, 0.6, 1.1)))))).multiply(_q11.setFromAxisAngle(X, over));
       }
       tip.lerp(l ? pull.clone().multiplyScalar(-0.8).add(Y) : Y, 1 - Math.exp(-5 * h));
     }
@@ -62732,7 +62914,7 @@ void main() {
   var cloud = (s2, n, dark, light2) => s2.prop(new InstancedMesh(merge([P(GEO.ico1, dark, 0, 0, 0, 1, 0.9, 1, { top: light2 }), P(GEO.ico1, dark, 0.36, -0.1, 0.2, 0.7, 0.6, 0.7, { top: light2 }), P(GEO.ico1, dark, -0.3, -0.12, -0.3, 0.75, 0.65, 0.75, { top: light2 })], { raw: true }), s2.mat, n));
   function puff(mesh, x, y, z, w, turn2) {
     if (mesh.count >= mesh.instanceMatrix.count || w < 0.02) return;
-    mesh.setMatrixAt(mesh.count++, _m11.compose(V(x, y, z), _q10.setFromAxisAngle(Y, turn2), V(w, w, w)));
+    mesh.setMatrixAt(mesh.count++, _m11.compose(V(x, y, z), _q11.setFromAxisAngle(Y, turn2), V(w, w, w)));
     mesh.instanceMatrix.needsUpdate = true;
   }
   var JETS = [[OFF2, 0.8], [2.05, 2.5], [3.18, 4.18], [4.7, 5.2]];
@@ -62762,7 +62944,7 @@ void main() {
       const top = t < to ? y + rise(t) : drop(to);
       const foot = Math.max(-1, drop(from));
       const on5 = t > from && top > foot + 0.5;
-      s2.sand.setMatrixAt(i, _m11.compose(V(x, (top + foot) / 2, z), _q10.identity(), on5 ? V(w, top - foot, w) : V(0, 0, 0)));
+      s2.sand.setMatrixAt(i, _m11.compose(V(x, (top + foot) / 2, z), _q11.identity(), on5 ? V(w, top - foot, w) : V(0, 0, 0)));
     });
     s2.sand.instanceMatrix.needsUpdate = true;
   }
@@ -62785,8 +62967,8 @@ void main() {
   function aim2(rig, side2, dir) {
     const fore = rig["fore" + side2];
     if (!dir) return void (fore.rotation.y = 0);
-    _q10.copy(rig["arm" + side2].quaternion).multiply(_r.setFromAxisAngle(X, fore.rotation.x)).invert();
-    const v = V(...dir).applyQuaternion(_q10);
+    _q11.copy(rig["arm" + side2].quaternion).multiply(_r.setFromAxisAngle(X, fore.rotation.x)).invert();
+    const v = V(...dir).applyQuaternion(_q11);
     fore.rotation.y = Math.atan2(v.x, v.z);
   }
   function mask(L, t) {
@@ -62839,8 +63021,8 @@ void main() {
     for (let i = 0; i < s2.flock.count; i++) {
       const a = T2 * (0.5 + i % 3 * 0.09) + i * 2.4;
       const q = r * (0.7 + i * 7 % 5 * 0.13);
-      _q10.setFromEuler(new Euler(0, a + PI / 2, -0.35, "YXZ"));
-      _m11.compose(V(x + Math.sin(a) * q, y + i * 5 % 7 * r * 0.06 + Math.sin(T2 * 2 + i) * 0.4, z + Math.cos(a) * q), _q10, V(size2, size2 * (0.5 + 0.5 * Math.sin(T2 * 13 + i * 2)), size2));
+      _q11.setFromEuler(new Euler(0, a + PI / 2, -0.35, "YXZ"));
+      _m11.compose(V(x + Math.sin(a) * q, y + i * 5 % 7 * r * 0.06 + Math.sin(T2 * 2 + i) * 0.4, z + Math.cos(a) * q), _q11, V(size2, size2 * (0.5 + 0.5 * Math.sin(T2 * 13 + i * 2)), size2));
       s2.flock.setMatrixAt(i, _m11);
     }
     s2.flock.instanceMatrix.needsUpdate = true;
@@ -63497,8 +63679,8 @@ void main() {
   var BALL = [0.6, 3.35, -2.3];
   var ASIDE = [2.5, 3.35, -2.3];
   var SEAT2 = 3.3;
-  var _q11 = new Quaternion();
-  var _e10 = new Euler();
+  var _q12 = new Quaternion();
+  var _e11 = new Euler();
   function gather(s2, k, squash = 0, at = BALL) {
     const up = at[1] + 1.3 * (1 - ease.in3(span(k, 0.8, 1))) * span(k, 0.2, 0.8);
     const sy = 1 - squash;
@@ -63512,8 +63694,8 @@ void main() {
       m.x = lerp2(m.home[0], at[0] + m.out.x * R * sx, e);
       m.y = lerp2(m.home[1], up - R * squash + m.out.y * R * sy - m.h * m.scale * 0.5, e) + arc(e) * (0.4 + m.late);
       m.z = lerp2(m.home[2], at[2] + m.out.z * R * sx, e);
-      _e10.setFromQuaternion(_q11.setFromAxisAngle(V(0, 1, 0), m.facing).slerp(m.turn, ease.io(span(e, 0, 0.8))), "YXZ");
-      [m.pitch, m.yaw, m.roll] = [_e10.x, _e10.y, _e10.z];
+      _e11.setFromQuaternion(_q12.setFromAxisAngle(V(0, 1, 0), m.facing).slerp(m.turn, ease.io(span(e, 0, 0.8))), "YXZ");
+      [m.pitch, m.yaw, m.roll] = [_e11.x, _e11.y, _e11.z];
     }
   }
   function web(s2, hand) {
@@ -64019,10 +64201,10 @@ void main() {
     ]),
     P(GEO.ico, RED, 0, 0.33, 0.64, 0.08, 0.08, 0.06)
   ];
-  var HALF = [0.12, 1.2, 0.21, 1.14, 0.21, 0.74, 0.1, 0.7, 0.12, 0.62, 0.34, 0.6, 0.95, 0.88, 1.05, 0.74, 0.38, 0.36, 0.23, 0.12, 0.25, -0.1, 0.36, -0.86, 0.4, -1.26, 0.5, -1.28, 0.5, -1.4, 0.24, -1.4, 0.2, -0.9, 0.04, -0.2];
+  var HALF2 = [0.12, 1.2, 0.21, 1.14, 0.21, 0.74, 0.1, 0.7, 0.12, 0.62, 0.34, 0.6, 0.95, 0.88, 1.05, 0.74, 0.38, 0.36, 0.23, 0.12, 0.25, -0.1, 0.36, -0.86, 0.4, -1.26, 0.5, -1.28, 0.5, -1.4, 0.24, -1.4, 0.2, -0.9, 0.04, -0.2];
   var CUTOUT = new Shape([new Vector2(-0.03, 1.2), new Vector2(-0.06, 1.8), new Vector2(0.07, 1.76)]);
-  for (let i = 0; i < HALF.length; i += 2) CUTOUT.lineTo(HALF[i], HALF[i + 1]);
-  for (let i = HALF.length - 2; i >= 0; i -= 2) CUTOUT.lineTo(-HALF[i], HALF[i + 1]);
+  for (let i = 0; i < HALF2.length; i += 2) CUTOUT.lineTo(HALF2[i], HALF2[i + 1]);
+  for (let i = HALF2.length - 2; i >= 0; i -= 2) CUTOUT.lineTo(-HALF2[i], HALF2[i + 1]);
   var SCALE2 = [
     ["DO", "grub", 1.25, 0.9, null, 8],
     ["RE", "skitter", 1.3, 0.75, -90, 9],
@@ -64979,15 +65161,15 @@ void main() {
   ];
   var SIX = [0, 1, 2, 4, 5, 6];
   var peg = new Object3D();
-  var _q12 = new Quaternion();
-  var _e11 = new Euler();
+  var _q13 = new Quaternion();
+  var _e12 = new Euler();
   function worn(obj, m, at, tip = 0, side2 = 0, size2 = 1) {
     peg.position.set(m.x, m.y, m.z);
     peg.rotation.set(m.pitch, m.yaw, m.roll, "YXZ");
     peg.scale.set(m.scale * m.sx, m.scale * m.sy, m.scale * m.sz);
     peg.updateMatrixWorld();
     obj.position.fromArray(at).applyMatrix4(peg.matrixWorld);
-    obj.quaternion.copy(peg.quaternion).multiply(_q12.setFromEuler(_e11.set(tip, 0, side2)));
+    obj.quaternion.copy(peg.quaternion).multiply(_q13.setFromEuler(_e12.set(tip, 0, side2)));
     obj.scale.setScalar(m.scale * size2);
   }
   function fallIn(s2, chin = 0) {
@@ -65004,7 +65186,7 @@ void main() {
       if (!k) return;
       h.position.x -= 1.1 * k;
       h.position.y = lerp2(h.position.y, 0.04, k * k) + arc(k) * 0.35;
-      h.quaternion.slerp(_q12.setFromEuler(_e11.set(0, -PI / 2, 0)), k);
+      h.quaternion.slerp(_q13.setFromEuler(_e12.set(0, -PI / 2, 0)), k);
       h.rotateX(k * TAU);
     });
   }
@@ -66134,13 +66316,13 @@ void main() {
   var between = (a, b2, k) => Object.fromEntries(Object.keys(a).map((j) => [j, lerp2(a[j], b2[j], k)]));
   var _m13 = new Matrix4();
   var _n6 = new Matrix4();
-  var _q13 = new Quaternion();
-  var _e12 = new Euler();
+  var _q14 = new Quaternion();
+  var _e13 = new Euler();
   var _p7 = new Vector3();
   var _v5 = new Vector3();
   var _s7 = new Vector3();
   var _c11 = new Color();
-  var turned = (pitch2, yaw, roll = 0) => _q13.setFromEuler(_e12.set(pitch2, yaw, roll, "YXZ"));
+  var turned = (pitch2, yaw, roll = 0) => _q14.setFromEuler(_e13.set(pitch2, yaw, roll, "YXZ"));
   function many(s2, geometry, material, cap2) {
     const mesh = s2.prop(new InstancedMesh(geometry, material, cap2));
     mesh.setColorAt(0, _c11.set(16777215));
@@ -66202,8 +66384,8 @@ void main() {
   function gaze(s2, m, { open = 1, rgb: rgb2 = ICE, yaw = m.yaw, big = 1, flat: flat5 = false } = {}) {
     const [h, z, apart, r] = EYES2[m.type];
     turned(m.pitch, yaw, m.roll);
-    _p7.set(0, h + (m.def.fly ? Math.sin(m.phase * 0.4) * 0.2 : 0), z).applyQuaternion(_q13).add(_v5.set(m.x, m.y, m.z));
-    eyes2(s2, _p7, _q13, apart * big, r * big, open, rgb2, flat5);
+    _p7.set(0, h + (m.def.fly ? Math.sin(m.phase * 0.4) * 0.2 : 0), z).applyQuaternion(_q14).add(_v5.set(m.x, m.y, m.z));
+    eyes2(s2, _p7, _q14, apart * big, r * big, open, rgb2, flat5);
   }
   function press(out, front) {
     const d = SHARED.uSunDir.value;
@@ -66840,7 +67022,7 @@ void main() {
   var _p8 = new Vector3();
   var _s8 = new Vector3();
   var _m14 = new Matrix4();
-  var _q14 = new Quaternion();
+  var _q15 = new Quaternion();
   var _qt = new Quaternion();
   var hues = (...list) => list.map((h) => new Color(h));
   function frozen(geo) {
@@ -66971,11 +67153,11 @@ void main() {
         _y3.set(0, ny * 0.5 + 0.5, nf * 0.5).normalize();
         _z3.set(look[0] - a, look[1] - py2 - high, look[2] - pz2).normalize();
         _z3.addScaledVector(_y3, -_z3.dot(_y3)).normalize();
-        _q14.setFromRotationMatrix(_m14.makeBasis(_x3.crossVectors(_y3, _z3), _y3, _z3)).multiply(_qt.setFromAxisAngle(UP8, c2.turn));
+        _q15.setFromRotationMatrix(_m14.makeBasis(_x3.crossVectors(_y3, _z3), _y3, _z3)).multiply(_qt.setFromAxisAngle(UP8, c2.turn));
         if (ice < 1) _p8.y += Math.abs(Math.sin(t * 9 + c2.phase)) * 0.12 * size2;
         const mesh = this.herds[c2.kind][ice >= 1 ? "ice" : "live"];
         const i = mesh.count++;
-        _m14.compose(_p8, _q14, _s8.setScalar(c2.size * room * Math.min(size2, H2 / 3)));
+        _m14.compose(_p8, _q15, _s8.setScalar(c2.size * room * Math.min(size2, H2 / 3)));
         if (this.up < 0) for (const e of [1, 4, 6, 9, 13]) _m14.elements[e] *= -1;
         mesh.setMatrixAt(i, _m14);
         const k = lerp2(0.35, 1.12, clamp2(y, 0, 1) * 0.6 + clamp2((ny + nf * 0.4) * 0.5 + 0.5, 0, 1) * 0.4);
@@ -67937,14 +68119,14 @@ void main() {
   var GLARE = [7, 36, 9, 40, 26, 46.5, 23, 39.5];
   function maw(L, t, x, y) {
     const half = (pts, q, dy) => pts.map((v, i) => i % 2 ? v + dy : v * q);
-    const both2 = (pts, dy) => [...half(pts, 1, dy), ...half(pts, -1, dy).reduce((r, v, i, a) => i % 2 ? r : [v, a[i + 1], ...r], [])];
+    const both3 = (pts, dy) => [...half(pts, 1, dy), ...half(pts, -1, dy).reduce((r, v, i, a) => i % 2 ? r : [v, a[i + 1], ...r], [])];
     const gape = lerp2(-26, 0, ease.back(span(t, 0.02, 0.42))) + Math.sin(t * 1.7) * 0.8 - 9 * arc(span(t, b(5) - 0.05, b(5) + 0.25));
     const blink = Math.max(...CLAPS.map((n) => arc(span(t, b(n) - 0.05, b(n) + 0.15))));
     const k = 0.95 / (L.w < 62 ? 1.35 : 1) / clamp2(75 / L.w, 1, 1.7);
     L.at(x, y - k, { scale: k }, () => {
       L.circle(0, -3, 41, 16762980, { to: 16771252 });
-      L.poly(both2(SKULL2, gape), INK4);
-      L.poly(both2(CHIN, -gape), INK4);
+      L.poly(both3(SKULL2, gape), INK4);
+      L.poly(both3(CHIN, -gape), INK4);
       for (const q of [1, -1]) {
         FANGS.forEach((f2, i) => L.poly(half(f2, q, i < 3 ? gape : -gape), 16777215, { line: INK4, lineW: 0.7 }));
         for (const r of [9, 6]) L.circle(q * 16, 41 + gape, r, EYE, { alpha: 0.22 });
@@ -68459,9 +68641,9 @@ void main() {
   var back = (list, b2, quick) => Math.min(ease.out(span(since(list, b2), 0.03, 0.4)), 1 - ease.in3(1 - span(until(list, b2), 0, quick)));
   var now = (s2) => (s2.starts[s2.i] + s2.rt) / BEAT5;
   function strike(rig, b2) {
-    const { drum: drum2, beater, hat: hat2 } = rig.band;
+    const { drum, beater, hat: hat2 } = rig.band;
     beater.rotation.x = 1.05 * back(OOM, b2, 0.22);
-    drum2.scale.setScalar(1 + 0.09 * ring2(OOM, b2, 7));
+    drum.scale.setScalar(1 + 0.09 * ring2(OOM, b2, 7));
     hat2.position.y = 0.535 + 0.09 * back(PAH, b2, 0.16);
   }
   function only(a, part2) {
@@ -69211,11 +69393,11 @@ void main() {
       [dark, 0.05, -0.2, 1.03, -0.1, 1.13, -0.16, 1.03, -0.03, 1.16, -0.09, 1.02, 0.04, 1.17, -0.02, 1.03, 0.11, 1.16, 0.05, 1.02, 0.19, 1.12, 0.12, 1.03, 0.21, 1.05]
     ];
     const brows = cross ? [[c2, 0.06, 0.01, 0.935, 0.15, 1.01], [c2, 0.06, -0.02, 0.925, -0.15, 0.985]] : [[c2, 0.034, ...at(0.02, 0.985 + wide * 2, 0.13, 1.005 + wide * 2)], [c2, 0.034, ...at(-0.13, 0.96 + wide * 2, -0.05, 0.95 + wide * 2)]];
-    const both2 = eyes3 === "shut" ? [[c2, 0.042, ...at(0.01, 0.89, 0.08, 0.865, 0.145, 0.895)], [c2, 0.042, ...at(-0.135, 0.88, -0.088, 0.86, -0.04, 0.88)]] : [[c2, 0.032, loop(0.078 + lx, 0.895 + ly, 0.062 + wide)], [c2, 0.032, loop(-0.088 + lx, 0.88 + ly, 0.042 + wide, 0.042 + wide, 7)], pupil(0.075, 0.89, 0.034), pupil(-0.088, 0.876, 0.026)];
+    const both3 = eyes3 === "shut" ? [[c2, 0.042, ...at(0.01, 0.89, 0.08, 0.865, 0.145, 0.895)], [c2, 0.042, ...at(-0.135, 0.88, -0.088, 0.86, -0.04, 0.88)]] : [[c2, 0.032, loop(0.078 + lx, 0.895 + ly, 0.062 + wide)], [c2, 0.032, loop(-0.088 + lx, 0.88 + ly, 0.042 + wide, 0.042 + wide, 7)], pupil(0.075, 0.89, 0.034), pupil(-0.088, 0.876, 0.026)];
     const teeth2 = [c2, 0.03, -0.1, 0.73, 0.11, 0.73, 0.12, 0.79, -0.11, 0.79, -0.1, 0.73, -0.05, 0.79, -0.04, 0.73, 0.02, 0.79, 0.03, 0.73, 0.08, 0.79];
     const gasp = [c2, 0.034, loop(0.01 + lx, 0.755 + ly, 0.032, 0.028, 7)];
     const smile = [c2, 0.034, ...at(-0.095, 0.785, -0.05, 0.755, 0.01, 0.747, 0.065, 0.759, 0.1, 0.79, 0.125, 0.773)];
-    const face = [...brows, ...both2, cross ? teeth2 : wide ? gasp : smile];
+    const face = [...brows, ...both3, cross ? teeth2 : wide ? gasp : smile];
     return art([
       ...cross ? [...face, ...head] : [...head, ...face],
       [c2, 0.042, -0.05, 0.69, -0.06, 0.6, -0.26, 0.595, -0.2, 0.3, -0.18, 0.1, 0.18, 0.1, 0.2, 0.3, 0.26, 0.6, 0.06, 0.6, 0.05, 0.69],
@@ -69407,7 +69589,7 @@ void main() {
     actor.pm.group.traverse((o) => o.isMesh && !o.userData.ink && list.push(o));
     for (const o of list) outline(o, mat, pieces(o.geometry));
   }
-  function solid(h, parts = null) {
+  function solid2(h, parts = null) {
     const r = h.rig;
     const mesh = (g) => g.children.find((o) => o.isMesh);
     const all = { hips: mesh(r.body), chest: mesh(r.chest), head: r.head, tail: r.tail, armL: r.armL, armR: r.armR, legL: r.legL, legR: r.legR };
@@ -69421,7 +69603,7 @@ void main() {
     h.rig.crayon.visible = true;
     s2.wrist = 0;
     h.onPose = (r) => r.crayon.rotation.x = s2.wrist;
-    solid(h);
+    solid2(h);
     h.pose(pose, 1, 1e3).settle(0.1);
   }
   var act2 = (h, f2, keys) => h.pose(held(f2, keys), 1, 1e3);
@@ -69491,7 +69673,7 @@ void main() {
         start(s2) {
           s2.only(s2.page, s2.wax.mesh, s2.pen, s2.hero);
           ready(s2, 0, 0.15);
-          solid(s2.hero, []);
+          solid2(s2.hero, []);
         },
         play(s2, t) {
           const f2 = frame(t);
@@ -69530,7 +69712,7 @@ void main() {
           const h = s2.hero;
           const M = flat4(0, 0.15);
           const up = f2 >= 12;
-          solid(h, f2 < 1 ? [] : up ? null : ["chest", "head", "tail", "armL", "armR"]);
+          solid2(h, f2 < 1 ? [] : up ? null : ["chest", "head", "tail", "armL", "armR"]);
           h.rig.crayon.visible = f2 >= 15;
           if (f2 < 1) s2.wax.draw(M, doodle({ look: [0, -1], eyes: "wide" }), 1, { boil: f2 });
           else if (f2 < 4) s2.wax.draw(M, pow(BIRO, 0.06, 0, 0.25, 0.55 + f2 * 0.1, 0.75 + f2 * 0.13, 13));
@@ -69692,7 +69874,7 @@ void main() {
           else if (f2 < 7) put(s2.crayon, through(s2, ...zig.slice(-2), 5), [0.7, 0.5, 0.7]);
           else put(s2.crayon, V(x, y + 0.88, 0.05), [0.7, -0.4, 0.6]);
           if (f2 === 14 || f2 === 15) s2.wax.draw(sheet4(0, 1.05, -0.5), pow(ORANGE, 0.09, 0, 0, 1 + (f2 - 14) * 0.25, 1.45 + (f2 - 14) * 0.35, 22));
-          solid(h, back2 ? null : []);
+          solid2(h, back2 ? null : []);
           h.pos.y = f2 === 14 ? 0.12 : 0;
           act2(h, f2, [
             [0, {}],
@@ -70077,24 +70259,24 @@ void main() {
   }
   var [_m15, _n7] = [new Matrix4(), new Matrix4()];
   var [_p9, _a4, _s9] = [V(), V(), V()];
-  var [_q15, _r2] = [new Quaternion(), new Quaternion()];
-  var _e13 = new Euler();
+  var [_q16, _r2] = [new Quaternion(), new Quaternion()];
+  var _e14 = new Euler();
   var _c13 = new Color();
   function crownOf(m, out) {
     const { hop: hops } = m.def;
-    _q15.setFromEuler(_e13.set(m.pitch, m.yaw, m.roll, "YXZ"));
+    _q16.setFromEuler(_e14.set(m.pitch, m.yaw, m.roll, "YXZ"));
     _s9.set(1, hops ? 1 + Math.sin(m.phase) * 0.06 : 1, 1).multiplyScalar(m.scale);
     _p9.set(m.x, m.y + (hops && !m.air ? Math.abs(Math.sin(m.phase * 0.5)) * 9e-3 * hops : 0), m.z);
     if (m.air) {
       _a4.set(0, m.h * m.scale * 0.5, 0);
-      _p9.add(_a4).sub(_a4.applyQuaternion(_q15));
+      _p9.add(_a4).sub(_a4.applyQuaternion(_q16));
     }
     const [y, z, k, wide] = HEAD2[m.type];
-    return out.compose(_p9, _q15, _s9).multiply(_n7.makeTranslation(0, y, z)).scale(_s9.set(wide, k, k));
+    return out.compose(_p9, _q16, _s9).multiply(_n7.makeTranslation(0, y, z)).scale(_s9.set(wide, k, k));
   }
   var FALL4 = 5.5;
   function unhair(s2, m, vx, vy, vz) {
-    crownOf(m, _m15).decompose(_p9, _q15, _s9);
+    crownOf(m, _m15).decompose(_p9, _q16, _s9);
     const secs = (vy + Math.sqrt(vy * vy + 4 * FALL4 * Math.max(0, _p9.y - 0.08))) / (2 * FALL4);
     s2.loose.push({ at: _p9.clone(), v: V(vx, vy, vz), k: _s9.y, yaw: m.yaw, spin: TAU * Math.round(1 + secs * 1.5) / secs, secs, from: s2.t, wig: m.wig });
     m.bald = true;
@@ -70118,7 +70300,7 @@ void main() {
     for (const l of s2.loose) {
       const t = Math.min(l.secs, s2.t - l.from);
       _p9.copy(l.at).addScaledVector(l.v, t).setY(l.at.y + l.v.y * t - FALL4 * t * t);
-      put2(_m15.compose(_p9, _q15.setFromEuler(_e13.set(-l.spin * t, l.yaw, 0, "YXZ")), _s9.setScalar(l.k)), l.wig);
+      put2(_m15.compose(_p9, _q16.setFromEuler(_e14.set(-l.spin * t, l.yaw, 0, "YXZ")), _s9.setScalar(l.k)), l.wig);
     }
     wigs.count = n;
     wigs.instanceMatrix.needsUpdate = wigs.instanceColor.needsUpdate = true;
@@ -70150,9 +70332,9 @@ void main() {
     const z = _a4.fromArray(to).normalize().clone();
     const y = _p9.fromArray(down).negate().clone();
     y.addScaledVector(z, -y.dot(z)).normalize();
-    _q15.setFromRotationMatrix(_m15.makeBasis(_s9.crossVectors(y, z), y, z));
-    bone.getWorldQuaternion(_r2).multiply(_q15);
-    thing.quaternion.copy(thing.parent.getWorldQuaternion(_q15).invert().multiply(_r2));
+    _q16.setFromRotationMatrix(_m15.makeBasis(_s9.crossVectors(y, z), y, z));
+    bone.getWorldQuaternion(_r2).multiply(_q16);
+    thing.quaternion.copy(thing.parent.getWorldQuaternion(_q16).invert().multiply(_r2));
   }
   function stroke2(s2, k, off = 0) {
     s2.hero.hand("R", [lerp2(-0.3, -0.32, k) - off * 0.1, lerp2(0.46, 0.4, k) + off * 0.06 + arc(k) * 0.03, lerp2(0.34, -0.1, k)], { space: "head", pole: [-1, -0.25, 0.1], stretch: 1.4 });
@@ -70472,7 +70654,7 @@ void main() {
               const k = span(b2, m.leaves, m.comes);
               Object.assign(m, { visible: b2 >= m.leaves, x: lerp2(m.from[0], m.to[0], k), y: lerp2(m.from[1], m.to[1], k) + arc(k), z: lerp2(m.from[2], m.to[2], k) }).face(0, 0);
               if (i !== 2 || !fly4) continue;
-              crownOf(m, _m15).decompose(_p9, _q15, _s9);
+              crownOf(m, _m15).decompose(_p9, _q16, _s9);
               s2.batch.add("shank", lerp2(0.6, _p9.x * 0.88, fly4), lerp2(1.4, _p9.y + 0.25 * _s9.y, fly4), lerp2(-0.4, _p9.z * 0.88, fly4), 2.6, 2.6, 2.6, -0.2, Math.atan2(m.x, m.z) + PI, 0);
             }
           });
@@ -70524,11 +70706,11 @@ void main() {
     // off; next to nothing; then all of it at once, with the gun on the backbeat.
     score(m) {
       const swing2 = { step: 1 / 3 };
-      const both2 = (parts) => (at, line, vol = 1) => {
+      const both3 = (parts) => (at, line, vol = 1) => {
         for (const id in parts) m.seq(id, at, line, { ...swing2, vol: parts[id] * vol });
       };
-      const bass = both2({ pizz: 1.2, pick: 0.5 });
-      const guitar = both2({ twang: 0.95, surf: 0.6 });
+      const bass = both3({ pizz: 1.2, pick: 0.5 });
+      const guitar = both3({ twang: 0.95, surf: 0.6 });
       bass(0, "E2 - . G2 - . A2 - E2 A#2 - . | B2 - . D3 - B2 C#3 - . B2 - . | A2 - . C3 - A2 B2 - . A#2 - .");
       m.drums(0, { brush: "X.X.X.X.X.X.", snap: ".X.X.X.X.X.X" }, { step: 1 });
       for (const b2 of [3, 5, 7, 9, 11]) m.hit("snap", b2 + 0.07, 0.55, 1.12).hit("stomp", b2 + 0.5, 0.4, 0.9);
@@ -70615,7 +70797,7 @@ void main() {
   var SHADE = [0.03, 0.01, 0.015];
   var _v6 = new Vector3();
   var _p10 = new Vector3();
-  var _q16 = new Quaternion();
+  var _q17 = new Quaternion();
   var _m16 = new Matrix4();
   var _g = new Matrix4();
   var FEET2 = [0.4, 0.4, -0.46, -0.46];
@@ -70643,15 +70825,15 @@ void main() {
     const c2 = { ...a.ch.look, ...(SKINS.snik.find((s2) => s2.id === pm.skin) || {}).look };
     const ink2 = 1182214;
     const dark = (hex2, k) => new Color(hex2).multiplyScalar(k).getHex();
-    const both2 = (fn) => pm.mesh([1, -1].flatMap(fn));
+    const both3 = (fn) => pm.mesh([1, -1].flatMap(fn));
     const tusk = {
-      fury: both2((s2) => [
+      fury: both3((s2) => [
         P(GEO.box, ink2, s2 * 0.1, 0, 0, 0.09, 0.06, 0.03, null, 0, 0, -s2 * 0.12),
         P(GEO.box, 16730658, s2 * 0.094, -4e-3, 0.012, 0.034, 0.042, 0.016, { glow: 2.6 }),
         P(GEO.box, dark(c2.hog, 0.3), s2 * 0.105, 0.042, 0.014, 0.12, 0.028, 0.045, null, 0, 0, s2 * 0.32)
       ]),
-      shut: both2((s2) => [-1, 0, 1].map((i) => P(GEO.box, ink2, s2 * 0.1 + i * 0.03, Math.abs(i) * 0.014 - 0.01, 4e-3, 0.036, 0.013, 0.02, null, 0, 0, i * 0.7))),
-      wide: both2((s2) => [
+      shut: both3((s2) => [-1, 0, 1].map((i) => P(GEO.box, ink2, s2 * 0.1 + i * 0.03, Math.abs(i) * 0.014 - 0.01, 4e-3, 0.036, 0.013, 0.02, null, 0, 0, i * 0.7))),
+      wide: both3((s2) => [
         P(GEO.cyl, ink2, s2 * 0.1, 0.03, 0, 0.15, 0.024, 0.2, null, PI / 2),
         P(GEO.cyl, 16774364, s2 * 0.1, 0.03, 6e-3, 0.126, 0.024, 0.174, { glow: 0.5 }, PI / 2),
         P(GEO.box, dark(c2.hog, 0.3), s2 * 0.11, 0.165, 0.01, 0.12, 0.026, 0.045, null, 0, 0, -s2 * 0.3)
@@ -70665,16 +70847,16 @@ void main() {
     lids3.add(...Object.values(tusk));
     hog.head.add(lids3);
     const snik = {
-      cross: both2((s2) => [
+      cross: both3((s2) => [
         P(GEO.box, 16765498, s2 * 0.08, 0.22, 0.176, 0.1, 0.055, 0.02, { glow: 1.6 }, 0, 0, s2 * 0.2),
         P(GEO.box, ink2, s2 * 0.068, 0.216, 0.188, 0.02, 0.05, 8e-3),
         P(GEO.box, dark(c2.skin, 0.5), s2 * 0.084, 0.27, 0.19, 0.16, 0.055, 0.06, null, 0, 0, s2 * 0.42)
       ]),
-      fright: both2((s2) => [
+      fright: both3((s2) => [
         P(GEO.cyl, 16773816, s2 * 0.086, 0.236, 0.188, 0.135, 0.02, 0.15, { glow: 0.9 }, PI / 2),
         P(GEO.box, ink2, s2 * 0.078, 0.236, 0.202, 0.026, 0.034, 8e-3)
       ]),
-      soft: both2((s2) => [
+      soft: both3((s2) => [
         P(GEO.cyl, 16769658, s2 * 0.086, 0.232, 0.188, 0.135, 0.02, 0.145, { glow: 0.9 }, PI / 2),
         P(GEO.cyl, ink2, s2 * 0.082, 0.226, 0.2, 0.095, 0.014, 0.11, null, PI / 2),
         P(GEO.box, 16777215, s2 * 0.082 + 0.02, 0.256, 0.21, 0.028, 0.034, 0.01, { glow: 1 })
@@ -70741,8 +70923,8 @@ void main() {
         else if (snik[side2].isVector3) r.chest.worldToLocal(_v6.copy(snik[side2]));
         else _v6.fromArray(snik[side2]);
         _v6.sub(arm.position).divideScalar(arm.scale.x);
-        r[`fore${side2}`].rotation.x = -reach(_v6, _p10.fromArray(snik[`pole${side2}`] || [s2 * 0.75, -0.6, -0.1]).normalize(), _q16);
-        arm.quaternion.copy(_q16);
+        r[`fore${side2}`].rotation.x = -reach(_v6, _p10.fromArray(snik[`pole${side2}`] || [s2 * 0.75, -0.6, -0.1]).normalize(), _q17);
+        arm.quaternion.copy(_q17);
       }
       r.pipe.position.set(0, 0, 0);
       r.pipe.quaternion.identity();
@@ -70750,9 +70932,9 @@ void main() {
       if (snik.aim) {
         r.armR.updateMatrix();
         r.foreR.updateMatrix();
-        _q16.copy(r.armR.quaternion).multiply(r.foreR.quaternion).invert();
-        _p10.fromArray(snik.aim).normalize().applyQuaternion(_q16);
-        _m16.compose(_v6.set(0, -0.29, 0), _q16.setFromUnitVectors(along5, _p10), _p10.setScalar(r.head.scale.x / r.armR.scale.x));
+        _q17.copy(r.armR.quaternion).multiply(r.foreR.quaternion).invert();
+        _p10.fromArray(snik.aim).normalize().applyQuaternion(_q17);
+        _m16.compose(_v6.set(0, -0.29, 0), _q17.setFromUnitVectors(along5, _p10), _p10.setScalar(r.head.scale.x / r.armR.scale.x));
         _m16.premultiply(r.foreR.matrix).premultiply(r.armR.matrix).premultiply(_g.copy(r.head.matrix).invert());
         _m16.multiply(_g.makeTranslation(0, -0.075, -0.36));
         _m16.decompose(r.pipe.position, r.pipe.quaternion, r.pipe.scale);
@@ -72133,11 +72315,11 @@ void main() {
         }
       };
       const eh = (at) => m.seq("kazoo", at, "C4 E4", { step: 0.2, vol: 1.6 });
-      const band = (at, tune, bass, chops, kit) => swing2(() => {
+      const band = (at, tune, bass, chops, kit2) => swing2(() => {
         m.seq("brass", at, tune, { step: 0.5, vol: 1.15, gate: 0.7 });
         m.seq("pick", at, bass, { step: 0.5, vol: 1.1, gate: 0.8 });
         for (const id of ["organ", "honky"]) m.seq(id, at, chops, { step: 0.5, vol: 0.42, gate: 0.45 });
-        m.drums(at, kit, { step: 0.5, vol: 0.9 });
+        m.drums(at, kit2, { step: 0.5, vol: 0.9 });
       });
       m.seq("tuba", stroll, "C2 G1 C2 G1", { step: 1, vol: 0.8, gate: 0.5 });
       m.seq("accordion", stroll, ". E4+G4 . E4+G4 . E4+G4 . E4+G4", { step: 0.5, vol: 0.9, gate: 0.4 });
@@ -72966,14 +73148,14 @@ void main() {
       }
       let m = this.ghostModel;
       if (!m) m = this.ghostModel = new PlayerModel(this.scene, this.fx);
-      const solid2 = this.coop;
-      if (m.solid !== solid2) {
-        m.solid = solid2;
-        m.shadows = solid2;
-        m.mat.transparent = !solid2;
-        m.mat.opacity = solid2 ? 1 : 0.5;
-        m.mat.depthWrite = solid2;
-        m.mat.emissive.setRGB(solid2 ? 0 : 0.04, solid2 ? 0 : 0.3, solid2 ? 0 : 0.42);
+      const solid3 = this.coop;
+      if (m.solid !== solid3) {
+        m.solid = solid3;
+        m.shadows = solid3;
+        m.mat.transparent = !solid3;
+        m.mat.opacity = solid3 ? 1 : 0.5;
+        m.mat.depthWrite = solid3;
+        m.mat.emissive.setRGB(solid3 ? 0 : 0.04, solid3 ? 0 : 0.3, solid3 ? 0 : 0.42);
         m.mat.needsUpdate = true;
         this.ghostHero = null;
       }
@@ -72982,14 +73164,14 @@ void main() {
         this.ghostHero = hero + "/" + skin + "/" + loadout;
         m.setCharacter(heroAs(CHARACTERS.find((c2) => c2.id === hero) || CHARACTERS[0], loadout), skin);
         m.group.traverse((o) => {
-          o.castShadow = solid2;
-          o.receiveShadow = solid2;
+          o.castShadow = solid3;
+          o.receiveShadow = solid3;
         });
       }
       m.group.visible = true;
       m.wear(this.versus.rival.gear);
       m.update(dt, gh, gh.x, gh.y, gh.z, gh.yaw);
-      this.lay(m, solid2 && this.versus.rival.down);
+      this.lay(m, solid3 && this.versus.rival.down);
     }
     /** A hero who is down lies flat. */
     lay(model, on5) {

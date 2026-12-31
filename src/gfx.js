@@ -555,7 +555,8 @@ const INK = 0x16111c;
 /**
  * The line around a model: its back faces, pushed out along their normals and drawn dark. The
  * line keeps about the same width on screen, within limits, so near things are not swallowed by
- * it and far things do not lose it. Needs smooth normals.
+ * it and far things do not lose it. Needs smooth normals: a flat-faced model gives `normal`, the
+ * name of an attribute of its own that holds one direction a corner (declared in vertexPars).
  * o: width (1 = normal), tint (how much of the surface's own colour the line keeps; needs vertex
  * colours), box (true for unit boxes scaled per instance: corners are pushed diagonally so the
  * line is even on every side), behind (metres: the line is drawn as if it were that much further
@@ -573,7 +574,7 @@ export function ink(o = {}) {
   const push = /* glsl */ `
 {
   vec4 iw_ = vec4(transformed, 1.0);
-  vec3 in_ = normalize(normal);
+  vec3 in_ = normalize(${o.normal || 'normal'});
   vec3 s2_ = vec3(1.0);
   #ifdef USE_INSTANCING
     iw_ = instanceMatrix * iw_;

@@ -87,9 +87,10 @@ const size = +opt.size || (tall ? (single ? 720 : 270) : single ? 960 : 384);
 const show = await makeShow(id, { width: size, height: Math.round(size / (+opt.aspect || (tall ? 9 / 16 : 16 / 9))), skin: typeof opt.skin === 'string' ? opt.skin : '' });
 const { cine } = show;
 const last = cine.shots.length - 1;
-const n = opt.shot === undefined ? -1 : opt.shot === 'splash' ? last : +opt.shot;
-if (n > last || Number.isNaN(n)) {
-  console.error(`${id} has shots 0 to ${last - 1} and 'splash'`);
+const { cardAt: card } = cine;
+const n = opt.shot === undefined ? -1 : opt.shot === 'splash' ? card : +opt.shot;
+if (n > last || Number.isNaN(n) || (n < 0 && opt.shot !== undefined)) {
+  console.error(card < 0 ? `${id} has shots 0 (the grid it opens on) to ${last}, and no card` : `${id} has shots 0 to ${last - 1} and 'splash'`);
   process.exit(1);
 }
 const base = n < 0 ? 0 : cine.starts[n];
@@ -107,11 +108,11 @@ const pics = [];
 for (const t of times.sort((a, b) => a - b)) {
   show.to(Math.max(t, 1e-4));
   if (cine.over) break;
-  const at = cine.i === last ? 'splash' : cine.i;
+  const at = cine.i === card ? 'splash' : cine.i;
   pics.push({ img: show.draw({ ss: +opt.ss || (single ? 2 : 1) }), text: `${cine.T.toFixed(2)} shot ${at} ${cine.rt.toFixed(2)}` });
 }
 const dir = path.join(os.tmpdir(), 'megalock-films');
 const name = [id, n >= 0 ? `shot${opt.shot}` : '', opt.at ? `at${opt.at}` : '', typeof opt.skin === 'string' ? opt.skin : ''].filter(Boolean).join('-').replace(/[^\w.-]+/g, '_');
 const file = typeof opt.out === 'string' ? opt.out : path.join(dir, `${name}.png`);
-console.log(`${id}: ${show.length.toFixed(2)} s, ${last} shots and the card. Cuts at ${cine.starts.map((v) => v.toFixed(2)).join(' ')}`);
+console.log(`${id}: ${show.length.toFixed(2)} s, ${card < 0 ? `${last + 1} shots, the first of them the grid` : `${last} shots and the card`}. Cuts at ${cine.starts.map((v) => v.toFixed(2)).join(' ')}`);
 console.log(writePng(file, tile(pics, single ? Math.min(+opt.cols || 1, pics.length) : +opt.cols || (tall ? 8 : 4))));
